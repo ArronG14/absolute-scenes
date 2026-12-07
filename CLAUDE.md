@@ -1,8 +1,9 @@
 # Questionable Behaviour — project context for Claude Code
 
-A bespoke real-time gameshow app for a **private, in-person live show on Saturday 12 December 2026**: 3 contestants, 1 host, 9 games, 2–3 hours. Three synchronised interfaces: TV (laptop → HDMI), host phone, contestant phones. Fixed deadline: favour reliable, working gameplay over abstraction.
+A bespoke real-time gameshow app for a **private, in-person live show on Saturday 12 December 2026**: 3 contestants (Alise, Keisha, Keira), host Arron, ten lineup entries (Games 1–5, 6A, 6B, 7, 8, 9), 2–3 hours. Three synchronised interfaces: TV (laptop → HDMI), host (iPad Mini landscape; iPhone fallback), contestant phones. Fixed deadline: favour reliable, working gameplay over abstraction.
 
 ## Start here (new sessions)
+0. **Next work is Phase 2 (TV production: branding, rules cards for Games 1–5/7, transitions, contestant intros, leaderboard moments, awards + podium, audio mix).** Its starting point, scope, hooks, open decisions and pitfalls are in `docs/CLAUDE_CODE_HANDOVER.md` §9; the authority is `docs/10-whole-show.md`. Wait for the producer's Phase 2 creative brief before locking creative details or award rules.
 1. Read `docs/CLAUDE_CODE_HANDOVER.md` first — how the system works, where things live, what's implemented.
 2. The repository is the source of truth: if docs conflict with code, trust the code and fix the docs.
 3. Read only the game specs (`docs/games/NN-*.md`) relevant to your task.
@@ -42,7 +43,7 @@ Self-hosted Node `ws` server (agreed deviation from Supabase) holds authoritativ
 - Keep agreed requirements, proposed defaults and deferred decisions distinct. Flag discrepancies; never silently change agreed mechanics.
 - Update `docs/IMPLEMENTATION_STATUS.md` and this file when things change.
 
-## Current state (7 Dec 2026, Phase 1 whole-show batch — uncommitted on top of 867de3f)
+## Current state (7 Dec 2026, commit 3efc60b, pushed)
 Games 1–5, 6A, 6B, 7 and 8 implemented, plus the **Phase 1 whole-show layer** (`docs/10-whole-show.md`: opening order, round winners, House Rules, three-tap RULE BREAK!, Headmaster, Diplomatic Immunity, Chaos Panel/TV takeovers, safe-boundary pause, iPad production desk) and the approved scoring amendments (Game 2 +5; Game 5 10/7/5/3/2; Game 7 5 per correct + milestones + perfect +10). All automated tests pass (counts in `docs/IMPLEMENTATION_STATUS.md`). Only Game 1 has been played on real devices; nothing has been tried on the iPad Mini, TV speakers or venue Wi-Fi. **6A/6B audio and 6B songs/lyrics are placeholders**; immunity reward placements are not approved (live list empty). Game 9 is a separate future package — don't implement it or revive the old Final Gamble. The repo is **public**: commit only when asked; before any push check `gh repo view --json visibility` and remind the producer; never push `data/private/`, real recordings or personal info; never write the host PIN into docs. Game 4 uses the producer-approved canonical bank; never recompute date answers from the system clock. Content for 2–5 is approved but **not source-verified**; Game 1 still has placeholder questions.
 
 ## Batch 02 conventions

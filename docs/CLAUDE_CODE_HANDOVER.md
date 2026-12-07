@@ -1,0 +1,207 @@
+# Claude Code handover — The 2026 Game Show
+
+Authoritative technical handover for a fresh Claude Code session. It explains **how the system works, where everything lives and what is actually implemented**. Gameplay rules, scoring tables and question banks live in the individual specs (`docs/games/NN-*.md`) and content files (`content/games/*.json`) — read those only for the game you're working on.
+
+Verified against the code on 7 Dec 2026 (commit `9651c2a`, 2 commits ahead of `origin/main`). If this document and the code disagree, **the code wins** — then fix this document.
+
+---
+
+## 1. Project overview
+
+A bespoke live gameshow app for a private, in-person event on **Saturday 12 December 2026**: three contestants + one host, nine games, ~2–3 hours. Working title "Questionable Behaviour — The 2026 Edition" (all branding in `src/config/brand.ts`).
+
+Three synchronised interfaces served by one laptop:
+- **TV** (`/tv`) — the laptop, fullscreen over HDMI. The entertainment surface; never needs touching during play.
+- **Host** (`/host`) — the host's phone. Private answers and every control.
+- **Contestant phones** (`/play`) — join by QR; buzzers / answer inputs / passive displays depending on the game.
+
+Plus `/check` (network diagnostic page) and `/` (link hub).
+
+## 2. Technical architecture
+
+**Stack:** React 19 + TypeScript + Vite 8 (client), Node 22 + `ws` WebSocket server run with `tsx` (no server build step), `motion` for animation, `qrcode` for the custom QR, fonts bundled via `@fontsource` (works offline). Tests: Vitest (unit), Playwright (e2e, Chromium + WebKit). **No Supabase / cloud dependency** — a deliberate, agreed deviation from the original brief. **No linter is configured** (there are a few inert `eslint-disable` comments).
+
+**Runtime model**
+- One Node process (`server/index.ts`) serves the built app from `dist/`, `/api/health`, and the WebSocket at `/ws`, bound to `0.0.0.0` (default port 3000). On macOS it spawns `caffeinate` so the Mac never sleeps while it runs.
+- **Server-authoritative.** All game logic is pure TypeScript in `src/engine/`. Every message is processed serially on the event loop: `structuredClone(state)` → reducer → on success commit (`rev++`), persist, broadcast; on `ActionError` reply `nack` and resend that client's state. A rejected action never half-applies. Serial processing is what makes buzzers atomic.
+- **Per-role views.** After every commit the server builds a separate view per socket (`buildView` in `src/engine/show.ts` + each module's `view()`), so TV/phones never receive answers, other players' submissions, or tokens before they should. Host and TV authenticate with a PIN; contestants get a device token on join.
+- **Time** is server timestamps (deadlines, reveal timelines). Clients estimate clock offset from ping/pong and animate locally (`useServerNow`). A 100 ms server tick applies due deadlines (`GameModule.tick`); some games (05, 07) derive expiry/freeze state from absolute timestamps instead and need no tick.
+- **Persistence:** atomic JSON writes (temp → fsync → rename, `.bak` fallback) after every commit: `data/show-state.json` (live), `data/rehearsal-state.json`, `data/mode.json`, `data/auth.json` (PIN + device tokens), `data/private/guest-bank.json` (Game 07 private bank; folder created on first import). All of `data/` is git-ignored. A SIGKILL + restart resumes mid-question (e2e-tested).
+- **Reconnect:** `ShowClient` (`src/client/net/client.ts`) reconnects with backoff, immediately on visibility/online/focus, and via a 7 s silence watchdog; it resends stored tokens in `hello` and the server re-resolves the role. Phones keep separate live and rehearsal contestant tokens.
+- **Scoring:** one append-only ledger in `ShowState.ledger`; modules award via `ctx.award(uniqueKey, contestantId, points, reason)`, which is idempotent by key. Totals are derived and host-only (TV shows no running scoreboard — leaderboard timing is a deferred decision).
+- **Undo:** one-step, show-level. A module's `host()` returns `{ undoLabel }` for reversible actions; the engine snapshots the pre-action game state + ledger length. Undo is valid only while `state.rev` is unchanged since that action (any other commit — a buzz, a tick, a draft — invalidates it) and the client must echo that `rev`.
+- **Show lifecycle** (`src/engine/show.ts`): `lobby → trailer → gameIntro → game → transition → gameIntro …`. Every step is a host action; nothing auto-advances. `show.skipGame` passes an unimplemented ("parked") game. `show.jumpToGame` only works in rehearsal (or under `QB_TEST_TIMINGS`).
+- **Rehearsal mode:** a second, fully separate `ShowState` (own session code, contestants, tokens, scores, file). Entered from the live lobby only (`show.enterRehearsal`, handled in `server/index.ts`), refused once the live show has left the lobby.
+
+**How games plug in:** a game is a `GameModule` (`src/engine/games/types.ts`: `create / host / player / tick / isComplete / view`) registered by lineup id in `src/engine/games/registry.ts`, plus a client module (`Tv`, `Host`, `Play`, optional `Intro`) registered in `src/client/games/registry.ts`. The show engine routes actions to the active module (`{type:'game', action}`), builds its `GameContext` (now, contestants, `award`, `nameOf`, `rehearsal`), and hosts it inside the shared shells (`TvApp`, `HostApp`, `PlayApp`).
+
+## 3. Repository map
+
+| Path | Responsibility |
+|---|---|
+| `CLAUDE.md` | Project conventions and short status for Claude Code sessions. |
+| `docs/CLAUDE_CODE_HANDOVER.md` | This document. |
+| `docs/ARCHITECTURE.md` | Deeper architecture notes (rehearsal, private content, data model, ledger keys). |
+| `docs/IMPLEMENTATION_STATUS.md` | Status table, verification log, open producer decisions. |
+| `docs/TESTING.md` | What each test file covers; manual pre-show checklist. |
+| `docs/DESIGN_SYSTEM.md` | Tokens, per-game visual identities, design rules learned. |
+| `docs/games/NN-*.md` | Approved specs (verbatim) + per-requirement implementation status. Rules live here. |
+| `docs/games/07-arsenal-bank.example.json` | Example format for the private Game 07 guest bank. |
+| `content/games/0N-*.json` | All question content, answers, sources and per-game settings (timers, points). |
+| `server/index.ts` | HTTP + WebSocket hub: auth/PIN, roles, live/rehearsal switching, action routing, tick, broadcast, caffeinate. |
+| `server/content.ts` | Loads every game's content; `QB_TEST_TIMINGS` shortens timers. |
+| `server/persist.ts` | Atomic JSON write and `.bak`-fallback read. |
+| `server/network.ts` | LAN IPv4 detection for the QR code (`PUBLIC_HOST` override). |
+| `server/privateBank.ts` | Validate/store/load the private Game 07 guest bank in `data/private/`. |
+| `scripts/dev.mjs` | Runs server (watch) + Vite dev server together. |
+| `scripts/netcheck.ts` | Pre-show LAN/firewall check with terminal QR for `/check`. |
+| `scripts/import-arsenal.ts` | CLI import of the private Game 07 guest bank. |
+| `src/config/brand.ts` | Show name, edition, tagline — the only place branding strings live. |
+| `src/config/show.ts` | Running order (`lineup`), contestant count, name length, TV-totals flag. |
+| `src/shared/types.ts` | `ShowState`, roles, per-role view types, `UndoEntry`. |
+| `src/shared/protocol.ts` | Client↔server messages and show-level actions. |
+| `src/shared/reveal.ts` | Deterministic word-by-word reveal timeline maths. |
+| `src/shared/palette.ts` | Eight contestant colours with accessible ink colours. |
+| `src/engine/show.ts` | Show engine: joining, phases, ledger, undo, skip/jump, view building. |
+| `src/engine/errors.ts` | `ActionError` / `reject()` — rejection without mutation. |
+| `src/engine/mechanics/buzzer.ts` | Reusable atomic buzzer lock with eligibility. |
+| `src/engine/mechanics/selection.ts` | Reusable pick-an-option + lock-in (used by Game 02). |
+| `src/engine/games/types.ts` | `GameModule` / `GameContext` contract. |
+| `src/engine/games/registry.ts` | Server-side game registration + content validation. |
+| `src/engine/games/<game>/` | One folder per game: `content.ts` (schema/validation), `engine.ts` (reducers + views), sometimes `types.ts`. |
+| `src/client/main.tsx` | Entry: fonts, CSS, `MotionConfig reducedMotion="user"`, document title. |
+| `src/client/App.tsx` | Path router (`/tv`, `/host`, `/play`, `/check`, `/`). |
+| `src/client/net/client.ts` | `ShowClient` (reconnect, clock sync, acks, tokens) + `useShowClient` / `useServerNow`. |
+| `src/client/tv/TvApp.tsx` | TV shell: PIN gate, 16:9 stage, scene wipe, lobby QR, trailer/intro/transition placeholders, rehearsal badge, sound unlock. |
+| `src/client/host/HostApp.tsx` | Host shell: header, lobby, show-level actions, undo bar, recovery drawer (scores, devices, seat release, private bank, rehearsal, new session). |
+| `src/client/host/shared.tsx` | `useAction` (in-flight guard + error) and `ActionBar` (sticky bottom controls). |
+| `src/client/play/PlayApp.tsx` | Contestant shell: join/reclaim, colour-coded controller, `Waiting`. |
+| `src/client/CheckApp.tsx` | `/check` network diagnostic page. |
+| `src/client/games/registry.ts` | Client-side game registration (Tv/Host/Play/Intro). |
+| `src/client/games/<game>/` | Per-game TV/Host/Play components (prefixes `Bfq`, `Bob`, `Ooo`, `Sitd`, `Conn`, `Spec`). |
+| `src/client/components/` | Shared UI: `Stage` (1920×1080 scaler), `WordReveal`, `Countdown`, `Judgement`, `ContestantSlab`, `QrCode`, `Shapes`, `Wordmark`, `PinGate`, `ConnectionBanner`, `useWakeLock`. |
+| `src/client/design/` | `src/client/design/tokens.css`, `src/client/design/ui.css`, `src/client/design/themes.ts` (per-game palettes), `src/client/design/motion.ts`, `src/client/design/sequence.ts`, `src/client/design/sound.ts`, `src/client/design/outline.ts`. |
+| `tests/unit/` | Vitest; `tests/unit/helpers.ts` is a deterministic harness around the pure engine (`harness().startAt(i)`). |
+| `tests/e2e/` | Playwright; `tests/e2e/fixtures.ts` (`openShow` = TV + host + 3 phones, `jumpToGame`), `tests/e2e/server.ts` (spawn isolated servers). |
+| `playwright.config.ts` | E2E server on port 3200 with `QB_TEST_TIMINGS=1`; `chromium` + `webkit` (`@webkit`-tagged) projects. |
+
+## 4. Implementation status by game
+
+Lineup positions are **0-based in code** (`gameIndex`), titles as in `src/config/show.ts`. "Tests pass" = last full run on 7 Dec 2026: typecheck clean, 139 unit, 23 e2e (19 Chromium + 4 WebKit). Only Game 01 has been played on real devices (by the producer); everything else is automated-browser-verified only.
+
+| # (index) | Game | Status | Engine / client | Tests |
+|---|---|---|---|---|
+| 01 (0) | The Big Fat Quiz of 2026 | **Complete**, manually played. Placeholder questions; placeholder points. Uses the generic intro (no themed `Intro`). | `src/engine/games/bigFatQuiz/`, `src/client/games/bigFatQuiz/` | `tests/unit/bigFatQuiz.test.ts`, `tests/e2e/game01.spec.ts` ✓ |
+| 02 (1) | Bullshit or Britain | **Complete** (automated). Approved bank; sources unverified; points placeholder. | `…/bullshitOrBritain/` | `tests/unit/bullshitOrBritain.test.ts`, `tests/e2e/game02.spec.ts` ✓ |
+| 03 (2) | Out of Order | **Complete** (automated). Dates provisional; Set 5 answer key flagged BLOCKED in content. | `…/outOfOrder/` | `tests/unit/outOfOrder.test.ts`, `tests/e2e/game03.spec.ts` ✓ |
+| 04 (3) | A Shot in the Dark | **Complete** (automated). Producer-approved canonical answers; some sources still to check. | `…/shotInTheDark/` | `tests/unit/shotInTheDark.test.ts`, `tests/e2e/game04.spec.ts` ✓ |
+| 05 (4) | The Connection | **Complete** (automated). Content unverified. | `…/theConnection/` (incl. `src/client/games/theConnection/Ice.tsx` frost effect) | `tests/unit/theConnection.test.ts`, `tests/e2e/game05.spec.ts` ✓ |
+| 06 (5) | Jeopardy → **06A Name That Tune / 06B Finish That Lyric (planned)** | **Unstarted.** Lineup still says `jeopardy` (parked; host skips it via `show.skipGame`). No 06A/06B code, content or lineup entries exist. | — | — |
+| 07 (6) | The Specialist Round | **Complete** (automated). 90 approved questions; guest bank via private import (real bank not yet imported → dummy). | `…/specialistRound/`, `server/privateBank.ts`, `scripts/import-arsenal.ts` | `tests/unit/specialistRound.test.ts`, `tests/e2e/game07.spec.ts` ✓ |
+| 08 (7) | The Blind Bet | **Unstarted** (transition placeholder only). | — | — |
+| 09 (8) | The Final Gamble | **Unstarted.** | — | — |
+
+Cross-cutting tests: `tests/unit/show.test.ts` (joining, persistence, rehearsal jump/skip), `tests/e2e/show.spec.ts` (one session G01→G07), `tests/e2e/rehearsal.spec.ts`, `tests/e2e/restart.spec.ts` (crash recovery in G04/G05/G07), `tests/e2e/reliability.spec.ts` (auth, privacy, reconnect, seat release, LAN, layout), `tests/e2e/mobile.spec.ts` (320 px phones incl. WebKit), `tests/e2e/ratelimit.spec.ts`.
+
+Per-game placeholders/gaps that apply to all implemented games: the intro "rules" panel is a dashed `RULES / MINI-TRAILER PLACEHOLDER` box; sounds are synthesised placeholders. Per-requirement status and content flags are in each spec's "Implementation status" section.
+
+## 5. Shared UI and design system
+
+- **Identity:** cream paper, near-black ink, thick outlines, hard offset shadows, halftone/paper textures, flat colour; Bricolage Grotesque Variable (condensed display, `.display`) + DM Serif Display Italic (`.serif`). No neon, glass, gradients-as-glow, HUD or dashboard looks. Tokens in `src/client/design/tokens.css`; per-game palettes in `src/client/design/themes.ts`; identities table in `docs/DESIGN_SYSTEM.md`.
+- **TV conventions:** everything designed at 1920×1080 inside `<Stage>` (scaled/letterboxed). Each state is a full composition; no persistent chrome. Scene changes wipe (`SceneWipe` in `src/client/tv/TvApp.tsx`, keyed by the view's `cursor`/`number`/`complete`). One-off animations are driven by server timestamps and only play if recent (`isRecent`, `src/client/design/sequence.ts`), so reconnects never replay them. Text outlines use `inkOutline()` (`src/client/design/outline.ts`) — `-webkit-text-stroke` shows contour artefacts on this font.
+- **Host conventions:** restrained; sticky header, one sticky `ActionBar` with only currently-valid controls, undo bar above it, secondary tools in the "Scores, devices & recovery" drawer (`MoreDrawer`). Buttons guard double-taps via `useAction`; game actions carry a step/question id so stale taps are rejected server-side.
+- **Phone conventions:** background = contestant colour; big touch targets; explicit waiting/locked/result states; nothing private; `.buzzer` styles in `src/client/play/play.css` are shared.
+- **Intros & transitions:** each game may export a themed `Intro` (TV) — Games 02–05 and 07 do; Game 01 uses the generic one in `src/client/tv/TvApp.tsx`. **Design decision:** each game's rules are a short, animated, *native* TV rules screen that the host presents live — **not** AI-generated video trailers. These native rules screens are **not built yet** (placeholder box in every intro). The main show-opening trailer is separate (still a placeholder screen).
+- **Animation:** `motion/react`; shared springs in `src/client/design/motion.ts`; reduced motion respected globally.
+- **Sound:** `src/client/design/sound.ts` — named cues synthesised with Web Audio; `FILE_CUES` maps a cue to a file in `public/sfx/` (empty today; no audio asset pipeline yet). Browsers need one click on the TV ("Enable sound & fullscreen") to unlock audio. Cues fire via `useCue` (recent events only).
+
+## 6. How to develop a new game (checklist)
+
+Copy the closest existing game rather than inventing structure (buzzer games: `theConnection`, `bigFatQuiz`; timed submissions: `shotInTheDark`, `bullshitOrBritain`; host-judged turns: `specialistRound`).
+
+1. **Spec & content:** add the approved spec to `docs/games/NN-name.md` (verbatim + status section); put content in `content/games/NN-name.json`; write `src/engine/games/<name>/content.ts` with a validator.
+2. **Engine:** `src/engine/games/<name>/engine.ts` implementing `GameModule`. Mutate the passed (cloned) state; `reject()` invalid actions; tag every action with the current step/question id and reject stale ones; award only via `ctx.award(uniqueKey…)`; return `{ undoLabel }` for host decisions that may need reversing; keep secrets out of TV/player `view()`s. Prefer absolute timestamps over ticks.
+3. **Register:** id in `src/config/show.ts` lineup; module in `src/engine/games/registry.ts` (+ `GameContentBundle`); load content in `server/content.ts` (and a short `QB_TEST_TIMINGS` override); add to `tests/unit/helpers.ts`.
+4. **Client:** `src/client/games/<name>/` with `Tv`, `Host` (accept `children` = drawer and `undo`; place undo above actions in `ActionBar`), `Play`, optional `Intro`; register in `src/client/games/registry.ts`; theme in `src/client/design/themes.ts`; phone CSS in `src/client/play/play.css`, host CSS in `src/client/host/host.css`.
+5. **TV:** build on `Stage` conventions; expose `cursor` or `number` (+ `complete`) in the view so scenes wipe; timestamp-driven reveals via `src/client/design/sequence.ts`; sounds via `useCue`.
+6. **Buzzers:** reuse `src/engine/mechanics/buzzer.ts` or the Game 05 pattern; client buzz on `pointerdown`; atomicity comes from serial processing.
+7. **Scoreboard/persistence/reconnect:** automatic if you use the ledger and keep all state in the module state (it is persisted and re-sent on reconnect). Don't keep game state in client memory.
+8. **Tests:** unit tests through `harness().startAt(index)`; e2e via `openShow` + `jumpToGame(show, index)`; include privacy (inspect WebSocket frames), reconnect, undo, stale/duplicate actions; screenshots to `test-screens/` and review them.
+9. **Docs:** update the spec status, `docs/IMPLEMENTATION_STATUS.md`, this handover.
+
+## 7. How to run and test (verified 7 Dec 2026)
+
+```bash
+npm install
+npx playwright install chromium webkit   # first time, for e2e
+npm start              # build + server on :3000 (what the show uses)
+npm run show           # server only (no rebuild)
+npm run dev            # server (watch) + Vite on :5173, LAN-exposed
+npm run build          # vite build → dist/
+npm run typecheck      # tsc over client, server, tests
+npm test               # Vitest unit (139)
+npm run test:e2e       # Playwright (≈7–8 min; builds and starts its own server on :3200)
+npm run test:all       # typecheck + unit + e2e
+npm run netcheck       # LAN/firewall check + terminal QR for /check
+npm run import:arsenal -- path/to/bank.json   # Game 07 private guest bank
+```
+There is **no lint script**.
+
+- **Views:** TV `http://localhost:3000/tv`; host `http://<laptop-LAN-IP>:3000/host`; contestants scan the TV QR (`/play?s=<code>`); diagnostics `/check`. The server prints the PIN and LAN URLs on start (PIN is stored in `data/auth.json` — never copy it into docs).
+- **Phones:** same Wi-Fi as the laptop (no guest-network client isolation); allow incoming connections for `node` if macOS asks; open `/check` on each phone first.
+- **Env vars:** `PORT`, `HOST_PIN` (changing it signs every device out), `PUBLIC_HOST` (override LAN IP in the QR), `QB_DATA_DIR`, `QB_TEST_TIMINGS=1` (short timers + allows live `jumpToGame` — tests only), `QB_NO_CAFFEINATE=1`, `QB_DEV_PORT` (set by `scripts/dev.mjs`).
+- **Practising:** from the live lobby, host drawer → Enter rehearsal mode → jump to any implemented game.
+
+## 8. Known issues and technical debt
+
+Confirmed:
+- **Rehearsal is unavailable once the live show has left the lobby.** To rehearse after starting, the host must use "New show session" (wipes the live session). By design, but it has caught the producer out.
+- **Lineup positions are positional.** `gameIndex`, `show.jumpToGame`, unit tests (`harness().startAt(i)`, `gameIndex: 6` in `tests/unit/specialistRound.test.ts`) and e2e `jumpToGame(show, i)` all use array indexes. Replacing `jeopardy` with two entries (06A/06B) shifts Game 07+ by one: update `src/config/show.ts` and every hard-coded index in tests (e.g. `jumpToGame(show, 6)`, `gameIndex: 6`, `gameIndex).toBe(7)`), and note that a persisted live state mid-show would point at a different game.
+- **No linter**; formatting is by convention only.
+- **Native rules screens not built**; every intro shows a placeholder box. Main trailer is a placeholder.
+- **Sounds are placeholders** (synthesised; `FILE_CUES` empty); not yet heard on the real TV.
+- **Phones can't hold a screen wake lock** over plain HTTP; they reconnect after sleeping.
+- **Undo is one step** and is invalidated by any other commit (including silent typing drafts).
+- **Device tokens never expire** (only a `HOST_PIN` change revokes them).
+- **Physical-device testing**: only Game 01 played on real devices; Games 02–07, rehearsal mode and the Game 07 phone hand-over are untested on hardware; WebKit automation ≠ real iPhone.
+- **Repository visibility:** the GitHub repo is public; the producer has instructed **do not push while it is public** (check `gh repo view --json visibility` first). Specs and content in the repo contain answer keys and personal details. The real Game 07 guest bank must only ever live in `data/private/`.
+- **Content verification** outstanding across games (lists in each spec / `docs/IMPLEMENTATION_STATUS.md`).
+
+Suspected / fragile:
+- `HostView.game` / `TvView.game` are `unknown` and cast in each client module — type drift between engine views and UI isn't compiler-checked across that boundary.
+- Game 07's `number` scene key is a computed formula (`src/engine/games/specialistRound/engine.ts`) — fragile if turn lifecycle changes.
+- `data/` currently holds the producer's live test session and rehearsal state; tests use their own data dirs (`data/e2e*`).
+
+## 9. Current work and next priorities
+
+- **Just implemented:** Game 07 The Specialist Round (incl. private guest-bank import), Game 04 content correction, rehearsal mode, Game 05.
+- **Next expected: Games 06A (Name That Tune) and 06B (Finish That Lyric)** — being designed as **two separate games/modules**, replacing the parked Jeopardy slot.
+  - Implement them **only from the approved specifications supplied in the next session** — not from assumptions in this document.
+  - Audio assets may start as **placeholders**; the host will later supply real screen recordings in a separate session. Design the content/asset loading so those recordings replace the placeholders **without gameplay rewrites** (e.g. assets referenced from content JSON, served from `public/` or `data/`, with the same playback path for placeholder and final files). There is no media pipeline yet.
+  - Mind the lineup-index pitfall in §8.
+- Still to come: native animated rules screens per game, Games 08–09 specs, real Arsenal bank import, final sounds, content verification, global scoring/leaderboard (deferred decisions), a physical rehearsal.
+
+## 10. Important decisions and pitfalls (don't reverse)
+
+- Local laptop server + WebSocket; **no cloud backend**. Server-authoritative; clients never decide outcomes.
+- Privacy is enforced in `view()` on the server, never by hiding in the UI. Add a frame-inspection test whenever a view changes.
+- Nothing auto-advances between questions/games; every transition is a host action.
+- Points only via the idempotent ledger; guest/non-contestant scores never enter it (Game 07 guest).
+- Presentation ≠ state: animations come from timestamps and never block host controls.
+- Rehearsal is a separate state; never let rehearsal touch live data; jump-to-game is rehearsal-only.
+- Content is data (`content/games/*.json`); never hard-code questions, answers or branding in components. Never mark content verified, invent sources, or silently substitute approved questions; flag issues instead.
+- Never recompute date-based answers from the system clock.
+- Lessons from past mistakes: Playwright `test-results/` is wiped each run (screenshots go to `test-screens/`); avoid exit animations for rapid one-off overlays (ghosting) — fade with keyframes; key per-event components by the event timestamp; keep hooks above early returns in TV scene components; hidden host drawers block tests and recovery — keep the drawer reachable; macOS has no `timeout` command.
+- Commit or push only when the producer asks; never push while the repo is public.
+
+## 11. Recommended next-session reading order
+
+1. `CLAUDE.md`
+2. This file (`docs/CLAUDE_CODE_HANDOVER.md`)
+3. `src/engine/games/types.ts` and `src/engine/show.ts` (contract + show engine)
+4. The closest existing game: its `engine.ts` and its three client components
+5. `src/engine/games/registry.ts`, `src/client/games/registry.ts`, `src/config/show.ts`
+6. Only the spec for the game you're working on (`docs/games/NN-*.md`)
+7. `tests/unit/helpers.ts` and `tests/e2e/fixtures.ts` before writing tests
+
+Skip `docs/ARCHITECTURE.md` / `docs/DESIGN_SYSTEM.md` unless you need the detail.

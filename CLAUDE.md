@@ -2,6 +2,13 @@
 
 A bespoke real-time gameshow app for a **private, in-person live show on Saturday 12 December 2026**: 3 contestants, 1 host, 9 games, 2–3 hours. Three synchronised interfaces: TV (laptop → HDMI), host phone, contestant phones. Fixed deadline: favour reliable, working gameplay over abstraction.
 
+## Start here (new sessions)
+1. Read `docs/CLAUDE_CODE_HANDOVER.md` first — how the system works, where things live, what's implemented.
+2. The repository is the source of truth: if docs conflict with code, trust the code and fix the docs.
+3. Read only the game specs (`docs/games/NN-*.md`) relevant to your task.
+4. After substantial implementation changes, update the handover.
+5. Keep the handover concise and accurate — no historical conversation notes.
+
 ## Read first
 - `docs/IMPLEMENTATION_STATUS.md` — what's done and verified, what isn't.
 - `docs/games/NN-*.md` — game specs (original text preserved verbatim, then a living status section).

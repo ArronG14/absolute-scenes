@@ -147,9 +147,11 @@ See `docs/DESIGN_SYSTEM.md`.
 
 See `docs/TESTING.md`.
 
-## 11. Test-mode affordances
+## 11. Test mode and rehearsal controls
 
-With `QB_TEST_TIMINGS=1` only, the server shortens timers and accepts a host-only `debug.jumpToGame` action so each game's e2e test can start at its intro. Neither exists in a normal `npm start`.
+With `QB_TEST_TIMINGS=1` only, the server shortens timers for e2e tests.
+
+**Rehearsal jump** (`show.jumpToGame { gameIndex, resetScores? }`, host-only, available in normal use from the host drawer behind a confirmation): sets `phase = gameIntro` at any implemented game, abandons the game in progress, keeps contestants, and clears the ledger only if `resetScores`. E2E tests use the same action to start each game.
 
 ## 12. Outstanding technical decisions
 

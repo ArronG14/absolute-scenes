@@ -135,3 +135,33 @@ describe('Content', () => {
     expect(h.content.stages.map((s) => s.questions.length)).toEqual([5, 5, 5, 5]);
   });
 });
+
+describe('Rehearsal: jump to game', () => {
+  it('jumps to any implemented game intro, keeping contestants and (optionally) scores', () => {
+    const h = harness({ revealMsPerWord: 10 });
+    const ids = h.startGame();
+    h.next();
+    const qid = h.qid();
+    h.game({ type: 'startQuestion', qid });
+    h.player(ids[0], { type: 'buzz', qid });
+    h.game({ type: 'judge', qid, correct: true });
+    expect(h.state.ledger).toHaveLength(1);
+    h.host({ type: 'show.jumpToGame', gameIndex: 3 });
+    expect(h.state).toMatchObject({ phase: 'gameIntro', gameIndex: 3, game: null });
+    expect(h.state.contestants).toHaveLength(3);
+    expect(h.state.ledger).toHaveLength(1);
+    expect(h.view({ role: 'host' }).undo).toBeNull();
+    h.host({ type: 'show.startGame' });
+    expect(h.view({ role: 'host' }).game.kind).toBe('sitd');
+    h.host({ type: 'show.jumpToGame', gameIndex: 0, resetScores: true });
+    expect(h.state.ledger).toHaveLength(0);
+    expect(h.state.phase).toBe('gameIntro');
+  });
+  it('rejects unimplemented or unknown games', () => {
+    const h = harness();
+    h.startGame();
+    expect(() => h.host({ type: 'show.jumpToGame', gameIndex: 4 })).toThrow(/not implemented/);
+    expect(() => h.host({ type: 'show.jumpToGame', gameIndex: 99 })).toThrow(/No such game/);
+    expect(h.state.phase).toBe('game');
+  });
+});

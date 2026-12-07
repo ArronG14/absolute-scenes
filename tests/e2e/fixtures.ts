@@ -126,7 +126,7 @@ export async function hostScore(host: Page, name: string): Promise<number> {
   return v;
 }
 
-/** Test-mode-only shortcut: jump the show to a game's intro (contestants and scores kept), then start it. */
+/** Jump the show to a game's intro via the host rehearsal action (contestants and scores kept), then start it. */
 export async function jumpToGame(show: Show, gameIndex: number, start = true) {
   const token = await show.host.evaluate(() => localStorage.getItem('qb.token.host'));
   await show.host.evaluate(
@@ -134,7 +134,7 @@ export async function jumpToGame(show: Show, gameIndex: number, start = true) {
       const ws = new WebSocket(`ws://${location.host}/ws`);
       await new Promise((r) => (ws.onopen = r));
       ws.send(JSON.stringify({ t: 'hello', token, page: 'test' }));
-      ws.send(JSON.stringify({ t: 'act', id: 'jump', action: { type: 'debug.jumpToGame', gameIndex } }));
+      ws.send(JSON.stringify({ t: 'act', id: 'jump', action: { type: 'show.jumpToGame', gameIndex } }));
       await new Promise((r) => setTimeout(r, 300));
       ws.close();
     },

@@ -29,4 +29,5 @@ export type ShowAction =
   | { type: 'show.removeContestant'; contestantId: string }
   | { type: 'show.releaseSeat'; contestantId: string }
   | { type: 'show.undo'; rev: number }
+  | { type: 'show.jumpToGame'; gameIndex: number; resetScores?: boolean }
   | { type: 'game'; action: { type: string; [k: string]: unknown } };

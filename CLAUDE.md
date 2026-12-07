@@ -36,11 +36,11 @@ Self-hosted Node `ws` server (agreed deviation from Supabase) holds authoritativ
 - Update `docs/IMPLEMENTATION_STATUS.md` and this file when things change.
 
 ## Current state (7 Dec 2026, Batch 02)
-Games 01–04 implemented and passing all automated tests (83 unit, 16 e2e runs incl. WebKit, full-show and crash/restart). Game 01 manually played by the producer; Games 02–04 not yet on real devices. Games 05–09 await specs (TV shows a transition placeholder after Game 04). Content for 02–04 is approved but **not source-verified** (see each spec's release gate); Game 01 still has placeholder questions; all point values except Games 03/04's locked scoring are placeholders.
+Games 01–04 implemented and passing all automated tests (85 unit, 17 e2e runs incl. WebKit, full-show and crash/restart). Game 01 manually played by the producer; Games 02–04 not yet on real devices. Games 05–09 await specs (TV shows a transition placeholder after Game 04). Content for 02–04 is approved but **not source-verified** (see each spec's release gate); Game 01 still has placeholder questions; all point values except Games 03/04's locked scoring are placeholders.
 
 ## Batch 02 conventions
 - Each game: content JSON in `content/games/`, engine in `src/engine/games/<name>/`, client in `src/client/games/<name>/` (Tv/Host/Play/Intro), registered in both registries and loaded in `server/content.ts` + `tests/unit/helpers.ts`.
 - TV reveals use `design/sequence.ts` (timestamp-driven, reconnect-safe). Use `design/outline.ts` instead of text-stroke.
 - Undo: a game's `host()` returns `{ undoLabel }` for actions the host may need to reverse; the show engine handles snapshot/rollback.
-- E2E jump-to-game is test-mode only (`QB_TEST_TIMINGS=1`). Tests that kill or lock out the server spawn their own (`tests/e2e/server.ts`).
+- Host rehearsal control `show.jumpToGame` (drawer → "Rehearsal: jump to a game") jumps to any implemented game's intro; e2e tests use it too. Tests that kill or lock out the server spawn their own (`tests/e2e/server.ts`).
 - Never mark content verified, invent sources, or substitute approved questions.

@@ -138,6 +138,56 @@ function UndoBar({ view, client }: { view: HostView; client: ShowClient }) {
   );
 }
 
+/** Rehearsal control: jump straight to any implemented game's intro (contestants kept). */
+function RehearsalJump({ view, client }: { view: HostView; client: ShowClient }) {
+  const [target, setTarget] = useState<number | null>(null);
+  const [reset, setReset] = useState(false);
+  const act = useAction(client);
+  const games = view.lineup.filter((g) => g.implemented);
+  const chosen = target === null ? null : view.lineup[target];
+  return (
+    <div className="card stack" data-testid="host-rehearsal">
+      <div className="label">Rehearsal: jump to a game</div>
+      {!chosen ? (
+        <>
+          <p style={{ margin: 0, fontSize: 15 }}>For practice runs. Goes to the game's intro screen; contestants stay joined.</p>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            {games.map((g) => (
+              <button key={g.id} className="btn btn-small" data-testid={`host-jump-${g.index + 1}`} onClick={() => { setTarget(g.index); setReset(false); }}>
+                {String(g.index + 1).padStart(2, '0')} · {g.title}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
+          <p style={{ margin: 0, fontWeight: 700 }}>
+            Jump to Game {String(chosen.index + 1).padStart(2, '0')} — {chosen.title}?
+            {view.phase === 'game' ? ' The game in progress will be abandoned.' : ''}
+          </p>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700 }}>
+            <input type="checkbox" checked={reset} onChange={(e) => setReset(e.target.checked)} style={{ width: 22, height: 22 }} data-testid="host-jump-reset" />
+            Also reset all scores to zero
+          </label>
+          <button
+            className="btn btn-primary btn-block"
+            data-testid="host-jump-confirm"
+            disabled={act.busy}
+            onClick={async () => {
+              await act.run({ type: 'show.jumpToGame', gameIndex: chosen.index, resetScores: reset });
+              setTarget(null);
+            }}
+          >
+            Yes, jump to {chosen.title}
+          </button>
+          <button className="btn btn-small btn-block" onClick={() => setTarget(null)}>Cancel</button>
+        </>
+      )}
+      {act.err && <div className="error-text">{act.err}</div>}
+    </div>
+  );
+}
+
 function Info({ title, body }: { title: string; body: string }) {
   return (
     <section className="card stack">
@@ -231,6 +281,7 @@ function MoreDrawer({ view, client }: { view: HostView; client: ShowClient }) {
               ))}
             </div>
           )}
+          <RehearsalJump view={view} client={client} />
           <div className="card stack">
             <div className="label">Danger zone</div>
             {!confirmNew ? (

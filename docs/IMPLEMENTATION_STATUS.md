@@ -21,6 +21,7 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 - [x] Idempotent points ledger; cumulative totals across games (host-only display)
 - [x] **One-step undo of the latest host grading decision** (Game 01) with ledger rollback; refused once gameplay moves on
 - [x] Per-game themed TV introductions (placeholders for rules/mini-trailers)
+- [x] **Rehearsal: jump to any implemented game** from the host drawer (contestants kept; optional score reset; confirmation step)
 - [x] Network check (`/check`, host device latencies, `npm run netcheck`)
 - [x] Mac sleep prevention (`caffeinate`), TV Screen Wake Lock
 - [~] Phone screen wake lock unavailable over plain HTTP; phones reconnect if they sleep
@@ -47,7 +48,7 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 
 ## Verification log
 
-- 2026-12-07 (Batch 02) — `npm run typecheck` clean; **83 unit tests** pass; **16 Playwright e2e runs** pass (14 Chromium + 2 WebKit): each game end-to-end in 5 browser contexts, full four-game show, server crash/restart, mobile controllers on WebKit, authorisation, privacy, reconnection, seat release, LAN reachability, layout, rate limiting. Screenshots of every major TV/phone state reviewed (`test-screens/`, not committed).
+- 2026-12-07 (Batch 02) — `npm run typecheck` clean; **85 unit tests** pass; **17 Playwright e2e runs** pass (15 Chromium + 2 WebKit): each game end-to-end in 5 browser contexts, full four-game show, server crash/restart, mobile controllers on WebKit, authorisation, privacy, reconnection, seat release, LAN reachability, layout, rate limiting. Screenshots of every major TV/phone state reviewed (`test-screens/`, not committed).
 - 2026-12-07 — Producer manually played Game 01 on real devices.
 - 2026-12-07 (Batch 01) — 27 unit + 8 e2e; `caffeinate` verified.
 - Not yet: Games 02–04 on physical phones/TV, audio on TV speakers, physical iPhone Safari (WebKit automation only), multi-hour soak.

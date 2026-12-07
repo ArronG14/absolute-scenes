@@ -238,11 +238,7 @@ function handle(c: Conn, msg: ClientMessage) {
       const id = String(msg.id ?? '');
       try {
         let outcome;
-        const debug = msg.action as unknown as { type: string; gameIndex?: number };
-        if (TEST_TIMINGS && c.role === 'host' && debug?.type === 'debug.jumpToGame') {
-          // Test mode only: jump to a game's intro, keeping contestants and scores.
-          outcome = { state: { ...state, phase: 'gameIntro' as const, gameIndex: Number(debug.gameIndex), game: null, undo: null, rev: state.rev + 1 }, silent: false };
-        } else if (c.role === 'host') outcome = hostAction(state, msg.action, env());
+        if (c.role === 'host') outcome = hostAction(state, msg.action, env());
         else if (c.role === 'player' && c.contestantId && msg.action?.type === 'game')
           outcome = playerAction(state, c.contestantId, msg.action.action, env());
         else throw new ActionError('Not allowed');

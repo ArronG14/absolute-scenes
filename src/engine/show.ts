@@ -203,6 +203,19 @@ export function hostAction(state: ShowState, action: ShowAction, env: EngineEnv)
       break;
     }
 
+    case 'show.jumpToGame': {
+      // Rehearsal control: go straight to any implemented game's intro. Contestants are kept;
+      // scores are kept unless resetScores is set. Any game in progress is abandoned.
+      const entry = lineupNow[action.gameIndex];
+      if (!entry) reject('No such game');
+      if (!entry.implemented) reject(`${entry.title} is not implemented yet`);
+      s.phase = 'gameIntro';
+      s.gameIndex = action.gameIndex;
+      s.game = null;
+      if (action.resetScores) s.ledger = [];
+      break;
+    }
+
     case 'show.newSession': {
       const fresh = createShowState(env);
       fresh.rev = s.rev;

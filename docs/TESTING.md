@@ -19,6 +19,7 @@
 - `restart.spec.ts` — server SIGKILLed mid-question, restarted; every device reconnects unaided; scores, locked guesses and drafts survive; deadline that passed during downtime closes on restart. (Chromium + WebKit.)
 - `mobile.spec.ts` — phone controllers at 320 px on Chromium and WebKit: G02 vote, G03 drag + buttons + reload, G04 numeric input, no sideways scroll.
 - `ratelimit.spec.ts` — PIN brute-force lockout on an isolated server.
+- `reliability.spec.ts` also covers the host rehearsal jump (drawer UI, contestants kept, optional score reset).
 
 Screenshots for visual review land in `test-screens/` (git-ignored).
 
@@ -40,3 +41,4 @@ Screenshots for visual review land in `test-screens/` (git-ignored).
 5. Play a few questions of every game; kill the server (Ctrl+C) and restart it mid-question; confirm everyone recovers.
 6. In Game 03, have each contestant drag cards on their own phone (long event text) before the show.
 7. In Game 01, deliberately mis-mark a buzz and use **↶ Undo** so you know where it is.
+8. Use **Scores, devices & recovery → Rehearsal: jump to a game** to practise any game without replaying the earlier ones (tick "reset scores" for a clean run).

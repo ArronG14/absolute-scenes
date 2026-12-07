@@ -16,6 +16,9 @@ import { SitdPlay } from './shotInTheDark/SitdPlay';
 import { ConnIntro, ConnTv } from './theConnection/ConnTv';
 import { ConnHost } from './theConnection/ConnHost';
 import { ConnPlay } from './theConnection/ConnPlay';
+import { SpecIntro, SpecTv } from './specialistRound/SpecTv';
+import { SpecHost } from './specialistRound/SpecHost';
+import { SpecPlay } from './specialistRound/SpecPlay';
 
 /**
  * Client-side game modules: each implemented game supplies its own TV, host
@@ -35,4 +38,5 @@ export const CLIENT_GAMES: Record<string, ClientGameModule> = {
   'out-of-order': { Tv: OooTv, Host: OooHost, Play: OooPlay, Intro: OooIntro },
   'shot-in-the-dark': { Tv: SitdTv, Host: SitdHost, Play: SitdPlay, Intro: SitdIntro },
   'the-connection': { Tv: ConnTv, Host: ConnHost, Play: ConnPlay, Intro: ConnIntro },
+  'specialist-round': { Tv: SpecTv, Host: SpecHost, Play: SpecPlay, Intro: SpecIntro },
 };

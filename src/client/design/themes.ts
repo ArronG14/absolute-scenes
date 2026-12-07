@@ -45,6 +45,14 @@ export const GAME_THEMES: Record<string, GameTheme> = {
     accent2: '#7f9bc8',
     accent3: '#e98158',
   },
+  // Game 07: Mastermind-style spotlight on dark ink
+  'specialist-round': {
+    bg: '#121320',
+    surface: '#f5ecd7',
+    accent: '#f5b900',
+    accent2: '#f5b900',
+    accent3: '#e8513a',
+  },
   // Game 05: detective evidence board on navy
   'the-connection': {
     bg: '#18263d',
@@ -67,6 +75,8 @@ export const GAME_THEMES: Record<string, GameTheme> = {
 export const TABLOID = { red: '#c32626', paper: '#f5ecd7', ink: '#211c18', white: '#ffffff' } as const;
 /** Game 03 card palette (one colour per event card). */
 export const CARD_COLOURS = ['#e98158', '#e8b62d', '#7f9bc8', '#7cb99a', '#bd8ac4'] as const;
+/** Game 07 spotlight palette. */
+export const SPOT = { bg: '#121320', bgDeep: '#0b0c15', cream: '#f5ecd7', gold: '#f5b900', correct: '#18a35e', incorrect: '#e23b2e', pass: '#f0a500' } as const;
 /** Game 05 evidence-board palette. */
 export const EVIDENCE = { navy: '#18263d', navyLight: '#22344f', cream: '#f5ecd7', mustard: '#f5b900', ink: '#211c18', frost: '#bde9f5', string: '#c8372d' } as const;
 /** Game 04 carnival palette. */

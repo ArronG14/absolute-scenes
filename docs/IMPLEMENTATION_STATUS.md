@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 7 December 2026 (Batch 03 + Game 04 content correction). Show date: **Saturday 12 December 2026**.
+Last updated: 7 December 2026 (Game 07 — The Specialist Round). Show date: **Saturday 12 December 2026**.
 
 Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` implemented and verified by automated tests · `[M]` manually verified by the producer · `[?]` outstanding decision/dependency · `[D]` deferred.
 **Automated ≠ physical.** `[x]` means verified in automated browsers (Chromium; WebKit for phone controls) on one machine. Real phones/TV have only been used by the producer for a manual run of Game 01.
@@ -17,7 +17,7 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 - [x] Atomic persistence (temp + fsync + rename, `.bak` fallback) — unit-tested **and** e2e: server SIGKILLed mid-question and restarted, all devices recovered without reloads
 - [x] Auto-reconnect (backoff, wake/visibility/online triggers, silence watchdog)
 - [x] Seat release for lost phones
-- [x] Host-controlled show flow: Lobby → Trailer → G01 → G02 → G03 → G04 → G05 (each with its intro) → Game 06 placeholder (one continuous session verified, no rejoining)
+- [x] Host-controlled show flow: Lobby → Trailer → G01 → G02 → G03 → G04 → G05 → (Game 06 Jeopardy parked: host taps "Skip Jeopardy (parked)") → G07 → Game 08 placeholder (one continuous session verified, no rejoining)
 - [x] Idempotent points ledger; cumulative totals across games (host-only display)
 - [x] **One-step undo of the latest host grading decision** (Game 01) with ledger rollback; refused once gameplay moves on
 - [x] Per-game themed TV introductions (placeholders for rules/mini-trailers)
@@ -41,13 +41,14 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 | 3 | Out of Order | [03](games/03-out-of-order.md) | **[x] Playable end-to-end** (automated, incl. drag on Chromium + WebKit). **Dates provisional; Set 5 answer key BLOCKED.** |
 | 4 | A Shot in the Dark | [04](games/04-a-shot-in-the-dark.md) | **[x] Playable end-to-end** (automated). Scoring locked; defaults approved. **Producer-approved question bank loaded (7 Dec)**; calculated answers cross-checked; some sources still to be independently checked (listed in the spec). |
 | 5 | The Connection | [05](games/05-the-connection.md) | **[x] Playable end-to-end** (automated). Freezing/thawing, five tiers, undo; clue/hint reveal reopening buzzers approved. **Content unverified (river-branches check).** |
-| 6 | Jeopardy | — | [ ] Awaiting spec (TV shows transition placeholder) |
-| 7 | The Specialist Round | — | [ ] Awaiting spec |
+| 6 | Jeopardy | — | [D] **Parked** pending content feasibility; skippable by the host; not implemented, not renumbered |
+| 7 | The Specialist Round | [07](games/07-specialist-round.md) | **[x] Playable end-to-end** (automated). 90 approved questions loaded; private Arsenal import (host panel or CLI); guest isolated from show scores. **Real Arsenal bank and factual QA outstanding.** |
 | 8 | The Blind Bet | — | [ ] Awaiting spec |
 | 9 | The Final Gamble | — | [ ] Awaiting spec |
 
 ## Verification log
 
+- 2026-12-07 (Game 07) — typecheck clean; **139 unit tests**; **23 Playwright e2e runs (19 Chromium + 4 WebKit), all passing** (see TESTING.md) incl. Game 07 end-to-end, five-browser full show through G07, three crash/restart scenarios (G04, G05 freeze, G07 mid-turn) on Chromium + WebKit, 320 px host panel on WebKit. Game 07 screenshots reviewed.
 - 2026-12-07 (Batch 03) — typecheck clean; **105 unit tests** pass (after the Game 04 content correction); **20 Playwright e2e runs** pass (17 Chromium + 3 WebKit): Games 01–05 end-to-end, five-game show, rehearsal isolation, two server crash/restart scenarios (incl. mid-freeze), mobile controllers incl. Game 05 frost on WebKit. Screenshots of every major Game 05 and rehearsal state reviewed.
 - 2026-12-07 (Batch 02) — `npm run typecheck` clean; **85 unit tests** pass; **17 Playwright e2e runs** pass (15 Chromium + 2 WebKit): each game end-to-end in 5 browser contexts, full four-game show, server crash/restart, mobile controllers on WebKit, authorisation, privacy, reconnection, seat release, LAN reachability, layout, rate limiting. Screenshots of every major TV/phone state reviewed (`test-screens/`, not committed).
 - 2026-12-07 — Producer manually played Game 01 on real devices.
@@ -57,8 +58,10 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 ## Open decisions for the producer
 
 1. Global scoring values (Games 01/02 points remain configurable placeholders by decision).
-2. Content verification: Game 02 sources, Game 03 dates and Set 5 (to be handled separately), Game 04 independent source checks (listed in its spec), Game 05 explanations.
-3. **Do not push to GitHub while the repository is public** (instruction 7 Dec 2026, superseding the earlier go-ahead). Check visibility before any push.
+2. Content verification: Game 02 sources, Game 03 dates and Set 5 (to be handled separately), Game 04 independent source checks (listed in its spec), Game 05 explanations, Game 07 factual QA (flags listed in its spec).
+3. Game 07: real Arsenal bank to be imported privately by Alise; physical rehearsal of the phone hand-over.
+4. Game 07 delegated defaults to glance at: subjects auto-assigned (Alise → Friends, others by join order, host can swap before the first turn); guest colour = first free colour if his preferred one is taken.
+5. **Do not push to GitHub while the repository is public** (instruction 7 Dec 2026, superseding the earlier go-ahead). Check visibility before any push.
 
 Decided 7 Dec 2026: Game 01/02 points stay configurable; Game 04 defaults approved and its question bank replaced with the producer-approved canonical answers; Game 02 one-tap next confirmed; Game 03 name confirmed; Game 05 clue/hint reveal reopens buzzers (freeze restrictions preserved).
 

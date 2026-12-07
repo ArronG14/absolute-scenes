@@ -100,6 +100,8 @@ export interface HostView extends BaseView {
   devices: DeviceInfo[];
   lanAddresses: string[];
   contestantCount: number;
+  /** Status of the privately imported guest (Arsenal) bank — never its content. */
+  privateGuestBank: { loaded: boolean; count: number; importedAt: number | null };
   /** Most recent undoable action, if it can still be undone safely. */
   undo: { label: string; rev: number } | null;
   game: unknown;

@@ -104,10 +104,16 @@ function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
           body={next && !next.implemented ? 'This game has not been built yet — the TV is showing a transition placeholder.' : ''}
         />
       );
+      const later = view.lineup.slice(view.gameIndex + 1).find((g) => g.implemented);
       actions =
         next && next.implemented ? (
           <button className="btn btn-primary btn-block btn-xl" disabled={act.busy} onClick={() => act.run({ type: 'show.introduceGame' })}>
             Introduce {next.title} ▶
+          </button>
+        ) : next && later ? (
+          // A parked game (e.g. Jeopardy) is skipped explicitly by the host — never automatically.
+          <button className="btn btn-primary btn-block btn-xl" data-testid="host-skip-game" disabled={act.busy} onClick={() => act.run({ type: 'show.skipGame' })}>
+            Skip {next.title} (parked) ▶
           </button>
         ) : null;
       break;
@@ -135,6 +141,46 @@ function UndoBar({ view, client }: { view: HostView; client: ShowClient }) {
         ↶ Undo: {view.undo.label}
       </button>
       {act.err && <div className="error-text">{act.err}</div>}
+    </div>
+  );
+}
+
+/**
+ * Private guest (Arsenal) bank import. Alise pastes or picks the JSON file;
+ * it's validated on the server and saved to data/private (git-ignored). Only a
+ * status is ever shown here — never the questions.
+ */
+function PrivateBankCard({ view, client }: { view: HostView; client: ShowClient }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [done, setDone] = useState(false);
+  const act = useAction(client);
+  const st = view.privateGuestBank;
+  const submit = async () => {
+    setDone(false);
+    await act.run({ type: 'admin.importGuestBank', text });
+    setDone(true);
+  };
+  return (
+    <div className="card stack" data-testid="host-private-bank">
+      <div className="label">Private Arsenal bank (Specialist Round guest)</div>
+      <p style={{ margin: 0, fontSize: 15, fontWeight: 700 }} data-testid="host-private-bank-status">
+        {st.loaded ? `✓ ${st.count} questions loaded${st.importedAt ? ` (imported ${new Date(st.importedAt).toLocaleString('en-GB')})` : ''}` : '✗ Not loaded — the guest turn will use DUMMY questions'}
+      </p>
+      {view.mode === 'rehearsal' && <p style={{ margin: 0, fontSize: 14 }}>Rehearsal always uses dummy questions; the private bank is only used in the live show.</p>}
+      {!open ? (
+        <button className="btn btn-small btn-block" data-testid="host-private-bank-open" onClick={() => setOpen(true)}>{st.loaded ? 'Replace' : 'Import'} private bank… (Arron, look away!)</button>
+      ) : (
+        <>
+          <p style={{ margin: 0, fontSize: 14 }}>Paste the JSON or choose the file. Exactly 30 questions, each with "id", "question", "answer" and optional "accept" list. Example: docs/games/07-arsenal-bank.example.json.</p>
+          <input type="file" accept=".json,application/json" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(await f.text()); }} />
+          <textarea className="field" rows={5} style={{ fontSize: 14, minHeight: 100 }} value={text} onChange={(e) => setText(e.target.value)} placeholder='{ "questions": [ { "id": "ars-01", "question": "…", "answer": "…", "accept": [] } ] }' data-testid="host-private-bank-text" />
+          {act.err && <div className="error-text" style={{ whiteSpace: 'pre-line', fontSize: 14 }} data-testid="host-private-bank-error">{act.err}</div>}
+          {done && !act.err && <div className="host-status" data-testid="host-private-bank-ok">✓ Imported and saved privately.</div>}
+          <button className="btn btn-primary btn-block" data-testid="host-private-bank-submit" disabled={act.busy || !text.trim()} onClick={() => void submit()}>Validate &amp; import</button>
+          <button className="btn btn-small btn-block" onClick={() => { setOpen(false); setText(''); setDone(false); act.clear(); }}>Close</button>
+        </>
+      )}
     </div>
   );
 }
@@ -332,6 +378,7 @@ function MoreDrawer({ view, client }: { view: HostView; client: ShowClient }) {
               ))}
             </div>
           )}
+          <PrivateBankCard view={view} client={client} />
           <RehearsalModeCard view={view} client={client} />
           {view.mode === 'rehearsal' && <RehearsalJump view={view} client={client} />}
           <div className="card stack">

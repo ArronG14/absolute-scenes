@@ -49,6 +49,8 @@ Shared DNA everywhere: Bricolage display type, DM Serif italic asides, ink outli
 | 04 A Shot in the Dark | forest green `#193b34`, gold `#f5b900`, cream, vermilion | concentric target rings, target emblem, guess "tickets" | held guesses → slot-machine answer reels → escalating precision ribbons → BULLSEYE jackpot |
 | 05 The Connection | navy `#18263d`, cream `#f5ecd7`, mustard `#f5b900`, ink `#211c18`, frost `#bde9f5`, string red | pinned evidence cards with EVIDENCE tape backs, push pins, hint strips, red string | cards flip over; red string links the pins; frost creeps over frozen nameplates/buzzers and shatters on thaw (`IceLayer`) |
 
+| 07 The Specialist Round | dark ink `#121320`, cream, gold `#f5b900`, green/red/amber counters | flat spotlight cone in the contestant's colour, chair silhouette, enormous MM:SS, counter tiles | title card with the subject sign; counter punches; red pulse in the last 10 s; FINISH THE QUESTION bar; Clean Sweep colour takeover |
+
 Rehearsal mode styling: mustard + diagonal stripes (host banner), a mustard tab on the TV ("REHEARSAL — PRACTICE ONLY"), and an ink chip on phones. Never shown in live mode.
 
 Rules learned in Batch 02:

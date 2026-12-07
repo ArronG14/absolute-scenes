@@ -28,6 +28,7 @@ import {
 import type { ClientMessage, ServerMessage } from '../src/shared/protocol';
 import type { DeviceInfo, Role, ShowMode, ShowState } from '../src/shared/types';
 import { loadAllContent } from './content';
+import { importPrivateGuestBank, loadPrivateGuestBank, privateGuestBankStatus } from './privateBank';
 import { lanAddresses } from './network';
 import { readJsonWithFallback, writeJsonAtomic } from './persist';
 
@@ -45,7 +46,9 @@ const TEST_TIMINGS = process.env.QB_TEST_TIMINGS === '1';
 
 // ---------- Content & engine ----------
 
-const modules = createRegistry(loadAllContent(ROOT, TEST_TIMINGS));
+const content = loadAllContent(ROOT, TEST_TIMINGS);
+const PER_TURN = content.specialistRound.settings.questionsPerTurn;
+const modules = createRegistry(content, { getPrivateGuestBank: () => loadPrivateGuestBank(DATA_DIR, PER_TURN) });
 const randomToken = () => crypto.randomBytes(24).toString('base64url');
 const randomCode = () => {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -150,7 +153,7 @@ function viewerFor(c: Conn) {
 }
 
 function sendState(c: Conn, e = env()) {
-  const extras = { mode, connected: connectedContestants(), devices: devices(), lanAddresses: lanAddresses() };
+  const extras = { mode, privateGuestBank: privateGuestBankStatus(DATA_DIR, PER_TURN), connected: connectedContestants(), devices: devices(), lanAddresses: lanAddresses() };
   send(c, { t: 'state', view: buildView(state, viewerFor(c), e, extras) });
 }
 
@@ -309,6 +312,14 @@ function handle(c: Conn, msg: ClientMessage) {
           send(c, { t: 'ack', id });
           return;
         }
+        if (c.role === 'host' && msg.action?.type === 'admin.importGuestBank') {
+          const errors = importPrivateGuestBank(DATA_DIR, String(msg.action.text ?? ''), PER_TURN);
+          if (errors.length) throw new ActionError(`Not imported:\n• ${errors.slice(0, 12).join('\n• ')}${errors.length > 12 ? `\n…and ${errors.length - 12} more` : ''}`);
+          console.log('[private bank] guest bank imported');
+          send(c, { t: 'ack', id });
+          broadcast((x) => x.role === 'host');
+          return;
+        }
         if (c.role === 'host') outcome = hostAction(state, msg.action, env());
         else if (c.role === 'player' && c.contestantId && msg.action?.type === 'game')
           outcome = playerAction(state, c.contestantId, msg.action.action, env());
@@ -368,7 +379,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 128 * 1024 });
 
 wss.on('connection', (ws, req) => {
   const c: Conn = {

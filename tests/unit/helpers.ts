@@ -7,6 +7,8 @@ import sitdJson from '../../content/games/04-a-shot-in-the-dark.json';
 import type { SitdContent } from '../../src/engine/games/shotInTheDark/content';
 import connJson from '../../content/games/05-the-connection.json';
 import type { ConnContent } from '../../src/engine/games/theConnection/content';
+import specJson from '../../content/games/07-specialist-round.json';
+import type { SpecContent, SpecQuestion } from '../../src/engine/games/specialistRound/content';
 import type { BfqContent } from '../../src/engine/games/bigFatQuiz/content';
 import { createRegistry } from '../../src/engine/games/registry';
 import {
@@ -26,6 +28,7 @@ export const bobContent = bobJson as BobContent;
 export const oooContent = oooJson as OooContent;
 export const sitdContent = sitdJson as SitdContent;
 export const connContent = connJson as ConnContent;
+export const specContent = specJson as SpecContent;
 
 /** A tiny deterministic harness around the pure show engine. */
 export interface HarnessOptions {
@@ -33,6 +36,7 @@ export interface HarnessOptions {
   ooo?: Partial<OooContent['settings']>;
   sitd?: Partial<SitdContent['settings']>;
   rehearsal?: boolean;
+  privateGuestBank?: () => SpecQuestion[] | null;
 }
 
 export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: HarnessOptions = {}) {
@@ -43,7 +47,8 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
     outOfOrder: { ...oooContent, settings: { ...oooContent.settings, ...opts.ooo } } as OooContent,
     shotInTheDark: { ...sitdContent, settings: { ...sitdContent.settings, ...opts.sitd } } as SitdContent,
     theConnection: connContent,
-  });
+    specialistRound: specContent,
+  }, { getPrivateGuestBank: opts.privateGuestBank });
   let n = 0;
   let now = 1_000_000;
   const env = (): EngineEnv => ({

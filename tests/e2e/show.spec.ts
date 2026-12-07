@@ -45,7 +45,7 @@ async function playGame01(show: Show) {
   await hostBtn(host, 'host-finish-game').click();
 }
 
-test('complete show: five games in one session, cumulative scores, no rejoining', async ({ browser }) => {
+test('complete show: Games 01–05 and 07 in one session (06 parked), cumulative scores, no rejoining', async ({ browser }) => {
   test.setTimeout(480_000);
   const show = await openShow(browser);
   const { tv, host, players } = show;
@@ -133,11 +133,33 @@ test('complete show: five games in one session, cumulative scores, no rejoining'
   }
   await hostBtn(host, 'host-finish-game').click();
 
-  // ---- Game 06 placeholder; identities and cumulative scores intact.
+  // ---- Game 06 is parked: the host skips it explicitly (no auto-skip, no renumbering).
   await expect(tv.getByTestId('next-game-title')).toHaveText('Jeopardy');
   await expect(tv.getByTestId('transition-placeholder')).toBeVisible();
   await expect(host.getByRole('button', { name: /Introduce Jeopardy/ })).toHaveCount(0);
   await show.shot(tv, 'show-02-game06-placeholder');
+  await host.getByTestId('host-skip-game').click();
+  await expect(tv.getByTestId('next-game-title')).toHaveText('The Specialist Round');
+
+  // ---- Game 07: each contestant answers 5 correct then passes to the end; guest scores but never counts.
+  await host.getByRole('button', { name: /Introduce The Specialist Round/ }).click();
+  await host.getByRole('button', { name: /Start game/ }).click();
+  for (const name of [A.name, B.name, D.name, 'Arron']) {
+    await host.getByTestId(`host-spec-pick-${name}`).click();
+    await host.getByTestId('host-spec-start').click();
+    for (let q = 1; q <= 30; q++) {
+      await host.getByTestId(q <= 5 ? 'host-spec-correct' : 'host-spec-pass').click();
+      if (q < 30) await expect(host.getByTestId('host-question')).toContainText(`Question ${q + 1} of 30`);
+    }
+    await expect(tv.getByTestId('spec-results')).toBeVisible();
+    if (name !== 'Arron') pts[name] += 5;
+    await host.getByTestId('host-spec-next').click();
+  }
+  await host.getByTestId('host-spec-leaderboard').click();
+  await expect(tv.getByTestId('spec-row-Arron')).toContainText('GUEST');
+  await host.getByTestId('host-finish-game').click();
+  await expect(tv.getByTestId('next-game-title')).toHaveText('The Blind Bet');
+  await expect(tv.getByTestId('transition-placeholder')).toBeVisible();
   for (const [i, p] of players.entries()) {
     expect(p.page.url()).toBe(playerUrls[i]);
     await expect(p.page.getByTestId('player-name')).toHaveText(p.name);

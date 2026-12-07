@@ -1,0 +1,24 @@
+{
+  "subject": "Arsenal",
+  "questions": [
+    {
+      "id": "ars-01",
+      "question": "EXAMPLE — write the question exactly as it should be read aloud?",
+      "answer": "Canonical answer",
+      "accept": [
+        "Acceptable alternative",
+        "Another alternative"
+      ]
+    },
+    {
+      "id": "ars-02",
+      "question": "EXAMPLE — second question?",
+      "answer": "Answer two"
+    },
+    {
+      "id": "…",
+      "question": "…continue to exactly 30 questions (ars-01 … ars-30)",
+      "answer": "…"
+    }
+  ]
+}

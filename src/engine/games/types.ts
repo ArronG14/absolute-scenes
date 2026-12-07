@@ -13,6 +13,10 @@ export interface GameContext {
   award(key: string, contestantId: string, points: number, reason: string): boolean;
   /** Display name for host-facing labels (e.g. undo descriptions). */
   nameOf(contestantId: string): string;
+  /** Session profiles (identity + colour), in join order. */
+  contestants: { id: string; name: string; colour: string }[];
+  /** True while the isolated rehearsal state is active (use dummy/private-safe content). */
+  rehearsal: boolean;
 }
 
 export interface HostActionResult {

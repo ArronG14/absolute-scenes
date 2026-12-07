@@ -19,8 +19,10 @@
 - `restart.spec.ts` — server SIGKILLed mid-question, restarted; every device reconnects unaided; scores, locked guesses and drafts survive; deadline that passed during downtime closes on restart. (Chromium + WebKit.)
 - `mobile.spec.ts` — phone controllers at 320 px on Chromium and WebKit: G02 vote, G03 drag + buttons + reload, G04 numeric input, no sideways scroll.
 - `game05.spec.ts` — The Connection: simultaneous buzz, freeze until next clue, two frozen at once, manual reopen, frozen can't buzz, thaw + shatter on clue 2, +5/+10/+3/+2/+1 tiers, undo of a wrong CORRECT, timed freeze with countdown, hint during freeze, reload while frozen, natural expiry, host-only reveal, privacy on the wire, all 11 connections.
+- `game07.spec.ts` — The Specialist Round: private-bank import validation then success, selection board, title card, preview of the first question, instant Correct/Incorrect/Pass advance, raw-socket duplicate judgement rejected, undo (point reversed, no time added), privacy on the wire, TV + host reload mid-turn, final-ten-seconds → expiry → FINISH THE QUESTION → final judgement, results (TIME'S UP, title, accuracy), guest clean sweep from the imported bank (never in show scores), finish without a final answer (no answers → no accuracy), perfect round with passes, shared-rank leaderboard with guest, transition to Game 08.
 - `rehearsal.spec.ts` — rehearsal isolation: separate code/QR/contestants/scores, live identities restored on return without rejoining, rehearsal resumed on re-entry, jump hidden on live, entry locked (UI + server) once the live show starts.
-- `restart.spec.ts` now also kills the server while a contestant is frozen (Chromium + WebKit).
+- `restart.spec.ts` kills the server mid Game 04 question, while a Game 05 contestant is frozen, and mid Game 07 turn (all Chromium + WebKit).
+- `mobile.spec.ts` also drives the Game 07 host panel at 320×568 by tap, asserting the three buttons and the answer stay on screen without scrolling (Chromium + WebKit).
 - `ratelimit.spec.ts` — PIN brute-force lockout on an isolated server.
 
 Screenshots for visual review land in `test-screens/` (git-ignored).
@@ -45,3 +47,4 @@ Screenshots for visual review land in `test-screens/` (git-ignored).
 7. In Game 01, deliberately mis-mark a buzz and use **↶ Undo** so you know where it is.
 8. Practise in **rehearsal mode** (host drawer → Enter rehearsal mode, from the live lobby): contestants join the practice session, you can jump to any game, and nothing touches the live show. Tap **Back to live show** when done.
 9. In Game 05, deliberately mark someone wrong at clue 1 and at clue 3 to see both freeze types and the shatter.
+10. Game 07: import the real Arsenal bank (Alise, host drawer or `npm run import:arsenal`), check the drawer says "30 questions loaded", then rehearse a full 2-minute turn holding the phone one-handed — including the hand-over to Alise for Arron's turn and an expiry with a final question.

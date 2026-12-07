@@ -36,6 +36,7 @@ export interface EngineEnv {
 
 export interface ViewExtras {
   mode?: 'live' | 'rehearsal';
+  privateGuestBank?: { loaded: boolean; count: number; importedAt: number | null };
   connected: Set<string>;
   devices: DeviceInfo[];
   lanAddresses: string[];
@@ -73,6 +74,8 @@ function gameContext(s: ShowState, env: EngineEnv): GameContext {
     gameId,
     contestantIds: s.contestants.map((c) => c.id),
     nameOf: (id) => s.contestants.find((c) => c.id === id)?.name ?? 'Someone',
+    contestants: s.contestants.map((c) => ({ id: c.id, name: c.name, colour: c.colour })),
+    rehearsal: !!env.rehearsal,
     award(key, contestantId, points, reason) {
       if (s.ledger.some((e) => e.key === key)) return false;
       s.ledger.push({ key, contestantId, points, gameId, reason, at: env.now });
@@ -176,6 +179,16 @@ export function hostAction(state: ShowState, action: ShowAction, env: EngineEnv)
       if (!entry) reject('There are no more games');
       if (!entry.implemented) reject(`${entry.title} is not implemented yet`);
       s.phase = 'gameIntro';
+      break;
+    }
+
+    case 'show.skipGame': {
+      // Step past a parked (not implemented) game in the running order, e.g. Game 06 Jeopardy.
+      if (s.phase !== 'transition') reject('Only possible between games');
+      const entry = lineupNow[s.gameIndex];
+      if (!entry || entry.implemented) reject('This game is ready to play — introduce it instead');
+      if (s.gameIndex >= lineupNow.length - 1) reject('There are no more games');
+      s.gameIndex += 1;
       break;
     }
 
@@ -329,6 +342,7 @@ export function buildView(
         devices: extras.devices,
         lanAddresses: extras.lanAddresses,
         contestantCount: capacity(env),
+        privateGuestBank: extras.privateGuestBank ?? { loaded: false, count: 0, importedAt: null },
         undo: state.undo && state.undo.rev === state.rev ? { label: state.undo.label, rev: state.undo.rev } : null,
         game: gameView(viewer),
       };

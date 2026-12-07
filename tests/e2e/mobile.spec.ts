@@ -108,7 +108,24 @@ test('phone controllers: G02 vote, G03 drag + buttons, G04 numeric input, reload
   await hostBtn(host, 'host-reveal-clue').click();
   await expect(A.page.getByTestId('phone-frost-shatter')).toBeVisible();
   await expect(A.page.getByTestId('conn-phone')).toHaveAttribute('data-state', 'ready');
-  await host.setViewportSize({ width: 320, height: 640 });
+
+  // ---- Game 07: rapid-fire host panel at 320 px — buttons always on screen, no scrolling needed.
+  await jumpToGame(show, 6);
+  await host.setViewportSize({ width: 320, height: 568 });
+  await host.getByTestId(`host-spec-pick-${A.name}`).click();
+  await host.getByTestId('host-spec-start').click();
+  for (let q = 1; q <= 4; q++) {
+    await host.getByTestId(q % 2 ? 'host-spec-correct' : 'host-spec-pass').tap();
+    await expect(host.getByTestId('host-question')).toContainText(`Question ${q + 1} of 30`);
+  }
   await noSideScroll(host);
+  for (const id of ['host-spec-correct', 'host-spec-incorrect', 'host-spec-pass', 'host-answer']) {
+    const box = (await host.getByTestId(id).boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(568);
+  }
+  await show.shot(host, `mobile-${engine}-g07-host-320`);
+  await expect(A.page.getByTestId('spec-phone')).toBeVisible();
+  await noSideScroll(A.page);
+  await show.shot(A.page, `mobile-${engine}-g07-phone-320`);
   await show.close();
 });

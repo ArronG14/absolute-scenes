@@ -111,3 +111,39 @@ test('server killed while a contestant is frozen: freeze, buzz lock and scores s
     fs.rmSync(DATA, { recursive: true, force: true });
   }
 });
+
+test('server killed mid Specialist turn: clock keeps its deadline, question and counters restored @webkit', async ({ browser }) => {
+  test.setTimeout(240_000);
+  fs.rmSync(DATA, { recursive: true, force: true });
+  let server = startServer();
+  await waitHealthy();
+  try {
+    const show = await openShow(browser, undefined, { baseURL: base });
+    const { tv, host, players } = show;
+    const [A] = players;
+    await jumpToGame(show, 6);
+    await host.getByTestId(`host-spec-pick-${A.name}`).click();
+    await host.getByTestId('host-spec-start').click();
+    await host.getByTestId('host-spec-correct').click();
+    await expect(host.getByTestId('host-question')).toContainText('Question 2 of 30');
+    await host.getByTestId('host-spec-pass').click();
+    await expect(host.getByTestId('host-question')).toContainText('Question 3 of 30');
+    const before = Number(await tv.getByTestId('spec-clock').getAttribute('data-ms'));
+
+    kill9(server);
+    await expect(host.getByTestId('reconnecting')).toBeVisible({ timeout: 15_000 });
+    server = startServer();
+    await waitHealthy();
+    for (const p of [host, tv, A.page]) await expect(p.getByTestId('reconnecting')).toBeHidden({ timeout: 20_000 });
+    await expect(host.getByTestId('host-question')).toContainText('Question 3 of 30');
+    await expect(tv.getByTestId('spec-count-correct')).toHaveAttribute('data-count', '1');
+    expect(Number(await tv.getByTestId('spec-clock').getAttribute('data-ms'))).toBeLessThan(before); // never restarted
+    await host.getByTestId('host-spec-correct').click();
+    await expect(tv.getByTestId('spec-count-correct')).toHaveAttribute('data-count', '2');
+    expect(await hostScore(host, A.name)).toBe(2);
+    await show.close();
+  } finally {
+    kill9(server);
+    fs.rmSync(DATA, { recursive: true, force: true });
+  }
+});

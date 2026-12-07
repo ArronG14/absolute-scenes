@@ -16,6 +16,7 @@ export function loadAllContent(root: string, testTimings: boolean): GameContentB
     outOfOrder: read(root, '03-out-of-order.json'),
     shotInTheDark: read(root, '04-a-shot-in-the-dark.json'),
     theConnection: read(root, '05-the-connection.json'),
+    specialistRound: read(root, '07-specialist-round.json'),
   };
   if (testTimings) {
     Object.assign(bundle.bigFatQuiz.settings, { revealMsPerWord: 50, typedSeconds: 6, multipleChoiceSeconds: 4, trueFalseSeconds: 4 });
@@ -23,6 +24,7 @@ export function loadAllContent(root: string, testTimings: boolean): GameContentB
     Object.assign(bundle.outOfOrder.settings, { arrangeSeconds: 8, entranceMs: 600 });
     Object.assign(bundle.shotInTheDark.settings, { guessSeconds: 8 });
     Object.assign(bundle.theConnection.settings, { timedFreezeSeconds: 4 });
+    Object.assign(bundle.specialistRound.settings, { turnSeconds: 12 });
   }
   return bundle;
 }

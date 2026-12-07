@@ -79,9 +79,10 @@ Game states (all `{ cursor, run }`):
 - Game 02 `BobState` — cursor over 10 headlines; `run` statuses `ready → open → revealed` with `SelectionSub`s.
 - Game 03 `OooState` — cursor over 5 sets; `run` statuses `ready → open → revealed` with per-contestant `order`, `results` (positions, base, bonus).
 - Game 04 `SitdState` — cursor over 10 questions; `run` statuses `ready → open → guesses → results` with drafts/guesses and `ShotResult`s.
+- Game 07 `SpecState` — `participants` (3 contestants + `guest`), `turns[pid]` (`preview → active → done`, a snapshot of that participant's questions, `index`, `deadline`, `history` of judgements, `endReason`), `current`, `leaderboard`. Expiry is derived from the absolute deadline when a judgement arrives (no tick), so the final-question race is atomic and restarts can't shift the clock. Guest correct answers are never written to the ledger.
 - Game 05 `ConnState` — cursor over 11 connections; `run` statuses `ready → live ⇄ buzzed → resolved` with revealed `clues`/`hints` counts, `buzzerOpen`/`awaitingReopen`, captured `buzzPoints`, and per-contestant `freezes` (`{type:'clue', untilClue}` or `{type:'timed', until}` — absolute, so no server timer; `isFrozen(freeze, clues, now)` is shared by server and clients).
 
-Ledger keys per game: `big-fat-quiz:<qid>[:<cid>]`, `bullshit-or-britain:<hid>:<cid>`, `out-of-order:<sid>:<cid>:base|bonus`, `shot-in-the-dark:<qid>:<cid>:placement|precision`, `the-connection:<qid>`.
+Ledger keys per game: `big-fat-quiz:<qid>[:<cid>]`, `bullshit-or-britain:<hid>:<cid>`, `out-of-order:<sid>:<cid>:base|bonus`, `shot-in-the-dark:<qid>:<cid>:placement|precision`, `the-connection:<qid>`, `specialist-round:<pid>:<qid>` (main contestants only).
 
 ## 4. Multiplayer synchronisation
 
@@ -151,6 +152,14 @@ See `docs/TESTING.md`.
 ## 11. Test mode and rehearsal controls
 
 With `QB_TEST_TIMINGS=1` only, the server shortens timers for e2e tests.
+
+### Parked games
+
+`show.skipGame` (host, transition phase only, current lineup entry not implemented) moves to the next lineup slot so a parked game (Game 06 Jeopardy) can be passed over deliberately. Nothing is renumbered.
+
+### Private content (Game 07 guest bank)
+
+`server/privateBank.ts` stores the guest's Arsenal bank in `<data>/private/guest-bank.json` (git-ignored). Imported via the host-only `admin.importGuestBank` action (server-side validation; WebSocket payload limit raised to 128 KB) or `npm run import:arsenal`. The Specialist module receives a `getPrivateGuestBank()` provider; it snapshots the bank into the guest's turn at selection in the live show only (rehearsal → dummy). Host views expose only a status (`privateGuestBank: {loaded, count, importedAt}`); question text reaches the host one question at a time during the guest's turn and never reaches TV/phones.
 
 ### Rehearsal mode (isolated)
 

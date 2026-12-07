@@ -12,7 +12,9 @@ export type Cue =
   // Game 04
   | 'drumroll' | 'reel' | 'nice' | 'impressive' | 'ridiculous' | 'bullseye'
   // Game 05
-  | 'flip' | 'freeze' | 'shatter' | 'string';
+  | 'flip' | 'freeze' | 'shatter' | 'string'
+  // Game 07
+  | 'specCorrect' | 'specWrong' | 'specPass' | 'horn' | 'spotlight' | 'fanfare';
 
 const FILE_CUES: Partial<Record<Cue, string>> = {};
 
@@ -171,6 +173,29 @@ export function play(cue: Cue) {
       break;
     case 'string':
       tone(196, 0, 0.5, 'triangle', 0.12, 392);
+      break;
+    case 'specCorrect':
+      tone(880, 0, 0.09, 'triangle', 0.16);
+      tone(1320, 0.06, 0.12, 'triangle', 0.14);
+      break;
+    case 'specWrong':
+      tone(220, 0, 0.14, 'square', 0.09, 170);
+      break;
+    case 'specPass':
+      tone(520, 0, 0.1, 'sine', 0.1);
+      break;
+    case 'horn':
+      tone(196, 0, 1.1, 'sawtooth', 0.22);
+      tone(247, 0, 1.1, 'sawtooth', 0.16);
+      tone(98, 0, 1.1, 'square', 0.1);
+      break;
+    case 'spotlight':
+      noise(0, 0.12, 0.35, 900);
+      tone(110, 0, 0.6, 'sine', 0.25, 90);
+      break;
+    case 'fanfare':
+      [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.5, 'square', 0.1));
+      [1047, 1319, 1568].forEach((f) => tone(f, 0.55, 1.1, 'triangle', 0.12));
       break;
     case 'bullseye':
       noise(0, 0.3, 0.5, 400);

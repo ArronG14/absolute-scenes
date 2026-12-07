@@ -1,0 +1,677 @@
+{
+  "gameTitle": "The Specialist Round",
+  "settings": {
+    "turnSeconds": 120,
+    "questionsPerTurn": 30,
+    "guest": {
+      "name": "Arron",
+      "preferredColour": "tangerine",
+      "bankId": "arsenal",
+      "subject": "Arsenal"
+    }
+  },
+  "hostReminder": "Accept equivalent wording and minor pronunciation/spelling differences.",
+  "banks": [
+    {
+      "id": "friends",
+      "subject": "Friends",
+      "defaultContestantName": "Alise",
+      "contentStatus": "approved — independent factual QA outstanding",
+      "questions": [
+        {
+          "id": "friends-01",
+          "question": "What is the name of Ross's pet monkey?",
+          "answer": "Marcel"
+        },
+        {
+          "id": "friends-02",
+          "question": "What is Joey's character called in Days of Our Lives?",
+          "answer": "Dr Drake Ramoray"
+        },
+        {
+          "id": "friends-03",
+          "question": "Which country does Chandler pretend to move to in order to avoid Janice?",
+          "answer": "Yemen"
+        },
+        {
+          "id": "friends-04",
+          "question": "What is the name of Phoebe's twin sister?",
+          "answer": "Ursula"
+        },
+        {
+          "id": "friends-05",
+          "question": "What is Joey's signature catchphrase?",
+          "answer": "How you doin'?"
+        },
+        {
+          "id": "friends-06",
+          "question": "What language does Phoebe attempt to teach Joey?",
+          "answer": "French"
+        },
+        {
+          "id": "friends-07",
+          "question": "What is the name of Rachel's hairless cat?",
+          "answer": "Mrs Whiskerson"
+        },
+        {
+          "id": "friends-08",
+          "question": "In which city do Monica and Chandler first sleep together?",
+          "answer": "London"
+        },
+        {
+          "id": "friends-09",
+          "question": "What is the name of Monica's older boyfriend, played by Tom Selleck?",
+          "answer": "Richard Burke (accept Richard)"
+        },
+        {
+          "id": "friends-10",
+          "question": "What game show does Joey audition for with Ross and Chandler's help?",
+          "answer": "Bamboozled"
+        },
+        {
+          "id": "friends-11",
+          "question": "What is the name of Joey's stuffed penguin?",
+          "answer": "Hugsy"
+        },
+        {
+          "id": "friends-12",
+          "question": "What instrument does Phoebe play?",
+          "answer": "Guitar"
+        },
+        {
+          "id": "friends-13",
+          "question": "What is the name of Ross's second wife?",
+          "answer": "Emily"
+        },
+        {
+          "id": "friends-14",
+          "question": "What is Chandler's middle name?",
+          "answer": "Muriel"
+        },
+        {
+          "id": "friends-15",
+          "question": "What does Monica's father give her after her childhood belongings are ruined?",
+          "answer": "His Porsche (accept Porsche)"
+        },
+        {
+          "id": "friends-16",
+          "question": "What is the name of Phoebe's husband?",
+          "answer": "Mike Hannigan (accept Mike)"
+        },
+        {
+          "id": "friends-17",
+          "question": "Which of the six friends gets trapped inside an ATM vestibule with a supermodel?",
+          "answer": "Chandler"
+        },
+        {
+          "id": "friends-18",
+          "question": "What is the name of Ross's son?",
+          "answer": "Ben"
+        },
+        {
+          "id": "friends-19",
+          "question": "What dessert does Rachel accidentally combine with a shepherd's pie?",
+          "answer": "An English trifle (accept trifle)"
+        },
+        {
+          "id": "friends-20",
+          "question": "What animal does Ross dress up as to teach Ben about Hanukkah?",
+          "answer": "Armadillo"
+        },
+        {
+          "id": "friends-21",
+          "question": "What is the name of the coffee shop the friends regularly visit?",
+          "answer": "Central Perk"
+        },
+        {
+          "id": "friends-22",
+          "question": "What is the name of the song Phoebe famously sings about a cat?",
+          "answer": "Smelly Cat"
+        },
+        {
+          "id": "friends-23",
+          "question": "What name does Phoebe use as her alter ego?",
+          "answer": "Regina Phalange"
+        },
+        {
+          "id": "friends-24",
+          "question": "Which fashion company does Rachel get a job offer from in Paris?",
+          "answer": "Louis Vuitton"
+        },
+        {
+          "id": "friends-25",
+          "question": "What is the name of Ross and Monica's mother?",
+          "answer": "Judy"
+        },
+        {
+          "id": "friends-26",
+          "question": "What does Ross repeatedly shout whilst moving a sofa upstairs?",
+          "answer": "Pivot"
+        },
+        {
+          "id": "friends-27",
+          "question": "What is the name of the man Rachel leaves at the altar?",
+          "answer": "Barry"
+        },
+        {
+          "id": "friends-28",
+          "question": "Which friend famously says they don't share food?",
+          "answer": "Joey"
+        },
+        {
+          "id": "friends-29",
+          "question": "What is the name of the scientist Phoebe falls in love with who moves to Minsk?",
+          "answer": "David"
+        },
+        {
+          "id": "friends-30",
+          "question": "What are the names of Monica and Chandler's adopted twins?",
+          "answer": "Jack and Erica (either order)"
+        }
+      ]
+    },
+    {
+      "id": "kuwtk",
+      "subject": "Keeping Up with the Kardashians",
+      "defaultContestantName": null,
+      "contentStatus": "approved — independent factual QA outstanding",
+      "questions": [
+        {
+          "id": "kuwtk-01",
+          "question": "What is the name of Kourtney and Scott's first child?",
+          "answer": "Mason"
+        },
+        {
+          "id": "kuwtk-02",
+          "question": "What piece of jewellery does Kim famously lose in the ocean?",
+          "answer": "A diamond earring"
+        },
+        {
+          "id": "kuwtk-03",
+          "question": "How many days was Kim married to Kris Humphries before filing for divorce?",
+          "answer": "72"
+        },
+        {
+          "id": "kuwtk-04",
+          "question": "What is the name of the clothing boutique owned by the Kardashian sisters?",
+          "answer": "DASH"
+        },
+        {
+          "id": "kuwtk-05",
+          "question": "Which sister was going to jail whilst Kim was taking selfies?",
+          "answer": "Khloé"
+        },
+        {
+          "id": "kuwtk-06",
+          "question": "What royal title does Scott Disick famously give himself?",
+          "answer": "Lord"
+        },
+        {
+          "id": "kuwtk-07",
+          "question": "What is the name of Rob Kardashian's sock brand?",
+          "answer": "Arthur George"
+        },
+        {
+          "id": "kuwtk-08",
+          "question": "What animal does Kylie mistake a baby pig for?",
+          "answer": "A chicken"
+        },
+        {
+          "id": "kuwtk-09",
+          "question": "What is the name of Khloé's former husband who played professional basketball?",
+          "answer": "Lamar Odom"
+        },
+        {
+          "id": "kuwtk-10",
+          "question": "What does Kim famously hit Khloé with whilst shouting at her for being rude?",
+          "answer": "Her handbag"
+        },
+        {
+          "id": "kuwtk-11",
+          "question": "Who did Scott start dating after his relationship with Kourtney ended?",
+          "answer": "Sofia Richie"
+        },
+        {
+          "id": "kuwtk-12",
+          "question": "What magazine was Kim posing for when Kris said, ‘You're doing amazing, sweetie’?",
+          "answer": "Playboy"
+        },
+        {
+          "id": "kuwtk-13",
+          "question": "What nickname does Khloé use for her obsessively organised lifestyle?",
+          "answer": "KHLO-C-D"
+        },
+        {
+          "id": "kuwtk-14",
+          "question": "What is the name of Kim's book of selfies?",
+          "answer": "Selfish"
+        },
+        {
+          "id": "kuwtk-15",
+          "question": "What chocolate bar does Kourtney famously eat layer by layer?",
+          "answer": "Kit Kat"
+        },
+        {
+          "id": "kuwtk-16",
+          "question": "Which country did Kim and Kanye get married in?",
+          "answer": "Italy"
+        },
+        {
+          "id": "kuwtk-17",
+          "question": "What nickname does the family use for Kris Jenner's mother?",
+          "answer": "MJ"
+        },
+        {
+          "id": "kuwtk-18",
+          "question": "What was the name of Kim's debut single?",
+          "answer": "Jam (Turn It Up)"
+        },
+        {
+          "id": "kuwtk-19",
+          "question": "What did Scott famously shove into a waiter's mouth during a drunken night in Las Vegas?",
+          "answer": "A $100 bill"
+        },
+        {
+          "id": "kuwtk-20",
+          "question": "What name did Kim originally give her shapewear brand before changing it to SKIMS?",
+          "answer": "Kimono"
+        },
+        {
+          "id": "kuwtk-21",
+          "question": "What name does Scott use when repeatedly prank-calling Kris?",
+          "answer": "Todd Kraines"
+        },
+        {
+          "id": "kuwtk-22",
+          "question": "Where were the family on holiday when Kim lost her diamond earring?",
+          "answer": "Bora Bora"
+        },
+        {
+          "id": "kuwtk-23",
+          "question": "What name did Kris want her grandchildren to call her instead of Grandma?",
+          "answer": "Lovey"
+        },
+        {
+          "id": "kuwtk-24",
+          "question": "What word does the family use to swear they're telling the truth?",
+          "answer": "Bible"
+        },
+        {
+          "id": "kuwtk-25",
+          "question": "What car had Kim bought before her infamous handbag argument with Khloé?",
+          "answer": "A Bentley"
+        },
+        {
+          "id": "kuwtk-26",
+          "question": "What is the name of Kim's mobile game released in 2014?",
+          "answer": "Kim Kardashian: Hollywood"
+        },
+        {
+          "id": "kuwtk-27",
+          "question": "What fashion accessory does Scott famously spend thousands of dollars on?",
+          "answer": "A walking stick (accept cane)"
+        },
+        {
+          "id": "kuwtk-28",
+          "question": "In which month of 2025 did Kim Kardashian publicly announce that she had failed the California bar exam?",
+          "answer": "November"
+        },
+        {
+          "id": "kuwtk-29",
+          "question": "In which city did Kanye propose to Kim?",
+          "answer": "San Francisco"
+        },
+        {
+          "id": "kuwtk-30",
+          "question": "How many seasons of the original Keeping Up with the Kardashians were made?",
+          "answer": "20"
+        }
+      ]
+    },
+    {
+      "id": "victorious",
+      "subject": "Victorious",
+      "defaultContestantName": null,
+      "contentStatus": "approved — final source audit outstanding",
+      "questions": [
+        {
+          "id": "victorious-01",
+          "question": "What is the name of the performing arts school Tori attends?",
+          "answer": "Hollywood Arts"
+        },
+        {
+          "id": "victorious-02",
+          "question": "What is the name of Robbie's puppet?",
+          "answer": "Rex"
+        },
+        {
+          "id": "victorious-03",
+          "question": "What is the name of the Victorious theme song?",
+          "answer": "Make It Shine"
+        },
+        {
+          "id": "victorious-04",
+          "question": "What is the name of the karaoke restaurant where Tori and Jade compete against two other girls?",
+          "answer": "Karaoke Dokie"
+        },
+        {
+          "id": "victorious-05",
+          "question": "What fruit do André and Robbie dress up as when trying to win a PearPad?",
+          "answer": "Pears"
+        },
+        {
+          "id": "victorious-06",
+          "question": "What drink is Sikowitz constantly seen drinking?",
+          "answer": "Coconut milk"
+        },
+        {
+          "id": "victorious-07",
+          "question": "What is the name of the social networking website used by the characters?",
+          "answer": "The Slap"
+        },
+        {
+          "id": "victorious-08",
+          "question": "What colour is Cat Valentine's hair?",
+          "answer": "Red"
+        },
+        {
+          "id": "victorious-09",
+          "question": "What type of vehicle does Beck live in?",
+          "answer": "An RV (accept motorhome or campervan)"
+        },
+        {
+          "id": "victorious-10",
+          "question": "What is the name of Tori's older sister?",
+          "answer": "Trina"
+        },
+        {
+          "id": "victorious-11",
+          "question": "What does Jade famously collect and have an obsession with?",
+          "answer": "Scissors"
+        },
+        {
+          "id": "victorious-12",
+          "question": "What is the surname of the original principal of Hollywood Arts?",
+          "answer": "Eikner"
+        },
+        {
+          "id": "victorious-13",
+          "question": "What food does the gang secretly try to get during Saturday detention?",
+          "answer": "Tacos"
+        },
+        {
+          "id": "victorious-14",
+          "question": "What is the name of the fictional country the gang visits on holiday?",
+          "answer": "Yerba"
+        },
+        {
+          "id": "victorious-15",
+          "question": "What musical instrument does André prefer to play?",
+          "answer": "Keyboard or piano"
+        },
+        {
+          "id": "victorious-16",
+          "question": "What is the name of the sushi restaurant the gang regularly visits?",
+          "answer": "Nozu"
+        },
+        {
+          "id": "victorious-17",
+          "question": "What sport do the gang pretend to play competitively to get money from the school?",
+          "answer": "Table tennis (accept ping-pong)"
+        },
+        {
+          "id": "victorious-18",
+          "question": "What game show does Sinjin host that puts Beck and Jade's relationship to the test?",
+          "answer": "The Worst Couple"
+        },
+        {
+          "id": "victorious-19",
+          "question": "What famous singer does the gang try to win a private concert with by collecting letters from ice cream tubs?",
+          "answer": "Ke$ha"
+        },
+        {
+          "id": "victorious-20",
+          "question": "What is the name of Jade's favourite horror film?",
+          "answer": "The Scissoring"
+        },
+        {
+          "id": "victorious-21",
+          "question": "What song does the gang perform at the prison in Yerba?",
+          "answer": "I Want You Back"
+        },
+        {
+          "id": "victorious-22",
+          "question": "What does Tori donate to Robbie when he needs an emergency operation?",
+          "answer": "Blood"
+        },
+        {
+          "id": "victorious-23",
+          "question": "What does Trina do with the song Tori writes for her birthday?",
+          "answer": "Sells it"
+        },
+        {
+          "id": "victorious-24",
+          "question": "What weapon does Jade pretend Tori injured her with during stage fighting class?",
+          "answer": "A cane"
+        },
+        {
+          "id": "victorious-25",
+          "question": "What insect keeps Beck awake at night during the Christmas episode?",
+          "answer": "A cricket"
+        },
+        {
+          "id": "victorious-26",
+          "question": "What breed of dog does Jade buy Beck to try to win him back?",
+          "answer": "Rottweiler"
+        },
+        {
+          "id": "victorious-27",
+          "question": "What unusual talent does Robbie have that involves rhythmically slapping his body?",
+          "answer": "Hamboning"
+        },
+        {
+          "id": "victorious-28",
+          "question": "Who does André develop a secret crush on after they work on a song together?",
+          "answer": "Jade"
+        },
+        {
+          "id": "victorious-29",
+          "question": "What dance does Tori organise at Hollywood Arts that Jade tries to sabotage?",
+          "answer": "Prom (accept prome)"
+        },
+        {
+          "id": "victorious-30",
+          "question": "What monster does Tori end up looking like after Cat accidentally uses industrial glue on her face?",
+          "answer": "A zombie"
+        }
+      ]
+    }
+  ],
+  "dummyGuestBank": {
+    "id": "arsenal",
+    "subject": "Arsenal",
+    "contentStatus": "DUMMY — development and rehearsal only",
+    "questions": [
+      {
+        "id": "dummy-arsenal-01",
+        "question": "DUMMY ARSENAL QUESTION 01 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 01",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-02",
+        "question": "DUMMY ARSENAL QUESTION 02 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 02",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-03",
+        "question": "DUMMY ARSENAL QUESTION 03 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 03",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-04",
+        "question": "DUMMY ARSENAL QUESTION 04 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 04",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-05",
+        "question": "DUMMY ARSENAL QUESTION 05 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 05",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-06",
+        "question": "DUMMY ARSENAL QUESTION 06 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 06",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-07",
+        "question": "DUMMY ARSENAL QUESTION 07 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 07",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-08",
+        "question": "DUMMY ARSENAL QUESTION 08 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 08",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-09",
+        "question": "DUMMY ARSENAL QUESTION 09 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 09",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-10",
+        "question": "DUMMY ARSENAL QUESTION 10 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 10",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-11",
+        "question": "DUMMY ARSENAL QUESTION 11 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 11",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-12",
+        "question": "DUMMY ARSENAL QUESTION 12 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 12",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-13",
+        "question": "DUMMY ARSENAL QUESTION 13 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 13",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-14",
+        "question": "DUMMY ARSENAL QUESTION 14 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 14",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-15",
+        "question": "DUMMY ARSENAL QUESTION 15 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 15",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-16",
+        "question": "DUMMY ARSENAL QUESTION 16 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 16",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-17",
+        "question": "DUMMY ARSENAL QUESTION 17 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 17",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-18",
+        "question": "DUMMY ARSENAL QUESTION 18 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 18",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-19",
+        "question": "DUMMY ARSENAL QUESTION 19 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 19",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-20",
+        "question": "DUMMY ARSENAL QUESTION 20 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 20",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-21",
+        "question": "DUMMY ARSENAL QUESTION 21 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 21",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-22",
+        "question": "DUMMY ARSENAL QUESTION 22 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 22",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-23",
+        "question": "DUMMY ARSENAL QUESTION 23 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 23",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-24",
+        "question": "DUMMY ARSENAL QUESTION 24 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 24",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-25",
+        "question": "DUMMY ARSENAL QUESTION 25 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 25",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-26",
+        "question": "DUMMY ARSENAL QUESTION 26 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 26",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-27",
+        "question": "DUMMY ARSENAL QUESTION 27 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 27",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-28",
+        "question": "DUMMY ARSENAL QUESTION 28 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 28",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-29",
+        "question": "DUMMY ARSENAL QUESTION 29 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 29",
+        "accept": []
+      },
+      {
+        "id": "dummy-arsenal-30",
+        "question": "DUMMY ARSENAL QUESTION 30 — rehearsal placeholder, not a real question.",
+        "answer": "Dummy answer 30",
+        "accept": []
+      }
+    ]
+  }
+}

@@ -31,5 +31,7 @@ export type ShowAction =
   | { type: 'show.undo'; rev: number }
   | { type: 'show.jumpToGame'; gameIndex: number; resetScores?: boolean }
   | { type: 'show.enterRehearsal' }
+  | { type: 'show.skipGame' }
+  | { type: 'admin.importGuestBank'; text: string }
   | { type: 'show.exitRehearsal' }
   | { type: 'game'; action: { type: string; [k: string]: unknown } };

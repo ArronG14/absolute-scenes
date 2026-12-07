@@ -1,0 +1,399 @@
+/**
+ * Questionable Behaviour show server.
+ * One authoritative process on the show laptop: serves the web app, holds
+ * the game state, processes every action serially (which is what makes the
+ * buzzer atomic), persists atomically, and sends each device a view filtered
+ * for its role.
+ */
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer, WebSocket } from 'ws';
+
+import { ActionError } from '../src/engine/errors';
+import { createRegistry } from '../src/engine/games/registry';
+import type { BfqContent } from '../src/engine/games/bigFatQuiz/content';
+import {
+  buildView,
+  claimSeat,
+  createShowState,
+  hostAction,
+  join,
+  playerAction,
+  tick,
+  type EngineEnv,
+} from '../src/engine/show';
+import type { ClientMessage, ServerMessage } from '../src/shared/protocol';
+import type { DeviceInfo, Role, ShowState } from '../src/shared/types';
+import { lanAddresses } from './network';
+import { readJsonWithFallback, writeJsonAtomic } from './persist';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PORT = Number(process.env.PORT ?? 3000);
+const DATA_DIR = path.resolve(ROOT, process.env.QB_DATA_DIR ?? 'data');
+const STATE_FILE = path.join(DATA_DIR, 'show-state.json');
+const AUTH_FILE = path.join(DATA_DIR, 'auth.json');
+const DIST_DIR = path.join(ROOT, 'dist');
+const TEST_TIMINGS = process.env.QB_TEST_TIMINGS === '1';
+
+// ---------- Content & engine ----------
+
+function loadContent(): BfqContent {
+  const file = path.join(ROOT, 'content/games/01-big-fat-quiz.json');
+  const content = JSON.parse(fs.readFileSync(file, 'utf8')) as BfqContent;
+  if (TEST_TIMINGS) {
+    content.settings = {
+      ...content.settings,
+      revealMsPerWord: 50,
+      typedSeconds: 6,
+      multipleChoiceSeconds: 4,
+      trueFalseSeconds: 4,
+    };
+  }
+  return content;
+}
+
+const modules = createRegistry({ bigFatQuiz: loadContent() });
+const randomToken = () => crypto.randomBytes(24).toString('base64url');
+const randomCode = () => {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from(crypto.randomBytes(5), (b) => alphabet[b % alphabet.length]).join('');
+};
+const env = (): EngineEnv => ({ now: Date.now(), modules, token: randomToken, code: randomCode });
+
+// ---------- Persistence ----------
+
+interface AuthStore {
+  pin: string;
+  tokens: Record<string, 'host' | 'tv'>;
+}
+
+const isShowState = (v: unknown): v is ShowState =>
+  !!v && typeof v === 'object' && (v as ShowState).schema === 1 && Array.isArray((v as ShowState).contestants);
+const isAuth = (v: unknown): v is AuthStore =>
+  !!v && typeof v === 'object' && typeof (v as AuthStore).pin === 'string';
+
+let state: ShowState = readJsonWithFallback(STATE_FILE, isShowState) ?? createShowState(env());
+const auth: AuthStore = readJsonWithFallback(AUTH_FILE, isAuth) ?? {
+  pin: String(crypto.randomInt(0, 1_000_000)).padStart(6, '0'),
+  tokens: {},
+};
+if (process.env.HOST_PIN && process.env.HOST_PIN !== auth.pin) {
+  auth.pin = process.env.HOST_PIN;
+  auth.tokens = {}; // PIN changed: sign every device out
+}
+writeJsonAtomic(AUTH_FILE, auth);
+writeJsonAtomic(STATE_FILE, state);
+
+// ---------- Connections ----------
+
+interface Conn {
+  id: string;
+  ws: WebSocket;
+  role: Role;
+  contestantId?: string;
+  page: string;
+  label: string;
+  ip: string;
+  latencyMs: number | null;
+  connectedAt: number;
+  alive: boolean;
+}
+
+const conns = new Set<Conn>();
+const authFailures = new Map<string, { count: number; until: number }>();
+
+function send(c: Conn, msg: ServerMessage) {
+  if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify(msg));
+}
+
+function connectedContestants(): Set<string> {
+  const s = new Set<string>();
+  for (const c of conns) if (c.role === 'player' && c.contestantId) s.add(c.contestantId);
+  return s;
+}
+
+function devices(): DeviceInfo[] {
+  return [...conns].map((c) => ({
+    id: c.id,
+    role: c.role,
+    label: c.contestantId
+      ? (state.contestants.find((x) => x.id === c.contestantId)?.name ?? c.label)
+      : c.label,
+    latencyMs: c.latencyMs,
+    connectedAt: c.connectedAt,
+  }));
+}
+
+function viewerFor(c: Conn) {
+  if (c.role === 'host') return { role: 'host' as const };
+  if (c.role === 'tv') return { role: 'tv' as const };
+  if (c.role === 'player' && c.contestantId) return { role: 'player' as const, contestantId: c.contestantId };
+  return { role: 'guest' as const };
+}
+
+function sendState(c: Conn, e = env()) {
+  const extras = { connected: connectedContestants(), devices: devices(), lanAddresses: lanAddresses() };
+  send(c, { t: 'state', view: buildView(state, viewerFor(c), e, extras) });
+}
+
+function broadcast(filter?: (c: Conn) => boolean) {
+  const e = env();
+  for (const c of conns) if (!filter || filter(c)) sendState(c, e);
+}
+
+function setState(next: ShowState, silent = false) {
+  state = next;
+  writeJsonAtomic(STATE_FILE, state);
+  // Silent changes (e.g. typing drafts) only matter to the host's "typing…" indicator.
+  broadcast(silent ? (c) => c.role === 'host' : undefined);
+}
+
+function deviceLabel(page: string, ua: string): string {
+  const device = /iPhone/.test(ua)
+    ? 'iPhone'
+    : /iPad/.test(ua)
+      ? 'iPad'
+      : /Android/.test(ua)
+        ? 'Android'
+        : /Macintosh/.test(ua)
+          ? 'Mac'
+          : 'Browser';
+  return `${page} · ${device}`;
+}
+
+// ---------- Message handling ----------
+
+function handle(c: Conn, msg: ClientMessage) {
+  switch (msg.t) {
+    case 'ping':
+      if (typeof msg.rtt === 'number') c.latencyMs = Math.round(msg.rtt);
+      send(c, { t: 'pong', c: msg.c, s: Date.now() });
+      return;
+
+    case 'hello': {
+      c.page = String(msg.page ?? '').slice(0, 20);
+      c.label = deviceLabel(c.page, c.label);
+      const token = msg.token ?? '';
+      const authRole = token ? auth.tokens[token] : undefined;
+      const contestant = token ? state.contestants.find((x) => x.token === token) : undefined;
+      if (authRole) c.role = authRole;
+      else if (contestant) {
+        c.role = 'player';
+        c.contestantId = contestant.id;
+      } else c.role = 'guest';
+      send(c, { t: 'welcome', role: c.role, contestantId: c.contestantId });
+      broadcast(); // connection status changed
+      return;
+    }
+
+    case 'auth': {
+      const now = Date.now();
+      const f = authFailures.get(c.ip);
+      if (f && f.until > now) {
+        send(c, { t: 'error', reason: 'Too many attempts. Wait a minute and try again.', code: 'rate-limited' });
+        return;
+      }
+      const ok =
+        typeof msg.pin === 'string' &&
+        msg.pin.length === auth.pin.length &&
+        crypto.timingSafeEqual(Buffer.from(msg.pin), Buffer.from(auth.pin));
+      if (!ok) {
+        const count = (f?.count ?? 0) + 1;
+        authFailures.set(c.ip, { count, until: count >= 5 ? now + 60_000 : 0 });
+        send(c, { t: 'error', reason: 'Wrong PIN', code: 'bad-pin' });
+        return;
+      }
+      authFailures.delete(c.ip);
+      const role = msg.as === 'tv' ? 'tv' : 'host';
+      const token = randomToken();
+      auth.tokens[token] = role;
+      writeJsonAtomic(AUTH_FILE, auth);
+      c.role = role;
+      c.contestantId = undefined;
+      send(c, { t: 'token', token, role });
+      broadcast();
+      return;
+    }
+
+    case 'join':
+    case 'claim': {
+      if (c.role !== 'guest') {
+        send(c, { t: 'error', reason: 'This device is already in the show' });
+        return;
+      }
+      try {
+        const e = env();
+        const result =
+          msg.t === 'join'
+            ? join(state, { sessionId: msg.sessionId, name: msg.name, colour: msg.colour }, e)
+            : claimSeat(state, { sessionId: msg.sessionId, contestantId: msg.contestantId }, e);
+        // A claimed seat invalidates any old device still connected with that identity.
+        for (const other of conns) {
+          if (other.contestantId === result.contestant.id) {
+            other.role = 'guest';
+            other.contestantId = undefined;
+          }
+        }
+        c.role = 'player';
+        c.contestantId = result.contestant.id;
+        send(c, { t: 'token', token: result.contestant.token, role: 'player', contestantId: result.contestant.id });
+        setState(result.state);
+      } catch (err) {
+        send(c, { t: 'error', reason: err instanceof ActionError ? err.message : 'Could not join' });
+        if (!(err instanceof ActionError)) console.error(err);
+      }
+      return;
+    }
+
+    case 'act': {
+      const id = String(msg.id ?? '');
+      try {
+        let outcome;
+        if (c.role === 'host') outcome = hostAction(state, msg.action, env());
+        else if (c.role === 'player' && c.contestantId && msg.action?.type === 'game')
+          outcome = playerAction(state, c.contestantId, msg.action.action, env());
+        else throw new ActionError('Not allowed');
+        send(c, { t: 'ack', id });
+        setState(outcome.state, outcome.silent);
+      } catch (err) {
+        if (!(err instanceof ActionError)) console.error('[action] unexpected error', err);
+        send(c, { t: 'nack', id, reason: err instanceof ActionError ? err.message : 'Server error' });
+        // Re-sync the sender so a stale UI corrects itself.
+        sendState(c);
+      }
+      return;
+    }
+  }
+}
+
+// ---------- HTTP (static app + health) ----------
+
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mp3': 'audio/mpeg',
+  '.json': 'application/json',
+  '.ico': 'image/x-icon',
+};
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url ?? '/', 'http://x');
+  if (url.pathname === '/api/health') {
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({ ok: true, serverNow: Date.now(), lan: lanAddresses(), port: PORT }));
+    return;
+  }
+  if (!fs.existsSync(DIST_DIR)) {
+    res.writeHead(503, { 'content-type': 'text/plain' });
+    res.end('App not built. Run `npm run build`, or use `npm run dev` and open the Vite URL.');
+    return;
+  }
+  const safe = path.normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, '');
+  let file = path.join(DIST_DIR, safe);
+  if (!file.startsWith(DIST_DIR) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    file = path.join(DIST_DIR, 'index.html'); // SPA fallback for /tv, /host, /play, /check
+  }
+  const ext = path.extname(file);
+  res.writeHead(200, {
+    'content-type': MIME[ext] ?? 'application/octet-stream',
+    'cache-control': ext === '.html' ? 'no-store' : 'public, max-age=31536000, immutable',
+  });
+  fs.createReadStream(file).pipe(res);
+});
+
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
+
+wss.on('connection', (ws, req) => {
+  const c: Conn = {
+    id: crypto.randomBytes(4).toString('hex'),
+    ws,
+    role: 'guest',
+    page: '?',
+    label: String(req.headers['user-agent'] ?? ''),
+    ip: req.socket.remoteAddress ?? '?',
+    latencyMs: null,
+    connectedAt: Date.now(),
+    alive: true,
+  };
+  conns.add(c);
+  ws.on('pong', () => (c.alive = true));
+  ws.on('message', (raw) => {
+    let msg: ClientMessage;
+    try {
+      msg = JSON.parse(String(raw));
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg !== 'object' || typeof (msg as { t?: unknown }).t !== 'string') return;
+    handle(c, msg);
+  });
+  ws.on('close', () => {
+    conns.delete(c);
+    broadcast();
+  });
+});
+
+// Heartbeat: drop connections that stopped answering (phone locked, Wi-Fi gone).
+setInterval(() => {
+  for (const c of conns) {
+    if (!c.alive) {
+      c.ws.terminate();
+      continue;
+    }
+    c.alive = false;
+    c.ws.ping();
+  }
+}, 5000);
+
+// Server-side deadlines: close timed-out submissions even if no device is connected.
+setInterval(() => {
+  const next = tick(state, env());
+  if (next) setState(next);
+}, 100);
+
+// Keep the host's device list (latency) fresh.
+setInterval(() => broadcast((c) => c.role === 'host'), 3000);
+
+// ---------- Keep the Mac awake ----------
+
+function preventSleep() {
+  if (process.platform !== 'darwin' || process.env.QB_NO_CAFFEINATE === '1') return;
+  // -d display, -i idle, -m disk, -s system (on AC power); -w exits when this server exits.
+  const child = spawn('caffeinate', ['-dims', '-w', String(process.pid)], { stdio: 'ignore', detached: false });
+  child.on('error', () => console.warn('[caffeinate] could not start – set the Mac not to sleep manually'));
+  child.on('spawn', () => console.log('☕ caffeinate running: this Mac will not sleep while the server is up'));
+}
+
+server.listen(PORT, '0.0.0.0', () => {
+  const lan = lanAddresses();
+  const devPort = process.env.QB_DEV_PORT;
+  const appPort = devPort ?? String(PORT);
+  console.log('\n🎬  Questionable Behaviour server running');
+  console.log(`   Session code: ${state.sessionId}   (phase: ${state.phase})`);
+  console.log(`   Host PIN:     ${auth.pin}`);
+  console.log(`   TV:           http://localhost:${appPort}/tv`);
+  for (const ip of lan) console.log(`   Host phone:   http://${ip}:${appPort}/host`);
+  for (const ip of lan) console.log(`   Network check: http://${ip}:${appPort}/check`);
+  if (!lan.length) console.warn('   ⚠️  No LAN address found – connect the laptop to Wi-Fi.');
+  if (TEST_TIMINGS) console.log('   ⏱  Test timings enabled');
+  console.log('');
+  preventSleep();
+});
+
+function shutdown() {
+  writeJsonAtomic(STATE_FILE, state);
+  process.exit(0);
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

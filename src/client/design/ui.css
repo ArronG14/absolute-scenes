@@ -1,0 +1,132 @@
+/* Shared phone UI primitives (host + contestant). */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 10px 20px;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 18px;
+  box-shadow: var(--drop);
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  user-select: none;
+  touch-action: manipulation;
+}
+.btn:active:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+.btn:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.btn-block {
+  width: 100%;
+}
+.btn-xl {
+  min-height: 72px;
+  font-size: 22px;
+}
+.btn-primary {
+  background: var(--sunflower);
+}
+.btn-go {
+  background: var(--cobalt);
+  color: #fff;
+}
+.btn-correct {
+  background: var(--correct);
+  color: #fff;
+}
+.btn-incorrect {
+  background: var(--incorrect);
+  color: #fff;
+}
+.btn-ghost {
+  background: transparent;
+  box-shadow: none;
+  border-style: dashed;
+}
+.btn-small {
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 15px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.card {
+  background: var(--paper);
+  border: var(--line) solid var(--ink);
+  border-radius: var(--radius-s);
+  box-shadow: var(--drop);
+  padding: var(--s4);
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.field {
+  width: 100%;
+  min-height: 60px;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--radius-s);
+  background: #fff;
+  padding: 12px 14px;
+  font-size: 22px;
+  font-weight: 700;
+}
+.field:focus {
+  outline: 3px solid var(--cobalt);
+  outline-offset: 2px;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 13px;
+  font-weight: 800;
+  background: var(--paper);
+  white-space: nowrap;
+}
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+}
+
+.stack > * + * {
+  margin-top: var(--s4);
+}
+
+.page {
+  min-height: 100dvh;
+  padding: max(env(safe-area-inset-top), 16px) 16px max(env(safe-area-inset-bottom), 16px);
+}
+
+.error-text {
+  background: var(--tomato);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  padding: 8px 12px;
+  font-weight: 800;
+  border-radius: var(--radius-s);
+}

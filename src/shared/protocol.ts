@@ -1,0 +1,31 @@
+import type { AnyView, Role } from './types';
+
+/** Messages from clients to the server. */
+export type ClientMessage =
+  | { t: 'hello'; token?: string | null; page: string }
+  | { t: 'auth'; pin: string; as: 'host' | 'tv' }
+  | { t: 'join'; sessionId: string; name: string; colour: string }
+  | { t: 'claim'; sessionId: string; contestantId: string }
+  | { t: 'act'; id: string; action: ShowAction }
+  | { t: 'ping'; c: number; rtt?: number | null };
+
+/** Messages from the server to clients. */
+export type ServerMessage =
+  | { t: 'welcome'; role: Role; contestantId?: string }
+  | { t: 'token'; token: string; role: Role; contestantId?: string }
+  | { t: 'state'; view: AnyView }
+  | { t: 'ack'; id: string }
+  | { t: 'nack'; id: string; reason: string }
+  | { t: 'error'; reason: string; code?: string }
+  | { t: 'pong'; c: number; s: number };
+
+/** Show-level host actions. Game actions are wrapped in `game`. */
+export type ShowAction =
+  | { type: 'show.startTrailer' }
+  | { type: 'show.introduceGame' }
+  | { type: 'show.startGame' }
+  | { type: 'show.finishGame' }
+  | { type: 'show.newSession' }
+  | { type: 'show.removeContestant'; contestantId: string }
+  | { type: 'show.releaseSeat'; contestantId: string }
+  | { type: 'game'; action: { type: string; [k: string]: unknown } };

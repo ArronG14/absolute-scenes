@@ -1,0 +1,67 @@
+{
+  "gameTitle": "The Big Fat Quiz of 2026",
+  "rulesPlaceholder": "RULES PLACEHOLDER — 20 questions about 2026 across four stages. A mini-trailer will replace this screen.",
+  "settings": {
+    "revealMsPerWord": 380,
+    "typedSeconds": 30,
+    "multipleChoiceSeconds": 15,
+    "trueFalseSeconds": 10,
+    "autoLockSelectionOnTimeout": true,
+    "points": {
+      "fastestFinger": 10,
+      "typed": 10,
+      "multipleChoice": 10,
+      "trueFalse": 10
+    }
+  },
+  "stages": [
+    {
+      "kind": "fastestFinger",
+      "title": "Fastest Finger First",
+      "intro": "Buzz the moment you know it. Answer out loud. Wrong answers sit out while the others steal.",
+      "questions": [
+        { "id": "fff-1", "text": "PLACEHOLDER 1: Which planet in our solar system is known as the Red Planet?", "answer": "Mars" },
+        { "id": "fff-2", "text": "PLACEHOLDER 2: How many sides does a hexagon have?", "answer": "Six" },
+        { "id": "fff-3", "text": "PLACEHOLDER 3: In which European capital city would you find the Brandenburg Gate, a former checkpoint called Checkpoint Charlie, and a famous television tower in Alexanderplatz?", "answer": "Berlin", "hostNote": "Long question for layout testing." },
+        { "id": "fff-4", "text": "PLACEHOLDER 4: What is the chemical symbol for gold?", "answer": "Au" },
+        { "id": "fff-5", "text": "PLACEHOLDER 5: Which ocean lies between Africa and Australia?", "answer": "The Indian Ocean" }
+      ]
+    },
+    {
+      "kind": "typed",
+      "title": "Typed Answers",
+      "intro": "Type your answer on your phone. You have 30 seconds. Lock it in — no take-backs.",
+      "questions": [
+        { "id": "typed-1", "text": "PLACEHOLDER 6: What is the capital city of Australia?", "answer": "Canberra" },
+        { "id": "typed-2", "text": "PLACEHOLDER 7: Which composer wrote the Four Seasons?", "answer": "Antonio Vivaldi", "hostNote": "Accept 'Vivaldi'." },
+        { "id": "typed-3", "text": "PLACEHOLDER 8: What is the largest organ of the human body?", "answer": "The skin" },
+        { "id": "typed-4", "text": "PLACEHOLDER 9: In what year did the first person walk on the Moon?", "answer": "1969" },
+        { "id": "typed-5", "text": "PLACEHOLDER 10: Which element has the atomic number 1?", "answer": "Hydrogen" }
+      ]
+    },
+    {
+      "kind": "multipleChoice",
+      "title": "Multiple Choice",
+      "intro": "Four options. Pick one, lock it in before the clock runs out.",
+      "questions": [
+        { "id": "mc-1", "text": "PLACEHOLDER 11: Which of these is the longest river?", "options": ["The Thames", "The Nile", "The Danube", "The Seine"], "correct": "B" },
+        { "id": "mc-2", "text": "PLACEHOLDER 12: How many players are on the pitch for one football team?", "options": ["Nine", "Ten", "Eleven", "Twelve"], "correct": "C" },
+        { "id": "mc-3", "text": "PLACEHOLDER 13: Which instrument has 88 keys as standard?", "options": ["Piano", "Accordion", "Harpsichord", "Pipe organ with an unusually long name for layout testing"], "correct": "A" },
+        { "id": "mc-4", "text": "PLACEHOLDER 14: What colour do you get by mixing blue and yellow?", "options": ["Purple", "Orange", "Brown", "Green"], "correct": "D" },
+        { "id": "mc-5", "text": "PLACEHOLDER 15: Which is the smallest prime number?", "options": ["One", "Two", "Three", "Five"], "correct": "B" }
+      ]
+    },
+    {
+      "kind": "trueFalse",
+      "title": "True or False",
+      "intro": "One statement. True or false? Ten seconds. Trust your gut.",
+      "questions": [
+        { "id": "tf-1", "text": "PLACEHOLDER 16: Water boils at 100 degrees Celsius at sea level.", "correct": "true" },
+        { "id": "tf-2", "text": "PLACEHOLDER 17: Spiders are insects.", "correct": "false" },
+        { "id": "tf-3", "text": "PLACEHOLDER 18: The Great Wall of China is visible from the Moon with the naked eye.", "correct": "false" },
+        { "id": "tf-4", "text": "PLACEHOLDER 19: An octopus has three hearts.", "correct": "true" },
+        { "id": "tf-5", "text": "PLACEHOLDER 20: Mount Everest is the tallest mountain on Earth measured from sea level.", "correct": "true" }
+      ]
+    }
+  ]
+}

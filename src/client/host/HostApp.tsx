@@ -1,0 +1,239 @@
+import { useState, type ReactNode } from 'react';
+import { brand } from '../../config/brand';
+import { colourById } from '../../shared/palette';
+import type { ShowAction } from '../../shared/protocol';
+import type { HostView } from '../../shared/types';
+import { ConnectionBanner } from '../components/ConnectionBanner';
+import { PinGate } from '../components/PinGate';
+import { useWakeLock } from '../components/useWakeLock';
+import { CLIENT_GAMES } from '../games/registry';
+import { useShowClient, type ShowClient } from '../net/client';
+import './host.css';
+import { ActionBar, useAction } from './shared';
+
+export function HostApp() {
+  const { client, status, role, view, error } = useShowClient('host', 'qb.token.host');
+  useWakeLock(true);
+  if (!view) return <ConnectionBanner status={status} />;
+  if (role !== 'host' || view.role !== 'host') return <PinGate client={client} as="host" error={error} />;
+  return (
+    <div className="host">
+      <ConnectionBanner status={status} compact />
+      <HostHeader view={view} online={status === 'open'} />
+      <HostBody view={view} client={client} />
+    </div>
+  );
+}
+
+function HostHeader({ view, online }: { view: HostView; online: boolean }) {
+  const entry = view.lineup[view.gameIndex];
+  const phaseLabel: Record<string, string> = {
+    lobby: 'Lobby',
+    trailer: 'Trailer',
+    gameIntro: `Game ${view.gameIndex + 1} intro`,
+    game: `Game ${view.gameIndex + 1}`,
+    transition: 'Between games',
+  };
+  return (
+    <header className="host-header">
+      <div>
+        <div className="label" style={{ color: 'var(--cream)', opacity: 0.7 }}>{brand.showName}</div>
+        <div className="display" style={{ fontSize: 24 }}>
+          {phaseLabel[view.phase]}
+          {view.phase === 'game' && entry ? ` · ${entry.title}` : ''}
+        </div>
+      </div>
+      <span className="tag" style={{ background: online ? 'var(--mint)' : 'var(--tomato)' }}>
+        {online ? 'Live' : 'Offline'} · {view.sessionId}
+      </span>
+    </header>
+  );
+}
+
+function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
+  const act = useAction(client);
+  const entry = view.lineup[view.gameIndex];
+  let main: ReactNode = null;
+  let actions: ReactNode = null;
+
+  switch (view.phase) {
+    case 'lobby': {
+      const ready = view.contestants.length >= view.contestantCount;
+      main = <Lobby view={view} client={client} />;
+      actions = (
+        <button className="btn btn-primary btn-block btn-xl" disabled={!ready || act.busy} onClick={() => act.run({ type: 'show.startTrailer' })}>
+          {ready ? 'Play main trailer ▶' : `Waiting for ${view.contestantCount - view.contestants.length} more…`}
+        </button>
+      );
+      break;
+    }
+    case 'trailer':
+      main = <Info title="Trailer playing" body="Placeholder trailer is on the TV. Introduce Game 1 when you're ready." />;
+      actions = (
+        <button className="btn btn-primary btn-block btn-xl" disabled={act.busy} onClick={() => act.run({ type: 'show.introduceGame' })}>
+          Introduce Game {view.gameIndex + 1} ▶
+        </button>
+      );
+      break;
+    case 'gameIntro':
+      main = <Info title={entry?.title ?? ''} body="Rules / intro placeholder is on the TV. Start the game when you've explained it." />;
+      actions = (
+        <button className="btn btn-go btn-block btn-xl" disabled={act.busy} onClick={() => act.run({ type: 'show.startGame' })}>
+          Start game ▶
+        </button>
+      );
+      break;
+    case 'game': {
+      const mod = entry && CLIENT_GAMES[entry.id];
+      return (
+        mod ? (
+          <mod.Host view={view} client={client}>
+            <MoreDrawer view={view} client={client} />
+          </mod.Host>
+        ) : (
+          <Info title="Unknown game" body="" />
+        )
+      );
+    }
+    case 'transition': {
+      const next = view.lineup[view.gameIndex];
+      main = (
+        <Info
+          title={next ? `Next: ${next.title}` : 'Show complete'}
+          body={next && !next.implemented ? 'This game has not been built yet — the TV is showing a transition placeholder.' : ''}
+        />
+      );
+      actions =
+        next && next.implemented ? (
+          <button className="btn btn-primary btn-block btn-xl" disabled={act.busy} onClick={() => act.run({ type: 'show.introduceGame' })}>
+            Introduce {next.title} ▶
+          </button>
+        ) : null;
+      break;
+    }
+  }
+
+  return (
+    <>
+      <main className="host-main">
+        {main}
+        <MoreDrawer view={view} client={client} />
+      </main>
+      <ActionBar error={act.err}>{actions}</ActionBar>
+    </>
+  );
+}
+
+function Info({ title, body }: { title: string; body: string }) {
+  return (
+    <section className="card stack">
+      <h2 className="display" style={{ fontSize: 34, margin: 0 }}>{title}</h2>
+      {body && <p style={{ margin: 0 }}>{body}</p>}
+    </section>
+  );
+}
+
+function Lobby({ view, client }: { view: HostView; client: ShowClient }) {
+  const act = useAction(client);
+  const seats = Array.from({ length: view.contestantCount }, (_, i) => view.contestants[i] ?? null);
+  return (
+    <section className="stack">
+      <div className="card">
+        <div className="label">Join code</div>
+        <div className="display" style={{ fontSize: 44, letterSpacing: '0.08em' }} data-testid="host-session-code">{view.sessionId}</div>
+        <p style={{ margin: '6px 0 0', fontSize: 15 }}>Contestants scan the QR on the TV. The show never starts on its own.</p>
+      </div>
+      <div className="stack" data-testid="host-seats">
+        {seats.map((c, i) =>
+          c ? (
+            <div key={c.id} className="seat" style={{ background: colourById(c.colour).hex, color: colourById(c.colour).ink }}>
+              <span className="display" style={{ fontSize: 28 }}>{c.name}</span>
+              <span className="tag">{c.connected ? '● connected' : '○ offline'}</span>
+              <button className="btn btn-small" disabled={act.busy} onClick={() => act.run({ type: 'show.removeContestant', contestantId: c.id })}>
+                Remove
+              </button>
+            </div>
+          ) : (
+            <div key={i} className="seat seat-empty">Seat {i + 1} — waiting…</div>
+          ),
+        )}
+      </div>
+      {act.err && <div className="error-text">{act.err}</div>}
+    </section>
+  );
+}
+
+/** Secondary info and recovery controls, kept out of the way of the main flow. */
+function MoreDrawer({ view, client }: { view: HostView; client: ShowClient }) {
+  const [open, setOpen] = useState(false);
+  const [confirmNew, setConfirmNew] = useState(false);
+  const act = useAction(client);
+  return (
+    <section className="more">
+      <button className="btn btn-ghost btn-block" onClick={() => setOpen(!open)} aria-expanded={open}>
+        {open ? 'Hide' : 'Scores, devices & recovery'} {open ? '▲' : '▼'}
+      </button>
+      {open && (
+        <div className="stack" style={{ marginTop: 16 }}>
+          <div className="card">
+            <div className="label">Points (private to host)</div>
+            <table className="scores" data-testid="host-scores">
+              <tbody>
+                {view.contestants.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <span className="dot" style={{ background: colourById(c.colour).hex }} /> {c.name}
+                    </td>
+                    <td className="display" style={{ textAlign: 'right', fontSize: 26 }} data-testid={`score-${c.name}`}>
+                      {view.totals[c.id] ?? 0}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="card">
+            <div className="label">Connected devices</div>
+            <ul className="devices" data-testid="host-devices">
+              {view.devices.map((d) => (
+                <li key={d.id}>
+                  <span className="tag">{d.role}</span> {d.label}
+                  <span style={{ marginLeft: 'auto', fontWeight: 800, color: (d.latencyMs ?? 0) > 250 ? 'var(--incorrect)' : 'var(--correct)' }}>
+                    {d.latencyMs == null ? '…' : `${d.latencyMs} ms`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p style={{ fontSize: 14, margin: '8px 0 0' }}>Every phone listed here can talk to the laptop. Under ~150 ms is great.</p>
+          </div>
+          {view.phase !== 'lobby' && (
+            <div className="card stack">
+              <div className="label">Contestant lost their phone?</div>
+              <p style={{ margin: 0, fontSize: 15 }}>Release their seat, then they open the join link on any phone and tap their name. Points are kept.</p>
+              {view.contestants.map((c) => (
+                <button key={c.id} className="btn btn-small btn-block" disabled={c.seatReleased || act.busy} onClick={() => act.run({ type: 'show.releaseSeat', contestantId: c.id })}>
+                  {c.seatReleased ? `${c.name}: seat released — waiting` : `Release ${c.name}'s seat`} {c.connected ? '' : '(offline)'}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="card stack">
+            <div className="label">Danger zone</div>
+            {!confirmNew ? (
+              <button className="btn btn-small btn-block" onClick={() => setConfirmNew(true)}>New show session…</button>
+            ) : (
+              <>
+                <p style={{ margin: 0, fontWeight: 700 }}>This wipes contestants and points and shows a new QR code. Sure?</p>
+                <button className="btn btn-incorrect btn-block" onClick={() => { setConfirmNew(false); void act.run({ type: 'show.newSession' }); }}>
+                  Yes, start a new session
+                </button>
+                <button className="btn btn-small btn-block" onClick={() => setConfirmNew(false)}>Cancel</button>
+              </>
+            )}
+          </div>
+          {act.err && <div className="error-text">{act.err}</div>}
+        </div>
+      )}
+    </section>
+  );
+}

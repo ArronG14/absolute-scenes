@@ -24,6 +24,15 @@ export function TvApp() {
     <>
       <Stage style={themeStyle(view.phase === 'game' || view.phase === 'gameIntro' ? gameId : null)}>
         <TvScene view={view} client={client} />
+        {view.mode === 'rehearsal' && (
+          <div
+            data-testid="tv-rehearsal-badge"
+            className="display"
+            style={{ position: 'absolute', top: 0, left: '50%', transform: 'translateX(-50%)', zIndex: 95, background: 'var(--sunflower)', color: 'var(--ink)', border: '5px solid var(--ink)', borderTop: 0, padding: '4px 28px 8px', fontSize: 34, textTransform: 'uppercase', letterSpacing: '0.04em' }}
+          >
+            Rehearsal — practice only
+          </div>
+        )}
       </Stage>
       <SoundPrompt />
       <ConnectionBanner status={status} />

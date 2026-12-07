@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 7 December 2026 (Batch 02). Show date: **Saturday 12 December 2026**.
+Last updated: 7 December 2026 (Batch 03 — Game 05 + rehearsal mode). Show date: **Saturday 12 December 2026**.
 
 Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` implemented and verified by automated tests · `[M]` manually verified by the producer · `[?]` outstanding decision/dependency · `[D]` deferred.
 **Automated ≠ physical.** `[x]` means verified in automated browsers (Chromium; WebKit for phone controls) on one machine. Real phones/TV have only been used by the producer for a manual run of Game 01.
@@ -17,11 +17,11 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 - [x] Atomic persistence (temp + fsync + rename, `.bak` fallback) — unit-tested **and** e2e: server SIGKILLed mid-question and restarted, all devices recovered without reloads
 - [x] Auto-reconnect (backoff, wake/visibility/online triggers, silence watchdog)
 - [x] Seat release for lost phones
-- [x] Host-controlled show flow: Lobby → Trailer → G01 intro → G01 → G02 intro → G02 → G03 intro → G03 → G04 intro → G04 → Game 05 placeholder (one continuous session verified, no rejoining)
+- [x] Host-controlled show flow: Lobby → Trailer → G01 → G02 → G03 → G04 → G05 (each with its intro) → Game 06 placeholder (one continuous session verified, no rejoining)
 - [x] Idempotent points ledger; cumulative totals across games (host-only display)
 - [x] **One-step undo of the latest host grading decision** (Game 01) with ledger rollback; refused once gameplay moves on
 - [x] Per-game themed TV introductions (placeholders for rules/mini-trailers)
-- [x] **Rehearsal: jump to any implemented game** from the host drawer (contestants kept; optional score reset; confirmation step)
+- [x] **Isolated rehearsal mode**: a separate session (own join code, contestants, device tokens, scores, save file) entered from the live lobby only, with confirmation; locked once the live show starts (UI + server); TV/host/phones clearly badged; jump to any implemented game (optional score reset) only inside rehearsal; returning to live restores everyone's live identity without rejoining
 - [x] Network check (`/check`, host device latencies, `npm run netcheck`)
 - [x] Mac sleep prevention (`caffeinate`), TV Screen Wake Lock
 - [~] Phone screen wake lock unavailable over plain HTTP; phones reconnect if they sleep
@@ -39,25 +39,27 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 | 1 | The Big Fat Quiz of 2026 | [01](games/01-big-fat-quiz.md) | **[x] Playable** · [M] manually played. Batch 02 decisions applied (auto-reveal when all wrong, auto-submit selections, undo). Placeholder questions/points. |
 | 2 | Bullshit or Britain | [02](games/02-bullshit-or-britain.md) | **[x] Playable end-to-end** (automated). Approved bank loaded; **sources unverified**; points placeholder (2). |
 | 3 | Out of Order | [03](games/03-out-of-order.md) | **[x] Playable end-to-end** (automated, incl. drag on Chromium + WebKit). **Dates provisional; Set 5 answer key BLOCKED.** |
-| 4 | A Shot in the Dark | [04](games/04-a-shot-in-the-dark.md) | **[x] Playable end-to-end** (automated). Scoring locked & exhaustively tested. **Answers unverified; Q08 placeholder; Q03 off-by-one query.** |
-| 5 | The Connection | — | [ ] Awaiting spec (TV shows transition placeholder) |
-| 6 | Jeopardy | — | [ ] Awaiting spec |
+| 4 | A Shot in the Dark | [04](games/04-a-shot-in-the-dark.md) | **[x] Playable end-to-end** (automated). Scoring locked; proposed defaults approved. **Answers unverified; Q08 placeholder; Q03 off-by-one query.** |
+| 5 | The Connection | [05](games/05-the-connection.md) | **[x] Playable end-to-end** (automated). Freezing/thawing, five tiers, undo. **Content unverified (river-branches check).** One interpretation to confirm (clue reveal reopens buzzers). |
+| 6 | Jeopardy | — | [ ] Awaiting spec (TV shows transition placeholder) |
 | 7 | The Specialist Round | — | [ ] Awaiting spec |
 | 8 | The Blind Bet | — | [ ] Awaiting spec |
 | 9 | The Final Gamble | — | [ ] Awaiting spec |
 
 ## Verification log
 
+- 2026-12-07 (Batch 03) — typecheck clean; **104 unit tests** pass; **20 Playwright e2e runs** pass (17 Chromium + 3 WebKit): Games 01–05 end-to-end, five-game show, rehearsal isolation, two server crash/restart scenarios (incl. mid-freeze), mobile controllers incl. Game 05 frost on WebKit. Screenshots of every major Game 05 and rehearsal state reviewed.
 - 2026-12-07 (Batch 02) — `npm run typecheck` clean; **85 unit tests** pass; **17 Playwright e2e runs** pass (15 Chromium + 2 WebKit): each game end-to-end in 5 browser contexts, full four-game show, server crash/restart, mobile controllers on WebKit, authorisation, privacy, reconnection, seat release, LAN reachability, layout, rate limiting. Screenshots of every major TV/phone state reviewed (`test-screens/`, not committed).
 - 2026-12-07 — Producer manually played Game 01 on real devices.
 - 2026-12-07 (Batch 01) — 27 unit + 8 e2e; `caffeinate` verified.
-- Not yet: Games 02–04 on physical phones/TV, audio on TV speakers, physical iPhone Safari (WebKit automation only), multi-hour soak.
+- Not yet: Games 02–05 and rehearsal mode on physical phones/TV, audio on TV speakers, physical iPhone Safari (WebKit automation only), multi-hour soak.
 
 ## Open decisions for the producer
 
-1. Points per headline (Game 02) and all global scoring values.
-2. Game 04 proposed defaults: tie ranking (1,1,3), timeout draft submission, whole-number input, song rounding.
+1. Global scoring values (Games 01/02 points remain configurable placeholders by decision).
+2. Game 05: confirm that revealing the next clue/hint also reopens the buzzer window.
 3. Game 04 Q03: 293,011 vs 293,012 hours (BST/GMT).
-4. Game 02: "Next headline" also starts the next headline (one tap) — confirm.
-5. Content verification: Game 02 sources, Game 03 dates and Set 5, Game 04 answers and Nyla's weight.
-6. The GitHub repository is **public** and contains answer keys and personal details (birth date, relationship dates, names). Consider making it private.
+4. Content verification: Game 02 sources, Game 03 dates and Set 5, Game 04 answers and Nyla's weight, Game 05 explanations.
+5. **The GitHub repository is still public** (checked 7 Dec 2026). Batch 03 is committed locally and **not pushed** until it's private.
+
+Decided 7 Dec 2026: Game 01/02 points stay configurable; Game 04 defaults approved; Game 02 one-tap next confirmed; Game 03 name confirmed.

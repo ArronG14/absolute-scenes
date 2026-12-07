@@ -38,7 +38,8 @@ function urlSession(): string | null {
 function Join({ view, client, error }: { view: GuestView; client: ShowClient; error: string | null }) {
   const [name, setName] = useState('');
   const [colour, setColour] = useState<string | null>(null);
-  const sessionId = urlSession() ?? view.sessionId;
+  // Phones opened from the live QR still carry the live code in their URL; rehearsal uses its own session.
+  const sessionId = view.mode === 'rehearsal' ? view.sessionId : (urlSession() ?? view.sessionId);
   const released = view.contestants.filter((c) => c.seatReleased);
   const takenNow = colour && view.takenColours.includes(colour);
 
@@ -80,6 +81,7 @@ function Join({ view, client, error }: { view: GuestView; client: ShowClient; er
 
   return (
     <div className="page halftone play-guest">
+      {view.mode === 'rehearsal' && <div className="rehearsal-chip" data-testid="play-rehearsal">🎭 Rehearsal — practice only. Any live-show seat is kept safe.</div>}
       <form
         className="stack"
         onSubmit={(e) => {
@@ -166,7 +168,7 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
     <div className="play" data-testid="player-shell" style={{ ['--me' as string]: col.hex, ['--me-ink' as string]: col.ink } as CSSProperties}>
       <header className="play-header">
         <span className="play-name" data-testid="player-name">{view.me.name}</span>
-        <span className="tag">{brand.showName}</span>
+        <span className="tag">{view.mode === 'rehearsal' ? '🎭 Rehearsal' : brand.showName}</span>
       </header>
       <div className="play-body">{content}</div>
     </div>

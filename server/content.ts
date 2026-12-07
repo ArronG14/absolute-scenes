@@ -15,12 +15,14 @@ export function loadAllContent(root: string, testTimings: boolean): GameContentB
     bullshitOrBritain: read(root, '02-bullshit-or-britain.json'),
     outOfOrder: read(root, '03-out-of-order.json'),
     shotInTheDark: read(root, '04-a-shot-in-the-dark.json'),
+    theConnection: read(root, '05-the-connection.json'),
   };
   if (testTimings) {
     Object.assign(bundle.bigFatQuiz.settings, { revealMsPerWord: 50, typedSeconds: 6, multipleChoiceSeconds: 4, trueFalseSeconds: 4 });
     Object.assign(bundle.bullshitOrBritain.settings, { revealMsPerWord: 40, votingSeconds: 5 });
     Object.assign(bundle.outOfOrder.settings, { arrangeSeconds: 8, entranceMs: 600 });
     Object.assign(bundle.shotInTheDark.settings, { guessSeconds: 8 });
+    Object.assign(bundle.theConnection.settings, { timedFreezeSeconds: 4 });
   }
   return bundle;
 }

@@ -144,10 +144,10 @@ Points: TBD
 - [?] **Source verification before live use — outstanding.** All seven genuine headlines are `verification: "pending"` with no original source URL; attributions shown on the TV are the provisional "via Gorilla Gazette" ones. Headline 03 is flagged for conflicting passport details. Nothing is marked verified.
 
 ## Other requirements
-- [x] §2 Host activates the first headline. *Interpretation:* "Next headline" both advances and starts the next headline's reveal (one tap; no separate Open Voting action).
+- [x] §2 Host activates the first headline; "Next headline" both advances and starts the next headline's reveal (one tap). **Confirmed correct 7 Dec 2026.**
 - [x] §4 Selection changes allowed before locking; others' choices and the answer never sent to phones/TV before close (verified on the wire).
 - [x] §7 Proposed timeout default implemented: an unconfirmed selected answer is submitted at timeout; no selection = zero (`autoLockSelectionOnTimeout`, configurable).
-- [?] §1/§7 **Points per headline not agreed.** Each headline has `points: null` → uses `settings.defaultPoints` = **2 (placeholder)**. Set per-headline values in the content file once agreed.
+- [?] §1/§7 **Points per headline not agreed — stays configurable until global scoring is finalised (decision 7 Dec 2026).** Each headline has `points: null` → uses `settings.defaultPoints` = **2 (placeholder)**. Set per-headline values in the content file once agreed.
 - [D] Final art assets and sound effects (synthesised placeholder cues: newsflash, stamp, cha-ching).
 
 ## Visual identity (as built)

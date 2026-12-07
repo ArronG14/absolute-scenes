@@ -53,6 +53,8 @@ export class ShowClient {
   private lastMessageAt = 0;
   private samples: { rtt: number; offset: number }[] = [];
   private memToken: string | null = null;
+  /** Separate contestant token for the rehearsal session (never mixed with the live one). */
+  private memRehearsalToken: string | null = null;
   private stopped = false;
   private seq = 0;
   snap: ClientSnapshot = { status: 'connecting', role: null, view: null, error: null, rtt: null, offset: 0 };
@@ -62,15 +64,21 @@ export class ShowClient {
     private tokenKey: string,
   ) {
     this.memToken = storage.get(tokenKey);
+    this.memRehearsalToken = storage.get(`${tokenKey}.rehearsal`);
   }
 
   get token() {
     return this.memToken;
   }
 
-  private setToken(t: string | null) {
-    this.memToken = t;
-    storage.set(this.tokenKey, t);
+  private setToken(t: string | null, mode: 'live' | 'rehearsal' = 'live') {
+    if (mode === 'rehearsal') {
+      this.memRehearsalToken = t;
+      storage.set(`${this.tokenKey}.rehearsal`, t);
+    } else {
+      this.memToken = t;
+      storage.set(this.tokenKey, t);
+    }
   }
 
   subscribe = (fn: () => void) => {
@@ -136,7 +144,7 @@ export class ShowClient {
     ws.onopen = () => {
       this.retry = 0;
       this.lastMessageAt = Date.now();
-      this.send({ t: 'hello', token: this.memToken, page: this.page });
+      this.send({ t: 'hello', token: this.memToken, rehearsalToken: this.memRehearsalToken, page: this.page });
       this.ping();
       if (this.pingTimer) clearInterval(this.pingTimer);
       this.pingTimer = setInterval(() => {
@@ -194,11 +202,11 @@ export class ShowClient {
       }
       case 'welcome':
         // A stored token the server no longer recognises (e.g. new session): forget it.
-        if (msg.role === 'guest' && this.memToken) this.setToken(null);
+        if (msg.clear) this.setToken(null, msg.clear);
         this.update({ role: msg.role, status: 'open' });
         return;
       case 'token':
-        this.setToken(msg.token);
+        this.setToken(msg.token, msg.role === 'player' && msg.mode === 'rehearsal' ? 'rehearsal' : 'live');
         this.update({ role: msg.role, error: null });
         return;
       case 'state':

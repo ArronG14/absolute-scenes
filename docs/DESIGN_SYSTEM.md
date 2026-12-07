@@ -47,6 +47,9 @@ Shared DNA everywhere: Bricolage display type, DM Serif italic asides, ink outli
 | 02 Bullshit or Britain | tabloid red `#c32626`, newsprint `#f5ecd7`, ink `#211c18` | red masthead + ears, dateline, EXCLUSIVE burst, serif title, bylines | rubber-stamp verdict slams on then settles onto the masthead; winners pop onto the verdict box |
 | 03 Out of Order | coral, mustard, muted blue, mint, lavender on graph-paper cream | physical cards, letter discs, timeline arrow, position discs, date stamps | cards lift and travel into chronological order, then dates thud on; PERFECT TIMELINE banners |
 | 04 A Shot in the Dark | forest green `#193b34`, gold `#f5b900`, cream, vermilion | concentric target rings, target emblem, guess "tickets" | held guesses → slot-machine answer reels → escalating precision ribbons → BULLSEYE jackpot |
+| 05 The Connection | navy `#18263d`, cream `#f5ecd7`, mustard `#f5b900`, ink `#211c18`, frost `#bde9f5`, string red | pinned evidence cards with EVIDENCE tape backs, push pins, hint strips, red string | cards flip over; red string links the pins; frost creeps over frozen nameplates/buzzers and shatters on thaw (`IceLayer`) |
+
+Rehearsal mode styling: mustard + diagonal stripes (host banner), a mustard tab on the TV ("REHEARSAL — PRACTICE ONLY"), and an ink chip on phones. Never shown in live mode.
 
 Rules learned in Batch 02:
 - Use `inkOutline()` (shadow outline) instead of `-webkit-text-stroke` on the display font (stroke shows internal contour overlaps).

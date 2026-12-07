@@ -1,8 +1,8 @@
-import type { AnyView, Role } from './types';
+import type { AnyView, Role, ShowMode } from './types';
 
 /** Messages from clients to the server. */
 export type ClientMessage =
-  | { t: 'hello'; token?: string | null; page: string }
+  | { t: 'hello'; token?: string | null; rehearsalToken?: string | null; page: string }
   | { t: 'auth'; pin: string; as: 'host' | 'tv' }
   | { t: 'join'; sessionId: string; name: string; colour: string }
   | { t: 'claim'; sessionId: string; contestantId: string }
@@ -11,8 +11,8 @@ export type ClientMessage =
 
 /** Messages from the server to clients. */
 export type ServerMessage =
-  | { t: 'welcome'; role: Role; contestantId?: string }
-  | { t: 'token'; token: string; role: Role; contestantId?: string }
+  | { t: 'welcome'; role: Role; contestantId?: string; mode: ShowMode; clear?: ShowMode | null }
+  | { t: 'token'; token: string; role: Role; contestantId?: string; mode?: ShowMode }
   | { t: 'state'; view: AnyView }
   | { t: 'ack'; id: string }
   | { t: 'nack'; id: string; reason: string }
@@ -30,4 +30,6 @@ export type ShowAction =
   | { type: 'show.releaseSeat'; contestantId: string }
   | { type: 'show.undo'; rev: number }
   | { type: 'show.jumpToGame'; gameIndex: number; resetScores?: boolean }
+  | { type: 'show.enterRehearsal' }
+  | { type: 'show.exitRehearsal' }
   | { type: 'game'; action: { type: string; [k: string]: unknown } };

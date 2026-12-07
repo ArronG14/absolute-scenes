@@ -10,7 +10,9 @@ export type Cue =
   // Game 03
   | 'shuffle' | 'cardslide' | 'datestamp' | 'perfect'
   // Game 04
-  | 'drumroll' | 'reel' | 'nice' | 'impressive' | 'ridiculous' | 'bullseye';
+  | 'drumroll' | 'reel' | 'nice' | 'impressive' | 'ridiculous' | 'bullseye'
+  // Game 05
+  | 'flip' | 'freeze' | 'shatter' | 'string';
 
 const FILE_CUES: Partial<Record<Cue, string>> = {};
 
@@ -153,6 +155,22 @@ export function play(cue: Cue) {
     case 'ridiculous':
       [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.07, 0.4, 'square', 0.1));
       noise(0.45, 0.4, 0.25, 4000);
+      break;
+    case 'flip':
+      noise(0, 0.07, 0.35, 2500);
+      noise(0.08, 0.05, 0.25, 1200);
+      break;
+    case 'freeze':
+      [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, i * 0.05, 0.6, 'sine', 0.05));
+      noise(0, 0.5, 0.06, 6000);
+      break;
+    case 'shatter':
+      noise(0, 0.05, 0.6, 7000);
+      for (let i = 0; i < 7; i++) tone(2500 + Math.random() * 3000, 0.03 + i * 0.03, 0.12, 'triangle', 0.06);
+      noise(0.05, 0.35, 0.18, 3500);
+      break;
+    case 'string':
+      tone(196, 0, 0.5, 'triangle', 0.12, 392);
       break;
     case 'bullseye':
       noise(0, 0.3, 0.5, 400);

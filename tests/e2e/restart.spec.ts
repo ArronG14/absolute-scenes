@@ -69,3 +69,45 @@ test('server killed mid-question and restarted: session, scores, locked guesses 
     fs.rmSync(DATA, { recursive: true, force: true });
   }
 });
+
+test('server killed while a contestant is frozen: freeze, buzz lock and scores survive @webkit', async ({ browser }) => {
+  test.setTimeout(240_000);
+  fs.rmSync(DATA, { recursive: true, force: true });
+  let server = startServer();
+  await waitHealthy();
+  try {
+    const show = await openShow(browser, undefined, { baseURL: base });
+    const { tv, host, players } = show;
+    const [A, B] = players;
+    const phone = (p: typeof A) => p.page.getByTestId('conn-phone');
+    await jumpToGame(show, 4);
+    await hostBtn(host, 'host-start-question').click();
+    await expect(phone(A)).toHaveAttribute('data-state', 'ready');
+    await A.page.getByTestId('buzzer').dispatchEvent('pointerdown');
+    await hostBtn(host, 'host-incorrect').click();
+    await expect(phone(A)).toHaveAttribute('data-state', 'frozen-clue');
+
+    kill9(server);
+    await expect(A.page.getByTestId('reconnecting')).toBeVisible({ timeout: 15_000 });
+    server = startServer();
+    await waitHealthy();
+    for (const p of [A.page, B.page, tv, host]) await expect(p.getByTestId('reconnecting')).toBeHidden({ timeout: 20_000 });
+
+    // Still frozen until clue 2; others still waiting for the host to reopen.
+    await expect(phone(A)).toHaveAttribute('data-state', 'frozen-clue');
+    await expect(tv.getByTestId(`frost-${A.name}`)).toBeVisible();
+    await expect(phone(B)).toHaveAttribute('data-state', 'reopen');
+    await hostBtn(host, 'host-reopen').click();
+    await expect(phone(B)).toHaveAttribute('data-state', 'ready');
+    await expect(phone(A)).toHaveAttribute('data-state', 'frozen-clue');
+    await hostBtn(host, 'host-reveal-clue').click();
+    await expect(phone(A)).toHaveAttribute('data-state', 'ready');
+    await A.page.getByTestId('buzzer').dispatchEvent('pointerdown');
+    await hostBtn(host, 'host-correct').click();
+    expect(await hostScore(host, A.name)).toBe(5);
+    await show.close();
+  } finally {
+    kill9(server);
+    fs.rmSync(DATA, { recursive: true, force: true });
+  }
+});

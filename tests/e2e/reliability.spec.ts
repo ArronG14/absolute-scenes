@@ -202,35 +202,3 @@ test('layout: TV scales to any 16:9 screen; phones never scroll sideways', async
   await show.shot(show.players[0].page, 'layout-phone-320');
   await show.close();
 });
-
-
-test('rehearsal: host jumps straight to a game from the drawer, keeping contestants; optional score reset', async ({ browser }) => {
-  const show = await openShow(browser);
-  const { tv, host, players } = show;
-  await startGame01(show);
-  await next(show);
-  await hostBtn(host, 'host-start-question').click();
-  await players[0].page.getByTestId('buzzer').dispatchEvent('pointerdown');
-  await hostBtn(host, 'host-correct').click();
-  expect(await hostScore(host, players[0].name)).toBe(10);
-
-  await host.getByRole('button', { name: /Scores, devices/ }).click();
-  await host.getByTestId('host-jump-3').click();
-  await expect(host.getByTestId('host-rehearsal')).toContainText('will be abandoned');
-  await host.getByTestId('host-jump-confirm').click();
-  await expect(tv.getByTestId('game-intro-title')).toBeVisible();
-  await expect(tv.getByTestId('game-intro')).toContainText('Out');
-  await show.shot(host, 'rehearsal-host-drawer');
-  await host.getByRole('button', { name: /Start game/ }).click();
-  await expect(tv.getByTestId('ooo-ready')).toBeVisible();
-  for (const p of players) await expect(p.page.getByTestId('player-name')).toHaveText(p.name);
-  expect(await hostScore(host, players[0].name)).toBe(10); // scores kept by default
-
-  await host.getByRole('button', { name: /Scores, devices/ }).click();
-  await host.getByTestId('host-jump-4').click();
-  await host.getByTestId('host-jump-reset').check();
-  await host.getByTestId('host-jump-confirm').click();
-  await expect(tv.getByTestId('game-intro')).toBeVisible();
-  expect(await hostScore(host, players[0].name)).toBe(0);
-  await show.close();
-});

@@ -208,4 +208,4 @@ Decisions from the producer after manually playing Game 01 (all `[x]` = verified
   - Undo restores the exact game state from before the action (buzzer winner, eligibility, attempts, reveal position) and removes the ledger entries that action created. Scores can never be double-counted or left orphaned.
   - **Limitation (by design):** only the most recent grading action, and only while nothing else has happened since. Activating a steal, a contestant buzzing/answering, a timer closing, or advancing the question makes undo unavailable, because reversing an earlier decision after later gameplay cannot be done safely. The server rejects stale undo requests (revision check), so a double-tap or a delayed request can never apply twice.
   - MC/TF are graded automatically, so there's nothing to undo there.
-- Placeholder questions and placeholder points (10 per correct answer) are unchanged — final content and scoring are still outstanding.
+- Placeholder questions and placeholder points (10 per correct answer) are unchanged — final content and scoring are still outstanding. Points stay configurable until overall scoring is finalised (decision 7 Dec 2026).

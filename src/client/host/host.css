@@ -189,3 +189,20 @@
   border-style: dashed;
   box-shadow: none;
 }
+
+.rehearsal-banner {
+  position: sticky;
+  top: 56px;
+  z-index: 9;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--sunflower);
+  border-bottom: var(--line) solid var(--ink);
+  font-weight: 800;
+  font-size: 14px;
+  background-image: repeating-linear-gradient(-45deg, transparent 0 14px, rgba(26, 23, 20, 0.08) 14px 28px);
+}

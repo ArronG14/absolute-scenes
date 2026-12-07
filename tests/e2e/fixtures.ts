@@ -50,6 +50,12 @@ export async function openShow(
   const host = await hostCtx.newPage();
   await signIn(host, '/host');
   await expect(host.locator('.host-header')).toBeVisible();
+  // Always start from the live show (a previous test may have left rehearsal on).
+  const exit = host.getByTestId('host-exit-rehearsal');
+  if (await exit.isVisible()) {
+    await exit.click();
+    await expect(exit).toHaveCount(0);
+  }
 
   // Fresh session for every test.
   await host.getByRole('button', { name: /Scores, devices/ }).click();

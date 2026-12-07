@@ -20,6 +20,7 @@ export function HostApp() {
     <div className="host">
       <ConnectionBanner status={status} compact />
       <HostHeader view={view} online={status === 'open'} />
+      {view.mode === 'rehearsal' && <RehearsalBanner client={client} />}
       <HostBody view={view} client={client} />
     </div>
   );
@@ -43,8 +44,8 @@ function HostHeader({ view, online }: { view: HostView; online: boolean }) {
           {view.phase === 'game' && entry ? ` · ${entry.title}` : ''}
         </div>
       </div>
-      <span className="tag" style={{ background: online ? 'var(--mint)' : 'var(--tomato)' }}>
-        {online ? 'Live' : 'Offline'} · {view.sessionId}
+      <span className="tag" data-testid="host-mode-tag" style={{ background: !online ? 'var(--tomato)' : view.mode === 'rehearsal' ? 'var(--sunflower)' : 'var(--mint)' }}>
+        {!online ? 'Offline' : view.mode === 'rehearsal' ? '🎭 Rehearsal' : 'Live'} · {view.sessionId}
       </span>
     </header>
   );
@@ -133,6 +134,56 @@ function UndoBar({ view, client }: { view: HostView; client: ShowClient }) {
       <button className="btn btn-small btn-block" data-testid="host-undo" disabled={act.busy} onClick={() => act.run({ type: 'show.undo', rev: view.undo!.rev })}>
         ↶ Undo: {view.undo.label}
       </button>
+      {act.err && <div className="error-text">{act.err}</div>}
+    </div>
+  );
+}
+
+/** Always-visible strip while rehearsing, with the way back to the live show. */
+function RehearsalBanner({ client }: { client: ShowClient }) {
+  const act = useAction(client);
+  return (
+    <div className="rehearsal-banner" data-testid="host-rehearsal-banner">
+      <span>🎭 REHEARSAL MODE — practice only, scores don't count</span>
+      <button className="btn btn-small" data-testid="host-exit-rehearsal" disabled={act.busy} onClick={() => act.run({ type: 'show.exitRehearsal' })}>
+        Back to live show
+      </button>
+      {act.err && <div className="error-text">{act.err}</div>}
+    </div>
+  );
+}
+
+/**
+ * Entry point for rehearsal mode. It can only be entered while the live show is
+ * still in its lobby, and needs a confirmation — so it can't be triggered by
+ * accident once the real show is under way.
+ */
+function RehearsalModeCard({ view, client }: { view: HostView; client: ShowClient }) {
+  const [confirming, setConfirming] = useState(false);
+  const act = useAction(client);
+  if (view.mode === 'rehearsal') return null;
+  const locked = view.phase !== 'lobby';
+  return (
+    <div className="card stack" data-testid="host-rehearsal-mode">
+      <div className="label">Rehearsal mode</div>
+      {locked ? (
+        <p style={{ margin: 0, fontSize: 15 }} data-testid="host-rehearsal-locked">
+          🔒 Locked — the live show has started. Rehearsal is only available from the live lobby.
+        </p>
+      ) : !confirming ? (
+        <>
+          <p style={{ margin: 0, fontSize: 15 }}>A separate practice session with its own join code, contestants and scores. The live show is untouched and waiting when you come back.</p>
+          <button className="btn btn-small btn-block" data-testid="host-enter-rehearsal" onClick={() => setConfirming(true)}>Enter rehearsal mode…</button>
+        </>
+      ) : (
+        <>
+          <p style={{ margin: 0, fontWeight: 700 }}>Switch the TV and all phones to the rehearsal session?</p>
+          <button className="btn btn-primary btn-block" data-testid="host-enter-rehearsal-confirm" disabled={act.busy} onClick={async () => { await act.run({ type: 'show.enterRehearsal' }); setConfirming(false); }}>
+            Yes, start rehearsing
+          </button>
+          <button className="btn btn-small btn-block" onClick={() => setConfirming(false)}>Cancel</button>
+        </>
+      )}
       {act.err && <div className="error-text">{act.err}</div>}
     </div>
   );
@@ -281,7 +332,8 @@ function MoreDrawer({ view, client }: { view: HostView; client: ShowClient }) {
               ))}
             </div>
           )}
-          <RehearsalJump view={view} client={client} />
+          <RehearsalModeCard view={view} client={client} />
+          {view.mode === 'rehearsal' && <RehearsalJump view={view} client={client} />}
           <div className="card stack">
             <div className="label">Danger zone</div>
             {!confirmNew ? (

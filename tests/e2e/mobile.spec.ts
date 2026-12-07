@@ -94,6 +94,20 @@ test('phone controllers: G02 vote, G03 drag + buttons, G04 numeric input, reload
   await expect(A.page.getByTestId('sitd-locked')).toContainText('2,618');
   await A.page.reload();
   await expect(A.page.getByTestId('sitd-locked')).toContainText('2,618');
+
+  // ---- Game 05: frost creeps over the buzzer, then shatters on the next clue
+  await jumpToGame(show, 4);
+  await hostBtn(host, 'host-start-question').click();
+  await expect(A.page.getByTestId('conn-phone')).toHaveAttribute('data-state', 'ready');
+  await A.page.getByTestId('buzzer').dispatchEvent('pointerdown');
+  await hostBtn(host, 'host-incorrect').click();
+  await expect(A.page.getByTestId('phone-frost')).toBeVisible();
+  await A.page.waitForTimeout(1000);
+  await noSideScroll(A.page);
+  await show.shot(A.page, `mobile-${engine}-g05-frozen-320`);
+  await hostBtn(host, 'host-reveal-clue').click();
+  await expect(A.page.getByTestId('phone-frost-shatter')).toBeVisible();
+  await expect(A.page.getByTestId('conn-phone')).toHaveAttribute('data-state', 'ready');
   await host.setViewportSize({ width: 320, height: 640 });
   await noSideScroll(host);
   await show.close();

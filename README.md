@@ -14,7 +14,7 @@ npm start            # builds and starts on port 3000; prints the host PIN and U
 - **Contestants**: scan the QR code on the TV.
 - **Network check**: `npm run netcheck`, then open `/check` on each phone.
 
-To rehearse a later game without playing the earlier ones: host panel → **Scores, devices & recovery** → **Rehearsal: jump to a game**.
+To rehearse: from the live lobby, host panel → **Scores, devices & recovery** → **Enter rehearsal mode**. It's a separate practice session (own join code and scores) where you can jump to any game; **Back to live show** returns everyone to the untouched live session. Rehearsal is locked once the live show starts.
 
 The Mac is kept awake automatically while the server runs. State is saved after every action in `data/`; restart the server and everyone picks up where they left off. Set a fixed PIN with `HOST_PIN=123456 npm start`.
 

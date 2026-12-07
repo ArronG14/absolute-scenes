@@ -79,8 +79,9 @@ Game states (all `{ cursor, run }`):
 - Game 02 `BobState` — cursor over 10 headlines; `run` statuses `ready → open → revealed` with `SelectionSub`s.
 - Game 03 `OooState` — cursor over 5 sets; `run` statuses `ready → open → revealed` with per-contestant `order`, `results` (positions, base, bonus).
 - Game 04 `SitdState` — cursor over 10 questions; `run` statuses `ready → open → guesses → results` with drafts/guesses and `ShotResult`s.
+- Game 05 `ConnState` — cursor over 11 connections; `run` statuses `ready → live ⇄ buzzed → resolved` with revealed `clues`/`hints` counts, `buzzerOpen`/`awaitingReopen`, captured `buzzPoints`, and per-contestant `freezes` (`{type:'clue', untilClue}` or `{type:'timed', until}` — absolute, so no server timer; `isFrozen(freeze, clues, now)` is shared by server and clients).
 
-Ledger keys per game: `big-fat-quiz:<qid>[:<cid>]`, `bullshit-or-britain:<hid>:<cid>`, `out-of-order:<sid>:<cid>:base|bonus`, `shot-in-the-dark:<qid>:<cid>:placement|precision`.
+Ledger keys per game: `big-fat-quiz:<qid>[:<cid>]`, `bullshit-or-britain:<hid>:<cid>`, `out-of-order:<sid>:<cid>:base|bonus`, `shot-in-the-dark:<qid>:<cid>:placement|precision`, `the-connection:<qid>`.
 
 ## 4. Multiplayer synchronisation
 
@@ -151,7 +152,15 @@ See `docs/TESTING.md`.
 
 With `QB_TEST_TIMINGS=1` only, the server shortens timers for e2e tests.
 
-**Rehearsal jump** (`show.jumpToGame { gameIndex, resetScores? }`, host-only, available in normal use from the host drawer behind a confirmation): sets `phase = gameIntro` at any implemented game, abandons the game in progress, keeps contestants, and clears the ledger only if `resetScores`. E2E tests use the same action to start each game.
+### Rehearsal mode (isolated)
+
+The server holds **two independent `ShowState`s** — `live` (`data/show-state.json`) and `rehearsal` (`data/rehearsal-state.json`) — and the active mode in `data/mode.json`. Exactly one is active; every action, tick and view uses it.
+
+- `show.enterRehearsal` / `show.exitRehearsal` are handled by the server (they span states). Entering is **refused unless the live show is in its lobby**; the host UI also hides the button once the show starts and requires a confirmation.
+- Each state has its own session code, contestants, device tokens, scores and undo. Host/TV tokens work in both modes. Phones keep **separate stored tokens per mode** (`qb.token.player` and `qb.token.player.rehearsal`); `hello` sends both, the server resolves the one for the active mode, and `welcome.clear` names which (if any) to forget. On a mode switch the server re-resolves every open connection — no reconnects, and returning to live restores each phone's live identity.
+- Every view carries `mode`; TV shows a REHEARSAL badge, the host a striped banner with "Back to live show", phones a rehearsal chip/tag.
+- `show.jumpToGame { gameIndex, resetScores? }` is only accepted when `env.rehearsal` (or `env.testMode` under `QB_TEST_TIMINGS`, which e2e tests use to start each game).
+- Persisted, so a server restart stays in whichever mode it was in.
 
 ## 12. Outstanding technical decisions
 

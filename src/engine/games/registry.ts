@@ -7,6 +7,8 @@ import { createOutOfOrder, OOO_ID } from './outOfOrder/engine';
 import { validateOooContent, type OooContent } from './outOfOrder/content';
 import { createShotInTheDark, SITD_ID } from './shotInTheDark/engine';
 import { validateSitdContent, type SitdContent } from './shotInTheDark/content';
+import { createTheConnection, CONN_ID } from './theConnection/engine';
+import { validateConnContent, type ConnContent } from './theConnection/content';
 
 /** All content the implemented games need, loaded from /content at startup. */
 export interface GameContentBundle {
@@ -14,6 +16,7 @@ export interface GameContentBundle {
   bullshitOrBritain: BobContent;
   outOfOrder: OooContent;
   shotInTheDark: SitdContent;
+  theConnection: ConnContent;
 }
 
 function check(name: string, errors: string[]) {
@@ -26,10 +29,12 @@ export function createRegistry(content: GameContentBundle): GameRegistry {
   check('Game 02', validateBobContent(content.bullshitOrBritain));
   check('Game 03', validateOooContent(content.outOfOrder));
   check('Game 04', validateSitdContent(content.shotInTheDark));
+  check('Game 05', validateConnContent(content.theConnection));
   return {
     [BFQ_ID]: createBigFatQuiz(content.bigFatQuiz),
     [BOB_ID]: createBullshitOrBritain(content.bullshitOrBritain),
     [OOO_ID]: createOutOfOrder(content.outOfOrder),
     [SITD_ID]: createShotInTheDark(content.shotInTheDark),
+    [CONN_ID]: createTheConnection(content.theConnection),
   };
 }

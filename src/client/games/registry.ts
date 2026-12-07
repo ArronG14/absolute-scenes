@@ -13,6 +13,9 @@ import { OooPlay } from './outOfOrder/OooPlay';
 import { SitdIntro, SitdTv } from './shotInTheDark/SitdTv';
 import { SitdHost } from './shotInTheDark/SitdHost';
 import { SitdPlay } from './shotInTheDark/SitdPlay';
+import { ConnIntro, ConnTv } from './theConnection/ConnTv';
+import { ConnHost } from './theConnection/ConnHost';
+import { ConnPlay } from './theConnection/ConnPlay';
 
 /**
  * Client-side game modules: each implemented game supplies its own TV, host
@@ -31,4 +34,5 @@ export const CLIENT_GAMES: Record<string, ClientGameModule> = {
   'bullshit-or-britain': { Tv: BobTv, Host: BobHost, Play: BobPlay, Intro: BobIntro },
   'out-of-order': { Tv: OooTv, Host: OooHost, Play: OooPlay, Intro: OooIntro },
   'shot-in-the-dark': { Tv: SitdTv, Host: SitdHost, Play: SitdPlay, Intro: SitdIntro },
+  'the-connection': { Tv: ConnTv, Host: ConnHost, Play: ConnPlay, Intro: ConnIntro },
 };

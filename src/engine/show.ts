@@ -28,9 +28,14 @@ export interface EngineEnv {
   /** Short human-friendly session code generator. */
   code(): string;
   contestantCount?: number;
+  /** True while the isolated rehearsal state is active. */
+  rehearsal?: boolean;
+  /** QB_TEST_TIMINGS: allows test shortcuts (jump to game) on the live state. */
+  testMode?: boolean;
 }
 
 export interface ViewExtras {
+  mode?: 'live' | 'rehearsal';
   connected: Set<string>;
   devices: DeviceInfo[];
   lanAddresses: string[];
@@ -204,6 +209,7 @@ export function hostAction(state: ShowState, action: ShowAction, env: EngineEnv)
     }
 
     case 'show.jumpToGame': {
+      if (!env.rehearsal && !env.testMode) reject('Jumping between games is only available in rehearsal mode');
       // Rehearsal control: go straight to any implemented game's intro. Contestants are kept;
       // scores are kept unless resetScores is set. Any game in progress is abandoned.
       const entry = lineupNow[action.gameIndex];
@@ -301,6 +307,7 @@ export function buildView(
   extras: ViewExtras,
 ): AnyView {
   const base = {
+    mode: extras.mode ?? ('live' as const),
     sessionId: state.sessionId,
     phase: state.phase,
     gameIndex: state.gameIndex,

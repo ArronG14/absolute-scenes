@@ -9,6 +9,9 @@ export type ShowPhase =
 
 export type Role = 'guest' | 'player' | 'host' | 'tv';
 
+/** Live show vs. isolated rehearsal (separate state, contestants and scores). */
+export type ShowMode = 'live' | 'rehearsal';
+
 export interface Contestant {
   id: string;
   name: string;
@@ -80,6 +83,7 @@ export interface DeviceInfo {
 }
 
 interface BaseView {
+  mode: ShowMode;
   sessionId: string;
   phase: ShowPhase;
   gameIndex: number;

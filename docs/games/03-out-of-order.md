@@ -71,7 +71,7 @@ Verify remaining dates and source links; specify UK cinema release dates, exact 
 > Legend: `[ ]` not implemented · `[~]` implemented, awaiting verification · `[x]` implemented and verified by automated tests · `[?]` outstanding decision/dependency · `[D]` deferred.
 > **Not yet tested on physical phones or the real TV.** Drag-and-drop was tested with real pointer drags in Chromium and WebKit (Playwright) — not on a physical touchscreen.
 > Code: `src/engine/games/outOfOrder/`, `src/client/games/outOfOrder/`. Content: `content/games/03-out-of-order.json`. Tests: `tests/unit/outOfOrder.test.ts`, `tests/e2e/game03.spec.ts`, `tests/e2e/mobile.spec.ts`, `tests/e2e/show.spec.ts`.
-> Note: the running order previously listed Game 03 as "Before or After"; it is now **Out of Order** per this spec (lineup id `out-of-order`).
+> Note: the running order previously listed Game 03 as "Before or After"; **Out of Order is confirmed as the correct name** (7 Dec 2026; lineup id `out-of-order`).
 
 ## §1–2 Rules and TV
 - [x] Five sets of five unique events; arrange earliest → latest within 60 s; each event exactly one position.

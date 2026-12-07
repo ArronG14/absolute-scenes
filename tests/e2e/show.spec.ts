@@ -45,7 +45,7 @@ async function playGame01(show: Show) {
   await hostBtn(host, 'host-finish-game').click();
 }
 
-test('complete show: four games in one session, cumulative scores, no rejoining', async ({ browser }) => {
+test('complete show: five games in one session, cumulative scores, no rejoining', async ({ browser }) => {
   test.setTimeout(480_000);
   const show = await openShow(browser);
   const { tv, host, players } = show;
@@ -117,12 +117,27 @@ test('complete show: four games in one session, cumulative scores, no rejoining'
     await hostBtn(host, 'host-next').click();
   }
   await hostBtn(host, 'host-finish-game').click();
-
-  // ---- Game 05 placeholder; identities and cumulative scores intact.
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Connection');
+
+  // ---- Game 05: each connection cracked on clue 1 by a different contestant.
+  await host.getByRole('button', { name: /Introduce The Connection/ }).click();
+  await host.getByRole('button', { name: /Start game/ }).click();
+  for (let i = 0; i < 11; i++) {
+    await hostBtn(host, 'host-start-question').click();
+    const p = players[i % 3];
+    await expect(p.page.getByTestId('conn-phone')).toHaveAttribute('data-state', 'ready');
+    await p.page.getByTestId('buzzer').dispatchEvent('pointerdown');
+    await hostBtn(host, 'host-correct').click();
+    pts[p.name] += 10;
+    await hostBtn(host, 'host-next').click();
+  }
+  await hostBtn(host, 'host-finish-game').click();
+
+  // ---- Game 06 placeholder; identities and cumulative scores intact.
+  await expect(tv.getByTestId('next-game-title')).toHaveText('Jeopardy');
   await expect(tv.getByTestId('transition-placeholder')).toBeVisible();
-  await expect(host.getByRole('button', { name: /Introduce The Connection/ })).toHaveCount(0);
-  await show.shot(tv, 'show-02-game05-placeholder');
+  await expect(host.getByRole('button', { name: /Introduce Jeopardy/ })).toHaveCount(0);
+  await show.shot(tv, 'show-02-game06-placeholder');
   for (const [i, p] of players.entries()) {
     expect(p.page.url()).toBe(playerUrls[i]);
     await expect(p.page.getByTestId('player-name')).toHaveText(p.name);

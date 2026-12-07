@@ -1,0 +1,181 @@
+{
+  "gameTitle": "The Connection",
+  "settings": {
+    "pointsByStage": [
+      10,
+      5,
+      3,
+      2,
+      1
+    ],
+    "timedFreezeSeconds": 10
+  },
+  "questions": [
+    {
+      "id": "conn-01",
+      "answer": "52",
+      "clues": [
+        "Piano's white keys",
+        "Deck of cards",
+        "Weeks in a year"
+      ],
+      "hints": [
+        "Think numerically.",
+        "How many of something?"
+      ],
+      "explanation": "Standard 88-key piano has 52 white keys; standard deck without jokers has 52 cards; a year contains 52 complete weeks.",
+      "verification": "unverified"
+    },
+    {
+      "id": "conn-02",
+      "answer": "Rings",
+      "clues": [
+        "Telephone",
+        "Saturn",
+        "Wedding"
+      ],
+      "hints": [
+        "Think beyond physical objects.",
+        "Something you can hear or wear."
+      ],
+      "explanation": "Telephone rings; Saturn's rings; wedding rings.",
+      "verification": "unverified"
+    },
+    {
+      "id": "conn-03",
+      "answer": "Branches",
+      "clues": [
+        "Bank",
+        "River",
+        "Tree"
+      ],
+      "hints": [
+        "Think about things splitting off.",
+        "Something that extends from a main structure."
+      ],
+      "explanation": "Bank branches, branches of a river, tree branches.",
+      "verification": "unverified",
+      "notes": "Check the river-branches ambiguity before live use."
+    },
+    {
+      "id": "conn-04",
+      "answer": "Eleven",
+      "clues": [
+        "Stranger Things",
+        "November",
+        "Football"
+      ],
+      "hints": [
+        "Think of a number.",
+        "Think of a character's name."
+      ],
+      "explanation": "Eleven is a character; November is month 11; a standard football starting team has 11 players.",
+      "verification": "unverified"
+    },
+    {
+      "id": "conn-05",
+      "answer": "Shots",
+      "clues": [
+        "Footballer",
+        "Photographer",
+        "Bartender"
+      ],
+      "hints": [
+        "The same word has different meanings.",
+        "Something you can take or drink."
+      ],
+      "explanation": "Shots at goal, photographic shots, shots of alcohol.",
+      "verification": "unverified"
+    },
+    {
+      "id": "conn-06",
+      "answer": "Bubbles",
+      "clues": [
+        "West Ham United",
+        "The Powerpuff Girls",
+        "Tea"
+      ],
+      "hints": [
+        "Think of a song and a character.",
+        "Something that can pop."
+      ],
+      "explanation": "I'm Forever Blowing Bubbles; character Bubbles; bubble tea.",
+      "verification": "unverified"
+    },
+    {
+      "id": "conn-07",
+      "answer": "Facial hair",
+      "clues": [
+        "Bicycle",
+        "Mutton",
+        "Goat"
+      ],
+      "hints": [
+        "Don't take the words literally.",
+        "Think about men's grooming."
+      ],
+      "explanation": "Handlebar moustache, mutton chops, goatee.",
+      "verification": "unverified"
+    },
+    {
+      "id": "conn-08",
+      "answer": "Saint",
+      "clues": [
+        "Kim Kardashian",
+        "Paris",
+        "The Bible"
+      ],
+      "hints": [
+        "Think about names.",
+        "One of Kim's children."
+      ],
+      "explanation": "Saint West, Paris Saint-Germain, biblical saints.",
+      "verification": "unverified"
+    },
+    {
+      "id": "conn-09",
+      "answer": "Pink",
+      "clues": [
+        "Mean Girls",
+        "Flamingo",
+        "Victoria's Secret"
+      ],
+      "hints": [
+        "Think visually.",
+        "It's a colour."
+      ],
+      "explanation": "On Wednesdays we wear pink; flamingos are pink; PINK brand.",
+      "verification": "unverified"
+    },
+    {
+      "id": "conn-10",
+      "answer": "Queen",
+      "clues": [
+        "Beyoncé",
+        "Beehive",
+        "Chessboard"
+      ],
+      "hints": [
+        "Think about titles.",
+        "Think about royalty."
+      ],
+      "explanation": "Queen Bey, queen bee, chess queen.",
+      "verification": "unverified"
+    },
+    {
+      "id": "conn-11",
+      "answer": "Glass",
+      "clues": [
+        "Cinderella",
+        "Cocktail",
+        "Mobile phone"
+      ],
+      "hints": [
+        "Think about materials.",
+        "Something that can shatter."
+      ],
+      "explanation": "Glass slipper, cocktail glass, phone screen glass.",
+      "verification": "unverified"
+    }
+  ]
+}

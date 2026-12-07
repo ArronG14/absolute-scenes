@@ -26,7 +26,7 @@ import {
   type EngineEnv,
 } from '../src/engine/show';
 import type { ClientMessage, ServerMessage } from '../src/shared/protocol';
-import type { DeviceInfo, Role, ShowState } from '../src/shared/types';
+import type { DeviceInfo, Role, ShowMode, ShowState } from '../src/shared/types';
 import { loadAllContent } from './content';
 import { lanAddresses } from './network';
 import { readJsonWithFallback, writeJsonAtomic } from './persist';
@@ -34,7 +34,11 @@ import { readJsonWithFallback, writeJsonAtomic } from './persist';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 3000);
 const DATA_DIR = path.resolve(ROOT, process.env.QB_DATA_DIR ?? 'data');
-const STATE_FILE = path.join(DATA_DIR, 'show-state.json');
+const STATE_FILES: Record<ShowMode, string> = {
+  live: path.join(DATA_DIR, 'show-state.json'),
+  rehearsal: path.join(DATA_DIR, 'rehearsal-state.json'),
+};
+const MODE_FILE = path.join(DATA_DIR, 'mode.json');
 const AUTH_FILE = path.join(DATA_DIR, 'auth.json');
 const DIST_DIR = path.join(ROOT, 'dist');
 const TEST_TIMINGS = process.env.QB_TEST_TIMINGS === '1';
@@ -47,7 +51,16 @@ const randomCode = () => {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   return Array.from(crypto.randomBytes(5), (b) => alphabet[b % alphabet.length]).join('');
 };
-const env = (): EngineEnv => ({ now: Date.now(), modules, token: randomToken, code: randomCode });
+// eslint-disable-next-line prefer-const
+let mode: ShowMode = 'live';
+const env = (): EngineEnv => ({
+  now: Date.now(),
+  modules,
+  token: randomToken,
+  code: randomCode,
+  rehearsal: mode === 'rehearsal',
+  testMode: TEST_TIMINGS,
+});
 
 // ---------- Persistence ----------
 
@@ -61,7 +74,19 @@ const isShowState = (v: unknown): v is ShowState =>
 const isAuth = (v: unknown): v is AuthStore =>
   !!v && typeof v === 'object' && typeof (v as AuthStore).pin === 'string';
 
-let state: ShowState = readJsonWithFallback(STATE_FILE, isShowState) ?? createShowState(env());
+/**
+ * Two fully independent show states: the live show and an isolated rehearsal
+ * (own session code, contestants, tokens and scores). Exactly one is active;
+ * `state` always refers to it. Rehearsal can only be entered while the live
+ * show is still in its lobby.
+ */
+const isMode = (v: unknown): v is { mode: ShowMode } => !!v && ((v as { mode: string }).mode === 'live' || (v as { mode: string }).mode === 'rehearsal');
+mode = readJsonWithFallback(MODE_FILE, isMode)?.mode ?? 'live';
+const states: Record<ShowMode, ShowState> = {
+  live: readJsonWithFallback(STATE_FILES.live, isShowState) ?? createShowState(env()),
+  rehearsal: readJsonWithFallback(STATE_FILES.rehearsal, isShowState) ?? createShowState(env()),
+};
+let state: ShowState = states[mode];
 const auth: AuthStore = readJsonWithFallback(AUTH_FILE, isAuth) ?? {
   pin: String(crypto.randomInt(0, 1_000_000)).padStart(6, '0'),
   tokens: {},
@@ -71,7 +96,9 @@ if (process.env.HOST_PIN && process.env.HOST_PIN !== auth.pin) {
   auth.tokens = {}; // PIN changed: sign every device out
 }
 writeJsonAtomic(AUTH_FILE, auth);
-writeJsonAtomic(STATE_FILE, state);
+writeJsonAtomic(STATE_FILES.live, states.live);
+writeJsonAtomic(STATE_FILES.rehearsal, states.rehearsal);
+writeJsonAtomic(MODE_FILE, { mode });
 
 // ---------- Connections ----------
 
@@ -83,6 +110,8 @@ interface Conn {
   page: string;
   label: string;
   ip: string;
+  /** Tokens presented in hello: live/auth token and the separate rehearsal player token. */
+  tokens: { live: string; rehearsal: string };
   latencyMs: number | null;
   connectedAt: number;
   alive: boolean;
@@ -121,7 +150,7 @@ function viewerFor(c: Conn) {
 }
 
 function sendState(c: Conn, e = env()) {
-  const extras = { connected: connectedContestants(), devices: devices(), lanAddresses: lanAddresses() };
+  const extras = { mode, connected: connectedContestants(), devices: devices(), lanAddresses: lanAddresses() };
   send(c, { t: 'state', view: buildView(state, viewerFor(c), e, extras) });
 }
 
@@ -132,9 +161,50 @@ function broadcast(filter?: (c: Conn) => boolean) {
 
 function setState(next: ShowState, silent = false) {
   state = next;
-  writeJsonAtomic(STATE_FILE, state);
+  states[mode] = next;
+  writeJsonAtomic(STATE_FILES[mode], state);
   // Silent changes (e.g. typing drafts) only matter to the host's "typing…" indicator.
   broadcast(silent ? (c) => c.role === 'host' : undefined);
+}
+
+/**
+ * Works out a connection's role for the active mode. Host/TV tokens work in
+ * both modes; contestant tokens belong to one mode's state only. Returns the
+ * mode whose stored token the client should forget (it was presented but is
+ * no longer valid), or null.
+ */
+function resolveRole(c: Conn): ShowMode | null {
+  const authRole = c.tokens.live ? auth.tokens[c.tokens.live] : undefined;
+  c.contestantId = undefined;
+  if (authRole) {
+    c.role = authRole;
+    return null;
+  }
+  const token = c.tokens[mode];
+  const contestant = token ? state.contestants.find((x) => x.token === token) : undefined;
+  if (contestant) {
+    c.role = 'player';
+    c.contestantId = contestant.id;
+    return null;
+  }
+  c.role = 'guest';
+  return token ? mode : null;
+}
+
+/** Switch the active state. Rehearsal can't be entered once the live show has started. */
+function switchMode(next: ShowMode) {
+  if (next === mode) throw new ActionError(next === 'rehearsal' ? 'Already in rehearsal mode' : 'Already on the live show');
+  if (next === 'rehearsal' && states.live.phase !== 'lobby') {
+    throw new ActionError('Rehearsal mode is locked once the live show has started');
+  }
+  states[mode] = state;
+  mode = next;
+  state = states[mode];
+  writeJsonAtomic(MODE_FILE, { mode });
+  console.log(`[mode] now ${mode.toUpperCase()}`);
+  // Re-resolve every device for the new mode without forcing reconnects.
+  for (const c of conns) resolveRole(c);
+  broadcast();
 }
 
 function deviceLabel(page: string, ua: string): string {
@@ -162,15 +232,9 @@ function handle(c: Conn, msg: ClientMessage) {
     case 'hello': {
       c.page = String(msg.page ?? '').slice(0, 20);
       c.label = deviceLabel(c.page, c.label);
-      const token = msg.token ?? '';
-      const authRole = token ? auth.tokens[token] : undefined;
-      const contestant = token ? state.contestants.find((x) => x.token === token) : undefined;
-      if (authRole) c.role = authRole;
-      else if (contestant) {
-        c.role = 'player';
-        c.contestantId = contestant.id;
-      } else c.role = 'guest';
-      send(c, { t: 'welcome', role: c.role, contestantId: c.contestantId });
+      c.tokens = { live: String(msg.token ?? ''), rehearsal: String(msg.rehearsalToken ?? '') };
+      const clear = resolveRole(c);
+      send(c, { t: 'welcome', role: c.role, contestantId: c.contestantId, mode, clear });
       broadcast(); // connection status changed
       return;
     }
@@ -199,6 +263,7 @@ function handle(c: Conn, msg: ClientMessage) {
       writeJsonAtomic(AUTH_FILE, auth);
       c.role = role;
       c.contestantId = undefined;
+      c.tokens.live = token;
       send(c, { t: 'token', token, role });
       broadcast();
       return;
@@ -225,7 +290,8 @@ function handle(c: Conn, msg: ClientMessage) {
         }
         c.role = 'player';
         c.contestantId = result.contestant.id;
-        send(c, { t: 'token', token: result.contestant.token, role: 'player', contestantId: result.contestant.id });
+        c.tokens[mode] = result.contestant.token;
+        send(c, { t: 'token', token: result.contestant.token, role: 'player', contestantId: result.contestant.id, mode });
         setState(result.state);
       } catch (err) {
         send(c, { t: 'error', reason: err instanceof ActionError ? err.message : 'Could not join' });
@@ -238,6 +304,11 @@ function handle(c: Conn, msg: ClientMessage) {
       const id = String(msg.id ?? '');
       try {
         let outcome;
+        if (c.role === 'host' && (msg.action?.type === 'show.enterRehearsal' || msg.action?.type === 'show.exitRehearsal')) {
+          switchMode(msg.action.type === 'show.enterRehearsal' ? 'rehearsal' : 'live');
+          send(c, { t: 'ack', id });
+          return;
+        }
         if (c.role === 'host') outcome = hostAction(state, msg.action, env());
         else if (c.role === 'player' && c.contestantId && msg.action?.type === 'game')
           outcome = playerAction(state, c.contestantId, msg.action.action, env());
@@ -310,6 +381,7 @@ wss.on('connection', (ws, req) => {
     latencyMs: null,
     connectedAt: Date.now(),
     alive: true,
+    tokens: { live: '', rehearsal: '' },
   };
   conns.add(c);
   ws.on('pong', () => (c.alive = true));
@@ -365,7 +437,7 @@ server.listen(PORT, '0.0.0.0', () => {
   const devPort = process.env.QB_DEV_PORT;
   const appPort = devPort ?? String(PORT);
   console.log('\n🎬  Questionable Behaviour server running');
-  console.log(`   Session code: ${state.sessionId}   (phase: ${state.phase})`);
+  console.log(`   Session code: ${state.sessionId}   (phase: ${state.phase})${mode === 'rehearsal' ? '   ⚠ REHEARSAL MODE' : ''}`);
   console.log(`   Host PIN:     ${auth.pin}`);
   console.log(`   TV:           http://localhost:${appPort}/tv`);
   for (const ip of lan) console.log(`   Host phone:   http://${ip}:${appPort}/host`);
@@ -377,7 +449,7 @@ server.listen(PORT, '0.0.0.0', () => {
 });
 
 function shutdown() {
-  writeJsonAtomic(STATE_FILE, state);
+  writeJsonAtomic(STATE_FILES[mode], state);
   process.exit(0);
 }
 process.on('SIGINT', shutdown);

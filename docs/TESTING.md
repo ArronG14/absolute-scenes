@@ -18,8 +18,10 @@
 - `show.spec.ts` — one continuous session through all four games to the Game 05 placeholder; contestants never rejoin; cumulative totals checked.
 - `restart.spec.ts` — server SIGKILLed mid-question, restarted; every device reconnects unaided; scores, locked guesses and drafts survive; deadline that passed during downtime closes on restart. (Chromium + WebKit.)
 - `mobile.spec.ts` — phone controllers at 320 px on Chromium and WebKit: G02 vote, G03 drag + buttons + reload, G04 numeric input, no sideways scroll.
+- `game05.spec.ts` — The Connection: simultaneous buzz, freeze until next clue, two frozen at once, manual reopen, frozen can't buzz, thaw + shatter on clue 2, +5/+10/+3/+2/+1 tiers, undo of a wrong CORRECT, timed freeze with countdown, hint during freeze, reload while frozen, natural expiry, host-only reveal, privacy on the wire, all 11 connections.
+- `rehearsal.spec.ts` — rehearsal isolation: separate code/QR/contestants/scores, live identities restored on return without rejoining, rehearsal resumed on re-entry, jump hidden on live, entry locked (UI + server) once the live show starts.
+- `restart.spec.ts` now also kills the server while a contestant is frozen (Chromium + WebKit).
 - `ratelimit.spec.ts` — PIN brute-force lockout on an isolated server.
-- `reliability.spec.ts` also covers the host rehearsal jump (drawer UI, contestants kept, optional score reset).
 
 Screenshots for visual review land in `test-screens/` (git-ignored).
 
@@ -41,4 +43,5 @@ Screenshots for visual review land in `test-screens/` (git-ignored).
 5. Play a few questions of every game; kill the server (Ctrl+C) and restart it mid-question; confirm everyone recovers.
 6. In Game 03, have each contestant drag cards on their own phone (long event text) before the show.
 7. In Game 01, deliberately mis-mark a buzz and use **↶ Undo** so you know where it is.
-8. Use **Scores, devices & recovery → Rehearsal: jump to a game** to practise any game without replaying the earlier ones (tick "reset scores" for a clean run).
+8. Practise in **rehearsal mode** (host drawer → Enter rehearsal mode, from the live lobby): contestants join the practice session, you can jump to any game, and nothing touches the live show. Tap **Back to live show** when done.
+9. In Game 05, deliberately mark someone wrong at clue 1 and at clue 3 to see both freeze types and the shatter.

@@ -123,6 +123,7 @@ test('Game 04: guesses held before the answer, rolling reveal, precision tiers, 
   for (const p of players) expect(await hostScore(host, p.name)).toBe(pts[p.name]);
   await hostBtn(host, 'host-finish-game').click();
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Connection');
-  await expect(tv.getByTestId('transition-placeholder')).toBeVisible();
+  await expect(tv.getByTestId('transition-placeholder')).toHaveCount(0); // Game 05 is implemented
+  await expect(host.getByRole('button', { name: /Introduce The Connection/ })).toBeVisible();
   await show.close();
 });

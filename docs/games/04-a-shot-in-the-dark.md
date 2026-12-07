@@ -73,7 +73,7 @@ Before live use: verify all factual answers with reliable source links, confirm 
 - [x] Whole numbers only; negatives, decimals, empty, non-finite and unsafe integers rejected (client strips + hints; server validates); zero allowed.
 - [x] Large numbers shown with separators without changing the value (e.g. 1,084,170).
 - [x] Editable until lock/deadline; lock acknowledged and frozen; waiting state.
-- [x] Proposed timeout default: latest valid server-acknowledged draft submitted, otherwise no guess and zero points.
+- [x] Timeout default **approved 7 Dec 2026**: latest valid server-acknowledged draft submitted, otherwise no guess and zero points.
 - [x] Reconnect restores draft, lock state and deadline (also across a full server crash/restart).
 - [x] After reveal: own guess, answer, error, %, placement and bonus.
 
@@ -85,7 +85,7 @@ Before live use: verify all factual answers with reliable source links, confirm 
 
 ## §5 Scoring (locked)
 - [x] Rank valid guesses by |guess − answer|: closest +3, second +1, furthest 0.
-- [x] Proposed tie rule implemented: equal errors share placement and skip occupied ranks (1, 1, 3). With only two valid guesses: +3 / +1.
+- [x] Tie rule **approved 7 Dec 2026**: equal errors share placement and skip occupied ranks (1, 1, 3). With only two valid guesses: +3 / +1.
 - [x] Missing guess = 0 and excluded from ranking.
 - [x] Precision independent of rank: error ≤ 1 → +20 (checked first); else ≤1% → +10; ≤3% → +3; ≤5% → +1. Inclusive, exact integer comparisons (BigInt: `error × 100 ≤ pct × answer`), never rounded display values. Highest bonus only.
 - [x] Total = placement + precision; max 23/question, 230/player (verified).
@@ -104,7 +104,7 @@ Before live use: verify all factual answers with reliable source links, confirm 
 - [?] **Q08 (Nyla) is a PLACEHOLDER** (2,857 assumes 25 kg). Replace after the weigh-in: round(kg × 1,000 / 8.75).
 - [?] **Q03 hours alive — please check:** the working value 293,011 counts from midnight 10 July 1993 to 19:00 on 12 Dec 2026 as wall-clock time. Midnight in July is BST (23:00 UTC the day before) and 19:00 in December is GMT, so true elapsed time is probably **293,012** hours. Value left unchanged; flagged in the host notes.
 - [?] Confirm Wembley figure includes urinals; tower height; film runtimes; McDonald's count; HP word count; ONS births; song runtime and rounding.
-- [?] Proposed defaults awaiting confirmation: tie ranking, timeout draft submission, non-negative whole-number input, song rounding.
+- [x] Proposed defaults **approved 7 Dec 2026**: tie ranking, timeout draft submission, non-negative whole-number input, song rounding (round up to reach at least a year).
 - [D] Final audio/visual assets and global score balancing.
 
 ## Visual identity (as built)

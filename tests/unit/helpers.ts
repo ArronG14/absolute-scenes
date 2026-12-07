@@ -5,6 +5,8 @@ import oooJson from '../../content/games/03-out-of-order.json';
 import type { OooContent } from '../../src/engine/games/outOfOrder/content';
 import sitdJson from '../../content/games/04-a-shot-in-the-dark.json';
 import type { SitdContent } from '../../src/engine/games/shotInTheDark/content';
+import connJson from '../../content/games/05-the-connection.json';
+import type { ConnContent } from '../../src/engine/games/theConnection/content';
 import type { BfqContent } from '../../src/engine/games/bigFatQuiz/content';
 import { createRegistry } from '../../src/engine/games/registry';
 import {
@@ -23,12 +25,14 @@ export const bfqContent = content as BfqContent;
 export const bobContent = bobJson as BobContent;
 export const oooContent = oooJson as OooContent;
 export const sitdContent = sitdJson as SitdContent;
+export const connContent = connJson as ConnContent;
 
 /** A tiny deterministic harness around the pure show engine. */
 export interface HarnessOptions {
   bob?: Partial<BobContent['settings']>;
   ooo?: Partial<OooContent['settings']>;
   sitd?: Partial<SitdContent['settings']>;
+  rehearsal?: boolean;
 }
 
 export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: HarnessOptions = {}) {
@@ -38,6 +42,7 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
     bullshitOrBritain: { ...bobContent, settings: { ...bobContent.settings, ...opts.bob } },
     outOfOrder: { ...oooContent, settings: { ...oooContent.settings, ...opts.ooo } } as OooContent,
     shotInTheDark: { ...sitdContent, settings: { ...sitdContent.settings, ...opts.sitd } } as SitdContent,
+    theConnection: connContent,
   });
   let n = 0;
   let now = 1_000_000;
@@ -46,6 +51,7 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
     modules,
     token: () => `tok${++n}xxxxxxxxxxxx`,
     code: () => 'TEST1',
+    rehearsal: opts.rehearsal,
   });
   let state: ShowState = createShowState(env());
 

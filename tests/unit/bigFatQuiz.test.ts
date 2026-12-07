@@ -87,7 +87,7 @@ describe('Stage 1 — Fastest Finger First', () => {
     expect(totals(h.state)).toMatchObject({ [ids[0]]: 0, [ids[1]]: 0, [ids[2]]: PTS });
   });
 
-  it('everyone incorrect: no steal possible, host reveals answer, no points', () => {
+  it('everyone incorrect: answer revealed automatically, no points', () => {
     const { h, ids } = toFirstQuestion();
     const qid = h.qid();
     h.game({ type: 'startQuestion', qid });
@@ -96,10 +96,11 @@ describe('Stage 1 — Fastest Finger First', () => {
       h.player(ids[i], { type: 'buzz', qid });
       h.game({ type: 'judge', qid, correct: false });
     }
-    expect(() => h.game({ type: 'activateSteal', qid })).toThrow(/nobody/i);
-    expect(() => h.next()).toThrow(/finish/i);
-    h.game({ type: 'revealAnswer', qid });
+    // Agreed: the final incorrect attempt reveals the answer automatically.
     expect(h.hostGame().run.status).toBe('unanswered');
+    expect(h.hostGame().run.reveal.base).toBe(h.hostGame().run.reveal.totalWords);
+    expect(h.view({ role: 'tv' }).game.question.answer).toBeTruthy();
+    expect(() => h.game({ type: 'activateSteal', qid })).toThrow();
     expect(h.state.ledger).toHaveLength(0);
     h.next();
     // Eligibility resets for the next question.
@@ -339,6 +340,121 @@ describe('Full game', () => {
     h.host({ type: 'show.finishGame' });
     expect(h.state.phase).toBe('transition');
     expect(h.state.gameIndex).toBe(1);
-    expect(() => h.host({ type: 'show.introduceGame' })).toThrow(/not implemented/);
+    h.host({ type: 'show.introduceGame' }); // Game 02 follows, scores carried over
+    expect(h.state.phase).toBe('gameIntro');
+    expect(totals(h.state)[ids[2]]).toBe(10 * PTS);
+  });
+});
+
+describe('Undo of host grading (Game 01)', () => {
+  function toFff() {
+    const h = harness({ revealMsPerWord: 100 });
+    const ids = h.startGame();
+    h.next();
+    return { h, ids };
+  }
+  const undo = (h: ReturnType<typeof harness>) => h.host({ type: 'show.undo', rev: h.view({ role: 'host' }).undo.rev });
+
+  it('undoes a wrong CORRECT judgement including the points', () => {
+    const { h, ids } = toFff();
+    const qid = h.qid();
+    h.game({ type: 'startQuestion', qid });
+    h.player(ids[0], { type: 'buzz', qid });
+    h.game({ type: 'judge', qid, correct: true });
+    expect(totals(h.state)[ids[0]]).toBe(PTS);
+    expect(h.view({ role: 'host' }).undo.label).toBe('Marked Alice correct');
+    undo(h);
+    expect(totals(h.state)[ids[0]]).toBe(0);
+    expect(h.state.ledger).toHaveLength(0);
+    const run = h.hostGame().run;
+    expect(run.status).toBe('buzzed');
+    expect(run.buzzer.winner).toBe(ids[0]);
+    expect(run.attempts).toHaveLength(0);
+    expect(h.view({ role: 'host' }).undo).toBeNull(); // one step only
+    h.game({ type: 'judge', qid, correct: false });
+    expect(h.hostGame().run.buzzer.eligible).toEqual([ids[1], ids[2]]);
+  });
+
+  it('undoes a wrong INCORRECT judgement and restores eligibility', () => {
+    const { h, ids } = toFff();
+    const qid = h.qid();
+    h.game({ type: 'startQuestion', qid });
+    h.player(ids[1], { type: 'buzz', qid });
+    h.game({ type: 'judge', qid, correct: false });
+    expect(h.hostGame().run.buzzer.eligible).not.toContain(ids[1]);
+    undo(h);
+    expect(h.hostGame().run.buzzer.eligible).toContain(ids[1]);
+    h.game({ type: 'judge', qid, correct: true });
+    expect(totals(h.state)[ids[1]]).toBe(PTS);
+  });
+
+  it('refuses to undo once the game has moved on (steal activated, next question)', () => {
+    const { h, ids } = toFff();
+    const qid = h.qid();
+    h.game({ type: 'startQuestion', qid });
+    h.player(ids[0], { type: 'buzz', qid });
+    h.game({ type: 'judge', qid, correct: false });
+    const staleRev = h.view({ role: 'host' }).undo.rev;
+    h.game({ type: 'activateSteal', qid });
+    expect(h.view({ role: 'host' }).undo).toBeNull();
+    expect(() => h.host({ type: 'show.undo', rev: staleRev })).toThrow(/Nothing to undo|Too late/);
+    h.player(ids[1], { type: 'buzz', qid });
+    h.game({ type: 'judge', qid, correct: true });
+    h.next();
+    expect(() => h.host({ type: 'show.undo', rev: h.state.rev })).toThrow(/Nothing to undo/);
+    expect(totals(h.state)[ids[1]]).toBe(PTS);
+  });
+
+  it('a stale or duplicated undo request cannot apply twice', () => {
+    const { h, ids } = toFff();
+    const qid = h.qid();
+    h.game({ type: 'startQuestion', qid });
+    h.player(ids[0], { type: 'buzz', qid });
+    h.game({ type: 'judge', qid, correct: true });
+    const rev = h.view({ role: 'host' }).undo.rev;
+    h.host({ type: 'show.undo', rev });
+    expect(() => h.host({ type: 'show.undo', rev })).toThrow();
+  });
+
+  it('undoes a typed reveal so grades can be corrected, then re-reveal scores once', () => {
+    const h = harness({ revealMsPerWord: 10 });
+    const ids = h.startGame();
+    while (h.hostGame().stage?.kind !== 'typed') {
+      const g = h.hostGame();
+      if (g.stepType === 'question') {
+        h.game({ type: 'startQuestion', qid: g.question.id });
+        h.game({ type: 'revealAnswer', qid: g.question.id });
+      }
+      h.next();
+    }
+    h.next();
+    const qid = h.qid();
+    h.game({ type: 'startQuestion', qid });
+    ids.forEach((id) => h.player(id, { type: 'lock', qid, text: 'x' }));
+    ids.forEach((id) => h.game({ type: 'grade', qid, contestantId: id, correct: id === ids[0] }));
+    h.game({ type: 'reveal', qid });
+    expect(totals(h.state)[ids[0]]).toBe(PTS);
+    undo(h);
+    expect(h.hostGame().run.status).toBe('closed');
+    expect(totals(h.state)[ids[0]]).toBe(0);
+    h.game({ type: 'grade', qid, contestantId: ids[1], correct: true });
+    h.game({ type: 'reveal', qid });
+    expect(totals(h.state)).toMatchObject({ [ids[0]]: PTS, [ids[1]]: PTS, [ids[2]]: 0 });
+  });
+
+  it('final incorrect (auto reveal) can be undone back to the buzzed state', () => {
+    const { h, ids } = toFff();
+    const qid = h.qid();
+    h.game({ type: 'startQuestion', qid });
+    for (let i = 0; i < 3; i++) {
+      if (i > 0) h.game({ type: 'activateSteal', qid });
+      h.player(ids[i], { type: 'buzz', qid });
+      h.game({ type: 'judge', qid, correct: false });
+    }
+    expect(h.hostGame().run.status).toBe('unanswered');
+    undo(h);
+    expect(h.hostGame().run.status).toBe('buzzed');
+    h.game({ type: 'judge', qid, correct: true });
+    expect(totals(h.state)[ids[2]]).toBe(PTS);
   });
 });

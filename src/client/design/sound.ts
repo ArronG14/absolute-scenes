@@ -3,7 +3,14 @@
  * dependencies; final sound design is deferred. To swap in real files later,
  * put them in /public/sfx/<cue>.mp3 and list the cue in FILE_CUES.
  */
-export type Cue = 'buzz' | 'correct' | 'incorrect' | 'tick' | 'lock' | 'reveal' | 'whoosh' | 'timeup';
+export type Cue =
+  | 'buzz' | 'correct' | 'incorrect' | 'tick' | 'lock' | 'reveal' | 'whoosh' | 'timeup'
+  // Game 02
+  | 'newsflash' | 'stamp' | 'chaching'
+  // Game 03
+  | 'shuffle' | 'cardslide' | 'datestamp' | 'perfect'
+  // Game 04
+  | 'drumroll' | 'reel' | 'nice' | 'impressive' | 'ridiculous' | 'bullseye';
 
 const FILE_CUES: Partial<Record<Cue, string>> = {};
 
@@ -31,6 +38,24 @@ export function audioReady(): boolean {
 
 export function setMuted(m: boolean) {
   muted = m;
+}
+
+/** Short burst of filtered noise (thumps, shuffles, drum hits). */
+function noise(start: number, dur: number, gain = 0.25, freq = 800) {
+  const a = audio()!;
+  const len = Math.max(1, Math.floor(a.sampleRate * dur));
+  const buf = a.createBuffer(1, len, a.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  const f = a.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = freq;
+  const g = a.createGain();
+  g.gain.value = gain;
+  src.connect(f).connect(g).connect(a.destination);
+  src.start(a.currentTime + start);
 }
 
 function tone(freq: number, start: number, dur: number, type: OscillatorType, gain = 0.2, slideTo?: number) {
@@ -86,6 +111,54 @@ export function play(cue: Cue) {
     case 'timeup':
       tone(440, 0, 0.18, 'square', 0.12);
       tone(330, 0.2, 0.4, 'square', 0.12);
+      break;
+    case 'newsflash':
+      [784, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.11, 0.16, 'square', 0.09));
+      break;
+    case 'stamp':
+      noise(0, 0.25, 0.6, 300);
+      tone(90, 0, 0.3, 'sine', 0.5, 50);
+      break;
+    case 'chaching':
+      tone(1568, 0, 0.12, 'triangle', 0.15);
+      tone(2093, 0.08, 0.3, 'triangle', 0.15);
+      break;
+    case 'shuffle':
+      for (let i = 0; i < 5; i++) noise(i * 0.06, 0.05, 0.15, 3000);
+      break;
+    case 'cardslide':
+      noise(0, 0.18, 0.2, 2000);
+      break;
+    case 'datestamp':
+      noise(0, 0.08, 0.4, 600);
+      tone(220, 0, 0.1, 'triangle', 0.15);
+      break;
+    case 'perfect':
+      [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.08, 0.5, 'triangle', 0.2));
+      tone(1047, 0.45, 0.8, 'sine', 0.15);
+      break;
+    case 'drumroll':
+      for (let i = 0; i < 24; i++) noise(i * 0.05, 0.05, 0.12 + i * 0.006, 1200);
+      break;
+    case 'reel':
+      tone(1400, 0, 0.03, 'square', 0.04);
+      break;
+    case 'nice':
+      tone(660, 0, 0.12, 'triangle', 0.18);
+      tone(880, 0.1, 0.22, 'triangle', 0.18);
+      break;
+    case 'impressive':
+      [523, 784, 1047].forEach((f, i) => tone(f, i * 0.1, 0.35, 'triangle', 0.2));
+      break;
+    case 'ridiculous':
+      [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.07, 0.4, 'square', 0.1));
+      noise(0.45, 0.4, 0.25, 4000);
+      break;
+    case 'bullseye':
+      noise(0, 0.3, 0.5, 400);
+      [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.15 + i * 0.09, 0.45, 'square', 0.11));
+      [1047, 1319, 1568].forEach((f) => tone(f, 0.95, 1.2, 'triangle', 0.12));
+      for (let i = 0; i < 8; i++) tone(2500 + Math.random() * 2000, 1 + i * 0.07, 0.06, 'sine', 0.05);
       break;
   }
 }

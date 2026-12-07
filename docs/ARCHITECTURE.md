@@ -20,8 +20,9 @@ Supabase could still be introduced later (e.g. for a hosted backup) without touc
 ## 2. Application structure
 
 ```
-content/games/01-big-fat-quiz.json  Question content + game settings (timers, placeholder points)
+content/games/0N-*.json   Per-game content + settings (questions, answers, sources, timers, points)
 server/
+  content.ts      Loads every game's content (QB_TEST_TIMINGS shortens timers)
   index.ts        HTTP (static app + /api/health) + WebSocket hub, auth, ticks, caffeinate
   persist.ts      Atomic JSON writes (temp → fsync → rename, .bak fallback)
   network.ts      LAN IPv4 detection for QR codes (PUBLIC_HOST override)
@@ -39,18 +40,21 @@ src/
   engine/           Pure, deterministic game logic (no I/O)
     show.ts         Lobby, phases, ledger, routing, per-role views
     errors.ts       ActionError (rejects without mutating)
-    mechanics/      Reusable mechanics (buzzer lock)
+    mechanics/      Reusable mechanics (buzzer lock, pick-and-lock selection)
     games/
       types.ts      GameModule contract
       registry.ts   Implemented games (id → module)
       bigFatQuiz/   Game 01: content schema, state types, engine + views
+      bullshitOrBritain/  Game 02
+      outOfOrder/   Game 03 (incl. scoreOrder, isPermutation)
+      shotInTheDark/  Game 04 (incl. scoreShot, precisionFor, parseGuess)
   client/
     App.tsx         Path router: /tv /host /play /check
     net/client.ts   ShowClient (reconnect, clock sync, acks) + hooks
-    design/         tokens.css, ui.css, themes.ts, motion.ts, sound.ts
+    design/         tokens.css, ui.css, themes.ts, motion.ts, sound.ts, sequence.ts, outline.ts
     components/     Stage (16:9 canvas), WordReveal, Countdown, Judgement, QR, shapes…
     tv/ host/ play/ Show-level screens per device
-    games/          Client game modules (TV / Host / Play components per game)
+    games/          Client game modules (TV / Host / Play / optional Intro per game) + registry.ts
 tests/unit/         Engine + persistence tests
 tests/e2e/          Five-browser Playwright tests
 ```
@@ -66,10 +70,17 @@ tests/e2e/          Five-browser Playwright tests
 - `ledger[]` — append-only `{ key, contestantId, points, gameId, reason, at }`. `key` is unique per award (e.g. `big-fat-quiz:typed-3:c_abc`), which makes scoring idempotent. Totals are derived. Future bonus/deduction mechanics add entries; nothing else changes.
 - `game` — opaque state owned by the active game module.
 - `rev` — increments on every committed change.
+- `undo` — one-step snapshot `{ label, gameIndex, game (before), ledgerLength, rev }` for the latest undoable host action; cleared by any other commit.
 
 Auth (`data/auth.json`): `{ pin, tokens: { token: 'host' | 'tv' } }`. PIN from `HOST_PIN` env or generated once and printed at startup. Changing the PIN signs all privileged devices out.
 
-Game 01 state (`BfqState`): `{ cursor, run }`. `cursor` indexes a flat step list (stage intro, 5 questions) × 4. `run` is the active question's runtime: `FffRun | TypedRun | ChoiceRun` (see `src/engine/games/bigFatQuiz/types.ts`).
+Game states (all `{ cursor, run }`):
+- Game 01 `BfqState` — cursor over (stage intro + 5 questions) × 4; `run` is `FffRun | TypedRun | ChoiceRun`.
+- Game 02 `BobState` — cursor over 10 headlines; `run` statuses `ready → open → revealed` with `SelectionSub`s.
+- Game 03 `OooState` — cursor over 5 sets; `run` statuses `ready → open → revealed` with per-contestant `order`, `results` (positions, base, bonus).
+- Game 04 `SitdState` — cursor over 10 questions; `run` statuses `ready → open → guesses → results` with drafts/guesses and `ShotResult`s.
+
+Ledger keys per game: `big-fat-quiz:<qid>[:<cid>]`, `bullshit-or-britain:<hid>:<cid>`, `out-of-order:<sid>:<cid>:base|bonus`, `shot-in-the-dark:<qid>:<cid>:placement|precision`.
 
 ## 4. Multiplayer synchronisation
 
@@ -87,6 +98,7 @@ Game 01 state (`BfqState`): `{ cursor, run }`. `cursor` indexes a flat step list
 - Show engine (`src/engine/show.ts`) owns phases, joining and the ledger. All transitions are host-triggered; nothing advances on its own.
 - Game modules implement `GameModule` (`create`, `host`, `player`, `tick`, `isComplete`, `view`). They mutate their own state on a clone and throw `ActionError` to reject.
 - Stale protection: every game action carries the question id (`qid`); `next` carries the cursor it expects (`from`). Repeats/retries after the state moved on are rejected.
+- **Undo** (`show.undo`): a game's `host()` may return `{ undoLabel }`; the show engine snapshots the pre-action game state and ledger length. Undo restores both, only while `state.rev` still equals the revision right after the action (any other commit — a steal, a buzz, a timer, a draft — clears it). The client must echo that `rev`, so duplicate/stale undo requests are rejected.
 - Presentation is separate from state: the TV derives one-off animations (buzz takeover, CORRECT/INCORRECT, reveals) from timestamps in state (`buzzedAt`, `judgedAt`, `revealedAt`) and only plays them if recent, so reconnecting never replays them and animations never block the host.
 
 ## 6. Security and authorisation
@@ -109,7 +121,10 @@ Game 01 state (`BfqState`): `{ cursor, run }`. `cursor` indexes a flat step list
 | Word-by-word reveal with freeze/resume | `shared/reveal.ts`, `components/WordReveal.tsx` | Any progressively revealed text. |
 | Server deadlines + synced countdowns | run fields + `components/Countdown.tsx` | Any timed input. |
 | Idempotent points ledger | `engine/show.ts` (`ctx.award`) | All scoring, incl. future bonuses/deductions. |
-| Typed / choice / binary submissions with lock-in | Game 01 engine | Extract to `mechanics/` when a second game needs them (don't pre-abstract). |
+| Pick-an-option + lock-in (auto-lock at timeout) | `engine/mechanics/selection.ts` | Used by Game 02. Game 01's choice stages have identical semantics but predate it (left untouched to avoid regressions). |
+| Typed / ordering / numeric submissions | per game | Each game's submission rules differ (free text, permutation, safe integer); kept in their modules. |
+| Reveal choreography that survives reconnects | `client/design/sequence.ts` (`sequenceElapsed`, `stepDelay`, `useCue`) | All TV reveals in Games 02–04. |
+| Rolling-number reels, target rings, shadow outlines | Game 04 / `design/outline.ts` | `inkOutline()` replaces `-webkit-text-stroke` (which shows contour overlaps on the variable font). |
 | Judgement overlay, contestant slabs, stamps | `client/components/` | Shared TV vocabulary. |
 | Per-device identity, reconnection, seat release | show engine + `ShowClient` | Show-wide. |
 
@@ -117,8 +132,8 @@ Game 01 state (`BfqState`): `{ cursor, run }`. `cursor` indexes a flat step list
 
 1. Add the spec to `docs/games/NN-name.md` (preserve verbatim + status section) and update `docs/IMPLEMENTATION_STATUS.md`.
 2. Content: `content/games/NN-name.json` + a schema/validator in the engine folder.
-3. Engine: `src/engine/games/<name>/` implementing `GameModule`; register in `registry.ts` with the lineup id from `src/config/show.ts`; load its content in `server/index.ts`.
-4. Client: `src/client/games/<name>/` with `Tv`, `Host`, `Play` components; register in `src/client/games/registry.ts`.
+3. Engine: `src/engine/games/<name>/` implementing `GameModule`; register in `registry.ts` with the lineup id from `src/config/show.ts`; load its content in `server/content.ts` (and the unit-test harness in `tests/unit/helpers.ts`).
+4. Client: `src/client/games/<name>/` with `Tv`, `Host`, `Play` (and optional themed `Intro`) components; register in `src/client/games/registry.ts`. Host components receive `children` (the shared drawer) and `undo` (the undo bar) to place in their layout. Each TV view should expose `cursor` or `number` (+ `complete`) so the TV wipes between steps.
 5. Theme: add `GAME_THEMES[<id>]` in `design/themes.ts`.
 6. Tests: unit tests for the engine; extend e2e.
 
@@ -132,7 +147,11 @@ See `docs/DESIGN_SYSTEM.md`.
 
 See `docs/TESTING.md`.
 
-## 11. Outstanding technical decisions
+## 11. Test-mode affordances
+
+With `QB_TEST_TIMINGS=1` only, the server shortens timers and accepts a host-only `debug.jumpToGame` action so each game's e2e test can start at its intro. Neither exists in a normal `npm start`.
+
+## 12. Outstanding technical decisions
 
 - Content loading for future games (one JSON per game, as now, is the default).
 - Whether to extract typed/choice submissions into `mechanics/` (wait for game 2+).

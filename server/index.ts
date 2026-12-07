@@ -15,7 +15,6 @@ import { WebSocketServer, WebSocket } from 'ws';
 
 import { ActionError } from '../src/engine/errors';
 import { createRegistry } from '../src/engine/games/registry';
-import type { BfqContent } from '../src/engine/games/bigFatQuiz/content';
 import {
   buildView,
   claimSeat,
@@ -28,6 +27,7 @@ import {
 } from '../src/engine/show';
 import type { ClientMessage, ServerMessage } from '../src/shared/protocol';
 import type { DeviceInfo, Role, ShowState } from '../src/shared/types';
+import { loadAllContent } from './content';
 import { lanAddresses } from './network';
 import { readJsonWithFallback, writeJsonAtomic } from './persist';
 
@@ -41,22 +41,7 @@ const TEST_TIMINGS = process.env.QB_TEST_TIMINGS === '1';
 
 // ---------- Content & engine ----------
 
-function loadContent(): BfqContent {
-  const file = path.join(ROOT, 'content/games/01-big-fat-quiz.json');
-  const content = JSON.parse(fs.readFileSync(file, 'utf8')) as BfqContent;
-  if (TEST_TIMINGS) {
-    content.settings = {
-      ...content.settings,
-      revealMsPerWord: 50,
-      typedSeconds: 6,
-      multipleChoiceSeconds: 4,
-      trueFalseSeconds: 4,
-    };
-  }
-  return content;
-}
-
-const modules = createRegistry({ bigFatQuiz: loadContent() });
+const modules = createRegistry(loadAllContent(ROOT, TEST_TIMINGS));
 const randomToken = () => crypto.randomBytes(24).toString('base64url');
 const randomCode = () => {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -253,7 +238,11 @@ function handle(c: Conn, msg: ClientMessage) {
       const id = String(msg.id ?? '');
       try {
         let outcome;
-        if (c.role === 'host') outcome = hostAction(state, msg.action, env());
+        const debug = msg.action as unknown as { type: string; gameIndex?: number };
+        if (TEST_TIMINGS && c.role === 'host' && debug?.type === 'debug.jumpToGame') {
+          // Test mode only: jump to a game's intro, keeping contestants and scores.
+          outcome = { state: { ...state, phase: 'gameIntro' as const, gameIndex: Number(debug.gameIndex), game: null, undo: null, rev: state.rev + 1 }, silent: false };
+        } else if (c.role === 'host') outcome = hostAction(state, msg.action, env());
         else if (c.role === 'player' && c.contestantId && msg.action?.type === 'game')
           outcome = playerAction(state, c.contestantId, msg.action.action, env());
         else throw new ActionError('Not allowed');

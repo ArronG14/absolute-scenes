@@ -1,0 +1,106 @@
+{
+  "gameTitle": "A Shot in the Dark",
+  "settings": {
+    "guessSeconds": 45,
+    "placementPoints": [3, 1, 0],
+    "exactWindow": 1,
+    "exactPoints": 20,
+    "precisionTiers": [
+      { "maxPercent": 1, "points": 10 },
+      { "maxPercent": 3, "points": 3 },
+      { "maxPercent": 5, "points": 1 }
+    ]
+  },
+  "questions": [
+    {
+      "id": "sitd-01",
+      "text": "How many individual toilets are there inside Wembley Stadium, including individual urinals and toilets?",
+      "answer": 2618,
+      "unit": "toilets",
+      "answerStatus": "working",
+      "notes": "Confirm the official figure actually includes urinals; if not, agree revised wording before use.",
+      "sources": []
+    },
+    {
+      "id": "sitd-02",
+      "text": "If I stacked identical copies of myself on top of each other, how many Arrons would it take to reach the top of the Eiffel Tower?",
+      "answer": 181,
+      "unit": "Arrons",
+      "answerStatus": "calculated",
+      "notes": "Assumes 330 m including antenna and host height 6 ft = 1.8288 m; 330 / 1.8288 = 180.45, rounded up. Verify tower height.",
+      "sources": []
+    },
+    {
+      "id": "sitd-03",
+      "text": "As of 7pm on quiz night, how many hours have I been alive?",
+      "answer": 293011,
+      "unit": "hours",
+      "answerStatus": "calculated",
+      "notes": "Assumes birth at midnight on 10 July 1993, reference 12 Dec 2026 19:00 UK time. Confirm birth time if known; otherwise state the midnight assumption. ⚠ Check: midnight BST (July) is 23:00 UTC the previous day, and 19:00 in December is GMT, so the true elapsed time may be 293,012 hours. Agree which convention to use.",
+      "sources": []
+    },
+    {
+      "id": "sitd-04",
+      "text": "How many seconds long are all eight original Harry Potter films combined?",
+      "answer": 70740,
+      "unit": "seconds",
+      "answerStatus": "working",
+      "notes": "1,179 minutes. Verify each theatrical runtime including credits; exclude extended editions and Fantastic Beasts.",
+      "sources": []
+    },
+    {
+      "id": "sitd-05",
+      "text": "How many days have Alise and I been together?",
+      "answer": 4182,
+      "unit": "days",
+      "answerStatus": "calculated",
+      "notes": "Elapsed days 1 July 2015 → 12 December 2026, excluding the start day, calendar dates.",
+      "sources": []
+    },
+    {
+      "id": "sitd-06",
+      "text": "How many McDonald's restaurants were there worldwide at the beginning of 2026?",
+      "answer": 45356,
+      "unit": "restaurants",
+      "answerStatus": "working",
+      "notes": "Verify against the year-end 2025 annual report, including franchised and company-operated restaurants.",
+      "sources": []
+    },
+    {
+      "id": "sitd-07",
+      "text": "How many words are there across all seven original Harry Potter books?",
+      "answer": 1084170,
+      "unit": "words",
+      "answerStatus": "working",
+      "notes": "Verify edition and counting convention; exclude ancillary books.",
+      "sources": []
+    },
+    {
+      "id": "sitd-08",
+      "text": "How many £1 coins would it take to weigh the same as Nyla?",
+      "answer": 2857,
+      "unit": "£1 coins",
+      "answerStatus": "placeholder",
+      "notes": "PLACEHOLDER pending the actual weigh-in (2,857 assumes 25 kg). Formula: round(Nyla weight in kg × 1,000 / 8.75). Verify current UK £1 coin weight and record the measured weight before play.",
+      "sources": []
+    },
+    {
+      "id": "sitd-09",
+      "text": "How many babies were born in England and Wales in 2025?",
+      "answer": 585396,
+      "unit": "babies",
+      "answerStatus": "working",
+      "notes": "Verify the ONS live births figure; use the latest complete annual data.",
+      "sources": []
+    },
+    {
+      "id": "sitd-10",
+      "text": "How many times would you have to listen to Mariah Carey's All I Want for Christmas Is You back-to-back to fill an entire year?",
+      "answer": 131400,
+      "unit": "plays",
+      "answerStatus": "working",
+      "notes": "Assumes exactly 240 seconds per play and 365 days. Verify the original recording runtime; proposed rounding: round up to reach at least one year. Recalculate if the runtime differs.",
+      "sources": []
+    }
+  ]
+}

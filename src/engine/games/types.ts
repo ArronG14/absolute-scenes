@@ -11,6 +11,16 @@ export interface GameContext {
   contestantIds: string[];
   /** Idempotent: returns false (and does nothing) if `key` was already awarded. */
   award(key: string, contestantId: string, points: number, reason: string): boolean;
+  /** Display name for host-facing labels (e.g. undo descriptions). */
+  nameOf(contestantId: string): string;
+}
+
+export interface HostActionResult {
+  /**
+   * When set, this host action can be undone (restoring the game state and
+   * removing any ledger entries it created) until anything else changes.
+   */
+  undoLabel?: string;
 }
 
 export interface PlayerActionResult {
@@ -21,7 +31,7 @@ export interface PlayerActionResult {
 export interface GameModule<S = unknown> {
   id: string;
   create(ctx: GameContext): S;
-  host(state: S, action: { type: string; [k: string]: unknown }, ctx: GameContext): void;
+  host(state: S, action: { type: string; [k: string]: unknown }, ctx: GameContext): HostActionResult | void;
   player(
     state: S,
     contestantId: string,

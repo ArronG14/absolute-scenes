@@ -199,10 +199,12 @@ function FffTv({ g, run, view, client }: { g: TvGameView; run: TvRun; view: TvVi
   const winner = view.contestants.find((c) => c.id === run.winner) ?? null;
   const judgedKey = run.judgedAt ? `${run.qid}-${run.judgedAt}` : null;
   const judgedCorrect = run.status === 'correct';
-  const showJudgement = run.status === 'correct' || (run.status === 'incorrect' && !!lastAttempt && !lastAttempt.correct);
+  // The final incorrect attempt reveals the answer automatically (status 'unanswered', judged at the attempt time).
+  const finalWrong = run.status === 'unanswered' && !!lastAttempt && !lastAttempt.correct && run.judgedAt === lastAttempt.at;
+  const showJudgement = run.status === 'correct' || finalWrong || (run.status === 'incorrect' && !!lastAttempt && !lastAttempt.correct);
 
   useCue('buzz', run.buzzedAt, run.status === 'buzzed', now, run.buzzedAt);
-  useCue(judgedCorrect ? 'correct' : 'incorrect', run.judgedAt, run.status === 'correct' || run.status === 'incorrect', now, run.judgedAt);
+  useCue(judgedCorrect ? 'correct' : 'incorrect', run.judgedAt, run.status === 'correct' || run.status === 'incorrect' || finalWrong, now, run.judgedAt);
   useCue('whoosh', run.status === 'live' ? `${run.reveal.startedAt}` : null, run.status === 'live', now, run.reveal.startedAt);
 
   const statusFor = (c: ContestantPublic): { text: ReactNode; dim: boolean; hi: boolean } => {
@@ -224,7 +226,7 @@ function FffTv({ g, run, view, client }: { g: TvGameView; run: TvRun; view: TvVi
         <div style={{ position: 'absolute', left: 120, right: 120, top: 170 }}>
           <WordReveal client={client} text={g.question!.text} reveal={run.reveal} />
           {(run.status === 'correct' || run.status === 'unanswered') && g.question!.answer && (
-            <AnswerBanner label={run.status === 'correct' ? 'Answer' : 'Nobody got it'} answer={g.question!.answer} delay={run.status === 'correct' ? 1.6 : 0.2} tone={run.status === 'correct' ? 'var(--correct)' : 'var(--ink)'} />
+            <AnswerBanner label={run.status === 'correct' ? 'Answer' : 'Nobody got it'} answer={g.question!.answer} delay={run.status === 'correct' || finalWrong ? 1.6 : 0.2} tone={run.status === 'correct' ? 'var(--correct)' : 'var(--ink)'} />
           )}
         </div>
       )}

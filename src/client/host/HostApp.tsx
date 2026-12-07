@@ -87,7 +87,7 @@ function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
       const mod = entry && CLIENT_GAMES[entry.id];
       return (
         mod ? (
-          <mod.Host view={view} client={client}>
+          <mod.Host view={view} client={client} undo={<UndoBar view={view} client={client} />}>
             <MoreDrawer view={view} client={client} />
           </mod.Host>
         ) : (
@@ -121,6 +121,20 @@ function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
       </main>
       <ActionBar error={act.err}>{actions}</ActionBar>
     </>
+  );
+}
+
+/** One-step undo for the latest grading decision, only while nothing else has happened since. */
+function UndoBar({ view, client }: { view: HostView; client: ShowClient }) {
+  const act = useAction(client);
+  if (!view.undo) return null;
+  return (
+    <div className="undo-bar">
+      <button className="btn btn-small btn-block" data-testid="host-undo" disabled={act.busy} onClick={() => act.run({ type: 'show.undo', rev: view.undo!.rev })}>
+        ↶ Undo: {view.undo.label}
+      </button>
+      {act.err && <div className="error-text">{act.err}</div>}
+    </div>
   );
 }
 

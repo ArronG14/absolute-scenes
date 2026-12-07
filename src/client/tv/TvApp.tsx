@@ -59,8 +59,9 @@ function SoundPrompt() {
 
 function sceneKey(view: TvView): string {
   if (view.phase === 'game') {
-    const g = view.game as { cursor?: number } | null;
-    return `game-${view.gameIndex}-${g?.cursor ?? 0}`;
+    // Each game exposes a step key (cursor / number) so the TV wipes between questions.
+    const g = view.game as { cursor?: number; number?: number; complete?: boolean } | null;
+    return `game-${view.gameIndex}-${g?.cursor ?? g?.number ?? 0}-${g?.complete ? 'end' : ''}`;
   }
   return `${view.phase}-${view.gameIndex}`;
 }
@@ -96,9 +97,11 @@ function TvScene({ view, client }: { view: TvView; client: ShowClient }) {
     case 'trailer':
       scene = <TvTrailer />;
       break;
-    case 'gameIntro':
-      scene = <TvGameIntro number={view.gameIndex + 1} title={entry?.title ?? ''} />;
+    case 'gameIntro': {
+      const Intro = (entry && CLIENT_GAMES[entry.id]?.Intro) || TvGameIntro;
+      scene = <Intro number={view.gameIndex + 1} title={entry?.title ?? ''} />;
       break;
+    }
     case 'game': {
       const mod = entry && CLIENT_GAMES[entry.id];
       scene = mod ? <mod.Tv view={view} client={client} /> : null;

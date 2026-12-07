@@ -69,9 +69,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.play-name {
+  flex: 1;
+  min-width: 0;
+}
 .play-header .tag {
+  flex: none;
+  display: block;
   color: var(--ink);
-  max-width: 50%;
+  max-width: 45%;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -220,4 +226,245 @@
 .result.bad {
   background: var(--paper);
   color: var(--ink);
+}
+
+/* ---------- Game 02: Bullshit or Britain phone ---------- */
+.bob-phone {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.bob-phone-mast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #c32626;
+  color: #fff;
+  border: var(--line) solid #211c18;
+  box-shadow: 4px 4px 0 #211c18;
+  padding: 6px 12px;
+}
+.bob-phone-no {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 24px;
+}
+.bob-phone-headline {
+  margin: 0;
+  background: #f5ecd7;
+  color: #211c18;
+  border: var(--line) solid #211c18;
+  padding: 14px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 82%;
+  font-size: 27px;
+  line-height: 1.02;
+  text-transform: uppercase;
+  min-height: 120px;
+}
+.bob-buttons {
+  display: grid;
+  gap: 12px;
+}
+.bob-btn {
+  position: relative;
+  min-height: 92px;
+  border: 4px solid #211c18;
+  box-shadow: 5px 5px 0 #211c18;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 80%;
+  font-size: 48px;
+  text-transform: uppercase;
+  touch-action: manipulation;
+}
+.bob-btn-bullshit {
+  background: #211c18;
+  color: #f5ecd7;
+}
+.bob-btn-britain {
+  background: #c32626;
+  color: #fff;
+}
+.bob-btn[aria-pressed='true'] {
+  outline: 5px solid #fff;
+  outline-offset: -12px;
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0 #211c18;
+}
+.bob-btn:disabled:not([aria-pressed='true']) {
+  opacity: 0.4;
+}
+.bob-tick {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 34px;
+}
+
+/* ---------- Game 03: Out of Order phone ---------- */
+.ooo-phone {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ooo-end {
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.ooo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ooo-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 70px;
+  padding: 8px 8px 8px 0;
+  background: #fffaf0;
+  color: var(--ink);
+  border: var(--line) solid var(--ink);
+  border-left: 14px solid var(--card);
+  box-shadow: 4px 4px 0 var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+}
+.ooo-pos {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin-left: 8px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 26px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--card);
+}
+.ooo-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.ooo-label {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-weight: 800;
+  background: var(--card);
+  border: 2px solid var(--ink);
+  padding: 0 6px;
+  margin-right: 2px;
+}
+.ooo-controls {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ooo-controls button {
+  width: 40px;
+  height: 30px;
+  border: 2px solid var(--ink);
+  background: #fff;
+  font-size: 14px;
+  line-height: 1;
+  touch-action: manipulation;
+}
+.ooo-controls button:disabled {
+  opacity: 0.25;
+}
+.ooo-handle {
+  flex: none;
+  width: 44px;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+  cursor: grab;
+  touch-action: none;
+  border-left: 2px dashed rgba(26, 23, 20, 0.3);
+}
+.ooo-item-result {
+  min-height: 0;
+  padding: 8px 10px 8px 0;
+}
+.ooo-yours {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+/* ---------- Game 04: A Shot in the Dark phone ---------- */
+.sitd-phone {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sitd-q {
+  background: #193b34;
+  color: #f5ecd7;
+  border: var(--line) solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  padding: 12px 14px;
+}
+.sitd-q-top {
+  font-family: var(--font-display);
+  font-weight: 800;
+  color: #f5b900;
+  font-size: 20px;
+  text-transform: uppercase;
+}
+.sitd-q p {
+  margin: 6px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.sitd-input {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 46px;
+  text-align: center;
+  letter-spacing: 0.02em;
+  min-height: 84px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 360px) {
+  .ooo-item {
+    gap: 7px;
+  }
+  .ooo-pos {
+    width: 32px;
+    height: 32px;
+    margin-left: 6px;
+    font-size: 21px;
+  }
+  .ooo-text {
+    font-size: 15px;
+  }
+  .ooo-controls button {
+    width: 34px;
+  }
+  .ooo-handle {
+    width: 36px;
+  }
 }

@@ -36,3 +36,19 @@ Named cues: `buzz`, `correct`, `incorrect`, `tick`, `lock`, `reveal`, `whoosh`, 
 - Outline + offset shadow on anything "physical" (cards, buttons, slabs).
 - Slight rotations (−4° to 3°) for energy; never on body text.
 - Readability first: nothing decorative behind text.
+
+## Game identities (segment graphics packages)
+
+Shared DNA everywhere: Bricolage display type, DM Serif italic asides, ink outlines, hard offset shadows, halftone/paper textures, contestant nameplates, the 1920×1080 stage and the scene wipe. Each game then brings its own palette, motifs, composition, reveal and sound cues (`GAME_THEMES` in `design/themes.ts`).
+
+| Game | Palette | Motifs | Signature moment |
+|---|---|---|---|
+| 01 Big Fat Quiz | cream, sunflower, cobalt, tomato | outlined Q numerals, stage-colour takeovers | buzz colour flood; CORRECT / INCORRECT stamps |
+| 02 Bullshit or Britain | tabloid red `#c32626`, newsprint `#f5ecd7`, ink `#211c18` | red masthead + ears, dateline, EXCLUSIVE burst, serif title, bylines | rubber-stamp verdict slams on then settles onto the masthead; winners pop onto the verdict box |
+| 03 Out of Order | coral, mustard, muted blue, mint, lavender on graph-paper cream | physical cards, letter discs, timeline arrow, position discs, date stamps | cards lift and travel into chronological order, then dates thud on; PERFECT TIMELINE banners |
+| 04 A Shot in the Dark | forest green `#193b34`, gold `#f5b900`, cream, vermilion | concentric target rings, target emblem, guess "tickets" | held guesses → slot-machine answer reels → escalating precision ribbons → BULLSEYE jackpot |
+
+Rules learned in Batch 02:
+- Use `inkOutline()` (shadow outline) instead of `-webkit-text-stroke` on the display font (stroke shows internal contour overlaps).
+- One-off overlays fade themselves out with keyframes rather than exit animations (avoids ghosting when events arrive quickly).
+- Reveal timings come from server timestamps via `sequence.ts`, so a reconnecting TV jumps to the right point instead of replaying.

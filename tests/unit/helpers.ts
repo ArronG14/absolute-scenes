@@ -1,4 +1,10 @@
 import content from '../../content/games/01-big-fat-quiz.json';
+import bobJson from '../../content/games/02-bullshit-or-britain.json';
+import type { BobContent } from '../../src/engine/games/bullshitOrBritain/content';
+import oooJson from '../../content/games/03-out-of-order.json';
+import type { OooContent } from '../../src/engine/games/outOfOrder/content';
+import sitdJson from '../../content/games/04-a-shot-in-the-dark.json';
+import type { SitdContent } from '../../src/engine/games/shotInTheDark/content';
 import type { BfqContent } from '../../src/engine/games/bigFatQuiz/content';
 import { createRegistry } from '../../src/engine/games/registry';
 import {
@@ -14,11 +20,25 @@ import type { ShowAction } from '../../src/shared/protocol';
 import type { ShowState } from '../../src/shared/types';
 
 export const bfqContent = content as BfqContent;
+export const bobContent = bobJson as BobContent;
+export const oooContent = oooJson as OooContent;
+export const sitdContent = sitdJson as SitdContent;
 
 /** A tiny deterministic harness around the pure show engine. */
-export function harness(overrides: Partial<BfqContent['settings']> = {}) {
+export interface HarnessOptions {
+  bob?: Partial<BobContent['settings']>;
+  ooo?: Partial<OooContent['settings']>;
+  sitd?: Partial<SitdContent['settings']>;
+}
+
+export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: HarnessOptions = {}) {
   const c: BfqContent = { ...bfqContent, settings: { ...bfqContent.settings, ...overrides } };
-  const modules = createRegistry({ bigFatQuiz: c });
+  const modules = createRegistry({
+    bigFatQuiz: c,
+    bullshitOrBritain: { ...bobContent, settings: { ...bobContent.settings, ...opts.bob } },
+    outOfOrder: { ...oooContent, settings: { ...oooContent.settings, ...opts.ooo } } as OooContent,
+    shotInTheDark: { ...sitdContent, settings: { ...sitdContent.settings, ...opts.sitd } } as SitdContent,
+  });
   let n = 0;
   let now = 1_000_000;
   const env = (): EngineEnv => ({
@@ -74,6 +94,18 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}) {
       h.host({ type: 'show.introduceGame' });
       h.host({ type: 'show.startGame' });
       return [a.id, b.id, d.id] as const;
+    },
+    /** Joins three contestants and jumps straight to game `index` (0-based), started. */
+    startAt(index: number) {
+      const a = h.join('Alice', 'tomato');
+      const b = h.join('Bob', 'cobalt');
+      const d = h.join('Dee', 'mint');
+      state = { ...state, phase: 'gameIntro', gameIndex: index };
+      h.host({ type: 'show.startGame' });
+      return [a.id, b.id, d.id] as const;
+    },
+    game0() {
+      return h.view({ role: 'host' }).game;
     },
     next() {
       h.game({ type: 'next', from: h.hostGame().cursor });

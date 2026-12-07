@@ -254,11 +254,16 @@ export function createBigFatQuiz(content: BfqContent): GameModule<BfqState> {
               if (ctx.award(`${BFQ_ID}:${run.qid}`, winner, points, `Fastest Finger ${run.qid}`)) {
                 run.awarded[winner] = points;
               }
-            } else {
-              excludeWinner(run.buzzer);
-              run.status = 'incorrect';
+              return { undoLabel: `Marked ${ctx.nameOf(winner)} correct` };
             }
-            return;
+            excludeWinner(run.buzzer);
+            run.status = 'incorrect';
+            if (run.buzzer.eligible.length === 0) {
+              // Agreed: after the final incorrect attempt the answer is revealed automatically.
+              run.reveal = completeReveal(run.reveal);
+              run.status = 'unanswered';
+            }
+            return { undoLabel: `Marked ${ctx.nameOf(winner)} incorrect` };
           }
           case 'activateSteal': {
             if (run.status !== 'incorrect') reject('Steal is not available now');
@@ -275,7 +280,7 @@ export function createBigFatQuiz(content: BfqContent): GameModule<BfqState> {
             run.reveal = completeReveal(run.reveal);
             run.status = 'unanswered';
             run.judgedAt = now;
-            return;
+            return { undoLabel: 'Revealed the answer (no points)' };
           }
         }
         reject(`Unknown action ${action.type}`);
@@ -308,7 +313,7 @@ export function createBigFatQuiz(content: BfqContent): GameModule<BfqState> {
                 run.awarded[cid] = points;
               }
             }
-            return;
+            return { undoLabel: 'Revealed typed answers' };
           }
         }
         reject(`Unknown action ${action.type}`);

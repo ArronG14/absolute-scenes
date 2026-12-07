@@ -105,11 +105,13 @@ test('Game 01: all 20 questions, four stages, host-controlled, correct points', 
     await buzz(p);
     await expectBuzzer(p, 'won');
     await hostBtn(host, 'host-incorrect').click();
-    await expectBuzzer(p, 'excluded');
+    if (i < 2) await expectBuzzer(p, 'excluded');
   }
   await expect(hostBtn(host, 'host-activate-steal')).toHaveCount(0);
-  await hostBtn(host, 'host-reveal-answer').click();
+  // Agreed: the answer is revealed automatically after the final incorrect attempt.
+  await expect(tv.getByTestId('judgement-incorrect')).toBeVisible();
   await expect(tv.getByTestId('answer-banner')).toContainText('Berlin');
+  await expect(hostBtn(host, 'host-next')).toBeVisible();
   await show.shot(tv, '06-tv-nobody');
   await next(show);
 
@@ -118,6 +120,14 @@ test('Game 01: all 20 questions, four stages, host-controlled, correct points', 
     await startQ(show);
     await expectBuzzer(p, 'active');
     await buzz(p);
+    if (p === D) {
+      // Accidental INCORRECT → undo restores the buzzed state and eligibility.
+      await hostBtn(host, 'host-incorrect').click();
+      await expectBuzzer(D, 'excluded');
+      await hostBtn(host, 'host-undo').click();
+      await expectBuzzer(D, 'won');
+      await expect(hostBtn(host, 'host-undo')).toHaveCount(0);
+    }
     await hostBtn(host, 'host-correct').click();
     pts[p.name] += 10;
     await expect(p.page.getByTestId('player-result')).toHaveAttribute('data-correct', 'true');
@@ -261,7 +271,8 @@ test('Game 01: all 20 questions, four stages, host-controlled, correct points', 
   for (const p of players) expect(await hostScore(host, p.name)).toBe(pts[p.name]);
   await hostBtn(host, 'host-finish-game').click();
   await expect(tv.getByTestId('next-game-title')).toHaveText('Bullshit or Britain');
-  await expect(tv.getByTestId('transition-placeholder')).toBeVisible();
+  await expect(tv.getByTestId('transition-placeholder')).toHaveCount(0); // Game 02 is implemented
+  await expect(host.getByRole('button', { name: /Introduce Bullshit or Britain/ })).toBeVisible();
   await show.shot(tv, '13-tv-transition');
 
   // Privacy: contestants never received another contestant's answer text or the

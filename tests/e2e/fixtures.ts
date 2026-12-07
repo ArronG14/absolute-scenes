@@ -4,7 +4,7 @@ import { E2E_PIN } from '../../playwright.config';
 
 export const TV_VIEWPORT = { width: 1920, height: 1080 };
 export const PHONE_VIEWPORT = { width: 390, height: 844 };
-export const SCREEN_DIR = 'test-results/screens';
+export const SCREEN_DIR = 'test-screens';
 
 export interface Player {
   name: string;
@@ -38,10 +38,14 @@ export async function openShow(
     { name: 'Bartholomew Long', colour: 'cobalt' },
     { name: 'Dee', colour: 'mint' },
   ],
+  opts: { baseURL?: string } = {},
 ): Promise<Show> {
   fs.mkdirSync(SCREEN_DIR, { recursive: true });
-  const tvCtx = await browser.newContext({ viewport: TV_VIEWPORT });
-  const hostCtx = await browser.newContext({ viewport: PHONE_VIEWPORT, hasTouch: true, isMobile: true });
+  const base = opts.baseURL ? { baseURL: opts.baseURL } : {};
+  // WebKit (Playwright's Safari engine) doesn't support isMobile; touch is still emulated.
+  const mobile = browser.browserType().name() === 'webkit' ? { hasTouch: true } : { hasTouch: true, isMobile: true };
+  const tvCtx = await browser.newContext({ viewport: TV_VIEWPORT, ...base });
+  const hostCtx = await browser.newContext({ viewport: PHONE_VIEWPORT, ...mobile, ...base });
   const tv = await tvCtx.newPage();
   const host = await hostCtx.newPage();
   await signIn(host, '/host');
@@ -69,7 +73,7 @@ export async function openShow(
 
   const players: Player[] = [];
   for (const n of names) {
-    const ctx = await browser.newContext({ viewport: PHONE_VIEWPORT, hasTouch: true, isMobile: true });
+    const ctx = await browser.newContext({ viewport: PHONE_VIEWPORT, ...mobile, ...base });
     const page = await ctx.newPage();
     const frames: string[] = [];
     page.on('websocket', (ws) => ws.on('framereceived', (f) => frames.push(String(f.payload))));
@@ -120,4 +124,22 @@ export async function hostScore(host: Page, name: string): Promise<number> {
   const v = Number(await host.getByTestId(`score-${name}`).textContent());
   await host.getByRole('button', { name: /Hide/ }).click();
   return v;
+}
+
+/** Test-mode-only shortcut: jump the show to a game's intro (contestants and scores kept), then start it. */
+export async function jumpToGame(show: Show, gameIndex: number, start = true) {
+  const token = await show.host.evaluate(() => localStorage.getItem('qb.token.host'));
+  await show.host.evaluate(
+    async ({ token, gameIndex }) => {
+      const ws = new WebSocket(`ws://${location.host}/ws`);
+      await new Promise((r) => (ws.onopen = r));
+      ws.send(JSON.stringify({ t: 'hello', token, page: 'test' }));
+      ws.send(JSON.stringify({ t: 'act', id: 'jump', action: { type: 'debug.jumpToGame', gameIndex } }));
+      await new Promise((r) => setTimeout(r, 300));
+      ws.close();
+    },
+    { token, gameIndex },
+  );
+  await expect(show.tv.getByTestId('game-intro-title')).toBeVisible();
+  if (start) await show.host.getByRole('button', { name: /Start game/ }).click();
 }

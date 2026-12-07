@@ -115,10 +115,10 @@ Optional enhancement only after the core app is complete: synchronise TV light b
 - [x] Buzzers stay locked until host taps Activate Steal; never reactivated automatically.
 - [x] Steal: remaining eligible contestants can buzz; reveal resumes from where it froze; excluded contestants cannot steal.
 - [x] Judgement/steal sequence repeats as necessary.
-- [x] Everyone incorrect: correct answer revealed, no points. *Host taps "reveal answer" — see Discrepancies #2.*
+- [x] Everyone incorrect: correct answer revealed automatically after the final incorrect attempt, no points. *(Decided 7 Dec 2026 — supersedes the earlier host-tap behaviour.)*
 - [x] Host advances manually; eligibility and buzzer state reset for the next question.
 - [?] Verbal answer timer: none agreed — none implemented.
-- [?] Nobody buzzes at all: not covered by the spec. Implemented a secondary host control "Nobody's buzzing — reveal answer (no points)". See Discrepancies #1.
+- [x] Nobody buzzes at all: host reveals the answer manually ("Nobody's buzzing — reveal answer (no points)"). *(Confirmed 7 Dec 2026.)*
 
 ## §5 Stage 2 — Typed Answers
 - [x] Start Question begins the progressive reveal; text inputs activate immediately; shared 30-second countdown (server-side deadline).
@@ -157,7 +157,7 @@ Optional enhancement only after the core app is complete: synchronise TV light b
 - [x] Correct answers and other contestants' submissions never sent to contestant clients before reveal.
 - [x] Reconnecting clients restore current state and their locked submission (and their unlocked draft).
 - [x] Unanswered multiple-choice / true-false = incorrect.
-- [?] Auto-lock of an unconfirmed selection at timeout: **implemented as the recommended default (`autoLockSelectionOnTimeout: true`), awaiting your confirmation.** Switchable in content JSON; both behaviours unit-tested.
+- [x] Auto-lock of an unconfirmed selection at timeout: **agreed 7 Dec 2026** (`autoLockSelectionOnTimeout: true`). Switchable in content JSON; both behaviours unit-tested.
 - Acceptance checks:
   - [x] exactly one buzzer winner under concurrent presses
   - [x] early buzz freezes the question
@@ -174,7 +174,7 @@ Optional enhancement only after the core app is complete: synchronise TV light b
 
 ## §9 Deferred decisions and enhancements
 - [D] Global scoring values, bonus points, deductions, comeback mechanics, contestant powers, leaderboard timing. *Placeholder 10 points per correct answer lives in content JSON — not agreed.*
-- [D] Universal recovery controls (e.g. undoing a mis-tapped judgement). Only seat release for lost phones exists — see Discrepancies #12.
+- [x] Undo for accidental host grading (added 7 Dec 2026) — see "Batch 02 updates" below. Other universal recovery controls remain [D] deferred.
 - [D] Final visual/audio design (synthesised placeholder sounds; visual foundation in place).
 - [x] 15/10-second timers and timeout handling are configurable, not hard-coded.
 - [?] Actual question content and fact verification (separate task).
@@ -182,8 +182,8 @@ Optional enhancement only after the core app is complete: synchronise TV light b
 - [D] Trailer production and replacing intro placeholders.
 
 ## Discrepancies, interpretations and gaps (please confirm)
-1. **Nobody buzzes in FFF.** Not specified. Added a secondary host button to reveal the answer with no points while buzzers are live.
-2. **Everyone incorrect in FFF.** Spec says "reveal the correct answer". Implemented as a host tap ("Everyone's wrong — reveal answer") rather than automatic, to keep the host in control. Easy to make automatic.
+1. ~~Nobody buzzes in FFF.~~ **Resolved 7 Dec 2026:** keep the manual host reveal.
+2. ~~Everyone incorrect in FFF.~~ **Resolved 7 Dec 2026:** answer now revealed automatically after the final incorrect attempt.
 3. **FFF correct.** Spec says reveal the full question; the TV also shows the official answer banner.
 4. **Phones never show FFF question text** (contestants watch the TV), so nobody can read ahead. Multiple-choice options appear on phones only once the TV shows them.
 5. **TV lobby** shows the QR plus a small show name/edition. Spec says "only a custom QR code"; no join status is shown on the TV.
@@ -194,4 +194,18 @@ Optional enhancement only after the core app is complete: synchronise TV light b
 10. **Options open one word-interval after the reveal ends** (a beat for the last word to land).
 11. **TV requires the host PIN once**, so the full FFF question text never reaches a device a contestant could open.
 12. **Seat release** (new, reconnection recovery): host can release a seat so a contestant who loses their phone rejoins from another device with points kept; the old device is signed out.
-13. **Host mis-tap protection:** none yet beyond disabled buttons during in-flight actions. Judgements are final. Recommend deciding an undo policy with the deferred recovery controls.
+13. ~~Host mis-tap protection.~~ **Resolved 7 Dec 2026:** one-step undo of the latest grading decision (see below).
+
+## Batch 02 updates (7 December 2026)
+
+Decisions from the producer after manually playing Game 01 (all `[x]` = verified by automated tests; physical devices still untested):
+
+- [x] **Nobody buzzes:** manual answer reveal retained.
+- [x] **Everyone incorrect:** the final incorrect judgement reveals the answer automatically (TV plays INCORRECT, then the answer banner). The host still advances manually.
+- [x] **MC / TF timeout:** an unconfirmed selection is submitted automatically.
+- [x] **Undo accidental grading** — host sees "↶ Undo: Marked Alice correct" (etc.) under the main controls:
+  - Undoable actions: FFF Correct / Incorrect (including the final incorrect that auto-reveals), FFF "reveal answer (no points)", and the typed-answers Reveal (so grades can be corrected and re-revealed).
+  - Undo restores the exact game state from before the action (buzzer winner, eligibility, attempts, reveal position) and removes the ledger entries that action created. Scores can never be double-counted or left orphaned.
+  - **Limitation (by design):** only the most recent grading action, and only while nothing else has happened since. Activating a steal, a contestant buzzing/answering, a timer closing, or advancing the question makes undo unavailable, because reversing an earlier decision after later gameplay cannot be done safely. The server rejects stale undo requests (revision check), so a double-tap or a delayed request can never apply twice.
+  - MC/TF are graded automatically, so there's nothing to undo there.
+- Placeholder questions and placeholder points (10 per correct answer) are unchanged — final content and scoring are still outstanding.

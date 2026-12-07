@@ -29,7 +29,38 @@ export const GAME_THEMES: Record<string, GameTheme> = {
     accent2: 'var(--cobalt)',
     accent3: 'var(--tomato)',
   },
+  // Game 02: red-top tabloid
+  'bullshit-or-britain': {
+    bg: '#f5ecd7',
+    surface: '#fffaf0',
+    accent: '#c32626',
+    accent2: '#c32626',
+    accent3: '#211c18',
+  },
+  // Game 03: scrapbook timeline cards
+  'out-of-order': {
+    bg: '#f4ead6',
+    surface: '#fffaf0',
+    accent: '#e8b62d',
+    accent2: '#7f9bc8',
+    accent3: '#e98158',
+  },
+  // Game 04: carnival target on deep green
+  'shot-in-the-dark': {
+    bg: '#193b34',
+    surface: '#f5ecd7',
+    accent: '#f5b900',
+    accent2: '#f5b900',
+    accent3: '#d94c36',
+  },
 };
+
+/** Game 02 tabloid palette. */
+export const TABLOID = { red: '#c32626', paper: '#f5ecd7', ink: '#211c18', white: '#ffffff' } as const;
+/** Game 03 card palette (one colour per event card). */
+export const CARD_COLOURS = ['#e98158', '#e8b62d', '#7f9bc8', '#7cb99a', '#bd8ac4'] as const;
+/** Game 04 carnival palette. */
+export const CARNIVAL = { green: '#193b34', greenDeep: '#122b26', gold: '#f5b900', cream: '#f5ecd7', vermilion: '#d94c36' } as const;
 
 export function themeStyle(gameId: string | null | undefined): CSSProperties {
   const t = (gameId && GAME_THEMES[gameId]) || SHOW_THEME;

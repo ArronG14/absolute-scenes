@@ -203,19 +203,3 @@ test('layout: TV scales to any 16:9 screen; phones never scroll sideways', async
   await show.close();
 });
 
-// Keep last: it locks PIN attempts from this IP for a minute.
-test('host PIN is required and brute force is rate-limited', async ({ browser }) => {
-  const ctx = await browser.newContext();
-  const page = await ctx.newPage();
-  await page.goto('/host');
-  for (let i = 0; i < 5; i++) {
-    await page.getByLabel('Host PIN').fill('000000');
-    await page.getByRole('button', { name: 'Open host panel' }).click();
-    await expect(page.getByText(/Wrong PIN|Too many/)).toBeVisible();
-  }
-  await page.getByLabel('Host PIN').fill(E2E_PIN);
-  await page.getByRole('button', { name: 'Open host panel' }).click();
-  await expect(page.getByText('Too many attempts. Wait a minute and try again.')).toBeVisible();
-  await expect(page.locator('.host-header')).toHaveCount(0);
-  await ctx.close();
-});

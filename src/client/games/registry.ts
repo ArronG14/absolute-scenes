@@ -4,6 +4,15 @@ import type { HostView, PlayerView, TvView } from '../../shared/types';
 import { BfqTv } from './bigFatQuiz/BfqTv';
 import { BfqHost } from './bigFatQuiz/BfqHost';
 import { BfqPlay } from './bigFatQuiz/BfqPlay';
+import { BobIntro, BobTv } from './bullshitOrBritain/BobTv';
+import { BobHost } from './bullshitOrBritain/BobHost';
+import { BobPlay } from './bullshitOrBritain/BobPlay';
+import { OooIntro, OooTv } from './outOfOrder/OooTv';
+import { OooHost } from './outOfOrder/OooHost';
+import { OooPlay } from './outOfOrder/OooPlay';
+import { SitdIntro, SitdTv } from './shotInTheDark/SitdTv';
+import { SitdHost } from './shotInTheDark/SitdHost';
+import { SitdPlay } from './shotInTheDark/SitdPlay';
 
 /**
  * Client-side game modules: each implemented game supplies its own TV, host
@@ -11,10 +20,15 @@ import { BfqPlay } from './bigFatQuiz/BfqPlay';
  */
 export interface ClientGameModule {
   Tv: ComponentType<{ view: TvView; client: ShowClient }>;
-  Host: ComponentType<{ view: HostView; client: ShowClient; children?: ReactNode }>;
+  Host: ComponentType<{ view: HostView; client: ShowClient; children?: ReactNode; undo?: ReactNode }>;
+  /** Optional themed game introduction for the TV (falls back to the generic intro). */
+  Intro?: ComponentType<{ number: number; title: string }>;
   Play: ComponentType<{ view: PlayerView; client: ShowClient }>;
 }
 
 export const CLIENT_GAMES: Record<string, ClientGameModule> = {
   'big-fat-quiz': { Tv: BfqTv, Host: BfqHost, Play: BfqPlay },
+  'bullshit-or-britain': { Tv: BobTv, Host: BobHost, Play: BobPlay, Intro: BobIntro },
+  'out-of-order': { Tv: OooTv, Host: OooHost, Play: OooPlay, Intro: OooIntro },
+  'shot-in-the-dark': { Tv: SitdTv, Host: SitdHost, Play: SitdPlay, Intro: SitdIntro },
 };

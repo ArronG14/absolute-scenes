@@ -7,13 +7,13 @@ import { SmallCountdown } from '../../components/Countdown';
 import { ActionBar, useAction } from '../../host/shared';
 import { useServerNow, type ShowClient } from '../../net/client';
 
-type Props = { view: HostView; client: ShowClient; children?: ReactNode };
+type Props = { view: HostView; client: ShowClient; children?: ReactNode; undo?: ReactNode };
 
 /**
  * Game 01 host controls. Always shows the complete question and answer
  * immediately (no progressive reveal) and only the controls valid right now.
  */
-export function BfqHost({ view, client, children }: Props) {
+export function BfqHost({ view, client, children, undo }: Props) {
   const g = view.game as HostGameView;
   const act = useAction(client);
   const game = (action: { type: string; [k: string]: unknown }) => act.run({ type: 'game', action });
@@ -113,7 +113,10 @@ export function BfqHost({ view, client, children }: Props) {
         {body}
         {children}
       </main>
-      <ActionBar error={act.err}>{actions}</ActionBar>
+      <ActionBar error={act.err}>
+        {undo}
+        {actions}
+      </ActionBar>
     </>
   );
 }

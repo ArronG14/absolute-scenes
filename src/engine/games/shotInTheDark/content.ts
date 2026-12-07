@@ -1,0 +1,57 @@
+/** Content schema for Game 04. Questions live in content/games/04-a-shot-in-the-dark.json. */
+export interface SitdQuestion {
+  id: string;
+  text: string;
+  /** Positive integer. */
+  answer: number;
+  unit: string;
+  answerStatus: 'working' | 'calculated' | 'verified' | 'placeholder';
+  notes: string;
+  sources: string[];
+}
+
+export interface SitdSettings {
+  /** Agreed: 45 seconds. */
+  guessSeconds: number;
+  /** Locked: closest +3, second +1, furthest 0. */
+  placementPoints: number[];
+  /** Locked: absolute error ≤ 1 earns exactPoints (+20). */
+  exactWindow: number;
+  exactPoints: number;
+  /** Locked: inclusive percentage tiers, best first (1% → +10, 3% → +3, 5% → +1). */
+  precisionTiers: { maxPercent: number; points: number }[];
+}
+
+export interface SitdContent {
+  gameTitle: string;
+  settings: SitdSettings;
+  questions: SitdQuestion[];
+}
+
+export function validateSitdContent(c: SitdContent): string[] {
+  const errors: string[] = [];
+  const ids = new Set<string>();
+  for (const q of c.questions ?? []) {
+    if (!q.id || ids.has(q.id)) errors.push(`Missing or duplicate id ${q.id}`);
+    ids.add(q.id);
+    if (!q.text?.trim()) errors.push(`${q.id}: empty text`);
+    if (!Number.isSafeInteger(q.answer) || q.answer <= 0) errors.push(`${q.id}: answer must be a positive integer`);
+  }
+  if (!c.questions?.length) errors.push('No questions');
+  if (!(c.settings?.guessSeconds > 0)) errors.push('settings.guessSeconds missing');
+  return errors;
+}
+
+/**
+ * Parses a contestant guess. Accepts a non-negative whole number (number or
+ * digit string; separators stripped). Rejects negatives, decimals, empty,
+ * non-finite and unsafe integers. Zero is allowed.
+ */
+export function parseGuess(raw: unknown): number | null {
+  if (typeof raw === 'number') return Number.isSafeInteger(raw) && raw >= 0 ? raw : null;
+  if (typeof raw !== 'string') return null;
+  const s = raw.replace(/[,\s_]/g, '');
+  if (!/^\d{1,16}$/.test(s)) return null;
+  const n = Number(s);
+  return Number.isSafeInteger(n) ? n : null;
+}

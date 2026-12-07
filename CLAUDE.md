@@ -12,7 +12,7 @@ A bespoke real-time gameshow app for a **private, in-person live show on Saturda
 - `npm run dev` — server (watch, port 3000) + Vite (5173, LAN-exposed). Open `http://localhost:5173/tv`; phones use `http://<laptop-ip>:5173/...`.
 - `npm start` — production build + server on port 3000 (what the show uses). `npm run show` starts the server without rebuilding.
 - `npm run netcheck` — pre-show network check.
-- `npm run typecheck` · `npm test` (Vitest) · `npm run test:e2e` (Playwright, 5 browsers) · `npm run test:all`.
+- `npm run typecheck` · `npm test` (Vitest) · `npm run test:e2e` (Playwright: chromium + webkit projects) · `npm run test:all`. Screenshots → `test-screens/`.
 - Env: `PORT`, `HOST_PIN`, `PUBLIC_HOST` (override LAN IP in QR), `QB_DATA_DIR`, `QB_TEST_TIMINGS=1`, `QB_NO_CAFFEINATE=1`.
 
 ## Architecture in one breath
@@ -35,5 +35,12 @@ Self-hosted Node `ws` server (agreed deviation from Supabase) holds authoritativ
 - Keep agreed requirements, proposed defaults and deferred decisions distinct. Flag discrepancies; never silently change agreed mechanics.
 - Update `docs/IMPLEMENTATION_STATUS.md` and this file when things change.
 
-## Current state (7 Dec 2026)
-Core platform + Game 01 complete and passing all automated tests. Games 2–9 await specs (titles in `src/config/show.ts`; TV shows a transition placeholder). Placeholder questions, trailer, intros and sounds. Not yet tested on physical devices.
+## Current state (7 Dec 2026, Batch 02)
+Games 01–04 implemented and passing all automated tests (83 unit, 16 e2e runs incl. WebKit, full-show and crash/restart). Game 01 manually played by the producer; Games 02–04 not yet on real devices. Games 05–09 await specs (TV shows a transition placeholder after Game 04). Content for 02–04 is approved but **not source-verified** (see each spec's release gate); Game 01 still has placeholder questions; all point values except Games 03/04's locked scoring are placeholders.
+
+## Batch 02 conventions
+- Each game: content JSON in `content/games/`, engine in `src/engine/games/<name>/`, client in `src/client/games/<name>/` (Tv/Host/Play/Intro), registered in both registries and loaded in `server/content.ts` + `tests/unit/helpers.ts`.
+- TV reveals use `design/sequence.ts` (timestamp-driven, reconnect-safe). Use `design/outline.ts` instead of text-stroke.
+- Undo: a game's `host()` returns `{ undoLabel }` for actions the host may need to reverse; the show engine handles snapshot/rollback.
+- E2E jump-to-game is test-mode only (`QB_TEST_TIMINGS=1`). Tests that kill or lock out the server spawn their own (`tests/e2e/server.ts`).
+- Never mark content verified, invent sources, or substitute approved questions.

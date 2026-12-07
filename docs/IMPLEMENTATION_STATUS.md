@@ -1,44 +1,45 @@
 # Implementation status
 
-Last updated: 7 December 2026. Show date: **Saturday 12 December 2026**.
+Last updated: 7 December 2026 (Batch 02). Show date: **Saturday 12 December 2026**.
 
-Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` implemented and verified by automated tests · `[?]` outstanding decision/dependency · `[D]` deferred.
-**No physical-device testing has happened yet.** `[x]` = automated browsers on one machine.
+Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` implemented and verified by automated tests · `[M]` manually verified by the producer · `[?]` outstanding decision/dependency · `[D]` deferred.
+**Automated ≠ physical.** `[x]` means verified in automated browsers (Chromium; WebKit for phone controls) on one machine. Real phones/TV have only been used by the producer for a manual run of Game 01.
 
 ## Core platform
 
-- [x] Session creation (one show session per server; host can start a new session) and 5-char join code
+- [x] Session creation, 5-char join code, new-session reset
 - [x] Custom QR code on the TV using the laptop's LAN address (never localhost; `PUBLIC_HOST` override)
-- [x] Contestant joining: name (≤16 chars, unique) + unique colour from 8, enforced server-side
-- [x] Host authentication (PIN → device token), TV authentication (same PIN), brute-force lockout
+- [x] Contestant joining: unique name (≤16) + unique colour (8), server-enforced
+- [x] Host + TV authentication (PIN → device token), brute-force lockout
 - [x] Server-authoritative state, serial action processing, clone-and-commit reducers
-- [x] Per-role server-side view filtering (answers/submissions/tokens never leak)
-- [x] Real-time sync to all devices; server clock offset estimation
-- [x] Atomic state persistence (temp + fsync + rename, `.bak` fallback) — unit-tested
-- [x] Auto-reconnect (backoff, wake/visibility/online triggers, silence watchdog) — e2e network drop + reload
-- [x] Seat release for contestants who lose their phone (points kept, old device signed out)
-- [x] Host-controlled show flow: lobby → trailer placeholder → game intro placeholder → game → transition placeholder
-- [x] Idempotent points ledger with derived totals (host-only display)
-- [x] Server-side deadlines and tick
-- [x] Network check: `/check` page, host device list with latency, `npm run netcheck`
-- [x] Prevent Mac sleep: server runs `caffeinate -dims -w <pid>` (verified: sleep assertion held, exits with server); TV requests Screen Wake Lock
-- [~] Phones' screen wake lock: not available over plain HTTP on the LAN. Phones that auto-lock reconnect automatically. Recommend contestants set auto-lock to "Never" for the show.
-- [x] Design system foundation (tokens, themes, motion, sound cues, components)
-- [~] Sound cues: synthesised placeholders, not listened to on the TV yet
-- [?] Final trailer, game intros, sound design, logo (to be supplied)
-- [D] Global scoring, bonuses, deductions, comeback mechanics, powers, leaderboard timing
-- [D] Universal recovery controls (undo judgement etc.)
-- [D] Smart lighting integration
+- [x] Per-role server-side view filtering (answers/submissions/tokens never leak) — verified on the wire for all four games
+- [x] Real-time sync; server clock offset estimation; reconnect-proof reveal choreography
+- [x] Atomic persistence (temp + fsync + rename, `.bak` fallback) — unit-tested **and** e2e: server SIGKILLed mid-question and restarted, all devices recovered without reloads
+- [x] Auto-reconnect (backoff, wake/visibility/online triggers, silence watchdog)
+- [x] Seat release for lost phones
+- [x] Host-controlled show flow: Lobby → Trailer → G01 intro → G01 → G02 intro → G02 → G03 intro → G03 → G04 intro → G04 → Game 05 placeholder (one continuous session verified, no rejoining)
+- [x] Idempotent points ledger; cumulative totals across games (host-only display)
+- [x] **One-step undo of the latest host grading decision** (Game 01) with ledger rollback; refused once gameplay moves on
+- [x] Per-game themed TV introductions (placeholders for rules/mini-trailers)
+- [x] Network check (`/check`, host device latencies, `npm run netcheck`)
+- [x] Mac sleep prevention (`caffeinate`), TV Screen Wake Lock
+- [~] Phone screen wake lock unavailable over plain HTTP; phones reconnect if they sleep
+- [x] Reduced-motion support (global)
+- [M] Game 01 played manually by the producer on real devices (6–7 Dec 2026)
+- [~] Sound cues: synthesised placeholders — not yet listened to on the TV for Games 02–04
+- [?] Final trailer, game intros/mini-trailers, sound design, logo
+- [D] Global scoring balance, bonuses, deductions, comeback mechanics, contestant/host powers, final leaderboard
+- [D] Smart lighting
 
 ## Games
 
 | # | Game | Spec | Status |
 |---|---|---|---|
-| 1 | The Big Fat Quiz of 2026 | [docs/games/01-big-fat-quiz.md](games/01-big-fat-quiz.md) | **[x] Playable end-to-end** (automated). Placeholder questions. Open questions listed in the spec's Discrepancies section. |
-| 2 | Bullshit or Britain | — | [ ] Awaiting spec (TV shows transition placeholder) |
-| 3 | Before or After | — | [ ] Awaiting spec |
-| 4 | A Shot in the Dark | — | [ ] Awaiting spec |
-| 5 | The Connection | — | [ ] Awaiting spec |
+| 1 | The Big Fat Quiz of 2026 | [01](games/01-big-fat-quiz.md) | **[x] Playable** · [M] manually played. Batch 02 decisions applied (auto-reveal when all wrong, auto-submit selections, undo). Placeholder questions/points. |
+| 2 | Bullshit or Britain | [02](games/02-bullshit-or-britain.md) | **[x] Playable end-to-end** (automated). Approved bank loaded; **sources unverified**; points placeholder (2). |
+| 3 | Out of Order | [03](games/03-out-of-order.md) | **[x] Playable end-to-end** (automated, incl. drag on Chromium + WebKit). **Dates provisional; Set 5 answer key BLOCKED.** |
+| 4 | A Shot in the Dark | [04](games/04-a-shot-in-the-dark.md) | **[x] Playable end-to-end** (automated). Scoring locked & exhaustively tested. **Answers unverified; Q08 placeholder; Q03 off-by-one query.** |
+| 5 | The Connection | — | [ ] Awaiting spec (TV shows transition placeholder) |
 | 6 | Jeopardy | — | [ ] Awaiting spec |
 | 7 | The Specialist Round | — | [ ] Awaiting spec |
 | 8 | The Blind Bet | — | [ ] Awaiting spec |
@@ -46,14 +47,16 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 
 ## Verification log
 
-- 2026-12-07 — `npm run typecheck` clean; 27 unit tests pass; 8 Playwright e2e tests pass (full Game 01 in 5 browser contexts + reliability suite). Visual review of TV (1920×1080, 720p, 4K scaling) and phones (390 and 320 px) via screenshots.
-- 2026-12-07 — `caffeinate` verified holding `PreventUserIdleSystemSleep` while the server runs.
-- Not yet: physical phones, real TV/HDMI, audio, Safari, multi-hour soak, mid-show server restart rehearsal.
+- 2026-12-07 (Batch 02) — `npm run typecheck` clean; **83 unit tests** pass; **16 Playwright e2e runs** pass (14 Chromium + 2 WebKit): each game end-to-end in 5 browser contexts, full four-game show, server crash/restart, mobile controllers on WebKit, authorisation, privacy, reconnection, seat release, LAN reachability, layout, rate limiting. Screenshots of every major TV/phone state reviewed (`test-screens/`, not committed).
+- 2026-12-07 — Producer manually played Game 01 on real devices.
+- 2026-12-07 (Batch 01) — 27 unit + 8 e2e; `caffeinate` verified.
+- Not yet: Games 02–04 on physical phones/TV, audio on TV speakers, physical iPhone Safari (WebKit automation only), multi-hour soak.
 
 ## Open decisions for the producer
 
-See "Discrepancies, interpretations and gaps" at the end of [docs/games/01-big-fat-quiz.md](games/01-big-fat-quiz.md). Most pressing:
-1. FFF: nobody buzzes / everyone wrong → host-tap reveal (current) or automatic?
-2. MC/TF timeout: auto-lock an unconfirmed selection (current default)?
-3. Point values (placeholder 10 each).
-4. Undo for a mis-tapped judgement?
+1. Points per headline (Game 02) and all global scoring values.
+2. Game 04 proposed defaults: tie ranking (1,1,3), timeout draft submission, whole-number input, song rounding.
+3. Game 04 Q03: 293,011 vs 293,012 hours (BST/GMT).
+4. Game 02: "Next headline" also starts the next headline (one tap) — confirm.
+5. Content verification: Game 02 sources, Game 03 dates and Set 5, Game 04 answers and Nyla's weight.
+6. The GitHub repository is **public** and contains answer keys and personal details (birth date, relationship dates, names). Consider making it private.

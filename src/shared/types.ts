@@ -38,6 +38,18 @@ export interface LedgerEntry {
   at: number;
 }
 
+/** One-step undo snapshot for the most recent undoable host action (e.g. a judgement). */
+export interface UndoEntry {
+  label: string;
+  gameIndex: number;
+  /** Game state from before the action. */
+  game: unknown;
+  /** Ledger length before the action; entries after it are removed on undo. */
+  ledgerLength: number;
+  /** State revision right after the action. Undo is only allowed while rev still matches. */
+  rev: number;
+}
+
 export interface ShowState {
   schema: 1;
   sessionId: string;
@@ -49,6 +61,7 @@ export interface ShowState {
   /** Opaque state owned by the active game module. */
   game: unknown;
   rev: number;
+  undo?: UndoEntry | null;
 }
 
 export interface LineupView {
@@ -83,6 +96,8 @@ export interface HostView extends BaseView {
   devices: DeviceInfo[];
   lanAddresses: string[];
   contestantCount: number;
+  /** Most recent undoable action, if it can still be undone safely. */
+  undo: { label: string; rev: number } | null;
   game: unknown;
 }
 

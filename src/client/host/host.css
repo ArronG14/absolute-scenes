@@ -183,3 +183,9 @@
   flex-basis: 100%;
   font-size: 22px;
 }
+
+.undo-bar .btn {
+  background: var(--paper);
+  border-style: dashed;
+  box-shadow: none;
+}

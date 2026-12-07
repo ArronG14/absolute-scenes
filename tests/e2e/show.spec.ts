@@ -1,0 +1,132 @@
+import { expect, test } from '@playwright/test';
+import fs from 'node:fs';
+import { hostBtn, hostScore, openShow, startGame01, type Show } from './fixtures';
+import { scoreShot } from '../../src/engine/games/shotInTheDark/engine';
+
+/**
+ * One continuous show session: lobby → trailer → Games 01–04 → Game 05
+ * placeholder. Contestants join once and never rejoin; scores accumulate.
+ */
+const read = (f: string) => JSON.parse(fs.readFileSync(`content/games/${f}`, 'utf8'));
+const g01 = read('01-big-fat-quiz.json');
+const g02 = read('02-bullshit-or-britain.json');
+const g03 = read('03-out-of-order.json');
+const g04 = read('04-a-shot-in-the-dark.json');
+
+async function playGame01(show: Show) {
+  const { host, players } = show;
+  const [A] = players;
+  for (let stage = 0; stage < 4; stage++) {
+    await hostBtn(host, 'host-next').click(); // stage intro → first question
+    for (let q = 0; q < 5; q++) {
+      await hostBtn(host, 'host-start-question').click();
+      if (stage === 0) {
+        await expect(A.page.getByTestId('buzzer')).toHaveAttribute('data-state', 'active');
+        await A.page.getByTestId('buzzer').dispatchEvent('pointerdown');
+        await hostBtn(host, 'host-correct').click();
+      } else if (stage === 1) {
+        for (const p of players) {
+          await p.page.getByTestId('typed-input').fill('answer');
+          await p.page.getByTestId('typed-lock').click();
+        }
+        for (const p of players) await host.getByRole('button', { name: `Mark ${p.name} correct` }).click();
+        await hostBtn(host, 'host-reveal').click();
+      } else {
+        const opt = stage === 2 ? 'A' : 'true';
+        for (const p of players) {
+          await p.page.getByTestId(`choice-${opt}`).click();
+          await p.page.getByTestId('choice-lock').click();
+        }
+        await hostBtn(host, 'host-reveal').click();
+      }
+      await hostBtn(host, 'host-next').click();
+    }
+  }
+  await hostBtn(host, 'host-finish-game').click();
+}
+
+test('complete show: four games in one session, cumulative scores, no rejoining', async ({ browser }) => {
+  test.setTimeout(480_000);
+  const show = await openShow(browser);
+  const { tv, host, players } = show;
+  const [A, B, D] = players;
+  const pts = { [A.name]: 0, [B.name]: 0, [D.name]: 0 };
+  // Every contestant's page stays open for the whole show (no rejoin).
+  const playerUrls = players.map((p) => p.page.url());
+
+  // ---- Game 01
+  await startGame01(show);
+  await playGame01(show);
+  const mcA = g01.stages[2].questions.filter((q: { correct: string }) => q.correct === 'A').length;
+  const tfTrue = g01.stages[3].questions.filter((q: { correct: string }) => q.correct === 'true').length;
+  const p01 = g01.settings.points;
+  pts[A.name] += 5 * p01.fastestFinger;
+  for (const p of players) pts[p.name] += 5 * p01.typed + mcA * p01.multipleChoice + tfTrue * p01.trueFalse;
+  await expect(tv.getByTestId('next-game-title')).toHaveText('Bullshit or Britain');
+  await show.shot(tv, 'show-01-transition-to-g02');
+
+  // ---- Game 02
+  await host.getByRole('button', { name: /Introduce Bullshit or Britain/ }).click();
+  await expect(tv.getByTestId('game-intro')).toBeVisible();
+  await host.getByRole('button', { name: /Start game/ }).click();
+  await hostBtn(host, 'host-start-question').click();
+  for (let i = 0; i < 10; i++) {
+    await expect(A.page.getByTestId('bob-britain')).toBeEnabled();
+    for (const p of players) {
+      await p.page.getByTestId('bob-britain').click();
+      await p.page.getByTestId('bob-lock').click();
+    }
+    await expect(tv.getByTestId('bob-stamp')).toBeVisible();
+    if (g02.headlines[i].answer === 'britain') for (const p of players) pts[p.name] += g02.headlines[i].points ?? g02.settings.defaultPoints;
+    await hostBtn(host, 'host-next').click();
+  }
+  await hostBtn(host, 'host-finish-game').click();
+  await expect(tv.getByTestId('next-game-title')).toHaveText('Out of Order');
+
+  // ---- Game 03
+  await host.getByRole('button', { name: /Introduce Out of Order/ }).click();
+  await host.getByRole('button', { name: /Start game/ }).click();
+  for (let i = 0; i < 5; i++) {
+    await hostBtn(host, 'host-start-question').click();
+    await expect(A.page.getByTestId('ooo-lock')).toBeEnabled();
+    for (const p of players) await p.page.getByTestId('ooo-lock').click();
+    await expect(tv.locator('[data-testid^="ooo-date-"]')).toHaveCount(5);
+    const set = g03.sets[i];
+    const display = set.events.map((e: { id: string }) => e.id);
+    const c = set.answer.filter((id: string, k: number) => display[k] === id).length;
+    for (const p of players) pts[p.name] += c + (c === 5 ? 5 : c === 3 ? 1 : 0);
+    await hostBtn(host, 'host-next').click();
+  }
+  await hostBtn(host, 'host-finish-game').click();
+  await expect(tv.getByTestId('next-game-title')).toHaveText('A Shot in the Dark');
+
+  // ---- Game 04
+  await host.getByRole('button', { name: /Introduce A Shot in the Dark/ }).click();
+  await host.getByRole('button', { name: /Start game/ }).click();
+  for (let i = 0; i < 10; i++) {
+    await hostBtn(host, 'host-start-question').click();
+    const a = g04.questions[i].answer;
+    const guesses = { [A.name]: a, [B.name]: a * 2, [D.name]: 0 };
+    for (const p of players) {
+      await p.page.getByTestId('sitd-input').fill(String(guesses[p.name]));
+      await p.page.getByTestId('sitd-lock').click();
+    }
+    await hostBtn(host, 'host-reveal').click();
+    const r = scoreShot(a, guesses, g04.settings);
+    for (const p of players) pts[p.name] += r[p.name].total;
+    await hostBtn(host, 'host-next').click();
+  }
+  await hostBtn(host, 'host-finish-game').click();
+
+  // ---- Game 05 placeholder; identities and cumulative scores intact.
+  await expect(tv.getByTestId('next-game-title')).toHaveText('The Connection');
+  await expect(tv.getByTestId('transition-placeholder')).toBeVisible();
+  await expect(host.getByRole('button', { name: /Introduce The Connection/ })).toHaveCount(0);
+  await show.shot(tv, 'show-02-game05-placeholder');
+  for (const [i, p] of players.entries()) {
+    expect(p.page.url()).toBe(playerUrls[i]);
+    await expect(p.page.getByTestId('player-name')).toHaveText(p.name);
+    expect(await hostScore(host, p.name)).toBe(pts[p.name]);
+  }
+  await show.close();
+});

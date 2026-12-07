@@ -20,6 +20,12 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium' } },
+    // Safari engine coverage for touch reordering, numeric input, reconnects and layouts.
+    // Automated WebKit is NOT a substitute for testing on a physical iPhone.
+    { name: 'webkit', use: { browserName: 'webkit' }, grep: /@webkit/ },
+  ],
   webServer: {
     command: `rm -rf data/e2e && npx vite build && npx tsx server/index.ts`,
     url: `http://localhost:${E2E_PORT}/api/health`,

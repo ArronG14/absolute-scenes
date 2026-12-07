@@ -16,7 +16,7 @@ export const SHOW_CONFIG = {
   lineup: [
     { id: 'big-fat-quiz', title: 'The Big Fat Quiz of 2026' },
     { id: 'bullshit-or-britain', title: 'Bullshit or Britain' },
-    { id: 'before-or-after', title: 'Before or After' },
+    { id: 'out-of-order', title: 'Out of Order' },
     { id: 'shot-in-the-dark', title: 'A Shot in the Dark' },
     { id: 'the-connection', title: 'The Connection' },
     { id: 'jeopardy', title: 'Jeopardy' },

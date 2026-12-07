@@ -1,0 +1,85 @@
+{
+  "gameTitle": "Out of Order",
+  "instruction": "Arrange these events from earliest to latest.",
+  "settings": {
+    "arrangeSeconds": 60,
+    "entranceMs": 1600,
+    "basePointsPerCorrectPosition": 1,
+    "bonusByCorrectCount": { "3": 1, "5": 5 }
+  },
+  "sets": [
+    {
+      "id": "set-1",
+      "status": "provisional",
+      "events": [
+        { "id": "s1-gta", "label": "A", "text": "GTA VI finally comes out", "date": "19 Nov", "dateStatus": "provisional" },
+        { "id": "s1-punch", "label": "B", "text": "Punch the monkey goes viral with his cuddly orangutan", "date": "Feb", "dateStatus": "provisional" },
+        { "id": "s1-kevin", "label": "C", "text": "Kevin's big birthday party", "date": "6 Jun", "dateStatus": "host-confirmed" },
+        { "id": "s1-bieber", "label": "D", "text": "Justin Bieber sings along to his old YouTube videos at Coachella", "date": "11 Apr", "dateStatus": "provisional" },
+        { "id": "s1-wildfire", "label": "E", "text": "Millions receive an emergency wildfire alert in England and Wales", "date": "14 Aug", "dateStatus": "verified" }
+      ],
+      "answer": ["s1-punch", "s1-bieber", "s1-kevin", "s1-wildfire", "s1-gta"],
+      "sources": ["https://www.itv.com/news/2026-08-14/britain-is-a-tinderbox-burnham-sets-out-plan-to-battle-wildfires"],
+      "notes": ""
+    },
+    {
+      "id": "set-2",
+      "status": "provisional",
+      "events": [
+        { "id": "s2-iphone", "label": "A", "text": "Apple announces the foldable iPhone Duo", "date": "9 Sep", "dateStatus": "recheck" },
+        { "id": "s2-arsenal", "label": "B", "text": "Arsenal win the Premier League after 22 years", "date": "May", "dateStatus": "provisional" },
+        { "id": "s2-brooklyn", "label": "C", "text": "Brooklyn Beckham publicly addresses his family feud", "date": "Jan", "dateStatus": "provisional" },
+        { "id": "s2-toystory", "label": "D", "text": "Toy Story 5 hits cinemas", "date": "Jun", "dateStatus": "provisional" },
+        { "id": "s2-savvy", "label": "E", "text": "Savvy's Slap Me Again goes viral", "date": "Aug", "dateStatus": "provisional" }
+      ],
+      "answer": ["s2-brooklyn", "s2-arsenal", "s2-toystory", "s2-savvy", "s2-iphone"],
+      "sources": ["https://www.macrumors.com/2026/09/09/apple-september-2026-event-recap/"],
+      "notes": "New viral anchor (Savvy) needs verification. iPhone date previously recorded — recheck source."
+    },
+    {
+      "id": "set-3",
+      "status": "provisional",
+      "events": [
+        { "id": "s3-wrapped", "label": "A", "text": "Spotify Wrapped drops", "date": "2 Dec", "dateStatus": "provisional" },
+        { "id": "s3-clavicular", "label": "B", "text": "Clavicular and looksmaxxing go viral", "date": "Early 2026", "dateStatus": "pending" },
+        { "id": "s3-kane", "label": "C", "text": "Harry Kane wins the Ballon d'Or", "date": "26 Oct", "dateStatus": "provisional" },
+        { "id": "s3-swatch", "label": "D", "text": "Swatch × Audemars Piguet launch causes queue chaos", "date": "16 May", "dateStatus": "verified" },
+        { "id": "s3-worldcup", "label": "E", "text": "The FIFA World Cup kicks off", "date": "11 Jun", "dateStatus": "provisional" }
+      ],
+      "answer": ["s3-clavicular", "s3-swatch", "s3-worldcup", "s3-kane", "s3-wrapped"],
+      "sources": [
+        "https://www.swatchgroup.com/en/services/archive/2026/audemars-piguet-swatch",
+        "https://www.reuters.com/business/swatchs-royal-pop-launch-triggers-consumer-frenzy-resale-prices-soar-2026-05-18/"
+      ],
+      "notes": "Confirm Clavicular anchor before live use."
+    },
+    {
+      "id": "set-4",
+      "status": "provisional",
+      "events": [
+        { "id": "s4-alise", "label": "A", "text": "Alise turns 30", "date": "24 Oct", "dateStatus": "host-confirmed" },
+        { "id": "s4-eclipse", "label": "B", "text": "A total solar eclipse crosses parts of Europe", "date": "12 Aug", "dateStatus": "provisional" },
+        { "id": "s4-badbunny", "label": "C", "text": "Bad Bunny performs at the Super Bowl halftime show", "date": "8 Feb", "dateStatus": "provisional" },
+        { "id": "s4-burnham", "label": "D", "text": "Andy Burnham becomes Prime Minister", "date": "20 Jul", "dateStatus": "verified" },
+        { "id": "s4-sawe", "label": "E", "text": "Sabastian Sawe runs the London Marathon in under two hours", "date": "26 Apr", "dateStatus": "provisional" }
+      ],
+      "answer": ["s4-badbunny", "s4-sawe", "s4-burnham", "s4-eclipse", "s4-alise"],
+      "sources": ["https://www.gov.uk/government/ministers/prime-minister"],
+      "notes": ""
+    },
+    {
+      "id": "set-5",
+      "status": "blocked",
+      "events": [
+        { "id": "s5-bond", "label": "A", "text": "Robert Pattinson is announced as James Bond", "date": "16 Nov", "dateStatus": "verified" },
+        { "id": "s5-raindance", "label": "B", "text": "Dave and Tems' Raindance goes viral", "date": "Early 2026", "dateStatus": "provisional" },
+        { "id": "s5-spiderman", "label": "C", "text": "Spider-Man: Brand New Day hits cinemas", "date": "Jul", "dateStatus": "provisional" },
+        { "id": "s5-epstein", "label": "D", "text": "A major batch of Epstein files is released", "date": "Jan", "dateStatus": "provisional" },
+        { "id": "s5-doobie", "label": "E", "text": "Du Bist Gut Genug (Doobie Scoot Canoe) goes viral", "date": "Summer", "dateStatus": "provisional" }
+      ],
+      "answer": ["s5-epstein", "s5-raindance", "s5-spiderman", "s5-doobie", "s5-bond"],
+      "sources": ["https://www.aboutamazon.com/news/entertainment/james-bond-robert-pattinson-cast-amazon-mgm-film"],
+      "notes": "ANSWER KEY BLOCKED: verify the specific Epstein release, Raindance and Du Bist Gut Genug viral periods. Do not use live until non-overlapping anchors are established."
+    }
+  ]
+}

@@ -67,6 +67,7 @@ function gameContext(s: ShowState, env: EngineEnv): GameContext {
     now: env.now,
     gameId,
     contestantIds: s.contestants.map((c) => c.id),
+    nameOf: (id) => s.contestants.find((c) => c.id === id)?.name ?? 'Someone',
     award(key, contestantId, points, reason) {
       if (s.ledger.some((e) => e.key === key)) return false;
       s.ledger.push({ key, contestantId, points, gameId, reason, at: env.now });
@@ -80,8 +81,11 @@ function activeModule(s: ShowState, env: EngineEnv) {
   return id ? env.modules[id] : undefined;
 }
 
-function commit(s: ShowState): ShowState {
+/** Every committed change bumps rev and invalidates any pending undo (unless the change just created it). */
+function commit(s: ShowState, keepUndo = false): ShowState {
   s.rev += 1;
+  if (!keepUndo) s.undo = null;
+  else if (s.undo) s.undo.rev = s.rev;
   return s;
 }
 
@@ -189,6 +193,16 @@ export function hostAction(state: ShowState, action: ShowAction, env: EngineEnv)
       break;
     }
 
+    case 'show.undo': {
+      const u = s.undo;
+      if (!u) reject('Nothing to undo');
+      if (u.rev !== s.rev || action.rev !== s.rev) reject('Too late to undo: the game has moved on');
+      if (s.phase !== 'game' || s.gameIndex !== u.gameIndex) reject('Too late to undo: the game has moved on');
+      s.game = u.game;
+      s.ledger = s.ledger.slice(0, u.ledgerLength);
+      break;
+    }
+
     case 'show.newSession': {
       const fresh = createShowState(env);
       fresh.rev = s.rev;
@@ -211,7 +225,13 @@ export function hostAction(state: ShowState, action: ShowAction, env: EngineEnv)
       if (s.phase !== 'game') reject('No game is running');
       const mod = activeModule(s, env);
       if (!mod) reject('Game not implemented');
-      mod.host(s.game, action.action, gameContext(s, env));
+      const before = structuredClone(s.game);
+      const ledgerLength = s.ledger.length;
+      const result = mod.host(s.game, action.action, gameContext(s, env));
+      if (result?.undoLabel) {
+        s.undo = { label: result.undoLabel, gameIndex: s.gameIndex, game: before, ledgerLength, rev: 0 };
+        return { state: commit(s, true), silent: false };
+      }
       break;
     }
 
@@ -289,6 +309,7 @@ export function buildView(
         devices: extras.devices,
         lanAddresses: extras.lanAddresses,
         contestantCount: capacity(env),
+        undo: state.undo && state.undo.rev === state.rev ? { label: state.undo.label, rev: state.undo.rev } : null,
         game: gameView(viewer),
       };
     case 'tv':

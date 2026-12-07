@@ -60,6 +60,6 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 2. Game 05: confirm that revealing the next clue/hint also reopens the buzzer window.
 3. Game 04 Q03: 293,011 vs 293,012 hours (BST/GMT).
 4. Content verification: Game 02 sources, Game 03 dates and Set 5, Game 04 answers and Nyla's weight, Game 05 explanations.
-5. **The GitHub repository is still public** (checked 7 Dec 2026). Batch 03 is committed locally and **not pushed** until it's private.
+5. The GitHub repository is public — the producer has chosen to keep it that way (7 Dec 2026); Batch 03 pushed.
 
 Decided 7 Dec 2026: Game 01/02 points stay configurable; Game 04 defaults approved; Game 02 one-tap next confirmed; Game 03 name confirmed.

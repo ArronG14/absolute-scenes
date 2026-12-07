@@ -42,8 +42,8 @@ Self-hosted Node `ws` server (agreed deviation from Supabase) holds authoritativ
 - Keep agreed requirements, proposed defaults and deferred decisions distinct. Flag discrepancies; never silently change agreed mechanics.
 - Update `docs/IMPLEMENTATION_STATUS.md` and this file when things change.
 
-## Current state (7 Dec 2026, Batch 03)
-Games 01–05 and 07 implemented (06 parked) and passing all automated tests (139 unit, 23 e2e runs incl. WebKit, full show through G07, rehearsal isolation, three crash/restart scenarios). Game 01 manually played by the producer; Games 02–05 not yet on real devices. Games 06–09 await specs (TV shows a transition placeholder after Game 05). Isolated rehearsal mode exists (see ARCHITECTURE §11). **Do not push to GitHub while the repo is public** — check `gh repo view --json visibility` before any push (instruction 7 Dec 2026). Game 04 now uses the producer-approved canonical question bank; never recompute date answers from the system clock. Content for 02–05 is approved but **not source-verified** (see each spec's release gate); Game 01 still has placeholder questions; all point values except Games 03/04's locked scoring are placeholders.
+## Current state (7 Dec 2026, Game 08 batch)
+Games 01–05, 07 and 08 implemented (06 Jeopardy parked, to be replaced by 06A Name That Tune / 06B Finish That Lyric under a separate prompt) and passing all automated tests (counts in `docs/IMPLEMENTATION_STATUS.md`; full show through G08, rehearsal isolation, crash/restart scenarios). Game 01 manually played by the producer; Games 02–08 not yet on real devices. Game 09 (finale) is being reconsidered — don't implement the old Final Gamble. Isolated rehearsal mode exists (see ARCHITECTURE §11). The repo is **public**: commit only when asked; before any push check `gh repo view --json visibility` and remind the producer; never push `data/private/` or personal info; never write the host PIN into docs. Game 04 now uses the producer-approved canonical question bank; never recompute date answers from the system clock. Content for 02–05 is approved but **not source-verified** (see each spec's release gate); Game 01 still has placeholder questions; all point values except Games 03/04's locked scoring are placeholders.
 
 ## Batch 02 conventions
 - Each game: content JSON in `content/games/`, engine in `src/engine/games/<name>/`, client in `src/client/games/<name>/` (Tv/Host/Play/Intro), registered in both registries and loaded in `server/content.ts` + `tests/unit/helpers.ts`.
@@ -53,3 +53,8 @@ Games 01–05 and 07 implemented (06 parked) and passing all automated tests (13
 - Game 05 freezes are absolute (clue number or timestamp) — use `isFrozen()`; frost UI is `theConnection/Ice.tsx`.
 - Game 07: expiry derived from the deadline (no tick); judgements carry the question index; guest (`pid: 'guest'`) never writes to the ledger. The real Arsenal bank lives only in `data/private/guest-bank.json` — never commit it or put real questions in fixtures. Game 06 Jeopardy is parked: `show.skipGame` passes it; don't implement or renumber.
 - Never mark content verified, invent sources, or substitute approved questions.
+
+## Game 08 conventions
+- Every game must eventually open with a native animated rules screen: reuse `src/client/components/RulesScreen.tsx` as the game's `Intro` and set `rulesScreen: true` in the client registry. Only Game 08 has one so far.
+- Private player actions return `privateToActor` (broadcast to host + that phone only); non-host views carry `rev: 0`. Use this for anything other players must not learn happened.
+- Game 08 bids only move in +1 steps, so the bid number is its revision; locks accept the displayed number (current, or one step back within `lockGraceMs`). Reference banks are optional host aids and currently NOT COMPILED — don't generate or mark them verified.

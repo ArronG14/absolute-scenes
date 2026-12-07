@@ -82,7 +82,9 @@ Game states (all `{ cursor, run }`):
 - Game 07 `SpecState` — `participants` (3 contestants + `guest`), `turns[pid]` (`preview → active → done`, a snapshot of that participant's questions, `index`, `deadline`, `history` of judgements, `endReason`), `current`, `leaderboard`. Expiry is derived from the absolute deadline when a judgement arrives (no tick), so the final-question race is atomic and restarts can't shift the clock. Guest correct answers are never written to the ledger.
 - Game 05 `ConnState` — cursor over 11 connections; `run` statuses `ready → live ⇄ buzzed → resolved` with revealed `clues`/`hints` counts, `buzzerOpen`/`awaitingReopen`, captured `buzzPoints`, and per-contestant `freezes` (`{type:'clue', untilClue}` or `{type:'timed', until}` — absolute, so no server timer; `isFrozen(freeze, clues, now)` is shared by server and clients).
 
-Ledger keys per game: `big-fat-quiz:<qid>[:<cid>]`, `bullshit-or-britain:<hid>:<cid>`, `out-of-order:<sid>:<cid>:base|bonus`, `shot-in-the-dark:<qid>:<cid>:placement|precision`, `the-connection:<qid>`, `specialist-round:<pid>:<qid>` (main contestants only).
+- Game 08 `BbState` — `round` (`index`, `categoryId`, `phase` `preview → bidding → challenge | suddenDeath → result`, `bid` + `bidAt`, immutable `locks[cid]`, `closedAt`, `topBid`, `leaders`, `challenge` with absolute deadline, `sd` order/survivors/turn/deadline/eliminations, `result`), `recap`, `complete`. No tick. A player's lock returns `privateToActor` until it closes bidding: the server then broadcasts only to the host and that contestant (`setState(…, privateTo)`), and `buildView` sends `rev: 0` to every non-host viewer so revision gaps can't reveal private changes.
+
+Ledger keys per game: `big-fat-quiz:<qid>[:<cid>]`, `bullshit-or-britain:<hid>:<cid>`, `out-of-order:<sid>:<cid>:base|bonus`, `shot-in-the-dark:<qid>:<cid>:placement|precision`, `the-connection:<qid>`, `specialist-round:<pid>:<qid>` (main contestants only), `blind-bet:<categoryId>:<cid>` (signed: ±bid).
 
 ## 4. Multiplayer synchronisation
 

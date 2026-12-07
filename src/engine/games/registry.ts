@@ -11,6 +11,8 @@ import { createTheConnection, CONN_ID } from './theConnection/engine';
 import { validateConnContent, type ConnContent } from './theConnection/content';
 import { createSpecialistRound, SPEC_ID } from './specialistRound/engine';
 import { validateSpecContent, type SpecContent, type SpecQuestion } from './specialistRound/content';
+import { createBlindBet, BB_ID } from './blindBet/engine';
+import { validateBbContent, type BbContent } from './blindBet/content';
 
 /** All content the implemented games need, loaded from /content at startup. */
 export interface GameContentBundle {
@@ -20,6 +22,7 @@ export interface GameContentBundle {
   shotInTheDark: SitdContent;
   theConnection: ConnContent;
   specialistRound: SpecContent;
+  blindBet: BbContent;
 }
 
 export interface RegistryOptions {
@@ -39,6 +42,7 @@ export function createRegistry(content: GameContentBundle, opts: RegistryOptions
   check('Game 04', validateSitdContent(content.shotInTheDark));
   check('Game 05', validateConnContent(content.theConnection));
   check('Game 07', validateSpecContent(content.specialistRound));
+  check('Game 08', validateBbContent(content.blindBet));
   return {
     [BFQ_ID]: createBigFatQuiz(content.bigFatQuiz),
     [BOB_ID]: createBullshitOrBritain(content.bullshitOrBritain),
@@ -46,5 +50,6 @@ export function createRegistry(content: GameContentBundle, opts: RegistryOptions
     [SITD_ID]: createShotInTheDark(content.shotInTheDark),
     [CONN_ID]: createTheConnection(content.theConnection),
     [SPEC_ID]: createSpecialistRound(content.specialistRound, opts.getPrivateGuestBank),
+    [BB_ID]: createBlindBet(content.blindBet),
   };
 }

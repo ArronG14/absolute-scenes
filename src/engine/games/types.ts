@@ -30,6 +30,11 @@ export interface HostActionResult {
 export interface PlayerActionResult {
   /** True when nothing other devices see has changed (e.g. a typing draft). */
   silent?: boolean;
+  /**
+   * True when only the host and the acting contestant may learn that anything
+   * happened (e.g. a private bid lock): the change is broadcast to them alone.
+   */
+  privateToActor?: boolean;
 }
 
 export interface GameModule<S = unknown> {

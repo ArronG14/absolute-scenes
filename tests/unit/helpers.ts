@@ -9,6 +9,8 @@ import connJson from '../../content/games/05-the-connection.json';
 import type { ConnContent } from '../../src/engine/games/theConnection/content';
 import specJson from '../../content/games/07-specialist-round.json';
 import type { SpecContent, SpecQuestion } from '../../src/engine/games/specialistRound/content';
+import bbJson from '../../content/games/08-the-blind-bet.json';
+import type { BbContent } from '../../src/engine/games/blindBet/content';
 import type { BfqContent } from '../../src/engine/games/bigFatQuiz/content';
 import { createRegistry } from '../../src/engine/games/registry';
 import {
@@ -29,6 +31,7 @@ export const oooContent = oooJson as OooContent;
 export const sitdContent = sitdJson as SitdContent;
 export const connContent = connJson as ConnContent;
 export const specContent = specJson as SpecContent;
+export const bbContent = bbJson as BbContent;
 
 /** A tiny deterministic harness around the pure show engine. */
 export interface HarnessOptions {
@@ -37,6 +40,7 @@ export interface HarnessOptions {
   sitd?: Partial<SitdContent['settings']>;
   rehearsal?: boolean;
   privateGuestBank?: () => SpecQuestion[] | null;
+  bb?: BbContent;
 }
 
 export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: HarnessOptions = {}) {
@@ -48,6 +52,7 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
     shotInTheDark: { ...sitdContent, settings: { ...sitdContent.settings, ...opts.sitd } } as SitdContent,
     theConnection: connContent,
     specialistRound: specContent,
+    blindBet: opts.bb ?? bbContent,
   }, { getPrivateGuestBank: opts.privateGuestBank });
   let n = 0;
   let now = 1_000_000;
@@ -89,6 +94,12 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
     },
     player(cid: string, action: { type: string; [k: string]: unknown }) {
       state = playerAction(state, cid, action, env()).state;
+    },
+    /** Like player() but returns the full outcome (silent / privateTo). */
+    playerOutcome(cid: string, action: { type: string; [k: string]: unknown }) {
+      const o = playerAction(state, cid, action, env());
+      state = o.state;
+      return o;
     },
     view(viewer: Parameters<typeof buildView>[1]) {
       return buildView(state, viewer, env(), { connected: new Set(), devices: [], lanAddresses: [] }) as any;

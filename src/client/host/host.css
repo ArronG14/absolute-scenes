@@ -354,3 +354,79 @@
     letter-spacing: 0;
   }
 }
+
+/* ---------- Game 08: The Blind Bet host panel ---------- */
+.bb-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  background: #29183e;
+  color: #f5ecd7;
+  border: var(--line) solid var(--ink);
+  padding: 8px 12px;
+}
+.bb-head .display {
+  font-size: 22px;
+  color: #f7cd68;
+  text-transform: uppercase;
+}
+.bb-plus {
+  min-height: 132px;
+  background: #f7cd68;
+  border-width: 5px;
+  box-shadow: 6px 6px 0 var(--ink);
+  justify-content: space-between;
+  padding: 10px 24px;
+  touch-action: manipulation;
+}
+.bb-plus-now {
+  font-family: var(--font-display);
+  font-size: 64px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.bb-plus-label {
+  font-family: var(--font-display);
+  font-size: 84px;
+  line-height: 1;
+}
+.bb-clockbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bb-clockbar > .display:first-child {
+  font-size: 24px;
+  text-transform: uppercase;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bb-clock {
+  font-size: 52px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.bb-clock.urgent,
+.bb-clock.out {
+  color: var(--incorrect);
+}
+.bb-judge {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.bb-judge .spec-btn {
+  min-height: 116px;
+}
+@media (max-width: 360px) {
+  .bb-plus {
+    min-height: 112px;
+  }
+  .bb-plus-label {
+    font-size: 68px;
+  }
+}

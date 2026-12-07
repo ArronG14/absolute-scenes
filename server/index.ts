@@ -162,12 +162,14 @@ function broadcast(filter?: (c: Conn) => boolean) {
   for (const c of conns) if (!filter || filter(c)) sendState(c, e);
 }
 
-function setState(next: ShowState, silent = false) {
+function setState(next: ShowState, silent = false, privateTo?: string) {
   state = next;
   states[mode] = next;
   writeJsonAtomic(STATE_FILES[mode], state);
   // Silent changes (e.g. typing drafts) only matter to the host's "typing…" indicator.
-  broadcast(silent ? (c) => c.role === 'host' : undefined);
+  // Private changes (e.g. a Blind Bet lock) reach the host and the acting contestant only.
+  if (privateTo) broadcast((c) => c.role === 'host' || (c.role === 'player' && c.contestantId === privateTo));
+  else broadcast(silent ? (c) => c.role === 'host' : undefined);
 }
 
 /**
@@ -325,7 +327,7 @@ function handle(c: Conn, msg: ClientMessage) {
           outcome = playerAction(state, c.contestantId, msg.action.action, env());
         else throw new ActionError('Not allowed');
         send(c, { t: 'ack', id });
-        setState(outcome.state, outcome.silent);
+        setState(outcome.state, outcome.silent, outcome.privateTo);
       } catch (err) {
         if (!(err instanceof ActionError)) console.error('[action] unexpected error', err);
         send(c, { t: 'nack', id, reason: err instanceof ActionError ? err.message : 'Server error' });

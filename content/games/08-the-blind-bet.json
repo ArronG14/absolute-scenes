@@ -1,0 +1,104 @@
+{
+  "gameTitle": "The Blind Bet",
+  "settings": {
+    "startingBid": 1,
+    "secondsPerBid": 3,
+    "suddenDeathSeconds": 5,
+    "lockGraceMs": 1500,
+    "maxBid": 99
+  },
+  "hostReminder": "You are the final judge. Answers must be distinct and valid; accept answers missing from the reference list if you're satisfied.",
+  "referenceStatus": "NOT COMPILED — reference banks are outstanding and unverified. Judge at your discretion.",
+  "categories": [
+    {
+      "id": "countries-s",
+      "title": "Countries beginning with S",
+      "prompt": "Name countries beginning with S",
+      "challenge": "Name {n} countries beginning with S",
+      "challengeOne": "Name 1 country beginning with S",
+      "eligibility": "Recognised sovereign countries.",
+      "reference": []
+    },
+    {
+      "id": "tube-stations",
+      "title": "London Underground stations",
+      "prompt": "Name London Underground stations",
+      "challenge": "Name {n} London Underground stations",
+      "challengeOne": "Name 1 London Underground station",
+      "eligibility": "Actual Underground stations; exclude DLR/Elizabeth-only stations.",
+      "reference": []
+    },
+    {
+      "id": "chocolate-bars",
+      "title": "Chocolate bars sold in the UK",
+      "prompt": "Name chocolate bars sold in the UK",
+      "challenge": "Name {n} chocolate bars sold in the UK",
+      "challengeOne": "Name 1 chocolate bar sold in the UK",
+      "eligibility": "Distinct bars, not different sizes of the same bar.",
+      "reference": []
+    },
+    {
+      "id": "love-island",
+      "title": "Love Island UK contestants",
+      "prompt": "Name former or current Love Island UK contestants",
+      "challenge": "Name {n} former or current Love Island UK contestants",
+      "challengeOne": "Name 1 former or current Love Island UK contestant",
+      "eligibility": "Include bombshells and Casa Amor contestants.",
+      "reference": []
+    },
+    {
+      "id": "drake-songs",
+      "title": "Drake songs",
+      "prompt": "Name Drake songs",
+      "challenge": "Name {n} Drake songs",
+      "challengeOne": "Name 1 Drake song",
+      "eligibility": "Officially released tracks credited to Drake, including collaborations and features.",
+      "reference": []
+    },
+    {
+      "id": "clothing-retailers",
+      "title": "UK high-street clothing retailers",
+      "prompt": "Name UK high-street clothing retailers",
+      "challenge": "Name {n} UK high-street clothing retailers",
+      "challengeOne": "Name 1 UK high-street clothing retailer",
+      "eligibility": "Physical UK stores selling clothing.",
+      "reference": []
+    },
+    {
+      "id": "cocktails",
+      "title": "Cocktails",
+      "prompt": "Name cocktails",
+      "challenge": "Name {n} cocktails",
+      "challengeOne": "Name 1 cocktail",
+      "eligibility": "Recognised named cocktails, not invented mixtures.",
+      "reference": []
+    },
+    {
+      "id": "slang-money",
+      "title": "British slang words for money",
+      "prompt": "Name British slang words for money",
+      "challenge": "Name {n} British slang words for money",
+      "challengeOne": "Name 1 British slang word for money",
+      "eligibility": "Common colloquial terms used in Britain.",
+      "reference": []
+    },
+    {
+      "id": "slang-arse",
+      "title": "British slang words for arse",
+      "prompt": "Name British slang words for arse",
+      "challenge": "Name {n} British slang words for arse",
+      "challengeOne": "Name 1 British slang word for arse",
+      "eligibility": "Common colloquial terms used in Britain; host discretion.",
+      "reference": []
+    },
+    {
+      "id": "arsenal-players",
+      "title": "Arsenal players",
+      "prompt": "Name former or current Arsenal players",
+      "challenge": "Name {n} former or current Arsenal players",
+      "challengeOne": "Name 1 former or current Arsenal player",
+      "eligibility": "Competitive senior men's first-team appearances.",
+      "reference": []
+    }
+  ]
+}

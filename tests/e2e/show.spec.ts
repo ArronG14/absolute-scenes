@@ -4,8 +4,8 @@ import { hostBtn, hostScore, openShow, startGame01, type Show } from './fixtures
 import { scoreShot } from '../../src/engine/games/shotInTheDark/engine';
 
 /**
- * One continuous show session: lobby → trailer → Games 01–04 → Game 05
- * placeholder. Contestants join once and never rejoin; scores accumulate.
+ * One continuous show session: lobby → trailer → Games 01–05, 07, 08 → Game 09
+ * placeholder (Game 06 parked). Contestants join once and never rejoin; scores accumulate.
  */
 const read = (f: string) => JSON.parse(fs.readFileSync(`content/games/${f}`, 'utf8'));
 const g01 = read('01-big-fat-quiz.json');
@@ -45,7 +45,7 @@ async function playGame01(show: Show) {
   await hostBtn(host, 'host-finish-game').click();
 }
 
-test('complete show: Games 01–05 and 07 in one session (06 parked), cumulative scores, no rejoining', async ({ browser }) => {
+test('complete show: Games 01–05, 07 and 08 in one session (06 parked), cumulative scores, no rejoining', async ({ browser }) => {
   test.setTimeout(480_000);
   const show = await openShow(browser);
   const { tv, host, players } = show;
@@ -159,6 +159,30 @@ test('complete show: Games 01–05 and 07 in one session (06 parked), cumulative
   await expect(tv.getByTestId('spec-row-Arron')).toContainText('GUEST');
   await host.getByTestId('host-finish-game').click();
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Blind Bet');
+
+  // ---- Game 08: rules screen, then ten categories; contestants take turns as the unique top bidder.
+  await host.getByRole('button', { name: /Introduce The Blind Bet/ }).click();
+  await expect(tv.getByTestId('rules-screen')).toBeVisible();
+  await host.getByTestId('host-start-game').click();
+  for (let i = 0; i < 10; i++) {
+    const top = players[i % 3];
+    await host.getByTestId('host-bb-reveal').click();
+    for (const p of players.filter((x) => x !== top)) {
+      await expect(p.page.getByTestId('bb-phone-bid')).toHaveText('1');
+      await p.page.getByTestId('bb-lock').click();
+      await expect(p.page.getByTestId('bb-locked')).toBeVisible();
+    }
+    await host.getByTestId('host-bb-raise').click();
+    await expect(top.page.getByTestId('bb-phone-bid')).toHaveText('2');
+    await top.page.getByTestId('bb-lock').click();
+    await host.getByTestId('host-bb-start').click();
+    await host.getByTestId(i < 9 ? 'host-bb-pass' : 'host-bb-fail').click();
+    pts[top.name] += i < 9 ? 2 : -2;
+    await host.getByTestId('host-bb-next').click();
+  }
+  await expect(tv.getByTestId('bb-recap')).toBeVisible();
+  await host.getByTestId('host-finish-game').click();
+  await expect(tv.getByTestId('next-game-title')).toHaveText('The Final Gamble');
   await expect(tv.getByTestId('transition-placeholder')).toBeVisible();
   for (const [i, p] of players.entries()) {
     expect(p.page.url()).toBe(playerUrls[i]);

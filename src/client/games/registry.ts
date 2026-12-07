@@ -19,6 +19,9 @@ import { ConnPlay } from './theConnection/ConnPlay';
 import { SpecIntro, SpecTv } from './specialistRound/SpecTv';
 import { SpecHost } from './specialistRound/SpecHost';
 import { SpecPlay } from './specialistRound/SpecPlay';
+import { BbIntro, BbTv } from './blindBet/BbTv';
+import { BbHost } from './blindBet/BbHost';
+import { BbPlay } from './blindBet/BbPlay';
 
 /**
  * Client-side game modules: each implemented game supplies its own TV, host
@@ -29,6 +32,8 @@ export interface ClientGameModule {
   Host: ComponentType<{ view: HostView; client: ShowClient; children?: ReactNode; undo?: ReactNode }>;
   /** Optional themed game introduction for the TV (falls back to the generic intro). */
   Intro?: ComponentType<{ number: number; title: string }>;
+  /** True when Intro is a full native rules screen (the host explains it, then taps Start game). */
+  rulesScreen?: boolean;
   Play: ComponentType<{ view: PlayerView; client: ShowClient }>;
 }
 
@@ -39,4 +44,5 @@ export const CLIENT_GAMES: Record<string, ClientGameModule> = {
   'shot-in-the-dark': { Tv: SitdTv, Host: SitdHost, Play: SitdPlay, Intro: SitdIntro },
   'the-connection': { Tv: ConnTv, Host: ConnHost, Play: ConnPlay, Intro: ConnIntro },
   'specialist-round': { Tv: SpecTv, Host: SpecHost, Play: SpecPlay, Intro: SpecIntro },
+  'blind-bet': { Tv: BbTv, Host: BbHost, Play: BbPlay, Intro: BbIntro, rulesScreen: true },
 };

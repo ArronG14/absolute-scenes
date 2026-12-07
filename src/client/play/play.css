@@ -595,3 +595,87 @@
   font-size: 30px;
   padding: 6px 0;
 }
+
+/* ---------- Game 08: The Blind Bet phone ---------- */
+.bb-phone {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+}
+.bb-phone-cat {
+  background: #f5ecd7;
+  color: #120a1c;
+  border: var(--line) solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  padding: 10px 12px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 22px;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+.bb-phone-card,
+.bb-phone-locked {
+  background: #29183e;
+  color: #f5ecd7;
+  border: 5px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+  padding: 14px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.bb-phone-num {
+  font-size: 120px;
+  line-height: 0.9;
+  color: #f7cd68;
+  font-variant-numeric: tabular-nums;
+}
+.bb-phone-stakes {
+  display: flex;
+  gap: 10px;
+}
+.bb-phone-stakes span {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 28px;
+  color: #fff;
+  border: var(--line) solid var(--ink);
+  padding: 2px 14px 4px;
+}
+.bb-phone-stakes .win {
+  background: #1fa463;
+}
+.bb-phone-stakes .lose {
+  background: #e23b2e;
+}
+.bb-lock {
+  min-height: 96px;
+  font-size: 32px;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  background: #f7cd68;
+  color: #120a1c;
+  border-width: 5px;
+}
+.bb-phone-note {
+  text-align: center;
+  font-weight: 750;
+  margin: 0;
+}
+.bb-my-turn {
+  outline: 6px solid #f7cd68;
+  outline-offset: 3px;
+}
+@media (max-width: 340px) {
+  .bb-phone-num {
+    font-size: 96px;
+  }
+  .bb-lock {
+    font-size: 26px;
+  }
+}

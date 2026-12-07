@@ -77,9 +77,18 @@ function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
       );
       break;
     case 'gameIntro':
-      main = <Info title={entry?.title ?? ''} body="Rules / intro placeholder is on the TV. Start the game when you've explained it." />;
+      main = (
+        <Info
+          title={entry?.title ?? ''}
+          body={
+            entry && CLIENT_GAMES[entry.id]?.rulesScreen
+              ? 'The rules screen is on the TV. Explain the game at your own pace — nothing starts until you tap Start game.'
+              : "Rules / intro placeholder is on the TV. Start the game when you've explained it."
+          }
+        />
+      );
       actions = (
-        <button className="btn btn-go btn-block btn-xl" disabled={act.busy} onClick={() => act.run({ type: 'show.startGame' })}>
+        <button className="btn btn-go btn-block btn-xl" data-testid="host-start-game" disabled={act.busy} onClick={() => act.run({ type: 'show.startGame' })}>
           Start game ▶
         </button>
       );

@@ -2,7 +2,7 @@
 
 Authoritative technical handover for a fresh Claude Code session. It explains **how the system works, where everything lives and what is actually implemented**. Gameplay rules, scoring tables and question banks live in the individual specs (`docs/games/NN-*.md`) and content files (`content/games/*.json`) — read those only for the game you're working on.
 
-Verified against the code on 7 Dec 2026 (commit `9651c2a`, 2 commits ahead of `origin/main`). If this document and the code disagree, **the code wins** — then fix this document.
+Verified against the code on 7 Dec 2026 (Game 08 batch, on top of `4ec5156`). If this document and the code disagree, **the code wins** — then fix this document.
 
 ---
 
@@ -24,7 +24,7 @@ Plus `/check` (network diagnostic page) and `/` (link hub).
 **Runtime model**
 - One Node process (`server/index.ts`) serves the built app from `dist/`, `/api/health`, and the WebSocket at `/ws`, bound to `0.0.0.0` (default port 3000). On macOS it spawns `caffeinate` so the Mac never sleeps while it runs.
 - **Server-authoritative.** All game logic is pure TypeScript in `src/engine/`. Every message is processed serially on the event loop: `structuredClone(state)` → reducer → on success commit (`rev++`), persist, broadcast; on `ActionError` reply `nack` and resend that client's state. A rejected action never half-applies. Serial processing is what makes buzzers atomic.
-- **Per-role views.** After every commit the server builds a separate view per socket (`buildView` in `src/engine/show.ts` + each module's `view()`), so TV/phones never receive answers, other players' submissions, or tokens before they should. Host and TV authenticate with a PIN; contestants get a device token on join.
+- **Per-role views.** After every commit the server builds a separate view per socket (`buildView` in `src/engine/show.ts` + each module's `view()`), so TV/phones never receive answers, other players' submissions, or tokens before they should. Host and TV authenticate with a PIN; contestants get a device token on join. A player action may return `privateToActor` (Game 08 bid locks): that commit is broadcast only to the host and the acting phone. `rev` is sent only to the host (others get `0`), so gaps can't leak private commits.
 - **Time** is server timestamps (deadlines, reveal timelines). Clients estimate clock offset from ping/pong and animate locally (`useServerNow`). A 100 ms server tick applies due deadlines (`GameModule.tick`); some games (05, 07) derive expiry/freeze state from absolute timestamps instead and need no tick.
 - **Persistence:** atomic JSON writes (temp → fsync → rename, `.bak` fallback) after every commit: `data/show-state.json` (live), `data/rehearsal-state.json`, `data/mode.json`, `data/auth.json` (PIN + device tokens), `data/private/guest-bank.json` (Game 07 private bank; folder created on first import). All of `data/` is git-ignored. A SIGKILL + restart resumes mid-question (e2e-tested).
 - **Reconnect:** `ShowClient` (`src/client/net/client.ts`) reconnects with backoff, immediately on visibility/online/focus, and via a 7 s silence watchdog; it resends stored tokens in `hello` and the server re-resolves the role. Phones keep separate live and rehearsal contestant tokens.
@@ -78,8 +78,8 @@ Plus `/check` (network diagnostic page) and `/` (link hub).
 | `src/client/play/PlayApp.tsx` | Contestant shell: join/reclaim, colour-coded controller, `Waiting`. |
 | `src/client/CheckApp.tsx` | `/check` network diagnostic page. |
 | `src/client/games/registry.ts` | Client-side game registration (Tv/Host/Play/Intro). |
-| `src/client/games/<game>/` | Per-game TV/Host/Play components (prefixes `Bfq`, `Bob`, `Ooo`, `Sitd`, `Conn`, `Spec`). |
-| `src/client/components/` | Shared UI: `Stage` (1920×1080 scaler), `WordReveal`, `Countdown`, `Judgement`, `ContestantSlab`, `QrCode`, `Shapes`, `Wordmark`, `PinGate`, `ConnectionBanner`, `useWakeLock`. |
+| `src/client/games/<game>/` | Per-game TV/Host/Play components (prefixes `Bfq`, `Bob`, `Ooo`, `Sitd`, `Conn`, `Spec`, `Bb`). |
+| `src/client/components/` | Shared UI: `Stage` (1920×1080 scaler), `RulesScreen` (reusable native animated TV rules screen + `useLoop`), `WordReveal`, `Countdown`, `Judgement`, `ContestantSlab`, `QrCode`, `Shapes`, `Wordmark`, `PinGate`, `ConnectionBanner`, `useWakeLock`. |
 | `src/client/design/` | `src/client/design/tokens.css`, `src/client/design/ui.css`, `src/client/design/themes.ts` (per-game palettes), `src/client/design/motion.ts`, `src/client/design/sequence.ts`, `src/client/design/sound.ts`, `src/client/design/outline.ts`. |
 | `tests/unit/` | Vitest; `tests/unit/helpers.ts` is a deterministic harness around the pure engine (`harness().startAt(i)`). |
 | `tests/e2e/` | Playwright; `tests/e2e/fixtures.ts` (`openShow` = TV + host + 3 phones, `jumpToGame`), `tests/e2e/server.ts` (spawn isolated servers). |
@@ -87,7 +87,7 @@ Plus `/check` (network diagnostic page) and `/` (link hub).
 
 ## 4. Implementation status by game
 
-Lineup positions are **0-based in code** (`gameIndex`), titles as in `src/config/show.ts`. "Tests pass" = last full run on 7 Dec 2026: typecheck clean, 139 unit, 23 e2e (19 Chromium + 4 WebKit). Only Game 01 has been played on real devices (by the producer); everything else is automated-browser-verified only.
+Lineup positions are **0-based in code** (`gameIndex`), titles as in `src/config/show.ts`. "Tests pass" = last full run on 7 Dec 2026 — counts in the `docs/IMPLEMENTATION_STATUS.md` verification log. Only Game 01 has been played on real devices (by the producer); everything else is automated-browser-verified only.
 
 | # (index) | Game | Status | Engine / client | Tests |
 |---|---|---|---|---|
@@ -98,12 +98,12 @@ Lineup positions are **0-based in code** (`gameIndex`), titles as in `src/config
 | 05 (4) | The Connection | **Complete** (automated). Content unverified. | `…/theConnection/` (incl. `src/client/games/theConnection/Ice.tsx` frost effect) | `tests/unit/theConnection.test.ts`, `tests/e2e/game05.spec.ts` ✓ |
 | 06 (5) | Jeopardy → **06A Name That Tune / 06B Finish That Lyric (planned)** | **Unstarted.** Lineup still says `jeopardy` (parked; host skips it via `show.skipGame`). No 06A/06B code, content or lineup entries exist. | — | — |
 | 07 (6) | The Specialist Round | **Complete** (automated). 90 approved questions; guest bank via private import (real bank not yet imported → dummy). | `…/specialistRound/`, `server/privateBank.ts`, `scripts/import-arsenal.ts` | `tests/unit/specialistRound.test.ts`, `tests/e2e/game07.spec.ts` ✓ |
-| 08 (7) | The Blind Bet | **Unstarted** (transition placeholder only). | — | — |
-| 09 (8) | The Final Gamble | **Unstarted.** | — | — |
+| 08 (7) | The Blind Bet | **Complete** (automated). All ten categories; **native rules screen**; private bids; sudden death; host recovery lock. Reference banks not compiled (optional aid). | `…/blindBet/`, `src/client/components/RulesScreen.tsx` | `tests/unit/blindBet.test.ts`, `tests/e2e/game08.spec.ts` ✓ |
+| 09 (8) | The Final Gamble | **Unstarted** — finale being reconsidered; don't implement the old Final Gamble mechanics. | — | — |
 
-Cross-cutting tests: `tests/unit/show.test.ts` (joining, persistence, rehearsal jump/skip), `tests/e2e/show.spec.ts` (one session G01→G07), `tests/e2e/rehearsal.spec.ts`, `tests/e2e/restart.spec.ts` (crash recovery in G04/G05/G07), `tests/e2e/reliability.spec.ts` (auth, privacy, reconnect, seat release, LAN, layout), `tests/e2e/mobile.spec.ts` (320 px phones incl. WebKit), `tests/e2e/ratelimit.spec.ts`.
+Cross-cutting tests: `tests/unit/show.test.ts` (joining, persistence, rehearsal jump/skip), `tests/e2e/show.spec.ts` (one session G01→G08), `tests/e2e/rehearsal.spec.ts`, `tests/e2e/restart.spec.ts` (crash recovery in G04/G05/G07), `tests/e2e/reliability.spec.ts` (auth, privacy, reconnect, seat release, LAN, layout), `tests/e2e/mobile.spec.ts` (320 px phones incl. WebKit), `tests/e2e/ratelimit.spec.ts`.
 
-Per-game placeholders/gaps that apply to all implemented games: the intro "rules" panel is a dashed `RULES / MINI-TRAILER PLACEHOLDER` box; sounds are synthesised placeholders. Per-requirement status and content flags are in each spec's "Implementation status" section.
+Per-game placeholders/gaps: every implemented game except 08 still shows a dashed `RULES / MINI-TRAILER PLACEHOLDER` box in its intro; sounds are synthesised placeholders. Per-requirement status and content flags are in each spec's "Implementation status" section.
 
 ## 5. Shared UI and design system
 
@@ -111,9 +111,9 @@ Per-game placeholders/gaps that apply to all implemented games: the intro "rules
 - **TV conventions:** everything designed at 1920×1080 inside `<Stage>` (scaled/letterboxed). Each state is a full composition; no persistent chrome. Scene changes wipe (`SceneWipe` in `src/client/tv/TvApp.tsx`, keyed by the view's `cursor`/`number`/`complete`). One-off animations are driven by server timestamps and only play if recent (`isRecent`, `src/client/design/sequence.ts`), so reconnects never replay them. Text outlines use `inkOutline()` (`src/client/design/outline.ts`) — `-webkit-text-stroke` shows contour artefacts on this font.
 - **Host conventions:** restrained; sticky header, one sticky `ActionBar` with only currently-valid controls, undo bar above it, secondary tools in the "Scores, devices & recovery" drawer (`MoreDrawer`). Buttons guard double-taps via `useAction`; game actions carry a step/question id so stale taps are rejected server-side.
 - **Phone conventions:** background = contestant colour; big touch targets; explicit waiting/locked/result states; nothing private; `.buzzer` styles in `src/client/play/play.css` are shared.
-- **Intros & transitions:** each game may export a themed `Intro` (TV) — Games 02–05 and 07 do; Game 01 uses the generic one in `src/client/tv/TvApp.tsx`. **Design decision:** each game's rules are a short, animated, *native* TV rules screen that the host presents live — **not** AI-generated video trailers. These native rules screens are **not built yet** (placeholder box in every intro). The main show-opening trailer is separate (still a placeholder screen).
+- **Intros & rules screens:** each game may export a themed `Intro` (TV) — Games 02–05, 07, 08 do; Game 01 uses the generic one in `src/client/tv/TvApp.tsx`. **Requirement:** every game ultimately opens with a short, animated, *native* TV rules screen the host talks through — **not** AI-generated video. It is the `Intro`, shown during `gameIntro`, so it stays until the host taps Start game. Build it with `src/client/components/RulesScreen.tsx` (palette, title, ≤3 steps each with a looping `visual`, footnote) and set `rulesScreen: true` in the client registry (changes the host's intro text). **Only Game 08 has one so far.** The main show-opening trailer is separate (still a placeholder).
 - **Animation:** `motion/react`; shared springs in `src/client/design/motion.ts`; reduced motion respected globally.
-- **Sound:** `src/client/design/sound.ts` — named cues synthesised with Web Audio; `FILE_CUES` maps a cue to a file in `public/sfx/` (empty today; no audio asset pipeline yet). Browsers need one click on the TV ("Enable sound & fullscreen") to unlock audio. Cues fire via `useCue` (recent events only).
+- **Sound:** `src/client/design/sound.ts` — named cues synthesised with Web Audio. `useCue` only fires on key *changes after mount*; for a cue on the event that mounts a scene use a mount-safe hook like `useEventCue` in `BbTv.tsx` (Game 07's Results `reveal`/`fanfare` cue looks silent for this reason — not checked by ear); `FILE_CUES` maps a cue to a file in `public/sfx/` (empty today; no audio asset pipeline yet). Browsers need one click on the TV ("Enable sound & fullscreen") to unlock audio. Cues fire via `useCue` (recent events only).
 
 ## 6. How to develop a new game (checklist)
 
@@ -156,15 +156,15 @@ There is **no lint script**.
 
 Confirmed:
 - **Rehearsal is unavailable once the live show has left the lobby.** To rehearse after starting, the host must use "New show session" (wipes the live session). By design, but it has caught the producer out.
-- **Lineup positions are positional.** `gameIndex`, `show.jumpToGame`, unit tests (`harness().startAt(i)`, `gameIndex: 6` in `tests/unit/specialistRound.test.ts`) and e2e `jumpToGame(show, i)` all use array indexes. Replacing `jeopardy` with two entries (06A/06B) shifts Game 07+ by one: update `src/config/show.ts` and every hard-coded index in tests (e.g. `jumpToGame(show, 6)`, `gameIndex: 6`, `gameIndex).toBe(7)`), and note that a persisted live state mid-show would point at a different game.
+- **Lineup positions are positional.** `gameIndex`, `show.jumpToGame`, unit tests (`harness().startAt(i)`, `gameIndex: 6` in `tests/unit/specialistRound.test.ts`, `GAME_INDEX = 7` / `GAME = 7` in the Game 08 tests, `host-jump-8` in `game08.spec.ts`) and e2e `jumpToGame(show, i)` all use array indexes. Replacing `jeopardy` with two entries (06A/06B) shifts Game 07+ by one: update `src/config/show.ts` and every hard-coded index in tests (e.g. `jumpToGame(show, 6)`, `gameIndex: 6`, `gameIndex).toBe(7)`), and note that a persisted live state mid-show would point at a different game.
 - **No linter**; formatting is by convention only.
-- **Native rules screens not built**; every intro shows a placeholder box. Main trailer is a placeholder.
+- **Native rules screens** exist only for Game 08; other intros show a placeholder box. Main trailer is a placeholder.
 - **Sounds are placeholders** (synthesised; `FILE_CUES` empty); not yet heard on the real TV.
 - **Phones can't hold a screen wake lock** over plain HTTP; they reconnect after sleeping.
 - **Undo is one step** and is invalidated by any other commit (including silent typing drafts).
 - **Device tokens never expire** (only a `HOST_PIN` change revokes them).
-- **Physical-device testing**: only Game 01 played on real devices; Games 02–07, rehearsal mode and the Game 07 phone hand-over are untested on hardware; WebKit automation ≠ real iPhone.
-- **Repository visibility:** the GitHub repo is public; the producer has instructed **do not push while it is public** (check `gh repo view --json visibility` first). Specs and content in the repo contain answer keys and personal details. The real Game 07 guest bank must only ever live in `data/private/`.
+- **Physical-device testing**: only Game 01 played on real devices; Games 02–08, rehearsal mode and the Game 07 phone hand-over are untested on hardware; WebKit automation ≠ real iPhone.
+- **Repository visibility:** the GitHub repo is public. Before any push check `gh repo view --json visibility` and remind the producer if it's still public; push only when asked. Specs and content in the repo contain answer keys and personal details. The real Game 07 guest bank must only ever live in `data/private/`.
 - **Content verification** outstanding across games (lists in each spec / `docs/IMPLEMENTATION_STATUS.md`).
 
 Suspected / fragile:
@@ -174,12 +174,12 @@ Suspected / fragile:
 
 ## 9. Current work and next priorities
 
-- **Just implemented:** Game 07 The Specialist Round (incl. private guest-bank import), Game 04 content correction, rehearsal mode, Game 05.
+- **Just implemented:** Game 08 The Blind Bet (incl. the reusable native rules screen and private player actions). Before that: Game 07, Game 04 content correction, rehearsal mode, Game 05.
 - **Next expected: Games 06A (Name That Tune) and 06B (Finish That Lyric)** — being designed as **two separate games/modules**, replacing the parked Jeopardy slot.
   - Implement them **only from the approved specifications supplied in the next session** — not from assumptions in this document.
   - Audio assets may start as **placeholders**; the host will later supply real screen recordings in a separate session. Design the content/asset loading so those recordings replace the placeholders **without gameplay rewrites** (e.g. assets referenced from content JSON, served from `public/` or `data/`, with the same playback path for placeholder and final files). There is no media pipeline yet.
   - Mind the lineup-index pitfall in §8.
-- Still to come: native animated rules screens per game, Games 08–09 specs, real Arsenal bank import, final sounds, content verification, global scoring/leaderboard (deferred decisions), a physical rehearsal.
+- Still to come: native rules screens for Games 01–05 and 07, Game 09 (finale being reconsidered), Game 08 reference banks + delegated-default sign-off, real Arsenal bank import, final sounds, content verification, global scoring/leaderboard (deferred decisions), a physical rehearsal.
 
 ## 10. Important decisions and pitfalls (don't reverse)
 

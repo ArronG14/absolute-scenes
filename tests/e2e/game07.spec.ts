@@ -179,6 +179,6 @@ test('Game 07: four timed turns, instant judging, expiry final question, undo, g
   expect(await hostScore(host, B.name)).toBe(0);
   await hostBtn(host, 'host-finish-game').click();
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Blind Bet');
-  await expect(tv.getByTestId('transition-placeholder')).toBeVisible();
+  await expect(tv.getByTestId('transition-placeholder')).toHaveCount(0); // Game 08 is implemented
   await show.close();
 });

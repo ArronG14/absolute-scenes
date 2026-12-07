@@ -17,6 +17,7 @@ export function loadAllContent(root: string, testTimings: boolean): GameContentB
     shotInTheDark: read(root, '04-a-shot-in-the-dark.json'),
     theConnection: read(root, '05-the-connection.json'),
     specialistRound: read(root, '07-specialist-round.json'),
+    blindBet: read(root, '08-the-blind-bet.json'),
   };
   if (testTimings) {
     Object.assign(bundle.bigFatQuiz.settings, { revealMsPerWord: 50, typedSeconds: 6, multipleChoiceSeconds: 4, trueFalseSeconds: 4 });

@@ -159,6 +159,8 @@ export function claimSeat(
 export interface ActionOutcome {
   state: ShowState;
   silent: boolean;
+  /** Broadcast only to the host and this contestant (private player actions). */
+  privateTo?: string;
 }
 
 export function hostAction(state: ShowState, action: ShowAction, env: EngineEnv): ActionOutcome {
@@ -285,7 +287,7 @@ export function playerAction(
   const mod = activeModule(s, env);
   if (!mod) reject('Game not implemented');
   const result = mod.player(s.game, contestantId, action, gameContext(s, env));
-  return { state: commit(s), silent: !!result?.silent };
+  return { state: commit(s), silent: !!result?.silent, privateTo: result?.privateToActor ? contestantId : undefined };
 }
 
 /** Mutates `s` in place for due timers; returns s if anything changed, else null. */
@@ -326,7 +328,9 @@ export function buildView(
     gameIndex: state.gameIndex,
     lineup: lineup(env),
     contestants: state.contestants.map((c) => publicContestant(c, extras)),
-    rev: state.rev,
+    // Only the host needs the revision (undo). Hiding it elsewhere stops TV/phones
+    // inferring private, host-only changes (e.g. a rival's bid lock) from rev gaps.
+    rev: viewer.role === 'host' ? state.rev : 0,
     serverNow: env.now,
   };
   const mod = state.phase === 'game' ? activeModule(state, env) : undefined;

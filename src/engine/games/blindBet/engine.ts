@@ -266,6 +266,13 @@ export function createBlindBet(content: BbContent): GameModule<BbState> {
   return {
     id: BB_ID,
     create: () => ({ round: freshRound(0), recap: [], complete: false }),
+    // A running challenge or sudden-death clock is live (bidding has no clock).
+    live: (st, now) => {
+      const r = st.round;
+      if (r.phase === 'challenge') return !!r.challenge?.deadline && now < r.challenge.deadline;
+      if (r.phase === 'suddenDeath') return !!r.sd?.deadline && now < r.sd.deadline;
+      return false;
+    },
     isComplete: (st) => st.complete,
     tick: () => false, // deadlines are absolute; expiry never changes state or scores
 

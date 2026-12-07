@@ -152,6 +152,7 @@ export function createBullshitOrBritain(content: BobContent): GameModule<BobStat
     create(ctx) {
       return { cursor: 0, run: newRun(0, ctx) };
     },
+    live: (st) => st.run?.status === 'open', // voting/answer window running
     isComplete: (state) => state.cursor >= total,
 
     tick(state, ctx) {

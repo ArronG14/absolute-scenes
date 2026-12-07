@@ -5,7 +5,7 @@
     "revealMsPerWord": 330,
     "votingSeconds": 30,
     "autoLockSelectionOnTimeout": true,
-    "defaultPoints": 2
+    "defaultPoints": 5
   },
   "headlines": [
     {
@@ -14,7 +14,11 @@
       "answer": "britain",
       "points": null,
       "explanation": "The thief reportedly received a suspended sentence and was ordered to pay £6,800 in compensation. The theft took place in August 2025.",
-      "attribution": { "month": "December 2026", "publication": "BBC News", "via": "Gorilla Gazette" },
+      "attribution": {
+        "month": "December 2026",
+        "publication": "BBC News",
+        "via": "Gorilla Gazette"
+      },
       "sourceUrl": null,
       "verification": "pending"
     },
@@ -34,7 +38,11 @@
       "answer": "britain",
       "points": null,
       "explanation": "Donna Busuttil reportedly made it through Bristol Airport before Italian passport control noticed. After eight hours in a holding room, she was escorted home and denied a glass of wine.",
-      "attribution": { "month": "December 2026", "publication": "BBC Wales", "via": "Gorilla Gazette" },
+      "attribution": {
+        "month": "December 2026",
+        "publication": "BBC Wales",
+        "via": "Gorilla Gazette"
+      },
       "sourceUrl": null,
       "verification": "pending",
       "verificationNote": "Earlier research gave conflicting passport details — check carefully before live use."
@@ -45,7 +53,11 @@
       "answer": "britain",
       "points": null,
       "explanation": "Two men reportedly jousted in medieval armour on rented electric bikes in London. After the rental company discouraged jousting, they organised a rematch.",
-      "attribution": { "month": "November 2026", "publication": "BBC News", "via": "Gorilla Gazette" },
+      "attribution": {
+        "month": "November 2026",
+        "publication": "BBC News",
+        "via": "Gorilla Gazette"
+      },
       "sourceUrl": null,
       "verification": "pending"
     },
@@ -65,7 +77,11 @@
       "answer": "britain",
       "points": null,
       "explanation": "Thames Water reportedly listed a corn snake, live crabs, televisions, fridges and a giant inflatable Teletubby among its unusual sewer discoveries.",
-      "attribution": { "month": "November 2026", "publication": "Thames Water", "via": "Gorilla Gazette" },
+      "attribution": {
+        "month": "November 2026",
+        "publication": "Thames Water",
+        "via": "Gorilla Gazette"
+      },
       "sourceUrl": null,
       "verification": "pending"
     },
@@ -75,7 +91,11 @@
       "answer": "britain",
       "points": null,
       "explanation": "The kitchen boat of a floating cheese restaurant near Paddington reportedly began sinking during lunch. A chef played My Heart Will Go On, around 30 diners were evacuated, and remarkably, all the cheese was saved.",
-      "attribution": { "month": "December 2026", "publication": "The Telegraph", "via": "Gorilla Gazette" },
+      "attribution": {
+        "month": "December 2026",
+        "publication": "The Telegraph",
+        "via": "Gorilla Gazette"
+      },
       "sourceUrl": null,
       "verification": "pending"
     },
@@ -95,7 +115,11 @@
       "answer": "britain",
       "points": null,
       "explanation": "A Gateshead childminder reportedly bought a life-sized traffic cone costume and stood where the council had removed the cones. Another campaigner joined her, also dressed as a cone.",
-      "attribution": { "month": "December 2026", "publication": "SWNS", "via": "Gorilla Gazette" },
+      "attribution": {
+        "month": "December 2026",
+        "publication": "SWNS",
+        "via": "Gorilla Gazette"
+      },
       "sourceUrl": null,
       "verification": "pending"
     },
@@ -105,7 +129,11 @@
       "answer": "britain",
       "points": null,
       "explanation": "A Hampshire father reportedly noticed the suggestive shape while tracking a police helicopter online. The National Police Air Service reportedly confirmed it was unintentional.",
-      "attribution": { "month": "November 2026", "publication": "BBC News", "via": "Gorilla Gazette" },
+      "attribution": {
+        "month": "November 2026",
+        "publication": "BBC News",
+        "via": "Gorilla Gazette"
+      },
       "sourceUrl": null,
       "verification": "pending"
     }

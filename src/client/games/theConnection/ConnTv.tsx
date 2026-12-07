@@ -308,7 +308,7 @@ function ConnComplete({ g }: { g: ConnTvView }) {
 }
 
 /** Themed intro: evidence cards pinned to the board, joined by red string. */
-export function ConnIntro({ number }: { number: number; title: string }) {
+export function ConnIntro({ number }: { number: string; title: string }) {
   return (
     <div style={board} data-testid="game-intro">
       <div style={{ position: 'absolute', left: LEFT, top: 120 }}>

@@ -61,6 +61,22 @@ export const GAME_THEMES: Record<string, GameTheme> = {
     accent2: '#f5b900',
     accent3: '#c8372d',
   },
+  // Game 06A: Saturday-night music show on cream
+  'name-that-tune': {
+    bg: '#f5ecd7',
+    surface: '#fffaf0',
+    accent: '#ff4f8b',
+    accent2: '#2f4fd8',
+    accent3: '#f5b700',
+  },
+  // Game 06B: theatrical lyric stage (ink-blue stage, cream panels, hot pink)
+  'finish-that-lyric': {
+    bg: '#1d2340',
+    surface: '#f5ecd7',
+    accent: '#ff4f8b',
+    accent2: '#f5b700',
+    accent3: '#36c28a',
+  },
   // Game 08: high-stakes purple and gold
   'blind-bet': {
     bg: '#29183e',
@@ -89,6 +105,8 @@ export const SPOT = { bg: '#121320', bgDeep: '#0b0c15', cream: '#f5ecd7', gold: 
 export const EVIDENCE = { navy: '#18263d', navyLight: '#22344f', cream: '#f5ecd7', mustard: '#f5b900', ink: '#211c18', frost: '#bde9f5', string: '#c8372d' } as const;
 /** Game 08 high-stakes palette (approved: purple #29183E, gold #F7CD68, cream #F5ECD7). */
 export const BET = { purple: '#29183e', purpleDeep: '#1b0f2a', purpleLight: '#3d2659', gold: '#f7cd68', cream: '#f5ecd7', ink: '#120a1c', win: '#1fa463', lose: '#e23b2e' } as const;
+/** Games 06A/06B music-show palette. */
+export const MUSIC = { cream: '#f5ecd7', paper: '#fffaf0', pink: '#ff4f8b', blue: '#2f4fd8', yellow: '#f5b700', mint: '#36c28a', orange: '#ff8a1f', stage: '#1d2340', stageDeep: '#121630', ink: '#1a1714' } as const;
 /** Game 04 carnival palette. */
 export const CARNIVAL = { green: '#193b34', greenDeep: '#122b26', gold: '#f5b900', cream: '#f5ecd7', vermilion: '#d94c36' } as const;
 

@@ -591,7 +591,7 @@ function StakesExample() {
   );
 }
 
-export function BbIntro({ number }: { number: number; title: string }) {
+export function BbIntro({ number }: { number: string; title: string }) {
   return (
     <RulesScreen
       number={number}

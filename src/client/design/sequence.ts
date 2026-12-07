@@ -29,3 +29,21 @@ export function useCue(cue: Cue, key: string | number | null | undefined, when: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 }
+
+/**
+ * Plays a cue once for a timestamped event — including when the component
+ * mounts for that event (useCue only fires on changes after mount) — but only
+ * if the event is recent, so reconnects never replay it.
+ */
+export function useEventCue(cue: Cue, at: number | null | undefined, serverNow: number, delayMs = 0) {
+  const played = useRef<number | null>(null);
+  useEffect(() => {
+    if (!at || played.current === at || !isRecent(at, serverNow)) return;
+    const t = setTimeout(() => {
+      played.current = at;
+      play(cue);
+    }, delayMs);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at]);
+}

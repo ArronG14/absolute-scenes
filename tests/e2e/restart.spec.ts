@@ -104,7 +104,7 @@ test('server killed while a contestant is frozen: freeze, buzz lock and scores s
     await expect(phone(A)).toHaveAttribute('data-state', 'ready');
     await A.page.getByTestId('buzzer').dispatchEvent('pointerdown');
     await hostBtn(host, 'host-correct').click();
-    expect(await hostScore(host, A.name)).toBe(5);
+    expect(await hostScore(host, A.name)).toBe(7); // clue 2 = 7 (amended)
     await show.close();
   } finally {
     kill9(server);
@@ -121,7 +121,7 @@ test('server killed mid Specialist turn: clock keeps its deadline, question and 
     const show = await openShow(browser, undefined, { baseURL: base });
     const { tv, host, players } = show;
     const [A] = players;
-    await jumpToGame(show, 6);
+    await jumpToGame(show, 7);
     await host.getByTestId(`host-spec-pick-${A.name}`).click();
     await host.getByTestId('host-spec-start').click();
     await host.getByTestId('host-spec-correct').click();
@@ -140,7 +140,7 @@ test('server killed mid Specialist turn: clock keeps its deadline, question and 
     expect(Number(await tv.getByTestId('spec-clock').getAttribute('data-ms'))).toBeLessThan(before); // never restarted
     await host.getByTestId('host-spec-correct').click();
     await expect(tv.getByTestId('spec-count-correct')).toHaveAttribute('data-count', '2');
-    expect(await hostScore(host, A.name)).toBe(2);
+    expect(await hostScore(host, A.name)).toBe(10); // 2 correct × 5 (amended)
     await show.close();
   } finally {
     kill9(server);

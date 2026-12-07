@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
-import { hostBtn, hostScore, jumpToGame, openShow } from './fixtures';
+import { hostBtn, hostScore, jumpToGame, openShow, finishRound } from './fixtures';
 
 /**
  * Game 07 — The Specialist Round across five browser sessions (QB_TEST_TIMINGS:
@@ -42,7 +42,7 @@ test('Game 07: four timed turns, instant judging, expiry final question, undo, g
   await expect(host.getByTestId('host-private-bank-status')).toContainText('30 questions loaded');
   await show.shot(host, 'g07-00-host-import');
 
-  await jumpToGame(show, 6, false);
+  await jumpToGame(show, 7, false);
   await tv.waitForTimeout(1200);
   await show.shot(tv, 'g07-01-intro');
   await host.getByRole('button', { name: /Start game/ }).click();
@@ -117,13 +117,13 @@ test('Game 07: four timed turns, instant judging, expiry final question, undo, g
   await host.getByTestId('host-spec-correct').click(); // the final answer
   await expect(tv.getByTestId('spec-results')).toBeVisible();
   await expect(tv.getByTestId('spec-end-reason')).toHaveText('TIME’S UP');
-  await expect(tv.getByTestId('spec-points')).toHaveText('3');
+  await expect(tv.getByTestId('spec-points')).toHaveText('15'); // 3 correct × 5 (an incorrect and a pass: no perfect bonus)
   await expect(tv.getByTestId('spec-breakdown')).toContainText('5 of 30 resolved · 75% accuracy');
   await expect(tv.getByTestId('spec-title')).toHaveText('QUESTIONABLE SPECIALISM');
   await tv.waitForTimeout(1500);
   await show.shot(tv, 'g07-06-results');
   await expect(A.page.getByTestId('player-result')).toBeVisible();
-  expect(await hostScore(host, A.name)).toBe(3);
+  expect(await hostScore(host, A.name)).toBe(15);
   await hostBtn(host, 'host-spec-next').click();
 
   // ---- Turn 2: guest (Arron) — private bank on the host only; clean sweep; never in show scores.
@@ -152,15 +152,17 @@ test('Game 07: four timed turns, instant judging, expiry final question, undo, g
   await expect(tv.getByTestId('spec-breakdown')).toContainText('0 of 30 resolved · no answers given');
   await hostBtn(host, 'host-spec-next').click();
 
-  // ---- Turn 4: Dee — perfect round with passes.
+  // ---- Turn 4: Dee — perfect round (amended rule: no wrong answers AND no passes) → +10.
   await host.getByTestId(`host-spec-pick-${D.name}`).click();
   await host.getByTestId('host-spec-start').click();
   await judgeAndWait(host, 'correct', 2);
-  await judgeAndWait(host, 'pass', 3);
+  await judgeAndWait(host, 'correct', 3);
   await judgeAndWait(host, 'correct', 4);
   await expect(host.getByTestId('host-spec-expired')).toBeVisible({ timeout: 15_000 });
   await host.getByTestId('host-spec-finish-nofinal').click();
   await expect(tv.getByTestId('spec-achievement-perfect-round')).toBeVisible();
+  await expect(tv.getByTestId('spec-points')).toHaveText('25');
+  await expect(tv.getByTestId('spec-score-breakdown')).toContainText('+10 perfect round');
   await tv.waitForTimeout(1700);
   await show.shot(tv, 'g07-08-perfect-round');
   await hostBtn(host, 'host-spec-next').click();
@@ -170,14 +172,15 @@ test('Game 07: four timed turns, instant judging, expiry final question, undo, g
   await expect(tv.getByTestId('spec-leaderboard')).toBeVisible();
   await expect(tv.getByTestId('spec-row-Arron')).toHaveAttribute('data-rank', '1');
   await expect(tv.getByTestId('spec-row-Arron')).toContainText('GUEST');
-  await expect(tv.getByTestId(`spec-row-${A.name}`)).toHaveAttribute('data-rank', '2');
+  await expect(tv.getByTestId(`spec-row-${D.name}`)).toHaveAttribute('data-rank', '2');
+  await expect(tv.getByTestId(`spec-row-${A.name}`)).toHaveAttribute('data-rank', '3');
   await expect(tv.getByTestId(`spec-row-${B.name}`)).toHaveAttribute('data-rank', '4');
   await tv.waitForTimeout(2500);
   await show.shot(tv, 'g07-09-leaderboard');
-  expect(await hostScore(host, A.name)).toBe(3);
-  expect(await hostScore(host, D.name)).toBe(2);
+  expect(await hostScore(host, A.name)).toBe(15);
+  expect(await hostScore(host, D.name)).toBe(25);
   expect(await hostScore(host, B.name)).toBe(0);
-  await hostBtn(host, 'host-finish-game').click();
+  await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Blind Bet');
   await expect(tv.getByTestId('transition-placeholder')).toHaveCount(0); // Game 08 is implemented
   await show.close();

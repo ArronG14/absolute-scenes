@@ -1,11 +1,15 @@
 /** Core show-level types shared by server and clients. */
+import type { HouseRule, ImmunityDesignation, Incident, Overlay, RoundResult, RulePrivilege, SocialState } from './social';
 
 export type ShowPhase =
   | 'lobby' // TV shows the join QR code
-  | 'trailer' // main trailer placeholder
-  | 'gameIntro' // per-game introduction / rules placeholder
+  | 'trailer' // the host's opening trailer (or placeholder)
+  | 'welcome' // host welcome + the Headmaster tradition (before Game 1)
+  | 'gameIntro' // per-game native rules screen
+  | 'houseRulesIntro' // Game 1 only: House Rules explained, first rule announced
   | 'game' // a game module is running
-  | 'transition'; // between games: "next up" placeholder
+  | 'roundEnd' // round-winner celebration and House Rule privilege
+  | 'transition'; // between games: "next up"
 
 export type Role = 'guest' | 'player' | 'host' | 'tv';
 
@@ -65,13 +69,38 @@ export interface ShowState {
   game: unknown;
   rev: number;
   undo?: UndoEntry | null;
+  /** Whole-show layer (rules, offences, immunity, overlays, round winners). Absent in older saves. */
+  social?: SocialState;
 }
 
 export interface LineupView {
   index: number;
   id: string;
   title: string;
+  /** Display number, e.g. "6A". */
+  code: string;
   implemented: boolean;
+}
+
+/** What the TV's browser found when it decoded a music file. */
+export interface MediaReport {
+  src: string;
+  ok: boolean;
+  durationSec: number | null;
+  error: string | null;
+}
+
+/** Audio readiness for one music track/challenge (host only). */
+export interface MediaStatusItem {
+  gameId: string;
+  id: string;
+  src: string;
+  placeholder: boolean;
+  /** File present on the laptop (server). */
+  exists: boolean;
+  bytes: number;
+  /** Latest decode report from the TV, if it has loaded this file. */
+  tv: (MediaReport & { at: number }) | null;
 }
 
 export interface DeviceInfo {
@@ -104,12 +133,55 @@ export interface HostView extends BaseView {
   privateGuestBank: { loaded: boolean; count: number; importedAt: number | null };
   /** Most recent undoable action, if it can still be undone safely. */
   undo: { label: string; rev: number } | null;
+  /** Music media readiness (Games 06A/06B). */
+  media: MediaStatusItem[];
+  social: HostSocialView;
   game: unknown;
 }
+
+/** Host: the whole social layer plus private stats (never sent to TV/phones). */
+export interface HostSocialView extends SocialState {
+  hostName: string;
+  maxRules: number;
+  immunity: Record<string, { earned: number; redeemed: number; balance: number }>;
+  designations: ImmunityDesignation[];
+  safe: boolean;
+  round: RoundResult | null;
+}
+
+/** TV: what is on screen right now — no queued overlays, no totals outside a leaderboard reveal. */
+export interface TvSocialView {
+  rules: HouseRule[];
+  maxRules: number;
+  overlay: Overlay | null;
+  paused: SocialState['paused'];
+  round: RoundResult | null;
+  sfx: SocialState['sfx'];
+  audio: SocialState['audio'];
+  trailer: { src: string | null; at: number | null };
+  intermissionMusic: string | null;
+  hostName: string;
+}
+
+/** Phone: active rules, own immunity count and own House Rule privilege only. */
+export interface PlayerSocialView {
+  rules: HouseRule[];
+  maxRules: number;
+  immunity: number;
+  privilege: RulePrivilege | null;
+  paused: boolean;
+  round: { title: string; winners: { id: string; name: string; colour: string; score: number }[]; ruleMaker: string | null; allZero: boolean; myScore: number | null } | null;
+  limits: { ruleTitle: number; ruleText: number };
+}
+
+export type { HouseRule, Incident, Overlay, RoundResult, RulePrivilege, SocialState };
 
 export interface TvView extends BaseView {
   role: 'tv';
   lanAddresses: string[];
+  /** Media files the TV should preload (and report on) for the current game. */
+  media: string[];
+  social: TvSocialView;
   totals: Record<string, number> | null;
   game: unknown;
 }
@@ -117,6 +189,7 @@ export interface TvView extends BaseView {
 export interface PlayerView extends BaseView {
   role: 'player';
   me: ContestantPublic;
+  social: PlayerSocialView;
   game: unknown;
 }
 

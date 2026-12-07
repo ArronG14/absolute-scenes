@@ -65,8 +65,25 @@ export interface TurnSummary {
   accuracy: number | null;
   title: string;
   achievements: ('PERFECT ROUND' | 'CLEAN SWEEP')[];
+  /** Base (per correct) + milestone bonuses so far + perfect-round bonus (finished turns only). */
   points: number;
+  base: number;
+  milestones: { correct: number; bonus: number }[];
+  perfectBonus: number;
 }
+
+export interface SpecScoring {
+  pointsPerCorrect: number;
+  milestones: { correct: number; bonus: number }[];
+  perfectRoundBonus: number;
+}
+
+/** Approved whole-show scoring (7 Dec 2026). The engine passes the content settings; this mirrors them. */
+export const DEFAULT_SPEC_SCORING: SpecScoring = {
+  pointsPerCorrect: 5,
+  milestones: [10, 15, 20, 25, 30].map((n) => ({ correct: n, bonus: n })),
+  perfectRoundBonus: 10,
+};
 
 /** Performance titles, evaluated in descending priority (locked). */
 export function performanceTitle(correct: number, incorrect: number): string {
@@ -78,15 +95,21 @@ export function performanceTitle(correct: number, incorrect: number): string {
   return 'QUESTIONABLE SPECIALISM';
 }
 
-export function summarise(history: SpecTurn['history'], total: number): TurnSummary {
+/** Perfect Round (amended): at least one correct and no incorrect answers or passes. */
+export const isPerfect = (correct: number, incorrect: number, passed: number) => correct >= 1 && incorrect === 0 && passed === 0;
+
+export function summarise(history: SpecTurn['history'], total: number, done = true, scoring: SpecScoring = DEFAULT_SPEC_SCORING): TurnSummary {
   const correct = history.filter((h) => h.result === 'correct').length;
   const incorrect = history.filter((h) => h.result === 'incorrect').length;
   const passed = history.filter((h) => h.result === 'pass').length;
   const answered = correct + incorrect;
   const achievements: TurnSummary['achievements'] = [];
-  // Clean Sweep supersedes the Perfect Round celebration (it's listed first).
+  // Clean Sweep (cosmetic) supersedes the Perfect Round celebration (it's listed first).
   if (correct === total) achievements.push('CLEAN SWEEP');
-  if (correct >= 1 && incorrect === 0) achievements.push('PERFECT ROUND');
+  if (isPerfect(correct, incorrect, passed)) achievements.push('PERFECT ROUND');
+  const base = correct * scoring.pointsPerCorrect;
+  const milestones = scoring.milestones.filter((m) => correct >= m.correct);
+  const perfectBonus = done && isPerfect(correct, incorrect, passed) ? scoring.perfectRoundBonus : 0;
   return {
     correct,
     incorrect,
@@ -95,7 +118,10 @@ export function summarise(history: SpecTurn['history'], total: number): TurnSumm
     accuracy: answered ? Math.round((correct / answered) * 100) : null,
     title: performanceTitle(correct, incorrect),
     achievements,
-    points: correct, // cosmetic titles/achievements never add points
+    points: base + milestones.reduce((a, m) => a + m.bonus, 0) + perfectBonus,
+    base,
+    milestones,
+    perfectBonus,
   };
 }
 
@@ -159,6 +185,7 @@ export type SpecView = SpecHostView | SpecTvView | SpecPlayerView;
 export function createSpecialistRound(content: SpecContent, getPrivateGuestBank: () => SpecQuestion[] | null = () => null): GameModule<SpecState> {
   const s = content.settings;
   const total = s.questionsPerTurn;
+  const scoring: SpecScoring = { pointsPerCorrect: s.pointsPerCorrect, milestones: s.milestones, perfectRoundBonus: s.perfectRoundBonus };
   const bankById = (id: string) => content.banks.find((b) => b.id === id);
 
   function participantsFor(ctx: GameContext): SpecParticipant[] {
@@ -187,6 +214,16 @@ export function createSpecialistRound(content: SpecContent, getPrivateGuestBank:
   const anyStarted = (st: SpecState) => Object.values(st.turns).some((t) => t.status !== 'preview');
   const expired = (t: SpecTurn, now: number) => t.status === 'active' && t.deadline !== null && now >= t.deadline;
 
+  /** Ends a turn; a perfect round (≥1 correct, no incorrect, no passes) earns its bonus exactly once. */
+  function endTurn(st: SpecState, t: SpecTurn, reason: 'time' | 'exhausted', now: number, ctx: GameContext) {
+    t.status = 'done';
+    t.endReason = reason;
+    t.finishedAt = now;
+    const sum = summarise(t.history, total, true, scoring);
+    const p = st.participants.find((x) => x.id === t.pid);
+    if (sum.perfectBonus && p && !p.guest) ctx.award(`${SPEC_ID}:${t.pid}:perfect`, t.pid, sum.perfectBonus, 'Specialist Round — perfect round');
+  }
+
   function requireTurn(st: SpecState, pid: unknown): SpecTurn {
     if (typeof pid !== 'string' || pid !== st.current) reject('Stale action: that participant is not in the chair');
     const t = st.turns[pid];
@@ -207,13 +244,18 @@ export function createSpecialistRound(content: SpecContent, getPrivateGuestBank:
       finishedAt: t.finishedAt,
       remainingMs: t.remainingMs,
       lastResult: last ? { result: last.result, at: last.at, seq: t.history.length } : null,
-      summary: summarise(t.history, total),
+      summary: summarise(t.history, total, t.status === 'done', scoring),
     };
   }
 
   return {
     id: SPEC_ID,
     create: (ctx) => ({ participants: participantsFor(ctx), turns: {}, current: null, leaderboard: false }),
+    live: (st) => !!st.current && st.turns[st.current]?.status === 'active', // the 120 s chair
+    roundExtras: (st) =>
+      st.participants
+        .filter((p) => p.guest)
+        .map((p) => ({ id: p.id, name: p.name, colour: p.colour, guest: true as const, score: st.turns[p.id]?.status === 'done' ? summarise(st.turns[p.id].history, total, true, scoring).points : 0 })),
     isComplete: (st) => st.leaderboard,
     tick: () => false, // expiry is derived from the absolute deadline
 
@@ -282,30 +324,29 @@ export function createSpecialistRound(content: SpecContent, getPrivateGuestBank:
           const p = st.participants.find((x) => x.id === t.pid)!;
           const late = expired(t, now); // atomic: decided here, when the judgement is processed
           t.history.push({ qid: q.id, index: t.index, result, at: now, afterExpiry: late });
-          // Exactly once per accepted judgement; the guest never enters the show ledger.
-          if (result === 'correct' && !p.guest) ctx.award(`${SPEC_ID}:${t.pid}:${q.id}`, t.pid, 1, `Specialist Round — ${p.subject}`);
+          // The guest never enters the show ledger. Exactly-once ledger keys: per correct question, per milestone reached, and the perfect-round bonus.
+          if (result === 'correct' && !p.guest) {
+            ctx.award(`${SPEC_ID}:${t.pid}:${q.id}`, t.pid, s.pointsPerCorrect, `Specialist Round — ${p.subject}`);
+            const n = t.history.filter((h) => h.result === 'correct').length;
+            const m = s.milestones.find((x) => x.correct === n);
+            if (m) ctx.award(`${SPEC_ID}:${t.pid}:milestone:${m.correct}`, t.pid, m.bonus, `Specialist Round — ${m.correct} correct milestone`);
+          }
           const label = `Q${t.index + 1} marked ${result === 'pass' ? 'pass' : result}`;
           if (late) {
-            t.status = 'done';
-            t.endReason = 'time';
-            t.finishedAt = now;
+            endTurn(st, t, 'time', now, ctx);
             return { undoLabel: `${label} (final question)` };
           }
           t.index += 1;
           if (t.index >= t.questions.length) {
-            t.status = 'done';
-            t.endReason = 'exhausted';
-            t.finishedAt = now;
             t.remainingMs = Math.max(0, (t.deadline ?? now) - now); // clock stops
+            endTurn(st, t, 'exhausted', now, ctx);
           }
           return { undoLabel: label };
         }
         case 'finishNoFinal': {
           const t = requireTurn(st, action.pid);
           if (!expired(t, now)) reject('Time has not run out');
-          t.status = 'done';
-          t.endReason = 'time';
-          t.finishedAt = now;
+          endTurn(st, t, 'time', now, ctx);
           return { undoLabel: 'Finished without a final answer' };
         }
         case 'nextParticipant': {
@@ -333,10 +374,10 @@ export function createSpecialistRound(content: SpecContent, getPrivateGuestBank:
       const allDone = st.participants.every((p) => st.turns[p.id]?.status === 'done');
       const participants = st.participants.map((p) => {
         const t = st.turns[p.id];
-        return { ...p, done: t?.status === 'done', summary: t?.status === 'done' ? summarise(t.history, total) : null };
+        return { ...p, done: t?.status === 'done', summary: t?.status === 'done' ? summarise(t.history, total, true, scoring) : null };
       });
       const leaderboard = st.leaderboard
-        ? rankRows(participants.map((p) => ({ pid: p.id, name: p.name, colour: p.colour, subject: p.subject, guest: p.guest, score: p.summary?.correct ?? 0, title: p.summary?.title ?? '' })))
+        ? rankRows(participants.map((p) => ({ pid: p.id, name: p.name, colour: p.colour, subject: p.subject, guest: p.guest, score: p.summary?.points ?? 0, title: p.summary?.title ?? '' })))
         : null;
       const base: Base = {
         kind: 'spec',

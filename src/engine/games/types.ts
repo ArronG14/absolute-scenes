@@ -50,6 +50,16 @@ export interface GameModule<S = unknown> {
   /** Applies time-based transitions. Returns true if state changed. */
   tick(state: S, ctx: GameContext): boolean;
   isComplete(state: S): boolean;
+  /**
+   * True while something is live that a TV takeover must not cover or a pause
+   * must not freeze (an open question, a running clock, music playing). Rule
+   * breaks etc. are recorded at once but shown at the next non-live moment.
+   */
+  live?: (state: S, now: number) => boolean;
+  /** Round participants outside the championship (Game 07 guest) with their round score. */
+  roundExtras?: (state: S) => { id: string; name: string; colour: string; score: number; guest: true }[];
+  /** Music media this game plays (paths under /media), for TV preload and readiness checks. */
+  media?: () => { id: string; src: string; placeholder: boolean }[];
   /** Builds the view for one viewer. MUST strip anything that viewer may not see yet. */
   view(state: S, viewer: Viewer, ctx: GameContext): unknown;
 }

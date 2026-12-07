@@ -7,7 +7,9 @@ export type ClientMessage =
   | { t: 'join'; sessionId: string; name: string; colour: string }
   | { t: 'claim'; sessionId: string; contestantId: string }
   | { t: 'act'; id: string; action: ShowAction }
-  | { t: 'ping'; c: number; rtt?: number | null };
+  | { t: 'ping'; c: number; rtt?: number | null }
+  /** TV only: decode results for music media (readiness check). */
+  | { t: 'media'; reports: { src: string; ok: boolean; durationSec: number | null; error: string | null }[] };
 
 /** Messages from the server to clients. */
 export type ServerMessage =
@@ -34,4 +36,13 @@ export type ShowAction =
   | { type: 'show.skipGame' }
   | { type: 'admin.importGuestBank'; text: string }
   | { type: 'show.exitRehearsal' }
-  | { type: 'game'; action: { type: string; [k: string]: unknown } };
+  | { type: 'show.welcome' }
+  | { type: 'show.houseRules' }
+  | { type: 'show.announceFirstRule' }
+  | { type: 'show.playTrailer' }
+  | { type: 'show.roundDraw' }
+  | { type: 'show.roundRule' }
+  | { type: 'show.endRound' }
+  | { type: 'game'; action: { type: string; [k: string]: unknown } }
+  /** Whole-show layer (host: rules, rule breaks, overlays…; players: House Rule proposals). */
+  | { type: 'social'; action: { type: string; [k: string]: unknown } };

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { hostBtn, hostScore, next, openShow, startGame01, type Player, type Show } from './fixtures';
+import { hostBtn, hostScore, next, openShow, startGame01, type Player, type Show, finishRound } from './fixtures';
 
 /**
  * Full Game 01 run across five independent browser contexts:
@@ -269,7 +269,7 @@ test('Game 01: all 20 questions, four stages, host-controlled, correct points', 
   // ---------------------------------------------------------------- Finish
   await expect(tv.getByTestId('game-complete')).toBeVisible();
   for (const p of players) expect(await hostScore(host, p.name)).toBe(pts[p.name]);
-  await hostBtn(host, 'host-finish-game').click();
+  await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('Bullshit or Britain');
   await expect(tv.getByTestId('transition-placeholder')).toHaveCount(0); // Game 02 is implemented
   await expect(host.getByRole('button', { name: /Introduce Bullshit or Britain/ })).toBeVisible();

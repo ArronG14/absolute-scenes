@@ -20,6 +20,12 @@ import { SpecIntro, SpecTv } from './specialistRound/SpecTv';
 import { SpecHost } from './specialistRound/SpecHost';
 import { SpecPlay } from './specialistRound/SpecPlay';
 import { BbIntro, BbTv } from './blindBet/BbTv';
+import { NttIntro, NttTv } from './nameThatTune/NttTv';
+import { NttHost } from './nameThatTune/NttHost';
+import { NttPlay } from './nameThatTune/NttPlay';
+import { FtlIntro, FtlTv } from './finishThatLyric/FtlTv';
+import { FtlHost } from './finishThatLyric/FtlHost';
+import { FtlPlay } from './finishThatLyric/FtlPlay';
 import { BbHost } from './blindBet/BbHost';
 import { BbPlay } from './blindBet/BbPlay';
 
@@ -31,7 +37,8 @@ export interface ClientGameModule {
   Tv: ComponentType<{ view: TvView; client: ShowClient }>;
   Host: ComponentType<{ view: HostView; client: ShowClient; children?: ReactNode; undo?: ReactNode }>;
   /** Optional themed game introduction for the TV (falls back to the generic intro). */
-  Intro?: ComponentType<{ number: number; title: string }>;
+  /** `number` is the display code ("1", "6A"); pad with padCode() for "01" / "06A". */
+  Intro?: ComponentType<{ number: string; title: string }>;
   /** True when Intro is a full native rules screen (the host explains it, then taps Start game). */
   rulesScreen?: boolean;
   Play: ComponentType<{ view: PlayerView; client: ShowClient }>;
@@ -44,5 +51,7 @@ export const CLIENT_GAMES: Record<string, ClientGameModule> = {
   'shot-in-the-dark': { Tv: SitdTv, Host: SitdHost, Play: SitdPlay, Intro: SitdIntro },
   'the-connection': { Tv: ConnTv, Host: ConnHost, Play: ConnPlay, Intro: ConnIntro },
   'specialist-round': { Tv: SpecTv, Host: SpecHost, Play: SpecPlay, Intro: SpecIntro },
+  'name-that-tune': { Tv: NttTv, Host: NttHost, Play: NttPlay, Intro: NttIntro, rulesScreen: true },
+  'finish-that-lyric': { Tv: FtlTv, Host: FtlHost, Play: FtlPlay, Intro: FtlIntro, rulesScreen: true },
   'blind-bet': { Tv: BbTv, Host: BbHost, Play: BbPlay, Intro: BbIntro, rulesScreen: true },
 };

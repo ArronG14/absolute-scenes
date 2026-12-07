@@ -110,7 +110,7 @@ function WhoIsNext({ g }: { g: SpecTvView }) {
               <span style={{ fontSize: 34, fontWeight: 750, lineHeight: 1.1 }}>{p.subject}</span>
               <div style={{ flex: 1 }} />
               {p.done && p.summary ? (
-                <span className="display" style={{ fontSize: 40, color: SPOT.gold }}>{p.summary.correct} pts · {p.summary.title}</span>
+                <span className="display" style={{ fontSize: 40, color: SPOT.gold }}>{p.summary.points} pts · {p.summary.title}</span>
               ) : (
                 <span style={{ fontSize: 26, fontWeight: 700, opacity: 0.7 }}>Waiting…</span>
               )}
@@ -257,7 +257,34 @@ function Active({ p, g, client, serverNow }: { p: SpecParticipant; g: SpecTvView
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 60 }}>
         <Counters summary={t.summary} last={last} />
       </div>
+      <Milestone t={t} serverNow={serverNow} />
     </div>
+  );
+}
+
+/** Brief, non-blocking milestone banner (corner) when a correct answer reaches 10/15/20/25/30. */
+function Milestone({ t, serverNow }: { t: NonNullable<SpecTvView['turn']>; serverNow: number }) {
+  const m = t.summary.milestones.at(-1);
+  const hit = !!m && t.lastResult?.result === 'correct' && t.summary.correct === m.correct;
+  useCue('milestone', hit ? t.lastResult?.seq : null, hit, serverNow, t.lastResult?.at);
+  return (
+    <AnimatePresence>
+      {hit && isRecent(t.lastResult?.at, serverNow, 2600) && (
+        <motion.div
+          key={m.correct}
+          data-testid="spec-milestone"
+          initial={{ x: 500, rotate: 6 }}
+          animate={{ x: 0, rotate: -3 }}
+          exit={{ opacity: 0 }}
+          transition={spring.pop}
+          className="display"
+          style={{ position: 'absolute', right: 60, top: 150, zIndex: 7, background: SPOT.gold, color: '#000', border: '7px solid #000', boxShadow: '12px 12px 0 #000', padding: '6px 30px 12px', fontSize: 64, textTransform: 'uppercase', textAlign: 'center', lineHeight: 0.95 }}
+        >
+          {m.correct} correct!
+          <div style={{ fontSize: 46 }}>+{m.bonus} bonus</div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -298,6 +325,11 @@ function Results({ p, g, serverNow }: { p: SpecParticipant; g: SpecTvView; serve
           </motion.div>
           <div style={{ fontSize: 34, fontWeight: 700, marginTop: 16 }} data-testid="spec-breakdown">
             {s.resolved} of {t.total} resolved · {s.accuracy === null ? 'no answers given' : `${s.accuracy}% accuracy`}
+          </div>
+          <div style={{ fontSize: 30, fontWeight: 700, marginTop: 8 }} data-testid="spec-score-breakdown">
+            {s.correct} × 5 = {s.base}
+            {s.milestones.map((m) => ` · +${m.bonus} (${m.correct} correct)`).join('')}
+            {s.perfectBonus ? ` · +${s.perfectBonus} perfect round` : ''}
           </div>
           <div style={{ display: 'flex', gap: 16, marginTop: 16 }}>
             {s.achievements.map((a, i) => (
@@ -378,7 +410,7 @@ function Leaderboard({ g }: { g: SpecTvView }) {
   );
 }
 
-export function SpecIntro({ number }: { number: number; title: string }) {
+export function SpecIntro({ number }: { number: string; title: string }) {
   return (
     <div style={stage} data-testid="game-intro">
       <Spotlight colour={SPOT.gold} x={1400} width={900} opacity={0.18} />
@@ -388,7 +420,7 @@ export function SpecIntro({ number }: { number: number; title: string }) {
         <motion.h1 data-testid="game-intro-title" initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={spring.soft} className="display" style={{ margin: '8px 0 30px', fontSize: 190, lineHeight: 0.86, textTransform: 'uppercase', color: SPOT.cream, textShadow: inkOutline(6, '#000', 14) }}>
           The Specialist <span className="serif" style={{ textTransform: 'none', color: SPOT.gold, textShadow: 'none' }}>Round</span>
         </motion.h1>
-        <p style={{ fontSize: 34, fontWeight: 650, lineHeight: 1.3, margin: 0 }}>Two minutes in the chair. Thirty questions on your specialist subject. One point each — pass if you must.</p>
+        <p style={{ fontSize: 34, fontWeight: 650, lineHeight: 1.3, margin: 0 }}>Two minutes in the chair. Thirty questions on your specialist subject. <b>5 points each</b>, bonuses at 10, 15, 20, 25 and 30 correct, and +10 for a perfect round (no wrong answers or passes).</p>
         <div style={{ marginTop: 20, border: `3px dashed ${SPOT.cream}`, display: 'inline-block', padding: '8px 16px', fontSize: 24 }}>RULES / MINI-TRAILER PLACEHOLDER</div>
       </div>
     </div>

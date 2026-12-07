@@ -415,7 +415,7 @@ function SitdComplete({ g }: { g: SitdTvView }) {
   );
 }
 
-export function SitdIntro({ number }: { number: number; title: string }) {
+export function SitdIntro({ number }: { number: string; title: string }) {
   return (
     <div style={greenStage} data-testid="game-intro">
       <motion.div initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 1.1, ease: [0.2, 0.9, 0.3, 1] }} style={{ position: 'absolute', inset: 0 }}>

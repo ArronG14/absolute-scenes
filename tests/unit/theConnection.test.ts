@@ -49,10 +49,10 @@ describe('Game 05 — buzzing and scoring', () => {
 
   it.each([
     [1, 0, 10],
-    [2, 0, 5],
-    [3, 0, 3],
-    [3, 1, 2],
-    [3, 2, 1],
+    [2, 0, 7],
+    [3, 0, 5],
+    [3, 1, 3],
+    [3, 2, 2],
   ])('correct at clues=%i hints=%i → +%i (captured at buzz)', (clues, hints, pts) => {
     const t = setup();
     t.start();
@@ -114,7 +114,7 @@ describe('Game 05 — freezing (locked rules)', () => {
     expect(t.frozen(t.ids[0]) || t.frozen(t.ids[1])).toBe(false);
     expect(t.run().buzzerOpen).toBe(true);
     t.buzz(t.ids[0]);
-    expect(t.run().buzzPoints).toBe(5);
+    expect(t.run().buzzPoints).toBe(7);
   });
 
   it('wrong after clue 2 → frozen until clue 3', () => {
@@ -130,7 +130,7 @@ describe('Game 05 — freezing (locked rules)', () => {
     expect(t.frozen(t.ids[2])).toBe(false);
     t.buzz(t.ids[2]);
     t.judge(true);
-    expect(totals(t.h.state)[t.ids[2]]).toBe(3);
+    expect(totals(t.h.state)[t.ids[2]]).toBe(5);
   });
 
   it('wrong after clue 3 or a hint → 10-second freeze that hints never clear; unlimited attempts', () => {
@@ -151,7 +151,7 @@ describe('Game 05 — freezing (locked rules)', () => {
     t.h.advance(1);
     expect(t.frozen(t.ids[0])).toBe(false);
     t.buzz(t.ids[0]); // second attempt
-    expect(t.run().buzzPoints).toBe(2);
+    expect(t.run().buzzPoints).toBe(3);
     t.judge(false); // wrong again at hint 1 → another 10 s
     expect(t.run().freezes[t.ids[0]]).toMatchObject({ type: 'timed' });
     t.reopen();
@@ -166,7 +166,7 @@ describe('Game 05 — freezing (locked rules)', () => {
     t.h.advance(10_000);
     t.buzz(t.ids[1]);
     t.judge(true);
-    expect(totals(t.h.state)[t.ids[1]]).toBe(2); // captured at hint 1
+    expect(totals(t.h.state)[t.ids[1]]).toBe(3); // captured at hint 1
     expect(t.run().attempts).toHaveLength(5);
     expect(t.h.state.ledger.every((e) => e.points > 0)).toBe(true); // no deductions
   });
@@ -196,10 +196,10 @@ describe('Game 05 — undo, privacy, progression', () => {
     t.buzz(t.ids[0]);
     t.judge(false);
     t.undo();
-    expect(t.run()).toMatchObject({ status: 'buzzed', winner: t.ids[0], buzzPoints: 3 });
+    expect(t.run()).toMatchObject({ status: 'buzzed', winner: t.ids[0], buzzPoints: 5 });
     expect(t.run().freezes[t.ids[0]]).toBeNull();
     t.judge(true);
-    expect(totals(t.h.state)[t.ids[0]]).toBe(3);
+    expect(totals(t.h.state)[t.ids[0]]).toBe(5);
   });
 
   it('undo a wrong CORRECT reverses the points exactly once', () => {

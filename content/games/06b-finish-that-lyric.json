@@ -1,0 +1,158 @@
+{
+  "gameTitle": "Finish That Lyric",
+  "settings": {
+    "points": 5
+  },
+  "contentStatus": "PLACEHOLDER — real Wrapped/Replay songs, recordings, timings and lyric lines to be supplied in a later session.",
+  "contestants": [
+    "Alise",
+    "Keisha",
+    "Keira"
+  ],
+  "challenges": [
+    {
+      "id": "ftl-01",
+      "contestantName": "Alise",
+      "slot": 0,
+      "title": "PLACEHOLDER SONG 1",
+      "artist": "PLACEHOLDER ARTIST",
+      "media": {
+        "src": "placeholder/ftl-01.wav",
+        "placeholder": true
+      },
+      "cueStartSeconds": 0,
+      "cuePauseSeconds": 8,
+      "revealEndSeconds": 18,
+      "precedingLineReminder": "Placeholder: the last line you just heard (1)",
+      "expectedNextLine": "Placeholder next line number 1 goes here"
+    },
+    {
+      "id": "ftl-02",
+      "contestantName": "Keisha",
+      "slot": 1,
+      "title": "PLACEHOLDER SONG 2",
+      "artist": "PLACEHOLDER ARTIST",
+      "media": {
+        "src": "placeholder/ftl-02.wav",
+        "placeholder": true
+      },
+      "cueStartSeconds": 0,
+      "cuePauseSeconds": 8,
+      "revealEndSeconds": 18,
+      "precedingLineReminder": "Placeholder: the last line you just heard (2)",
+      "expectedNextLine": "Placeholder next line number 2 goes here"
+    },
+    {
+      "id": "ftl-03",
+      "contestantName": "Keira",
+      "slot": 2,
+      "title": "PLACEHOLDER SONG 3",
+      "artist": "PLACEHOLDER ARTIST",
+      "media": {
+        "src": "placeholder/ftl-03.wav",
+        "placeholder": true
+      },
+      "cueStartSeconds": 0,
+      "cuePauseSeconds": 8,
+      "revealEndSeconds": 18,
+      "precedingLineReminder": "Placeholder: the last line you just heard (3)",
+      "expectedNextLine": "Placeholder next line number 3 goes here"
+    },
+    {
+      "id": "ftl-04",
+      "contestantName": "Alise",
+      "slot": 0,
+      "title": "PLACEHOLDER SONG 4",
+      "artist": "PLACEHOLDER ARTIST",
+      "media": {
+        "src": "placeholder/ftl-04.wav",
+        "placeholder": true
+      },
+      "cueStartSeconds": 0,
+      "cuePauseSeconds": 8,
+      "revealEndSeconds": 18,
+      "precedingLineReminder": "Placeholder: the last line you just heard (4)",
+      "expectedNextLine": "Placeholder next line number 4 goes here"
+    },
+    {
+      "id": "ftl-05",
+      "contestantName": "Keisha",
+      "slot": 1,
+      "title": "PLACEHOLDER SONG 5",
+      "artist": "PLACEHOLDER ARTIST",
+      "media": {
+        "src": "placeholder/ftl-05.wav",
+        "placeholder": true
+      },
+      "cueStartSeconds": 0,
+      "cuePauseSeconds": 8,
+      "revealEndSeconds": 18,
+      "precedingLineReminder": "Placeholder: the last line you just heard (5)",
+      "expectedNextLine": "Placeholder next line number 5 goes here"
+    },
+    {
+      "id": "ftl-06",
+      "contestantName": "Keira",
+      "slot": 2,
+      "title": "PLACEHOLDER SONG 6",
+      "artist": "PLACEHOLDER ARTIST",
+      "media": {
+        "src": "placeholder/ftl-06.wav",
+        "placeholder": true
+      },
+      "cueStartSeconds": 0,
+      "cuePauseSeconds": 8,
+      "revealEndSeconds": 18,
+      "precedingLineReminder": "Placeholder: the last line you just heard (6)",
+      "expectedNextLine": "Placeholder next line number 6 goes here"
+    },
+    {
+      "id": "ftl-07",
+      "contestantName": "Alise",
+      "slot": 0,
+      "title": "PLACEHOLDER SONG 7",
+      "artist": "PLACEHOLDER ARTIST",
+      "media": {
+        "src": "placeholder/ftl-07.wav",
+        "placeholder": true
+      },
+      "cueStartSeconds": 0,
+      "cuePauseSeconds": 8,
+      "revealEndSeconds": 18,
+      "precedingLineReminder": "Placeholder: the last line you just heard (7)",
+      "expectedNextLine": "Placeholder next line number 7 goes here"
+    },
+    {
+      "id": "ftl-08",
+      "contestantName": "Keisha",
+      "slot": 1,
+      "title": "PLACEHOLDER SONG 8",
+      "artist": "PLACEHOLDER ARTIST",
+      "media": {
+        "src": "placeholder/ftl-08.wav",
+        "placeholder": true
+      },
+      "cueStartSeconds": 0,
+      "cuePauseSeconds": 8,
+      "revealEndSeconds": 18,
+      "precedingLineReminder": "Placeholder: the last line you just heard (8)",
+      "expectedNextLine": "Placeholder next line number 8 goes here"
+    },
+    {
+      "id": "ftl-09",
+      "contestantName": "Keira",
+      "slot": 2,
+      "title": "PLACEHOLDER SONG 9",
+      "artist": "PLACEHOLDER ARTIST",
+      "media": {
+        "src": "placeholder/ftl-09.wav",
+        "placeholder": true
+      },
+      "cueStartSeconds": 0,
+      "cuePauseSeconds": 8,
+      "revealEndSeconds": 18,
+      "precedingLineReminder": "Placeholder: the last line you just heard (9)",
+      "expectedNextLine": "Placeholder next line number 9 goes here"
+    }
+  ]
+}

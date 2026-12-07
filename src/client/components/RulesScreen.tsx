@@ -13,9 +13,14 @@ import { inkOutline } from '../design/outline';
  * looping example `visual`. Loops are plain state/keyframe animations, so the
  * global MotionConfig reducedMotion="user" calms them automatically.
  */
+/** "1" → "01", "6A" → "06A". */
+export const padCode = (code: string) => code.replace(/^\d+/, (d) => d.padStart(2, '0'));
+
 export interface RulesPalette {
   bg: string;
   text: string;
+  /** Title fill (defaults to `text`); use a light colour on light backgrounds so the ink outline reads. */
+  title?: string;
   accent: string;
   panel: string;
   panelText: string;
@@ -37,7 +42,7 @@ export function RulesScreen({
   palette: p,
   backdrop,
 }: {
-  number: number;
+  number: string;
   title: ReactNode;
   tagline?: ReactNode;
   steps: RulesStep[];
@@ -52,14 +57,14 @@ export function RulesScreen({
       {backdrop}
       <div style={{ position: 'absolute', left: 110, top: 60, right: 110, display: 'flex', alignItems: 'flex-end', gap: 40 }}>
         <div>
-          <div className="label" style={{ fontSize: 28, color: p.accent }}>Game {String(number).padStart(2, '0')} · How to play</div>
+          <div className="label" style={{ fontSize: 28, color: p.accent }}>Game {padCode(number)} · How to play</div>
           <motion.h1
             data-testid="game-intro-title"
             initial={{ opacity: 0, y: 40 }}
             animate={{ opacity: 1, y: 0 }}
             transition={spring.soft}
             className="display"
-            style={{ margin: '4px 0 0', fontSize: 150, lineHeight: 0.86, textTransform: 'uppercase', color: p.text, textShadow: inkOutline(5, p.ink, 12) }}
+            style={{ margin: '4px 0 0', fontSize: 150, lineHeight: 0.86, textTransform: 'uppercase', color: p.title ?? p.text, textShadow: inkOutline(5, p.ink, 12) }}
           >
             {title}
           </motion.h1>

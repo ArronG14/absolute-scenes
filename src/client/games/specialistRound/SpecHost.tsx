@@ -49,7 +49,7 @@ export function SpecHost({ view, client, children, undo }: Props) {
           {g.participants.map((x) => (
             <div key={x.id} className="host-status" style={{ flexWrap: 'wrap' }}>
               <span className="name"><span className="dot" style={{ background: colourById(x.colour).hex }} /> {x.name}{x.guest ? ' (guest)' : ''}</span>
-              <span className="answer" style={{ fontSize: 15 }}>{x.subject}{x.done && x.summary ? ` · ${x.summary.correct} pts` : ''}</span>
+              <span className="answer" style={{ fontSize: 15 }}>{x.subject}{x.done && x.summary ? ` · ${x.summary.points} pts` : ''}</span>
               {!x.done && (
                 <button className="btn btn-small btn-go" data-testid={`host-spec-pick-${x.name}`} disabled={act.busy} onClick={() => game({ type: 'select', pid: x.id })}>
                   Pick
@@ -96,6 +96,7 @@ export function SpecHost({ view, client, children, undo }: Props) {
             {s.correct} correct · {s.incorrect} incorrect · {s.passed} passed · {s.resolved}/{t.total} resolved · {s.accuracy === null ? 'no answers' : `${s.accuracy}% accuracy`}
           </div>
           <div>{t.endReason === 'time' ? "Time's up" : `All ${t.total} answered`}{s.achievements.length ? ` · ★ ${s.achievements.join(', ')}` : ''}</div>
+          <div style={{ fontWeight: 800 }} data-testid="host-spec-points">{s.points} pts = {s.base}{s.milestones.map((m) => ` + ${m.bonus}`).join('')}{s.perfectBonus ? ` + ${s.perfectBonus} perfect` : ''}</div>
           {p.guest && <div style={{ fontSize: 14 }}>Guest score — not added to the show scores.</div>}
         </section>
       </Shell>

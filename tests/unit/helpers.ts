@@ -11,6 +11,12 @@ import specJson from '../../content/games/07-specialist-round.json';
 import type { SpecContent, SpecQuestion } from '../../src/engine/games/specialistRound/content';
 import bbJson from '../../content/games/08-the-blind-bet.json';
 import type { BbContent } from '../../src/engine/games/blindBet/content';
+import nttJson from '../../content/games/06a-name-that-tune.json';
+import type { NttContent } from '../../src/engine/games/nameThatTune/content';
+import ftlJson from '../../content/games/06b-finish-that-lyric.json';
+import type { FtlContent } from '../../src/engine/games/finishThatLyric/content';
+import wholeJson from '../../content/show/whole-show.json';
+import type { WholeShowConfig } from '../../src/shared/social';
 import type { BfqContent } from '../../src/engine/games/bigFatQuiz/content';
 import { createRegistry } from '../../src/engine/games/registry';
 import {
@@ -32,6 +38,9 @@ export const sitdContent = sitdJson as SitdContent;
 export const connContent = connJson as ConnContent;
 export const specContent = specJson as SpecContent;
 export const bbContent = bbJson as BbContent;
+export const nttContent = nttJson as NttContent;
+export const ftlContent = ftlJson as FtlContent;
+export const wholeShow = wholeJson as unknown as WholeShowConfig;
 
 /** A tiny deterministic harness around the pure show engine. */
 export interface HarnessOptions {
@@ -41,6 +50,9 @@ export interface HarnessOptions {
   rehearsal?: boolean;
   privateGuestBank?: () => SpecQuestion[] | null;
   bb?: BbContent;
+  whole?: WholeShowConfig;
+  /** Deterministic draws for tied rounds (default 0 → first tied winner). */
+  random?: () => number;
 }
 
 export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: HarnessOptions = {}) {
@@ -53,6 +65,8 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
     theConnection: connContent,
     specialistRound: specContent,
     blindBet: opts.bb ?? bbContent,
+    nameThatTune: nttContent,
+    finishThatLyric: ftlContent,
   }, { getPrivateGuestBank: opts.privateGuestBank });
   let n = 0;
   let now = 1_000_000;
@@ -62,6 +76,8 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
     token: () => `tok${++n}xxxxxxxxxxxx`,
     code: () => 'TEST1',
     rehearsal: opts.rehearsal,
+    whole: opts.whole ?? wholeShow,
+    random: opts.random ?? (() => 0),
   });
   let state: ShowState = createShowState(env());
 
@@ -94,6 +110,10 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
     },
     player(cid: string, action: { type: string; [k: string]: unknown }) {
       state = playerAction(state, cid, action, env()).state;
+    },
+    /** A phone's whole-show action (House Rule proposals). */
+    playerSocial(cid: string, action: { type: string; [k: string]: unknown }) {
+      state = playerAction(state, cid, action, env(), 'social').state;
     },
     /** Like player() but returns the full outcome (silent / privateTo). */
     playerOutcome(cid: string, action: { type: string; [k: string]: unknown }) {

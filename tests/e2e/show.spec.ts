@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
-import { hostBtn, hostScore, openShow, startGame01, type Show } from './fixtures';
+import { hostBtn, hostScore, openShow, startGame01, type Show, finishRound } from './fixtures';
 import { scoreShot } from '../../src/engine/games/shotInTheDark/engine';
 
 /**
- * One continuous show session: lobby → trailer → Games 01–05, 07, 08 → Game 09
- * placeholder (Game 06 parked). Contestants join once and never rejoin; scores accumulate.
+ * One continuous show session: lobby → trailer → Games 1–5, 6A, 6B, 7, 8 → Game 9
+ * placeholder. Contestants join once and never rejoin; scores accumulate.
  */
 const read = (f: string) => JSON.parse(fs.readFileSync(`content/games/${f}`, 'utf8'));
 const g01 = read('01-big-fat-quiz.json');
@@ -42,10 +42,10 @@ async function playGame01(show: Show) {
       await hostBtn(host, 'host-next').click();
     }
   }
-  await hostBtn(host, 'host-finish-game').click();
+  await finishRound(host);
 }
 
-test('complete show: Games 01–05, 07 and 08 in one session (06 parked), cumulative scores, no rejoining', async ({ browser }) => {
+test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative scores, no rejoining', async ({ browser }) => {
   test.setTimeout(480_000);
   const show = await openShow(browser);
   const { tv, host, players } = show;
@@ -80,7 +80,7 @@ test('complete show: Games 01–05, 07 and 08 in one session (06 parked), cumula
     if (g02.headlines[i].answer === 'britain') for (const p of players) pts[p.name] += g02.headlines[i].points ?? g02.settings.defaultPoints;
     await hostBtn(host, 'host-next').click();
   }
-  await hostBtn(host, 'host-finish-game').click();
+  await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('Out of Order');
 
   // ---- Game 03
@@ -97,7 +97,7 @@ test('complete show: Games 01–05, 07 and 08 in one session (06 parked), cumula
     for (const p of players) pts[p.name] += c + (c === 5 ? 5 : c === 3 ? 1 : 0);
     await hostBtn(host, 'host-next').click();
   }
-  await hostBtn(host, 'host-finish-game').click();
+  await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('A Shot in the Dark');
 
   // ---- Game 04
@@ -116,7 +116,7 @@ test('complete show: Games 01–05, 07 and 08 in one session (06 parked), cumula
     for (const p of players) pts[p.name] += r[p.name].total;
     await hostBtn(host, 'host-next').click();
   }
-  await hostBtn(host, 'host-finish-game').click();
+  await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Connection');
 
   // ---- Game 05: each connection cracked on clue 1 by a different contestant.
@@ -131,14 +131,37 @@ test('complete show: Games 01–05, 07 and 08 in one session (06 parked), cumula
     pts[p.name] += 10;
     await hostBtn(host, 'host-next').click();
   }
-  await hostBtn(host, 'host-finish-game').click();
+  await finishRound(host);
 
-  // ---- Game 06 is parked: the host skips it explicitly (no auto-skip, no renumbering).
-  await expect(tv.getByTestId('next-game-title')).toHaveText('Jeopardy');
-  await expect(tv.getByTestId('transition-placeholder')).toBeVisible();
-  await expect(host.getByRole('button', { name: /Introduce Jeopardy/ })).toHaveCount(0);
-  await show.shot(tv, 'show-02-game06-placeholder');
-  await host.getByTestId('host-skip-game').click();
+  // ---- Game 6A: Name That Tune — each track named on the 1-second clip by a different contestant.
+  await expect(tv.getByTestId('next-game-title')).toHaveText('Name That Tune');
+  await host.getByRole('button', { name: /Introduce Name That Tune/ }).click();
+  await expect(tv.getByTestId('rules-screen')).toBeVisible();
+  await host.getByTestId('host-start-game').click();
+  for (let i = 0; i < 10; i++) {
+    const p = players[i % 3];
+    await hostBtn(host, 'host-ntt-play-1').click();
+    await hostBtn(host, 'host-ntt-open').click();
+    await expect(p.page.getByTestId('ntt-phone')).toHaveAttribute('data-state', 'ready');
+    await p.page.getByTestId('buzzer').dispatchEvent('pointerdown');
+    await host.getByTestId('host-ntt-song').click();
+    await hostBtn(host, 'host-ntt-submit').click();
+    pts[p.name] += 10;
+    await hostBtn(host, 'host-ntt-next').click();
+  }
+  await finishRound(host);
+
+  // ---- Game 6B: Finish That Lyric — every original performer gets their line.
+  await expect(tv.getByTestId('next-game-title')).toHaveText('Finish That Lyric');
+  await host.getByRole('button', { name: /Introduce Finish That Lyric/ }).click();
+  await host.getByTestId('host-start-game').click();
+  for (let i = 0; i < 9; i++) {
+    await hostBtn(host, 'host-ftl-play-big').click();
+    await hostBtn(host, 'host-ftl-correct').click();
+    pts[players[i % 3].name] += 5;
+    await hostBtn(host, 'host-ftl-next-skip').click();
+  }
+  await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Specialist Round');
 
   // ---- Game 07: each contestant answers 5 correct then passes to the end; guest scores but never counts.
@@ -152,12 +175,12 @@ test('complete show: Games 01–05, 07 and 08 in one session (06 parked), cumula
       if (q < 30) await expect(host.getByTestId('host-question')).toContainText(`Question ${q + 1} of 30`);
     }
     await expect(tv.getByTestId('spec-results')).toBeVisible();
-    if (name !== 'Arron') pts[name] += 5;
+    if (name !== 'Arron') pts[name] += 25; // 5 correct × 5; passes → no perfect bonus
     await host.getByTestId('host-spec-next').click();
   }
   await host.getByTestId('host-spec-leaderboard').click();
   await expect(tv.getByTestId('spec-row-Arron')).toContainText('GUEST');
-  await host.getByTestId('host-finish-game').click();
+  await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Blind Bet');
 
   // ---- Game 08: rules screen, then ten categories; contestants take turns as the unique top bidder.
@@ -181,7 +204,7 @@ test('complete show: Games 01–05, 07 and 08 in one session (06 parked), cumula
     await host.getByTestId('host-bb-next').click();
   }
   await expect(tv.getByTestId('bb-recap')).toBeVisible();
-  await host.getByTestId('host-finish-game').click();
+  await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Final Gamble');
   await expect(tv.getByTestId('transition-placeholder')).toBeVisible();
   for (const [i, p] of players.entries()) {

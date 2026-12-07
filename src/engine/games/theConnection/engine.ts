@@ -186,6 +186,7 @@ export function createTheConnection(content: ConnContent): GameModule<ConnState>
   return {
     id: CONN_ID,
     create: (ctx) => ({ cursor: 0, run: newRun(0, ctx) }),
+    live: (st) => st.run?.status === 'live' || st.run?.status === 'buzzed', // clues on screen, buzzers in play
     isComplete: (state) => state.cursor >= total,
     tick: () => false, // freezes are absolute; nothing to do on a timer
 

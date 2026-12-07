@@ -9,6 +9,7 @@ import { useWakeLock } from '../components/useWakeLock';
 import { CLIENT_GAMES } from '../games/registry';
 import { useShowClient, type ShowClient } from '../net/client';
 import './play.css';
+import { PrivilegeCard, RoundEndPhone, RulesButton, RulesSheet, Shield } from './SocialPhone';
 
 export function PlayApp() {
   const { client, status, view, error } = useShowClient('play', 'qb.token.player');
@@ -143,6 +144,7 @@ function Join({ view, client, error }: { view: GuestView; client: ShowClient; er
 
 function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient }) {
   const col = colourById(view.me.colour);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const entry = view.lineup[view.gameIndex];
   let content: ReactNode;
   switch (view.phase) {
@@ -152,8 +154,17 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
     case 'trailer':
       content = <Waiting big="Eyes on the telly" small="The show is about to begin…" />;
       break;
+    case 'welcome':
+      content = <Waiting big="Welcome!" small="Watch out for the Headmaster…" />;
+      break;
+    case 'houseRulesIntro':
+      content = <Waiting big="House Rules" small="Tap RULES at the top any time to check them." />;
+      break;
+    case 'roundEnd':
+      content = <RoundEndPhone view={view} />;
+      break;
     case 'gameIntro':
-      content = <Waiting big={`Game ${view.gameIndex + 1}`} small={entry?.title ?? ''} />;
+      content = <Waiting big={`Game ${entry?.code ?? view.gameIndex + 1}`} small={entry?.title ?? ''} />;
       break;
     case 'game': {
       const mod = entry && CLIENT_GAMES[entry.id];
@@ -168,9 +179,17 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
     <div className="play" data-testid="player-shell" style={{ ['--me' as string]: col.hex, ['--me-ink' as string]: col.ink } as CSSProperties}>
       <header className="play-header">
         <span className="play-name" data-testid="player-name">{view.me.name}</span>
+        <Shield count={view.social?.immunity ?? 0} />
+        <RulesButton view={view} onOpen={() => setRulesOpen(!rulesOpen)} />
         <span className="tag">{view.mode === 'rehearsal' ? '🎭 Rehearsal' : brand.showName}</span>
       </header>
-      <div className="play-body">{content}</div>
+      {/* The sheet floats over the game; the game screen stays mounted (no lost lock-ins or buzzes). */}
+      {rulesOpen && <RulesSheet view={view} onClose={() => setRulesOpen(false)} />}
+      {view.social?.paused && view.phase === 'game' && <div className="paused-strip" data-testid="player-paused">⏸ Paused — hang tight</div>}
+      <div className="play-body">
+        <PrivilegeCard view={view} client={client} />
+        {content}
+      </div>
     </div>
   );
 }

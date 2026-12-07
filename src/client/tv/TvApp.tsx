@@ -13,6 +13,9 @@ import { audioReady, play, unlockAudio } from '../design/sound';
 import { themeStyle } from '../design/themes';
 import { CLIENT_GAMES } from '../games/registry';
 import { useShowClient, type ShowClient } from '../net/client';
+import { useMediaPreload } from '../media/clips';
+import { TvSocialLayer } from './Overlays';
+import { TvHouseRulesIntro, TvRoundEnd, TvTrailerScene, TvWelcome } from './ShowScenes';
 
 export function TvApp() {
   const { client, status, role, view, error } = useShowClient('tv', 'qb.token.tv');
@@ -24,6 +27,9 @@ export function TvApp() {
     <>
       <Stage style={themeStyle(view.phase === 'game' || view.phase === 'gameIntro' ? gameId : null)}>
         <TvScene view={view} client={client} />
+        {/* Whole-show takeovers sit above the scene, which stays mounted underneath (exact restore). */}
+        <TvSocialLayer view={view} />
+        <MediaPreloader client={client} media={view.media} />
         {view.mode === 'rehearsal' && (
           <div
             data-testid="tv-rehearsal-badge"
@@ -38,6 +44,12 @@ export function TvApp() {
       <ConnectionBanner status={status} />
     </>
   );
+}
+
+/** Decodes the current music game's files on the TV and reports readiness to the host. Renders nothing. */
+function MediaPreloader({ client, media }: { client: ShowClient; media: string[] }) {
+  useMediaPreload(client, media ?? []);
+  return null;
 }
 
 /** Browsers block audio until a click. One click on the TV enables sound for the whole show. */
@@ -72,6 +84,7 @@ function sceneKey(view: TvView): string {
     const g = view.game as { cursor?: number; number?: number; complete?: boolean } | null;
     return `game-${view.gameIndex}-${g?.cursor ?? g?.number ?? 0}-${g?.complete ? 'end' : ''}`;
   }
+  if (view.phase === 'roundEnd') return `roundEnd-${view.gameIndex}-${view.social?.round?.stage === 'draw' ? 'draw' : 'main'}`;
   return `${view.phase}-${view.gameIndex}`;
 }
 
@@ -104,11 +117,20 @@ function TvScene({ view, client }: { view: TvView; client: ShowClient }) {
       scene = <TvLobby view={view} />;
       break;
     case 'trailer':
-      scene = <TvTrailer />;
+      scene = <TvTrailerScene view={view} placeholder={<TvTrailer />} />;
+      break;
+    case 'welcome':
+      scene = <TvWelcome view={view} />;
+      break;
+    case 'houseRulesIntro':
+      scene = <TvHouseRulesIntro view={view} />;
+      break;
+    case 'roundEnd':
+      scene = <TvRoundEnd view={view} client={client} />;
       break;
     case 'gameIntro': {
       const Intro = (entry && CLIENT_GAMES[entry.id]?.Intro) || TvGameIntro;
-      scene = <Intro number={view.gameIndex + 1} title={entry?.title ?? ''} />;
+      scene = <Intro number={entry?.code ?? String(view.gameIndex + 1)} title={entry?.title ?? ''} />;
       break;
     }
     case 'game': {
@@ -226,7 +248,7 @@ function TvTrailer() {
   );
 }
 
-function TvGameIntro({ number, title }: { number: number; title: string }) {
+function TvGameIntro({ number, title }: { number: string; title: string }) {
   return (
     <div style={{ position: 'absolute', inset: 0, background: 'var(--theme-accent)' }} className="halftone">
       <motion.div
@@ -267,7 +289,7 @@ function TvTransition({ view }: { view: TvView }) {
         <div className="serif" style={{ fontSize: 72 }}>{next ? 'Next up…' : 'That’s all, folks'}</div>
         {next && (
           <>
-            <div className="label" style={{ fontSize: 34, color: 'var(--sunflower)', marginTop: 30 }}>Game {view.gameIndex + 1}</div>
+            <div className="label" style={{ fontSize: 34, color: 'var(--sunflower)', marginTop: 30 }}>Game {next.code}</div>
             <h1 data-testid="next-game-title" className="display" style={{ fontSize: 160, margin: '10px 0', textTransform: 'uppercase' }}>
               {next.title}
             </h1>

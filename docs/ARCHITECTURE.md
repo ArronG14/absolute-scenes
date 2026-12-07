@@ -84,7 +84,12 @@ Game states (all `{ cursor, run }`):
 
 - Game 08 `BbState` — `round` (`index`, `categoryId`, `phase` `preview → bidding → challenge | suddenDeath → result`, `bid` + `bidAt`, immutable `locks[cid]`, `closedAt`, `topBid`, `leaders`, `challenge` with absolute deadline, `sd` order/survivors/turn/deadline/eliminations, `result`), `recap`, `complete`. No tick. A player's lock returns `privateToActor` until it closes bidding: the server then broadcasts only to the host and that contestant (`setState(…, privateTo)`), and `buildView` sends `rev: 0` to every non-host viewer so revision gaps can't reveal private changes.
 
-Ledger keys per game: `big-fat-quiz:<qid>[:<cid>]`, `bullshit-or-britain:<hid>:<cid>`, `out-of-order:<sid>:<cid>:base|bonus`, `shot-in-the-dark:<qid>:<cid>:placement|precision`, `the-connection:<qid>`, `specialist-round:<pid>:<qid>` (main contestants only), `blind-bet:<categoryId>:<cid>` (signed: ±bid).
+- Game 06A `NttState` — `round` (`index`, `maxRevealed`, `clue1At`/`clue2At`, `buzzOpen`, `buzz` {pid, seq, **points captured at acceptance**}, `lastWrong`, `playback`, `result`), `recap`, `complete`. Game 06B `FtlState` — `assigned` (contestant per challenge), `round` (`stage` `turn → floor → steal → final → resolved`, `cueAt`, `playback`, `floorAt`, `stealers`, `stealBuzz`, `failedStealer`, `finalPid`, `result`, `revealAt`), `recap`, `complete`. Both: no tick; the 06B cut is derived from the playback timestamps.
+- **Music playback** (06A/06B): the server stores a `playback` command `{seq, kind: play|stop, src, from, to, at}`; only the TV plays it (`useClipPlayback`, `src/client/media/clips.ts`: Web Audio buffer, sample-accurate, one clip at a time, catches up if late, never replays after reconnect). Phones get timing only, never paths. Modules declare `media()`; the TV preloads/decodes those files during the game's intro and reports `{t:'media'}` decode results, which the server merges with a file check (`server/media.ts`) into the host-only `HostView.media`.
+
+- **Whole-show layer** (`ShowState.social`, `src/engine/social.ts`, types in `src/shared/social.ts`): House Rules + log, rule privileges, incidents, Headmaster losses, immunity redemptions, round results, a TV overlay queue, pause state, soundboard/audio settings. Never touches the ledger or game state. Show phases now: `lobby → trailer → welcome → gameIntro (→ houseRulesIntro for Game 1) → game → roundEnd → transition`. `show.finishGame` computes the round (ledger entries for that game id + module `roundExtras`, tie drawn once with `env.random` and persisted) and grants the House Rule privilege; `show.endRound` moves on. Games declare `live(state, now)` (open question, running clock, music): overlays are shown only when not live (the 100 ms tick advances the queue), and `social.pause` is refused while live — a paused show refuses every game action. Immunity is **derived** (ledger + designations in `content/show/whole-show.json`) so it is exactly-once and undo-safe; only redemptions are stored. Views: host gets everything (+ balances, designations, safe flag); TV gets the on-screen overlay only (+ rules, round, trailer, audio); phones get active rules, own immunity balance and own privilege only — never totals. Players send House Rule proposals as `{type:'social'}` actions.
+
+Ledger keys per game: `big-fat-quiz:<qid>[:<cid>]`, `bullshit-or-britain:<hid>:<cid>`, `out-of-order:<sid>:<cid>:base|bonus`, `shot-in-the-dark:<qid>:<cid>:placement|precision`, `the-connection:<qid>`, `specialist-round:<pid>:<qid>` / `:milestone:<n>` / `:perfect` (main contestants only), `blind-bet:<categoryId>:<cid>` (signed: ±bid), `name-that-tune:<trackId>`, `finish-that-lyric:<challengeId>`.
 
 ## 4. Multiplayer synchronisation
 
@@ -157,7 +162,7 @@ With `QB_TEST_TIMINGS=1` only, the server shortens timers for e2e tests.
 
 ### Parked games
 
-`show.skipGame` (host, transition phase only, current lineup entry not implemented) moves to the next lineup slot so a parked game (Game 06 Jeopardy) can be passed over deliberately. Nothing is renumbered.
+`show.skipGame` (host, transition phase only, current lineup entry not implemented) moves to the next lineup slot so an unbuilt game (currently Game 9) can be passed over deliberately. Nothing is renumbered.
 
 ### Private content (Game 07 guest bank)
 

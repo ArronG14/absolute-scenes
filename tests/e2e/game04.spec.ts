@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
-import { hostBtn, hostScore, jumpToGame, openShow } from './fixtures';
+import { hostBtn, hostScore, jumpToGame, openShow, finishRound } from './fixtures';
 import { scoreShot } from '../../src/engine/games/shotInTheDark/engine';
 
 /** Game 04 — A Shot in the Dark across five independent browser sessions. */
@@ -123,7 +123,7 @@ test('Game 04: guesses held before the answer, rolling reveal, precision tiers, 
   await hostBtn(host, 'host-next').click();
   await expect(tv.getByTestId('game-complete')).toBeVisible();
   for (const p of players) expect(await hostScore(host, p.name)).toBe(pts[p.name]);
-  await hostBtn(host, 'host-finish-game').click();
+  await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Connection');
   await expect(tv.getByTestId('transition-placeholder')).toHaveCount(0); // Game 05 is implemented
   await expect(host.getByRole('button', { name: /Introduce The Connection/ })).toBeVisible();

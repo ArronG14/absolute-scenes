@@ -679,3 +679,125 @@
     font-size: 26px;
   }
 }
+
+/* ---------- Games 06A/06B: music phones ---------- */
+.ntt-phone {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+}
+.ntt-phone-card {
+  background: #f5ecd7;
+  color: #1a1714;
+  border: 5px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+  padding: 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ntt-phone-card.hot {
+  background: #ff4f8b;
+  color: #fff;
+}
+
+/* ---------- Whole show: Rules button, rules sheet, immunity, House Rule card ---------- */
+.rules-btn {
+  flex: none;
+  border: 3px solid var(--cream);
+  border-radius: 999px;
+  background: var(--sunflower);
+  color: var(--ink);
+  font-weight: 900;
+  font-size: 13px;
+  padding: 4px 10px;
+  min-height: 34px;
+  touch-action: manipulation;
+}
+.shield-badge {
+  flex: none;
+  font-weight: 900;
+  font-size: 15px;
+  background: #36c28a;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 3px 8px;
+  border: 2px solid var(--cream);
+}
+.rules-sheet {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: calc(max(env(safe-area-inset-top), 10px) + 52px);
+  z-index: 50;
+  max-height: 62dvh;
+  overflow: auto;
+  background: var(--cream);
+  color: var(--ink);
+  border: 4px solid var(--ink);
+  border-radius: var(--radius-s);
+  box-shadow: 6px 6px 0 var(--ink);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.play {
+  position: relative;
+}
+.rules-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 20px;
+}
+.rules-sheet-rule {
+  border-top: 2px solid rgba(26, 23, 20, 0.15);
+  padding-top: 8px;
+  font-weight: 650;
+}
+.rules-sheet-rule .display {
+  font-size: 22px;
+  text-transform: uppercase;
+}
+.rules-sheet-rule small {
+  display: block;
+  font-weight: 700;
+  opacity: 0.7;
+}
+.paused-strip {
+  background: var(--sunflower);
+  color: var(--ink);
+  text-align: center;
+  font-weight: 900;
+  padding: 6px;
+  border-bottom: 3px solid var(--ink);
+}
+.privilege-card {
+  background: var(--cream);
+  color: var(--ink);
+  border: 4px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  padding: 10px 12px;
+  font-weight: 750;
+  margin-bottom: 12px;
+}
+.privilege-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.privilege-form .field {
+  font-size: 17px;
+  min-height: 48px;
+}
+.privilege-replace {
+  border: 2px solid var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 700;
+}

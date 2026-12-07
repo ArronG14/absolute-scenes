@@ -112,12 +112,26 @@ export const hostBtn = (host: Page, id: string) => host.getByTestId(id);
 export async function startGame01(show: Show) {
   const { host, tv } = show;
   await hostBtn(host, 'host-seats').waitFor();
+  // Approved opening order: trailer → welcome + Headmaster → Game 1 rules → House Rules → first rule → Game 1.
   await host.getByRole('button', { name: /Play main trailer/ }).click();
   await expect(tv.getByTestId('trailer-placeholder')).toBeVisible();
-  await host.getByRole('button', { name: /Introduce Game 1/ }).click();
+  await hostBtn(host, 'host-welcome').click();
+  await expect(tv.getByTestId('tv-welcome')).toBeVisible();
+  await hostBtn(host, 'host-introduce-1').click();
   await expect(tv.getByTestId('game-intro-title')).toHaveText('The Big Fat Quiz of 2026');
-  await host.getByRole('button', { name: /Start game/ }).click();
+  await hostBtn(host, 'host-house-rules').click();
+  await expect(tv.getByTestId('tv-house-rules-intro')).toBeVisible();
+  await hostBtn(host, 'host-first-rule').click();
+  await expect(tv.getByTestId('tv-first-rule')).toContainText('LEFT HAND ONLY');
+  await hostBtn(host, 'host-start-game').click();
   await expect(tv.getByTestId('stage-intro')).toBeVisible();
+}
+
+/** Ends a game: Finish → the round-winner celebration → Continue to the next game. */
+export async function finishRound(host: Page) {
+  await host.getByTestId('host-finish-game').click();
+  await expect(host.getByTestId('host-round')).toBeVisible();
+  await host.getByTestId('host-round-continue').click();
 }
 
 export async function next(show: Show) {

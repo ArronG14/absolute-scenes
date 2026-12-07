@@ -289,7 +289,7 @@ function BobComplete({ g }: { g: BobTvView }) {
 }
 
 /** Themed game introduction: a front page announcing the game. */
-export function BobIntro({ number }: { number: number; title: string }) {
+export function BobIntro({ number }: { number: string; title: string }) {
   return (
     <div style={paper} data-testid="game-intro">
       <Masthead ear={<div><div style={{ fontWeight: 800, fontSize: 18, letterSpacing: '0.14em' }}>GAME</div><div className="display" style={{ fontSize: 64 }}>{String(number).padStart(2, '0')}</div></div>} />

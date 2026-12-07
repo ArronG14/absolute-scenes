@@ -8,7 +8,31 @@
       "preferredColour": "tangerine",
       "bankId": "arsenal",
       "subject": "Arsenal"
-    }
+    },
+    "pointsPerCorrect": 5,
+    "milestones": [
+      {
+        "correct": 10,
+        "bonus": 10
+      },
+      {
+        "correct": 15,
+        "bonus": 15
+      },
+      {
+        "correct": 20,
+        "bonus": 20
+      },
+      {
+        "correct": 25,
+        "bonus": 25
+      },
+      {
+        "correct": 30,
+        "bonus": 30
+      }
+    ],
+    "perfectRoundBonus": 10
   },
   "hostReminder": "Accept equivalent wording and minor pronunciation/spelling differences.",
   "banks": [

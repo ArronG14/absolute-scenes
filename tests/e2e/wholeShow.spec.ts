@@ -1,0 +1,292 @@
+import { expect, test, type Page } from '@playwright/test';
+import { finishRound, hostBtn, jumpToGame, openShow, startGame01, type Player, type Show } from './fixtures';
+
+/**
+ * Whole-show layer (docs/10-whole-show.md) across five browser sessions:
+ * opening order + first House Rule, the iPad production desk, three-tap
+ * RULE BREAK! (deferred while music plays, undo), Headmaster, TV takeovers,
+ * leaderboard reveal, pause, round winners with a tie wheel, House Rule
+ * proposal → approval, the phone Rules button, and payload privacy.
+ */
+const IPAD = { width: 1133, height: 744 };
+const FTL = 6;
+
+const overlay = (tv: Page) => tv.getByTestId('tv-overlay');
+
+async function ruleBreak(host: Page, who: string, rule = 1) {
+  await host.getByTestId('host-side').getByTestId('host-rule-break').click(); // tap 1
+  await host.getByTestId(`host-rb-who-${who}`).click(); // tap 2
+  await host.getByTestId(`host-rb-rule-${rule}`).click(); // tap 3 — recorded
+}
+
+/** Plays Game 6B: original correct on the listed challenge numbers, otherwise no winner. */
+async function playFtl(show: Show, wins: number[]) {
+  const { host } = show;
+  for (let i = 1; i <= 9; i++) {
+    await hostBtn(host, 'host-ftl-play-big').click();
+    if (wins.includes(i)) await hostBtn(host, 'host-ftl-correct').click();
+    else {
+      await hostBtn(host, 'host-ftl-wrong').click();
+      await hostBtn(host, 'host-ftl-open-steal').click();
+      await hostBtn(host, 'host-ftl-nowinner').click();
+    }
+    await hostBtn(host, 'host-ftl-next-skip').click();
+  }
+}
+
+test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round winners, House Rule law-making', async ({ browser }) => {
+  test.setTimeout(360_000);
+  const show = await openShow(browser);
+  const { tv, host, players } = show;
+  const [A, B, D] = players;
+  const tvFrames: string[] = [];
+  tv.on('websocket', (ws) => ws.on('framereceived', (f) => tvFrames.push(String(f.payload))));
+  await host.setViewportSize(IPAD);
+
+  // ---- Opening order: no rules in the lobby; trailer → welcome (Headmaster) → Game 1 rules → House Rules → first rule → Game 1.
+  await expect(A.page.getByTestId('rules-button')).toHaveText('RULES (0)');
+  await expect(host.getByTestId('host-rule-break')).toBeDisabled();
+  await show.shot(host, 'ws-00-ipad-lobby');
+  await startGame01(show);
+  await expect(A.page.getByTestId('rules-button')).toHaveText('RULES (1)');
+  await show.shot(host, 'ws-01-ipad-game1');
+
+  // ---- Phone Rules button: compact sheet, closes back to the same screen.
+  await A.page.getByTestId('rules-button').click();
+  await expect(A.page.getByTestId('rules-sheet-rule-1')).toContainText('LEFT HAND ONLY');
+  await expect(A.page.getByTestId('rules-sheet-rule-1')).toContainText('Introduced by Arron');
+  await show.shot(A.page, 'ws-02-phone-rules');
+  await A.page.getByTestId('rules-close').click();
+  await expect(A.page.getByTestId('rules-sheet')).toHaveCount(0);
+
+  // ---- RULE BREAK! in exactly three taps (the host can offend too) → TV alarm → exact restore.
+  await tv.waitForTimeout(7500); // the first-rule proclamation finishes
+  await expect(overlay(tv)).toHaveCount(0);
+  await ruleBreak(host, 'Arron');
+  await expect(overlay(tv)).toHaveAttribute('data-kind', 'ruleBreak');
+  await expect(tv.getByTestId('ov-offender')).toHaveText('Arron');
+  await tv.waitForTimeout(700);
+  await show.shot(tv, 'ws-03-rule-break');
+  await expect(overlay(tv)).toHaveCount(0, { timeout: 6000 });
+  await expect(tv.getByTestId('stage-intro')).toBeVisible(); // the game screen underneath, untouched
+  await ruleBreak(host, D.name);
+  await expect(host.getByTestId('host-incident').first()).toContainText(D.name);
+  await host.getByTestId('host-incident-undo').first().click(); // accidental → fast undo
+  await expect(host.getByTestId('host-incident')).toHaveCount(1);
+  await expect(host.getByTestId('host-private-stats')).toContainText('🚨 1');
+
+  // ---- Headmaster (separate stat).
+  await tv.waitForTimeout(4000);
+  await hostBtn(host, 'host-headmaster').click();
+  await hostBtn(host, `host-hm-${B.name}`).click();
+  await expect(tv.getByTestId('ov-headmaster')).toBeVisible();
+  await tv.waitForTimeout(800);
+  await show.shot(tv, 'ws-04-headmaster');
+  await expect(overlay(tv)).toHaveCount(0, { timeout: 6000 });
+
+  // ---- TV takeovers: VAR, Breaking News, House Rules, Shot Time, leaderboard (private until revealed), pause.
+  await hostBtn(host, 'host-var').click();
+  await expect(tv.getByTestId('ov-var-reviewing')).toBeVisible();
+  await show.shot(tv, 'ws-05-var');
+  await hostBtn(host, 'host-var-overturned').click();
+  await expect(tv.getByTestId('ov-var-decision')).toHaveText('Overturned!');
+  await expect(overlay(tv)).toHaveCount(0, { timeout: 8000 });
+  await host.getByTestId('host-message-text').fill('Keira has been spotted with a second drink');
+  await hostBtn(host, 'host-breaking-news').click();
+  await expect(tv.getByTestId('ov-news-text')).toHaveText('Keira has been spotted with a second drink');
+  await tv.waitForTimeout(900);
+  await show.shot(tv, 'ws-06-breaking-news');
+  await hostBtn(host, 'host-overlay-dismiss').click();
+  await hostBtn(host, 'host-show-rules').click();
+  await expect(tv.getByTestId('ov-house-rules')).toContainText('LEFT HAND ONLY');
+  await show.shot(tv, 'ws-07-house-rules');
+  await hostBtn(host, 'host-overlay-dismiss').click();
+  expect(tvFrames.join('')).not.toContain('"rows"');
+  await hostBtn(host, 'host-leaderboard').click();
+  await expect(tv.getByTestId('ov-leaderboard')).toBeVisible();
+  await tv.waitForTimeout(4500);
+  await show.shot(tv, 'ws-08-leaderboard');
+  await hostBtn(host, 'host-overlay-dismiss').click();
+  await expect(host.getByTestId('host-leaderboard')).toContainText('used 1');
+  await hostBtn(host, 'host-shot-time').click();
+  await expect(tv.getByTestId('ov-shot-time')).toBeVisible();
+  await show.shot(tv, 'ws-09-shot-time');
+  await expect(overlay(tv)).toHaveCount(0, { timeout: 8000 });
+  await hostBtn(host, 'host-sfx-airHorn').click();
+  await hostBtn(host, 'host-pause').click();
+  await expect(tv.getByTestId('ov-paused')).toBeVisible();
+  await expect(A.page.getByTestId('player-paused')).toBeVisible();
+  await expect(hostBtn(host, 'host-next')).toBeVisible();
+  await hostBtn(host, 'host-next').click();
+  await expect(host.getByTestId('host-error')).toContainText('paused');
+  await hostBtn(host, 'host-resume').click();
+  await expect(tv.getByTestId('ov-paused')).toHaveCount(0);
+  await hostBtn(host, 'host-intermission').click();
+  await expect(tv.getByTestId('ov-intermission')).toBeVisible();
+  await tv.waitForTimeout(800);
+  await show.shot(tv, 'ws-10-intermission');
+  await show.shot(host, 'ws-10-ipad-intermission');
+  await hostBtn(host, 'host-resume').click();
+  await hostBtn(host, 'host-technical').click();
+  await expect(tv.getByTestId('ov-technical')).toBeVisible();
+  await show.shot(tv, 'ws-11-technical');
+  await hostBtn(host, 'host-overlay-dismiss').click();
+  // Phones never receive cumulative scores or the leaderboard snapshot.
+  for (const p of players) {
+    const j = p.frames.join('');
+    expect(j).not.toContain('"rows"');
+    expect(j).not.toContain('"totals"');
+  }
+
+  // ---- During music the alarm is recorded at once but waits for the next safe moment.
+  await jumpToGame(show, FTL);
+  await hostBtn(host, 'host-ftl-play-big').click();
+  await ruleBreak(host, A.name);
+  await expect(host.getByTestId('host-overlay-queue')).toContainText('Rule break');
+  await tv.waitForTimeout(1500);
+  await expect(overlay(tv)).toHaveCount(0); // never over the music
+  await expect(overlay(tv)).toHaveAttribute('data-kind', 'ruleBreak', { timeout: 12_000 }); // after the cut
+  await expect(overlay(tv)).toHaveCount(0, { timeout: 6000 });
+  await hostBtn(host, 'host-ftl-correct').click();
+  await hostBtn(host, 'host-ftl-next-skip').click();
+
+  // ---- Round winners: tie (Alise-seat and Keisha-seat score 5 each) → spin → privilege → House Rule.
+  await playFtlFrom(show, 2, [2]);
+  await host.getByTestId('host-finish-game').click();
+  await expect(tv.getByTestId('tv-round-end')).toHaveAttribute('data-winners', `${A.name},${B.name}`);
+  await tv.waitForTimeout(1500);
+  await show.shot(tv, 'ws-12-round-tie');
+  await show.shot(host, 'ws-12-ipad-round');
+  await hostBtn(host, 'host-round-draw').click();
+  await expect(tv.getByTestId('tv-round-wheel')).toHaveAttribute('data-done', 'true', { timeout: 8000 });
+  await show.shot(tv, 'ws-13-wheel');
+  await hostBtn(host, 'host-round-rule').click();
+  const makerName = (await tv.getByTestId('tv-round-rule-maker').textContent())!.match(/✍️ (.*) is writing/)![1];
+  const maker = players.find((p) => p.name === makerName)!;
+  const other = players.find((p) => p !== maker && p !== D)!;
+  await expect(maker.page.getByTestId('privilege-card')).toHaveAttribute('data-status', 'open');
+  await expect(other.page.getByTestId('privilege-card')).toHaveCount(0);
+  await show.shot(maker.page, 'ws-14-phone-write-rule');
+  await maker.page.getByTestId('privilege-title').fill('NO FIRST NAMES');
+  await maker.page.getByTestId('privilege-text').fill('Nobody may say anyone’s first name');
+  await maker.page.getByTestId('privilege-submit').click();
+  await expect(maker.page.getByTestId('privilege-card')).toHaveAttribute('data-status', 'submitted');
+  await expect(host.getByTestId(`host-proposal-${makerName}`)).toHaveAttribute('data-status', 'submitted');
+  await show.shot(host, 'ws-15-ipad-approve');
+  // Private until approved.
+  for (const f of [tvFrames, other.frames, D.frames]) expect(f.join('')).not.toContain('NO FIRST NAMES');
+  await host.getByTestId('host-proposal-text').fill('Nobody may say anyone’s first name (surnames are fine)');
+  await hostBtn(host, 'host-approve-rule').click();
+  await expect(tv.getByTestId('ov-new-rule')).toBeVisible();
+  await tv.waitForTimeout(1200);
+  await show.shot(tv, 'ws-16-new-rule');
+  await expect(A.page.getByTestId('rules-button')).toHaveText('RULES (2)');
+  await expect(maker.page.getByTestId('privilege-card')).toHaveAttribute('data-status', 'approved');
+  await hostBtn(host, 'host-round-continue').click();
+  await expect(tv.getByTestId('next-game-title')).toHaveText('The Specialist Round');
+  await show.close();
+});
+
+/** Plays the rest of 6B starting at challenge `from` (1-based). */
+async function playFtlFrom(show: Show, from: number, wins: number[]) {
+  const { host } = show;
+  for (let i = from; i <= 9; i++) {
+    await hostBtn(host, 'host-ftl-play-big').click();
+    if (wins.includes(i)) await hostBtn(host, 'host-ftl-correct').click();
+    else {
+      await hostBtn(host, 'host-ftl-wrong').click();
+      await hostBtn(host, 'host-ftl-open-steal').click();
+      await hostBtn(host, 'host-ftl-nowinner').click();
+    }
+    await hostBtn(host, 'host-ftl-next-skip').click();
+  }
+}
+
+test('phone host: RULE BREAK! still three taps from the header; all-zero round has no House Rule @webkit', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const show = await openShow(browser);
+  const { tv, host, players } = show;
+  await startGame01(show);
+  await tv.waitForTimeout(7500);
+  await host.getByTestId('host-fab-rule-break').click(); // tap 1
+  await host.getByTestId(`host-rb-who-${players[2].name}`).click(); // tap 2
+  await show.shot(host, `ws-20-phone-rule-break-${browser.browserType().name()}`);
+  await host.getByTestId('host-rb-rule-1').click(); // tap 3
+  await expect(tv.getByTestId('ov-offender')).toHaveText(players[2].name);
+  await host.getByTestId('host-fab-chaos').click();
+  await expect(host.getByTestId('host-chaos-sheet')).toBeVisible();
+  await show.shot(host, `ws-21-phone-chaos-${browser.browserType().name()}`);
+  await host.getByRole('button', { name: 'Close' }).click();
+  await jumpToGame(show, FTL);
+  await playFtl(show, []);
+  await host.getByTestId('host-finish-game').click();
+  await expect(tv.getByTestId('tv-round-zero')).toBeVisible();
+  await expect(host.getByTestId('host-round-rule')).toHaveCount(0);
+  for (const p of players) await expect(p.page.getByTestId('privilege-card')).toHaveCount(0);
+  await finishRoundContinue(host);
+  await show.close();
+});
+
+async function finishRoundContinue(host: Page) {
+  await host.getByTestId('host-round-continue').click();
+}
+
+test('rehearsal: TEST immunity designation → POWER UNLOCKED → shield on the phone → waive a forfeit, offence still counted', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const show = await openShow(browser);
+  const { tv, host, players } = show;
+  const btn = host.getByRole('button', { name: /Scores, devices/ });
+  if (await btn.isVisible()) await btn.click();
+  await host.getByTestId('host-enter-rehearsal').click();
+  await host.getByTestId('host-enter-rehearsal-confirm').click();
+  await expect(host.getByTestId('host-rehearsal-banner')).toBeVisible(); // the view has switched (drawer remounts)
+  await host.waitForTimeout(300);
+  // Start from a fresh rehearsal session (an earlier test may have left it mid-game with contestants joined).
+  const newSession = host.getByRole('button', { name: 'New show session…' });
+  if (!(await newSession.isVisible())) await host.getByRole('button', { name: /Scores, devices/ }).click();
+  await newSession.click();
+  await host.getByRole('button', { name: 'Yes, start a new session' }).click();
+  await expect(host.getByTestId('host-seats')).toContainText('Seat 1 — waiting');
+  const names = ['Practice A', 'Practice B', 'Practice D'];
+  for (const [i, p] of players.entries()) {
+    await p.page.getByTestId('join-name').fill(names[i]);
+    await p.page.getByTestId(`colour-${['plum', 'teal', 'sunflower'][i]}`).click();
+    await p.page.getByTestId('join-submit').click();
+  }
+  const A: Player = players[0];
+  if (await btn.isVisible()) await btn.click();
+  await host.getByTestId('host-jump-1').click();
+  await host.getByTestId('host-jump-confirm').click();
+  await hostBtn(host, 'host-house-rules').click();
+  await hostBtn(host, 'host-first-rule').click();
+  await hostBtn(host, 'host-start-game').click();
+  await hostBtn(host, 'host-next').click();
+  await hostBtn(host, 'host-start-question').click();
+  await expect(A.page.getByTestId('buzzer')).toHaveAttribute('data-state', 'active');
+  await A.page.getByTestId('buzzer').dispatchEvent('pointerdown');
+  await hostBtn(host, 'host-correct').click(); // designated TEST answer (rehearsal only)
+  await expect(tv.getByTestId('ov-immunity')).toBeVisible({ timeout: 15_000 });
+  await tv.waitForTimeout(800);
+  await show.shot(tv, 'ws-30-power-unlocked');
+  await expect(A.page.getByTestId('immunity-badge')).toHaveText('🛡 1');
+  await show.shot(A.page, 'ws-31-phone-shield');
+  // Caught breaking a rule → use immunity: forfeit waived, offence still on the record.
+  await host.getByTestId('host-fab-rule-break').click();
+  await host.getByTestId(`host-rb-who-${names[0]}`).click();
+  await host.getByTestId('host-rb-rule-1').click();
+  await host.getByTestId('host-fab-chaos').click();
+  const sheet = host.getByTestId('host-chaos-sheet');
+  await sheet.getByTestId('host-use-immunity').click();
+  await expect(tv.getByTestId('ov-immunity')).toContainText('Diplomatic Immunity', { timeout: 15_000 });
+  await expect(A.page.getByTestId('immunity-badge')).toHaveCount(0);
+  await expect(sheet.getByTestId(`stat-immunity-${names[0]}`)).toHaveText('🛡 0/1');
+  await expect(sheet.getByTestId('host-private-stats')).toContainText('🚨 1');
+  await show.shot(host, 'ws-32-phone-chaos-immunity');
+  await host.getByRole('button', { name: 'Close' }).click();
+  // Leave rehearsal clean for later tests.
+  if (await btn.isVisible()) await btn.click();
+  await host.getByRole('button', { name: 'New show session…' }).click();
+  await host.getByRole('button', { name: 'Yes, start a new session' }).click();
+  await hostBtn(host, 'host-exit-rehearsal').click();
+  await show.close();
+});

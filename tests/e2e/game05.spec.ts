@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
-import { hostBtn, hostScore, jumpToGame, openShow, type Player, type Show } from './fixtures';
+import { hostBtn, hostScore, jumpToGame, openShow, type Player, type Show, finishRound } from './fixtures';
 
 /** Game 05 — The Connection across five independent browser sessions. */
 const conn = JSON.parse(fs.readFileSync('content/games/05-the-connection.json', 'utf8'));
@@ -81,12 +81,12 @@ test('Game 05: clues, freezes and thaws at every stage, five scoring tiers, undo
   await tv.waitForTimeout(250);
   await show.shot(tv, 'g05-06-shatter');
   for (const p of players) await expectState(p, 'ready');
-  await expect(tv.getByTestId('conn-worth')).toContainText('+5');
+  await expect(tv.getByTestId('conn-worth')).toContainText('+7');
   await buzz(others[1]);
   await judge(host, true);
-  pts[others[1].name] += 5;
+  pts[others[1].name] += 7;
   await expect(tv.getByTestId('conn-answer')).toContainText('52');
-  await expect(tv.getByTestId('conn-winner')).toContainText(`${others[1].name} +5`);
+  await expect(tv.getByTestId('conn-winner')).toContainText(`${others[1].name} +7`); // clue 2 = 7 (amended)
   await expect(tv.getByTestId('conn-card-3')).toHaveAttribute('data-revealed', 'true'); // full board turned over
   await tv.waitForTimeout(1800);
   await show.shot(tv, 'g05-07-cracked');
@@ -130,7 +130,7 @@ test('Game 05: clues, freezes and thaws at every stage, five scoring tiers, undo
   await expectState(B, 'ready', 8000); // 4 s test freeze expires on its own (window already open)
   await buzz(D);
   await judge(host, true);
-  pts[D.name] += 2;
+  pts[D.name] += 3;
 
   // ---- Q4: +1 on hint 2.
   await hostBtn(host, 'host-next').click();
@@ -139,12 +139,12 @@ test('Game 05: clues, freezes and thaws at every stage, five scoring tiers, undo
   await hostBtn(host, 'host-reveal-clue').click();
   await hostBtn(host, 'host-reveal-hint').click();
   await hostBtn(host, 'host-reveal-hint').click();
-  await expect(tv.getByTestId('conn-worth')).toContainText('+1');
+  await expect(tv.getByTestId('conn-worth')).toContainText('+2');
   await tv.waitForTimeout(800);
   await show.shot(tv, 'g05-10-all-evidence');
   await buzz(B);
   await judge(host, true);
-  pts[B.name] += 1;
+  pts[B.name] += 2;
 
   // ---- Q5: +3 at clue 3.
   await hostBtn(host, 'host-next').click();
@@ -153,7 +153,7 @@ test('Game 05: clues, freezes and thaws at every stage, five scoring tiers, undo
   await hostBtn(host, 'host-reveal-clue').click();
   await buzz(A);
   await judge(host, true);
-  pts[A.name] += 3;
+  pts[A.name] += 5;
 
   // ---- Q6: nobody gets it — host-only reveal, neutral animation, no points.
   await hostBtn(host, 'host-next').click();
@@ -175,8 +175,8 @@ test('Game 05: clues, freezes and thaws at every stage, five scoring tiers, undo
   await hostBtn(host, 'host-next').click();
   await expect(tv.getByTestId('game-complete')).toBeVisible();
   for (const p of players) expect(await hostScore(host, p.name)).toBe(pts[p.name]);
-  await hostBtn(host, 'host-finish-game').click();
-  await expect(tv.getByTestId('next-game-title')).toHaveText('Jeopardy');
-  await expect(tv.getByTestId('transition-placeholder')).toBeVisible();
+  await finishRound(host);
+  await expect(tv.getByTestId('next-game-title')).toHaveText('Name That Tune');
+  await expect(tv.getByTestId('transition-placeholder')).toHaveCount(0);
   await show.close();
 });

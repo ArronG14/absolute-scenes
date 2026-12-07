@@ -10,6 +10,9 @@ import { CLIENT_GAMES } from '../games/registry';
 import { useShowClient, type ShowClient } from '../net/client';
 import './host.css';
 import { ActionBar, useAction } from './shared';
+import { ChaosPanel, RuleBreakFlow } from './ChaosPanel';
+import { createPortal } from 'react-dom';
+import { padCode } from '../components/RulesScreen';
 
 export function HostApp() {
   const { client, status, role, view, error } = useShowClient('host', 'qb.token.host');
@@ -19,25 +22,73 @@ export function HostApp() {
   return (
     <div className="host">
       <ConnectionBanner status={status} compact />
-      <HostHeader view={view} online={status === 'open'} />
+      <HostHeader view={view} online={status === 'open'} extra={<PhoneChaos view={view} client={client} />} />
       {view.mode === 'rehearsal' && <RehearsalBanner client={client} />}
-      <HostBody view={view} client={client} />
+      {/* Production desk: game controls left, Chaos Panel right (iPad landscape); the panel becomes a sheet on phones. */}
+      <div className="host-desk">
+        <div className="host-game">
+          <HostBody view={view} client={client} />
+        </div>
+        <aside className="host-side" data-testid="host-side">
+          <ChaosPanel view={view} client={client} />
+        </aside>
+      </div>
     </div>
   );
 }
 
-function HostHeader({ view, online }: { view: HostView; online: boolean }) {
+/** Phone fallback: RULE BREAK! always one tap away in a floating bar; the rest of the Chaos Panel in a sheet. */
+function PhoneChaos({ view, client }: { view: HostView; client: ShowClient }) {
+  const [open, setOpen] = useState(false);
+  const [rb, setRb] = useState(false);
+  return (
+    <div className="host-phone-chaos">
+      {!open && !rb && (
+        <div className="host-fab-row">
+          <button className="host-fab host-fab-rb" data-testid="host-fab-rule-break" disabled={!view.social.rules.length} onClick={() => setRb(true)}>🚨</button>
+          <button className="host-fab" data-testid="host-fab-chaos" onClick={() => setOpen(true)}>⚡</button>
+        </div>
+      )}
+      {/* Sheets are portalled to <body> so they sit above the sticky header and action bar. */}
+      {rb &&
+        createPortal(
+          <div className="host-sheet host-sheet-small">
+            <RuleBreakFlowOpen view={view} client={client} onDone={() => setRb(false)} />
+          </div>,
+          document.body,
+        )}
+      {open &&
+        createPortal(
+          <div className="host-sheet" data-testid="host-chaos-sheet">
+            <div className="chaos-flow-head"><b>⚡ Chaos Panel</b><button className="btn btn-small" onClick={() => setOpen(false)}>Close</button></div>
+            <ChaosPanel view={view} client={client} />
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}
+
+/** The phone 🚨 button counts as tap 1, so the sheet opens straight at "who?". */
+function RuleBreakFlowOpen({ view, client, onDone }: { view: HostView; client: ShowClient; onDone: () => void }) {
+  return <RuleBreakFlow view={view} client={client} onDone={onDone} startOpen />;
+}
+
+function HostHeader({ view, online, extra }: { view: HostView; online: boolean; extra?: ReactNode }) {
   const entry = view.lineup[view.gameIndex];
   const phaseLabel: Record<string, string> = {
     lobby: 'Lobby',
     trailer: 'Trailer',
-    gameIntro: `Game ${view.gameIndex + 1} intro`,
-    game: `Game ${view.gameIndex + 1}`,
+    welcome: 'Welcome',
+    gameIntro: `Game ${entry?.code ?? view.gameIndex + 1} intro`,
+    houseRulesIntro: 'House Rules',
+    game: `Game ${entry?.code ?? view.gameIndex + 1}`,
+    roundEnd: `Game ${entry?.code ?? view.gameIndex + 1} · round over`,
     transition: 'Between games',
   };
   return (
     <header className="host-header">
-      <div>
+      <div className="host-header-title">
         <div className="label" style={{ color: 'var(--cream)', opacity: 0.7 }}>{brand.showName}</div>
         <div className="display" style={{ fontSize: 24 }}>
           {phaseLabel[view.phase]}
@@ -47,7 +98,8 @@ function HostHeader({ view, online }: { view: HostView; online: boolean }) {
       <span className="tag" data-testid="host-mode-tag" style={{ background: !online ? 'var(--tomato)' : view.mode === 'rehearsal' ? 'var(--sunflower)' : 'var(--mint)' }}>
         {!online ? 'Offline' : view.mode === 'rehearsal' ? '🎭 Rehearsal' : 'Live'} · {view.sessionId}
       </span>
-    </header>
+    {extra}
+      </header>
   );
 }
 
@@ -69,13 +121,34 @@ function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
       break;
     }
     case 'trailer':
-      main = <Info title="Trailer playing" body="Placeholder trailer is on the TV. Introduce Game 1 when you're ready." />;
+      main = <Info title="Opening trailer" body={view.social.trailerAt ? 'Trailer started on the TV.' : 'Tap Play trailer when the room is ready (a placeholder shows if no trailer file is configured).'} />;
       actions = (
-        <button className="btn btn-primary btn-block btn-xl" disabled={act.busy} onClick={() => act.run({ type: 'show.introduceGame' })}>
-          Introduce Game {view.gameIndex + 1} ▶
+        <>
+          <button className="btn btn-block" data-testid="host-play-trailer" disabled={act.busy} onClick={() => act.run({ type: 'show.playTrailer' })}>▶ Play trailer</button>
+          <button className="btn btn-primary btn-block btn-xl" data-testid="host-welcome" disabled={act.busy} onClick={() => act.run({ type: 'show.welcome' })}>Welcome & the Headmaster ▶</button>
+        </>
+      );
+      break;
+    case 'welcome':
+      main = <Info title="Welcome & the Headmaster" body="Welcome everyone and explain the Headmaster (it runs all night; use 🫳 HEADMASTER in the Chaos Panel)." />;
+      actions = (
+        <button className="btn btn-primary btn-block btn-xl" data-testid="host-introduce-1" disabled={act.busy} onClick={() => act.run({ type: 'show.introduceGame' })}>
+          Introduce Game {entry?.code ?? view.gameIndex + 1} ▶
         </button>
       );
       break;
+    case 'houseRulesIntro': {
+      const first = !view.social.firstRuleAt;
+      main = <Info title="House Rules" body={first ? `Explain the House Rules, then announce the first one: ${view.social.hostName}'s LEFT HAND ONLY.` : 'The first House Rule is in force. Start Game 1 when ready.'} />;
+      actions = first ? (
+        <button className="btn btn-primary btn-block btn-xl" data-testid="host-first-rule" disabled={act.busy} onClick={() => act.run({ type: 'show.announceFirstRule' })}>Announce first rule ▶</button>
+      ) : (
+        <button className="btn btn-go btn-block btn-xl" data-testid="host-start-game" disabled={act.busy} onClick={() => act.run({ type: 'show.startGame' })}>Start game ▶</button>
+      );
+      break;
+    }
+    case 'roundEnd':
+      return <RoundEnd view={view} client={client} />;
     case 'gameIntro':
       main = (
         <Info
@@ -87,11 +160,18 @@ function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
           }
         />
       );
-      actions = (
-        <button className="btn btn-go btn-block btn-xl" data-testid="host-start-game" disabled={act.busy} onClick={() => act.run({ type: 'show.startGame' })}>
-          Start game ▶
-        </button>
-      );
+      // Game 1: the House Rules explainer and the first rule come before play (opening order).
+      actions =
+        view.gameIndex === 0 && !view.social.firstRuleAt ? (
+          <>
+            <button className="btn btn-primary btn-block btn-xl" data-testid="host-house-rules" disabled={act.busy} onClick={() => act.run({ type: 'show.houseRules' })}>House Rules ▶</button>
+            <button className="btn btn-small btn-block btn-ghost" data-testid="host-start-game" disabled={act.busy} onClick={() => act.run({ type: 'show.startGame' })}>Skip — start game without House Rules</button>
+          </>
+        ) : (
+          <button className="btn btn-go btn-block btn-xl" data-testid="host-start-game" disabled={act.busy} onClick={() => act.run({ type: 'show.startGame' })}>
+            Start game ▶
+          </button>
+        );
       break;
     case 'game': {
       const mod = entry && CLIENT_GAMES[entry.id];
@@ -120,7 +200,7 @@ function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
             Introduce {next.title} ▶
           </button>
         ) : next && later ? (
-          // A parked game (e.g. Jeopardy) is skipped explicitly by the host — never automatically.
+          // A game that isn't built (e.g. Game 9) is skipped explicitly by the host — never automatically.
           <button className="btn btn-primary btn-block btn-xl" data-testid="host-skip-game" disabled={act.busy} onClick={() => act.run({ type: 'show.skipGame' })}>
             Skip {next.title} (parked) ▶
           </button>
@@ -260,7 +340,7 @@ function RehearsalJump({ view, client }: { view: HostView; client: ShowClient })
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             {games.map((g) => (
               <button key={g.id} className="btn btn-small" data-testid={`host-jump-${g.index + 1}`} onClick={() => { setTarget(g.index); setReset(false); }}>
-                {String(g.index + 1).padStart(2, '0')} · {g.title}
+                {padCode(g.code)} · {g.title}
               </button>
             ))}
           </div>
@@ -268,7 +348,7 @@ function RehearsalJump({ view, client }: { view: HostView; client: ShowClient })
       ) : (
         <>
           <p style={{ margin: 0, fontWeight: 700 }}>
-            Jump to Game {String(chosen.index + 1).padStart(2, '0')} — {chosen.title}?
+            Jump to Game {padCode(chosen.code)} — {chosen.title}?
             {view.phase === 'game' ? ' The game in progress will be abandoned.' : ''}
           </p>
           <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700 }}>
@@ -408,5 +488,38 @@ function MoreDrawer({ view, client }: { view: HostView; client: ShowClient }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** Round winners (round points only), the tie draw and the House Rule privilege. Host-paced. */
+function RoundEnd({ view, client }: { view: HostView; client: ShowClient }) {
+  const act = useAction(client);
+  const r = view.social.round;
+  if (!r) return null;
+  const tie = r.winners.length > 1;
+  const name = (id: string | null) => r.scores.find((x) => x.id === id)?.name ?? '—';
+  const p = view.social.privileges.find((x) => x.id === r.privilegeId);
+  let action: ReactNode;
+  if (tie && !r.drawAt) action = <button className="btn btn-primary btn-block btn-xl" data-testid="host-round-draw" disabled={act.busy} onClick={() => act.run({ type: 'show.roundDraw' })}>Spin for the House Rule ▶</button>;
+  else if (r.ruleMaker && r.stage !== 'rule') action = <button className="btn btn-primary btn-block btn-xl" data-testid="host-round-rule" disabled={act.busy} onClick={() => act.run({ type: 'show.roundRule' })}>{name(r.ruleMaker)} writes a House Rule ▶</button>;
+  else action = null;
+  return (
+    <>
+      <main className="host-main">
+        <section className="card stack" data-testid="host-round">
+          <h2 className="display" style={{ margin: 0, fontSize: 28 }}>{r.title} — {r.allZero ? 'nobody scored' : `winner${tie ? 's' : ''}: ${r.winners.map(name).join(' & ')}`}</h2>
+          {r.scores.map((x) => (
+            <div key={x.id} className="host-status"><span className="name">{x.name}{x.guest ? ' (guest)' : ''}</span><span className="answer">{x.score} this round</span></div>
+          ))}
+          {r.ruleMaker && <div style={{ fontWeight: 700 }}>House Rule privilege: {name(r.ruleMaker)}{tie ? (r.drawAt ? ' (won the spin)' : ' — spin to reveal') : ''}{p ? ` · ${p.status}` : ''}</div>}
+          {r.allZero && <div>No House Rule this round.</div>}
+          <div style={{ fontSize: 13 }}>Approve proposals in the Chaos Panel. Moving on with a rule still unwritten just defers it.</div>
+        </section>
+      </main>
+      <ActionBar error={act.err}>
+        {action}
+        <button className={`btn btn-block ${action ? '' : 'btn-primary btn-xl'}`} data-testid="host-round-continue" disabled={act.busy} onClick={() => act.run({ type: 'show.endRound' })}>Continue to the next game ▶</button>
+      </ActionBar>
+    </>
   );
 }

@@ -27,8 +27,9 @@ import {
 } from '../src/engine/show';
 import type { ClientMessage, ServerMessage } from '../src/shared/protocol';
 import type { DeviceInfo, Role, ShowMode, ShowState } from '../src/shared/types';
-import { loadAllContent } from './content';
+import { loadAllContent, loadWholeShow } from './content';
 import { importPrivateGuestBank, loadPrivateGuestBank, privateGuestBankStatus } from './privateBank';
+import { MEDIA_MIME, mediaStatus, recordTvReports, resolveMediaFile } from './media';
 import { lanAddresses } from './network';
 import { readJsonWithFallback, writeJsonAtomic } from './persist';
 
@@ -42,6 +43,7 @@ const STATE_FILES: Record<ShowMode, string> = {
 const MODE_FILE = path.join(DATA_DIR, 'mode.json');
 const AUTH_FILE = path.join(DATA_DIR, 'auth.json');
 const DIST_DIR = path.join(ROOT, 'dist');
+const MEDIA_DIR = path.join(ROOT, 'media');
 const TEST_TIMINGS = process.env.QB_TEST_TIMINGS === '1';
 
 // ---------- Content & engine ----------
@@ -49,6 +51,8 @@ const TEST_TIMINGS = process.env.QB_TEST_TIMINGS === '1';
 const content = loadAllContent(ROOT, TEST_TIMINGS);
 const PER_TURN = content.specialistRound.settings.questionsPerTurn;
 const modules = createRegistry(content, { getPrivateGuestBank: () => loadPrivateGuestBank(DATA_DIR, PER_TURN) });
+const MEDIA_REFS = Object.entries(modules).flatMap(([gameId, m]) => (m.media?.() ?? []).map((r) => ({ gameId, ...r })));
+const WHOLE = loadWholeShow(ROOT);
 const randomToken = () => crypto.randomBytes(24).toString('base64url');
 const randomCode = () => {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -63,6 +67,8 @@ const env = (): EngineEnv => ({
   code: randomCode,
   rehearsal: mode === 'rehearsal',
   testMode: TEST_TIMINGS,
+  whole: WHOLE,
+  random: () => crypto.randomInt(0, 1_000_000) / 1_000_000,
 });
 
 // ---------- Persistence ----------
@@ -153,7 +159,14 @@ function viewerFor(c: Conn) {
 }
 
 function sendState(c: Conn, e = env()) {
-  const extras = { mode, privateGuestBank: privateGuestBankStatus(DATA_DIR, PER_TURN), connected: connectedContestants(), devices: devices(), lanAddresses: lanAddresses() };
+  const extras = {
+    mode,
+    privateGuestBank: privateGuestBankStatus(DATA_DIR, PER_TURN),
+    media: c.role === 'host' ? mediaStatus(MEDIA_DIR, MEDIA_REFS) : undefined,
+    connected: connectedContestants(),
+    devices: devices(),
+    lanAddresses: lanAddresses(),
+  };
   send(c, { t: 'state', view: buildView(state, viewerFor(c), e, extras) });
 }
 
@@ -229,6 +242,13 @@ function deviceLabel(page: string, ua: string): string {
 
 function handle(c: Conn, msg: ClientMessage) {
   switch (msg.t) {
+    case 'media':
+      // The TV reports which music files its browser could decode (host readiness check).
+      if (c.role !== 'tv') return;
+      recordTvReports(msg.reports);
+      broadcast((x) => x.role === 'host');
+      return;
+
     case 'ping':
       if (typeof msg.rtt === 'number') c.latencyMs = Math.round(msg.rtt);
       send(c, { t: 'pong', c: msg.c, s: Date.now() });
@@ -323,8 +343,8 @@ function handle(c: Conn, msg: ClientMessage) {
           return;
         }
         if (c.role === 'host') outcome = hostAction(state, msg.action, env());
-        else if (c.role === 'player' && c.contestantId && msg.action?.type === 'game')
-          outcome = playerAction(state, c.contestantId, msg.action.action, env());
+        else if (c.role === 'player' && c.contestantId && (msg.action?.type === 'game' || msg.action?.type === 'social'))
+          outcome = playerAction(state, c.contestantId, msg.action.action, env(), msg.action.type);
         else throw new ActionError('Not allowed');
         send(c, { t: 'ack', id });
         setState(outcome.state, outcome.silent, outcome.privateTo);
@@ -361,6 +381,18 @@ const server = http.createServer((req, res) => {
   if (url.pathname === '/api/health') {
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify({ ok: true, serverNow: Date.now(), lan: lanAddresses(), port: PORT }));
+    return;
+  }
+  if (url.pathname.startsWith('/media/')) {
+    // Local music for Games 06A/06B (placeholders committed; real recordings git-ignored).
+    const file = resolveMediaFile(MEDIA_DIR, url.pathname);
+    if (!file) {
+      res.writeHead(404, { 'content-type': 'text/plain' });
+      res.end('Not found');
+      return;
+    }
+    res.writeHead(200, { 'content-type': MEDIA_MIME[path.extname(file).toLowerCase()], 'cache-control': 'no-cache', 'content-length': fs.statSync(file).size });
+    fs.createReadStream(file).pipe(res);
     return;
   }
   if (!fs.existsSync(DIST_DIR)) {

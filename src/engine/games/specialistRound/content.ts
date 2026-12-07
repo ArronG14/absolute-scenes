@@ -24,6 +24,12 @@ export interface SpecContent {
     turnSeconds: number;
     /** Locked: 30 questions per participant. */
     questionsPerTurn: number;
+    /** Whole-show amendment (7 Dec 2026): 5 points per correct answer. */
+    pointsPerCorrect: number;
+    /** Stacking bonuses when the correct count reaches each threshold (10/15/20/25/30 → +10/+15/+20/+25/+30). */
+    milestones: { correct: number; bonus: number }[];
+    /** +10 for a finished turn with ≥1 correct and no incorrect answers or passes. */
+    perfectRoundBonus: number;
     guest: { name: string; preferredColour: string; bankId: string; subject: string };
   };
   hostReminder: string;
@@ -62,6 +68,9 @@ export function validateSpecContent(c: SpecContent): string[] {
   const n = c.settings?.questionsPerTurn;
   if (!(n > 0)) errors.push('settings.questionsPerTurn missing');
   if (!(c.settings?.turnSeconds > 0)) errors.push('settings.turnSeconds missing');
+  if (!(c.settings?.pointsPerCorrect > 0)) errors.push('settings.pointsPerCorrect missing');
+  if (!Array.isArray(c.settings?.milestones) || c.settings.milestones.some((m) => !(m.correct > 0) || !(m.bonus > 0))) errors.push('settings.milestones must be a list of { correct, bonus }');
+  if (!(c.settings?.perfectRoundBonus >= 0)) errors.push('settings.perfectRoundBonus missing');
   if (c.banks?.length !== 3) errors.push('Need exactly three main banks');
   for (const b of c.banks ?? []) errors.push(...validateQuestions(b.questions, n, b.subject));
   errors.push(...validateQuestions(c.dummyGuestBank?.questions, n, 'Dummy guest bank'));

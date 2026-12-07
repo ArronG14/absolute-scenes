@@ -14,7 +14,7 @@ function setup(opts: { rehearsal?: boolean; privateBank?: SpecQuestion[] | null;
     ['Dee', 'mint'],
   ];
   const ids = names.map(([n, c]) => h.join(n, c).id);
-  h.state = { ...h.state, phase: 'gameIntro', gameIndex: 6 };
+  h.state = { ...h.state, phase: 'gameIntro', gameIndex: 7 };
   h.host({ type: 'show.startGame' });
   const g = () => h.hostGame();
   const tv = () => h.view({ role: 'tv' }).game;
@@ -73,16 +73,27 @@ describe('Game 07 — performance titles and achievements (cosmetic)', () => {
     [0, 0, 'QUESTIONABLE SPECIALISM'],
   ])('%i correct, %i incorrect → %s', (c, i, title) => expect(performanceTitle(c, i)).toBe(title));
 
-  it('Perfect Round: ≥1 correct and no incorrect; passes and unanswered allowed; not with zero correct', () => {
-    expect(summarise(hist(3, 0, 5) as never, TOTAL).achievements).toEqual(['PERFECT ROUND']);
+  it('Perfect Round (amended): ≥1 correct and no incorrect answers or passes, however many answered; +10 once finished', () => {
     expect(summarise(hist(1, 0) as never, TOTAL).achievements).toEqual(['PERFECT ROUND']);
+    expect(summarise(hist(3, 0) as never, TOTAL)).toMatchObject({ achievements: ['PERFECT ROUND'], points: 15 + 10, perfectBonus: 10 });
+    expect(summarise(hist(3, 0, 5) as never, TOTAL).achievements).toEqual([]); // passes break it now
     expect(summarise(hist(0, 0, 4) as never, TOTAL).achievements).toEqual([]);
     expect(summarise(hist(10, 1) as never, TOTAL).achievements).toEqual([]);
+    expect(summarise(hist(3, 0) as never, TOTAL, false).perfectBonus).toBe(0); // only when the turn is over
   });
-  it('Clean Sweep: all 30 correct, listed first (supersedes the Perfect Round celebration); no bonus points', () => {
+  it('approved scoring: 5 per correct + stacking milestones at 10/15/20/25/30 (+10/+15/+20/+25/+30)', () => {
+    const pts = (c: number, i = 1) => summarise(hist(c, i) as never, TOTAL).points;
+    expect(pts(9)).toBe(45);
+    expect(pts(10)).toBe(60);
+    expect(pts(15)).toBe(100);
+    expect(pts(20)).toBe(145);
+    expect(pts(25)).toBe(195);
+    expect(summarise(hist(30, 0) as never, TOTAL).points).toBe(260); // 150 + 100 milestones + 10 perfect
+  });
+  it('Clean Sweep: all 30 correct, listed first (supersedes the Perfect Round celebration); cosmetic', () => {
     const s = summarise(hist(30, 0) as never, TOTAL);
     expect(s.achievements[0]).toBe('CLEAN SWEEP');
-    expect(s.points).toBe(30);
+    expect(s.points).toBe(260);
     expect(s.title).toBe('MASTER SPECIALIST');
   });
   it('accuracy excludes passes and is null when nothing was answered', () => {
@@ -127,7 +138,7 @@ describe('Game 07 — participants and setup', () => {
 });
 
 describe('Game 07 — turns', () => {
-  it('Correct / Incorrect / Pass each advance immediately; +1 only for correct; host sees the next Q at once', () => {
+  it('Correct / Incorrect / Pass each advance immediately; +5 only for correct; host sees the next Q at once', () => {
     const t = setup();
     const a = t.ids[0];
     t.pick(a);
@@ -141,8 +152,28 @@ describe('Game 07 — turns', () => {
     t.judge(a, 'pass');
     expect(t.g().questionNumber).toBe(4);
     expect(t.g().turn.summary).toMatchObject({ correct: 1, incorrect: 1, passed: 1 });
-    expect(totals(t.h.state)[a]).toBe(1);
+    expect(totals(t.h.state)[a]).toBe(5);
     expect(t.h.state.ledger).toHaveLength(1);
+  });
+
+  it('milestones and the perfect bonus enter the ledger exactly once; undo removes a milestone with its judgement', () => {
+    const t = setup();
+    const a = t.ids[0];
+    t.pick(a);
+    t.start(a);
+    for (let i = 0; i < 10; i++) t.judge(a, 'correct');
+    expect(totals(t.h.state)[a]).toBe(60);
+    expect(t.h.state.ledger.filter((e) => e.key.endsWith(':milestone:10'))).toHaveLength(1);
+    t.undo();
+    expect(totals(t.h.state)[a]).toBe(45);
+    expect(t.h.state.ledger.some((e) => e.key.includes('milestone'))).toBe(false);
+    t.judge(a, 'correct');
+    expect(totals(t.h.state)[a]).toBe(60);
+    t.h.advance(120_000);
+    t.judge(a, 'correct'); // final question after the horn: 11 correct, no wrong/pass → perfect
+    expect(totals(t.h.state)[a]).toBe(55 + 10 + 10);
+    expect(t.h.state.ledger.filter((e) => e.key.endsWith(':perfect'))).toHaveLength(1);
+    expect(t.g().turn.summary).toMatchObject({ points: 75, perfectBonus: 10 });
   });
 
   it('rapid duplicate / stale judgements cannot advance twice', () => {
@@ -168,7 +199,7 @@ describe('Game 07 — turns', () => {
     expect(turn).toMatchObject({ status: 'done', endReason: 'exhausted', remainingMs: 90_000 });
     expect(turn.summary.achievements[0]).toBe('CLEAN SWEEP');
     expect(() => t.judge(a, 'correct', 30)).toThrow(/not running/); // never repeats or invents questions
-    expect(totals(t.h.state)[a]).toBe(30);
+    expect(totals(t.h.state)[a]).toBe(260);
   });
 
   it('at expiry one final answer may be judged; no further question starts', () => {
@@ -187,7 +218,7 @@ describe('Game 07 — turns', () => {
     expect(turn).toMatchObject({ status: 'done', endReason: 'time', index: 2 });
     expect(turn.summary).toMatchObject({ correct: 2, passed: 1, resolved: 3 });
     expect(() => t.judge(a, 'correct', 2)).toThrow(/not running/); // at most one post-expiry credit
-    expect(totals(t.h.state)[a]).toBe(2);
+    expect(totals(t.h.state)[a]).toBe(10); // a pass means no perfect bonus
   });
 
   it('finish without a final answer only after expiry, and awards nothing', () => {
@@ -267,9 +298,12 @@ describe('Game 07 — turns', () => {
       ['Bob', 2, false],
       ['Dee', 4, false],
     ]);
-    expect(totals(t.h.state)).toEqual({ [t.ids[0]]: 12, [t.ids[1]]: 12, [t.ids[2]]: 0 });
+    expect(totals(t.h.state)).toEqual({ [t.ids[0]]: 70, [t.ids[1]]: 70, [t.ids[2]]: 0 });
+    expect(lb.map((r: { score: number }) => r.score)).toEqual([260, 70, 70, 0]);
     t.h.host({ type: 'show.finishGame' });
-    expect(t.h.state.gameIndex).toBe(7);
+    expect(t.h.state.phase).toBe('roundEnd');
+    t.h.host({ type: 'show.endRound' });
+    expect(t.h.state.gameIndex).toBe(8);
   });
 
   it('TV and phones never receive question or answer text', () => {
@@ -324,17 +358,24 @@ describe('Game 07 — private guest bank', () => {
   });
 });
 
-describe('Show progression with Game 06 parked', () => {
-  it('host explicitly skips the parked game; nothing is renumbered', () => {
+describe('Show lineup: Jeopardy replaced by 06A/06B', () => {
+  it('Game 06 is now two separate games with display codes; Game 07+ keep their codes', () => {
     const h = harness();
-    h.startAt(4);
-    h.state = { ...h.state, phase: 'transition', gameIndex: 5, game: null };
+    const lineup = h.view({ role: 'host' }).lineup as { id: string; code: string; implemented: boolean }[];
+    expect(lineup.map((g) => `${g.code}:${g.id}`)).toEqual([
+      '1:big-fat-quiz', '2:bullshit-or-britain', '3:out-of-order', '4:shot-in-the-dark', '5:the-connection',
+      '6A:name-that-tune', '6B:finish-that-lyric', '7:specialist-round', '8:blind-bet', '9:final-gamble',
+    ]);
+    expect(lineup.some((g) => g.id === 'jeopardy')).toBe(false);
+    expect(lineup.filter((g) => g.implemented).map((g) => g.code)).toEqual(['1', '2', '3', '4', '5', '6A', '6B', '7', '8']);
+  });
+  it('the host explicitly skips an unbuilt game (Game 9); it is never introduced', () => {
+    const h = harness();
+    h.startAt(8);
+    h.state = { ...h.state, phase: 'transition', gameIndex: 9, game: null };
     expect(() => h.host({ type: 'show.introduceGame' })).toThrow(/not implemented/);
-    h.host({ type: 'show.skipGame' });
-    expect(h.state.gameIndex).toBe(6);
+    expect(() => h.host({ type: 'show.skipGame' })).toThrow(/no more games/);
+    h.state = { ...h.state, gameIndex: 7 };
     expect(() => h.host({ type: 'show.skipGame' })).toThrow(/introduce it instead/);
-    h.host({ type: 'show.introduceGame' });
-    expect(h.state.phase).toBe('gameIntro');
-    expect(h.view({ role: 'host' }).lineup.map((g: { title: string }) => g.title)[5]).toBe('Jeopardy');
   });
 });

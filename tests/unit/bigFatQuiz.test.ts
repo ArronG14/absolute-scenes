@@ -338,6 +338,8 @@ describe('Full game', () => {
     expect(stagesSeen).toEqual(['fastestFinger', 'typed', 'multipleChoice', 'trueFalse']);
     expect(totals(h.state)).toEqual({ [ids[0]]: 5 * PTS, [ids[1]]: 5 * PTS, [ids[2]]: 10 * PTS });
     h.host({ type: 'show.finishGame' });
+    expect(h.state.phase).toBe('roundEnd'); // round-winner celebration first
+    h.host({ type: 'show.endRound' });
     expect(h.state.phase).toBe('transition');
     expect(h.state.gameIndex).toBe(1);
     h.host({ type: 'show.introduceGame' }); // Game 02 follows, scores carried over

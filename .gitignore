@@ -7,3 +7,7 @@ playwright-report
 .env
 .env.*
 test-screens
+# Real music recordings stay local (copyright). Only labelled placeholders + README are committed.
+media/*
+!media/placeholder/
+!media/README.md

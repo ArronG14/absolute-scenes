@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { harness } from './helpers';
+import { harness, wholeShow } from './helpers';
 import { readJsonWithFallback, writeJsonAtomic } from '../../server/persist';
 import { createReveal, freezeReveal, startReveal, visibleWords, revealEndsAt } from '../../src/shared/reveal';
 import { validateBfqContent } from '../../src/engine/games/bigFatQuiz/content';
@@ -24,7 +24,7 @@ describe('Lobby and joining', () => {
     const h = harness();
     const { join } = await import('../../src/engine/show');
     expect(() =>
-      join(h.state, { sessionId: 'OLD', name: 'X', colour: 'plum' }, { now: 0, modules: {}, token: () => 't', code: () => 'c' }),
+      join(h.state, { sessionId: 'OLD', name: 'X', colour: 'plum' }, { now: 0, modules: {}, token: () => 't', code: () => 'c', whole: wholeShow }),
     ).toThrow(/old session/);
     h.startGame();
     expect(() => h.join('Late', 'plum')).toThrow(/started/);
@@ -77,7 +77,7 @@ describe('Seat release (reconnect from a new device)', () => {
     const [a] = h.startGame();
     const oldToken = h.state.contestants[0].token;
     const { claimSeat } = await import('../../src/engine/show');
-    const env = { now: 0, modules: {}, token: () => 'newtoken', code: () => 'c' };
+    const env = { now: 0, modules: {}, token: () => 'newtoken', code: () => 'c', whole: wholeShow };
     expect(() => claimSeat(h.state, { sessionId: h.state.sessionId, contestantId: a }, env)).toThrow();
     h.host({ type: 'show.releaseSeat', contestantId: a });
     const r = claimSeat(h.state, { sessionId: h.state.sessionId, contestantId: a }, env);
@@ -167,7 +167,7 @@ describe('Rehearsal: jump to game', () => {
   it('rejects unimplemented or unknown games', () => {
     const h = harness({}, { rehearsal: true });
     h.startGame();
-    expect(() => h.host({ type: 'show.jumpToGame', gameIndex: 5 })).toThrow(/not implemented/);
+    expect(() => h.host({ type: 'show.jumpToGame', gameIndex: 9 })).toThrow(/not implemented/);
     expect(() => h.host({ type: 'show.jumpToGame', gameIndex: 99 })).toThrow(/No such game/);
     expect(h.state.phase).toBe('game');
   });

@@ -122,6 +122,8 @@ describe('Game 02 — Bullshit or Britain', () => {
     expect(g().complete).toBe(true);
     expect(totals(h.state)[ids[0]]).toBe(10 * PTS);
     h.host({ type: 'show.finishGame' });
+    expect(h.state.phase).toBe('roundEnd'); // round-winner celebration first
+    h.host({ type: 'show.endRound' });
     expect(h.state.gameIndex).toBe(2);
   });
 });

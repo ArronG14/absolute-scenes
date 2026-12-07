@@ -177,3 +177,7 @@ All eleven questions are main-round questions, not reserves. Preserve the exact 
 ## §9 Content
 - [x] All eleven approved connections loaded with exact clue order and wording.
 - [?] Not independently source-verified (`verification: "unverified"`); check factual explanations and the river-branches ambiguity (flagged in host notes) before live use. Accept semantically equivalent answers at host discretion (reminder shown to the host).
+
+## Whole-show scoring amendment (7 Dec 2026)
+> Approved in `docs/10-whole-show.md` §11, superseding the point values above where they conflict. Mechanics otherwise unchanged.
+- [x] Clue 1 +10, clue 2 +7, clue 3 +5, hint 1 +3, hint 2 +2 (`settings.pointsByStage` = [10, 7, 5, 3, 2]); the value captured at the accepted buzz, freezes, eligibility and thaws are unchanged. Tests updated.

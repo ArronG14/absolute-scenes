@@ -42,8 +42,8 @@ Self-hosted Node `ws` server (agreed deviation from Supabase) holds authoritativ
 - Keep agreed requirements, proposed defaults and deferred decisions distinct. Flag discrepancies; never silently change agreed mechanics.
 - Update `docs/IMPLEMENTATION_STATUS.md` and this file when things change.
 
-## Current state (7 Dec 2026, Game 08 batch)
-Games 01–05, 07 and 08 implemented (06 Jeopardy parked, to be replaced by 06A Name That Tune / 06B Finish That Lyric under a separate prompt) and passing all automated tests (counts in `docs/IMPLEMENTATION_STATUS.md`; full show through G08, rehearsal isolation, crash/restart scenarios). Game 01 manually played by the producer; Games 02–08 not yet on real devices. Game 09 (finale) is being reconsidered — don't implement the old Final Gamble. Isolated rehearsal mode exists (see ARCHITECTURE §11). The repo is **public**: commit only when asked; before any push check `gh repo view --json visibility` and remind the producer; never push `data/private/` or personal info; never write the host PIN into docs. Game 04 now uses the producer-approved canonical question bank; never recompute date answers from the system clock. Content for 02–05 is approved but **not source-verified** (see each spec's release gate); Game 01 still has placeholder questions; all point values except Games 03/04's locked scoring are placeholders.
+## Current state (7 Dec 2026, Phase 1 whole-show batch — uncommitted on top of 867de3f)
+Games 1–5, 6A, 6B, 7 and 8 implemented, plus the **Phase 1 whole-show layer** (`docs/10-whole-show.md`: opening order, round winners, House Rules, three-tap RULE BREAK!, Headmaster, Diplomatic Immunity, Chaos Panel/TV takeovers, safe-boundary pause, iPad production desk) and the approved scoring amendments (Game 2 +5; Game 5 10/7/5/3/2; Game 7 5 per correct + milestones + perfect +10). All automated tests pass (counts in `docs/IMPLEMENTATION_STATUS.md`). Only Game 1 has been played on real devices; nothing has been tried on the iPad Mini, TV speakers or venue Wi-Fi. **6A/6B audio and 6B songs/lyrics are placeholders**; immunity reward placements are not approved (live list empty). Game 9 is a separate future package — don't implement it or revive the old Final Gamble. The repo is **public**: commit only when asked; before any push check `gh repo view --json visibility` and remind the producer; never push `data/private/`, real recordings or personal info; never write the host PIN into docs. Game 4 uses the producer-approved canonical bank; never recompute date answers from the system clock. Content for 2–5 is approved but **not source-verified**; Game 1 still has placeholder questions.
 
 ## Batch 02 conventions
 - Each game: content JSON in `content/games/`, engine in `src/engine/games/<name>/`, client in `src/client/games/<name>/` (Tv/Host/Play/Intro), registered in both registries and loaded in `server/content.ts` + `tests/unit/helpers.ts`.
@@ -51,8 +51,21 @@ Games 01–05, 07 and 08 implemented (06 Jeopardy parked, to be replaced by 06A 
 - Undo: a game's `host()` returns `{ undoLabel }` for actions the host may need to reverse; the show engine handles snapshot/rollback.
 - Rehearsal mode = a second, fully separate `ShowState` (server switches; phones keep per-mode tokens). `show.jumpToGame` only works in rehearsal (or under `QB_TEST_TIMINGS`, which e2e uses). Entering rehearsal is refused once the live show leaves the lobby. Tests that kill or lock out the server spawn their own (`tests/e2e/server.ts`).
 - Game 05 freezes are absolute (clue number or timestamp) — use `isFrozen()`; frost UI is `theConnection/Ice.tsx`.
-- Game 07: expiry derived from the deadline (no tick); judgements carry the question index; guest (`pid: 'guest'`) never writes to the ledger. The real Arsenal bank lives only in `data/private/guest-bank.json` — never commit it or put real questions in fixtures. Game 06 Jeopardy is parked: `show.skipGame` passes it; don't implement or renumber.
+- Game 07: expiry derived from the deadline (no tick); judgements carry the question index; guest (`pid: 'guest'`) never writes to the ledger. The real Arsenal bank lives only in `data/private/guest-bank.json` — never commit it or put real questions in fixtures. Jeopardy has been replaced by Games 6A/6B; `show.skipGame` still passes any unbuilt game (now only Game 9).
 - Never mark content verified, invent sources, or substitute approved questions.
+
+## Whole-show conventions (Phase 1)
+- `docs/10-whole-show.md` is the authority for the whole-show layer and the scoring amendments (§11); per-game specs remain authoritative otherwise.
+- Social features live in `ShowState.social` (`src/engine/social.ts`) and **never** touch the ledger or game state. Round winners come from ledger entries for that game (+ `roundExtras` for the Game 7 guest); never show cumulative totals outside a host-triggered leaderboard reveal.
+- Every game must implement `live(state, now)` (open question / running clock / music). Takeovers wait for `!live`; pause/intermission are refused while live (no fake pauses of running timers).
+- Immunity is derived from the ledger + `content/show/whole-show.json` designations; don't add per-game power logic. Don't add other powers.
+- Don't invent unresolved product decisions (immunity placements, awards, tie procedure, podium) — use config or report them.
+
+## Music games (6A/6B) conventions
+- Lineup entries carry a display `code` ("6A"); indexes are positional (6A = 5, 6B = 6, Game 7 = 7, Game 8 = 8). Update every hard-coded index in tests if the lineup changes.
+- Music: one local file per track/challenge under `media/`, referenced by stable id from content JSON; the TV plays clips from server `playback` commands via `src/client/media/clips.ts` (never layered, never replayed on reconnect). Phones never get media paths. Modules declare `media()` for TV preload + host readiness.
+- 6A: the title value is captured when the buzz is accepted; Correct Song gates all bonuses; clues never auto-credit the artist. 6B: the expected next line is host-only until Reveal; the original performer can't steal; final chance has no buzzer; +5 per song, never negative.
+- Never write real song lyrics into the repo, tests or fixtures; lyric fields stay placeholders until the producer supplies them for the private content file.
 
 ## Game 08 conventions
 - Every game must eventually open with a native animated rules screen: reuse `src/client/components/RulesScreen.tsx` as the game's `Intro` and set `rulesScreen: true` in the client registry. Only Game 08 has one so far.

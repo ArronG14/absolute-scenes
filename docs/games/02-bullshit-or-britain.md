@@ -152,3 +152,7 @@ Points: TBD
 
 ## Visual identity (as built)
 Red-top tabloid front page: red masthead with serif title, "HEADLINE n/10" ear and "PRICE: YOUR DIGNITY" ear; black dateline strip; EXCLUSIVE starburst; splash headline in condensed caps on newsprint; BULLSHIT (ink) / BRITAIN (red) verdict boxes with the countdown sticker between them; contestant bylines. Reveal: a double-ruled rubber stamp slams onto the page, holds, then settles onto the masthead; the right box lifts, the wrong one fades; winners' name chips pop onto the correct box; the explanation slides in as a news column with the publication line in italic serif.
+
+## Whole-show scoring amendment (7 Dec 2026)
+> Approved in `docs/10-whole-show.md` §11, superseding the point values above where they conflict. Mechanics otherwise unchanged.
+- [x] 5 points per correct verdict, wrong 0 (`settings.defaultPoints` = 5). Unit + e2e use the setting.

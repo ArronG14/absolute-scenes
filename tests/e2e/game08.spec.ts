@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { hostBtn, hostScore, jumpToGame, openShow, type Player, type Show } from './fixtures';
+import { hostBtn, hostScore, jumpToGame, openShow, type Player, type Show, finishRound } from './fixtures';
 import { kill9, spawnServer, waitHealthy, cleanData } from './server';
 
 /**
@@ -8,7 +8,7 @@ import { kill9, spawnServer, waitHealthy, cleanData } from './server';
  * two- and three-way sudden death, host recovery lock, undo, privacy on the
  * wire, reconnect, crash/restart and rehearsal isolation.
  */
-const GAME = 7; // 0-based lineup index of Game 08
+const GAME = 8; // 0-based lineup index of Game 08 (after 6A and 6B)
 
 const states = (frames: string[]) => frames.filter((f) => f.includes('"t":"state"'));
 
@@ -267,7 +267,7 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   await tv.waitForTimeout(2200);
   await show.shot(tv, 'g08-18-recap');
   for (const p of players) expect(await hostScore(host, p.name)).toBe(score[p.name]);
-  await hostBtn(host, 'host-finish-game').click();
+  await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Final Gamble');
   await expect(tv.getByTestId('transition-placeholder')).toBeVisible();
   await show.close();
@@ -430,7 +430,7 @@ test('Game 08 in rehearsal: jump straight in, play a bid, and the live show is u
     await expect(p.page.getByTestId('player-name')).toHaveText(names[i]);
   }
   if (await btn.isVisible()) await btn.click();
-  await host.getByTestId('host-jump-8').click();
+  await host.getByTestId('host-jump-9').click();
   await host.getByTestId('host-jump-confirm').click();
   await expect(tv.getByTestId('rules-screen')).toBeVisible();
   await hostBtn(host, 'host-start-game').click();

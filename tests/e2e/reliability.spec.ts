@@ -135,6 +135,7 @@ test('seat release: a contestant who loses their phone rejoins from a new device
   await startGame01(show);
   await next(show);
   await hostBtn(host, 'host-start-question').click();
+  await expect(B.page.getByTestId('buzzer')).toHaveAttribute('data-state', 'active'); // don't buzz before it's live
   await B.page.getByTestId('buzzer').dispatchEvent('pointerdown');
   await hostBtn(host, 'host-correct').click();
 

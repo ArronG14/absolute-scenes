@@ -1,0 +1,358 @@
+import { describe, expect, it } from 'vitest';
+import { harness, wholeShow } from './helpers';
+import { totals } from '../../src/engine/show';
+import { computeRound } from '../../src/engine/social';
+import type { ShowState } from '../../src/shared/types';
+
+const FTL = 6; // Game 6B: quick to play through in tests
+
+function lobby(opts: Parameters<typeof harness>[1] = {}) {
+  const h = harness({}, opts);
+  const a = h.join('Alise', 'tomato').id;
+  const b = h.join('Keisha', 'cobalt').id;
+  const d = h.join('Keira', 'mint').id;
+  const soc = () => h.view({ role: 'host' }).social;
+  const tvSoc = () => h.view({ role: 'tv' }).social;
+  const pv = (id: string) => h.view({ role: 'player', contestantId: id });
+  const social = (action: Record<string, unknown>) => h.host({ type: 'social', action: action as never });
+  const phone = (id: string, action: Record<string, unknown>) => h.playerSocial(id, action as never);
+  return { h, a, b, d, soc, tvSoc, pv, social, phone };
+}
+
+/** Lobby → opening → first rule → straight to a game index (rules already in force). */
+function opened(index = FTL, opts: Parameters<typeof harness>[1] = {}) {
+  const t = lobby(opts);
+  const { h } = t;
+  h.host({ type: 'show.startTrailer' });
+  h.host({ type: 'show.welcome' });
+  h.host({ type: 'show.introduceGame' });
+  h.host({ type: 'show.houseRules' });
+  h.host({ type: 'show.announceFirstRule' });
+  h.state = { ...h.state, phase: 'gameIntro', gameIndex: index };
+  h.host({ type: 'show.startGame' });
+  return t;
+}
+
+/** Plays Game 6B with the given original-correct pattern (true = original gets +5). */
+function playFtl(t: ReturnType<typeof opened>, wins: boolean[]) {
+  const { h } = t;
+  for (let i = 0; i < 9; i++) {
+    const idx = h.hostGame().index;
+    h.game({ type: 'playCue', index: idx });
+    if (wins[i]) h.game({ type: 'originalCorrect', index: idx });
+    else {
+      h.game({ type: 'originalWrong', index: idx });
+      h.game({ type: 'openSteal', index: idx });
+      h.game({ type: 'noWinner', index: idx });
+    }
+    h.game({ type: 'next', index: idx });
+  }
+}
+
+const ruleIds = (t: { soc: () => { rules: { id: string }[] } }) => t.soc().rules.map((r) => r.id);
+
+describe('Opening order and the first House Rule', () => {
+  it('lobby has no rules; trailer → welcome (Headmaster) → Game 1 rules → House Rules → LEFT HAND ONLY → Game 1', () => {
+    const { h, soc, tvSoc } = lobby();
+    expect(soc().rules).toEqual([]);
+    h.host({ type: 'show.startTrailer' });
+    h.host({ type: 'show.playTrailer' });
+    expect(tvSoc().trailer).toMatchObject({ src: null, at: h.now });
+    h.host({ type: 'show.welcome' });
+    expect(h.state.phase).toBe('welcome');
+    h.host({ type: 'show.introduceGame' });
+    expect(h.state).toMatchObject({ phase: 'gameIntro', gameIndex: 0 });
+    expect(() => h.host({ type: 'show.announceFirstRule' })).toThrow(/Explain the House Rules first/);
+    h.host({ type: 'show.houseRules' });
+    expect(h.state.phase).toBe('houseRulesIntro');
+    expect(soc().rules).toEqual([]); // not active until announced
+    h.host({ type: 'show.announceFirstRule' });
+    expect(soc().rules).toEqual([expect.objectContaining({ title: 'LEFT HAND ONLY', text: wholeShow.firstRule.text, authorName: 'Arron' })]);
+    expect(tvSoc().overlay).toMatchObject({ kind: 'ruleAnnounce', data: { title: 'LEFT HAND ONLY' } });
+    expect(() => h.host({ type: 'show.announceFirstRule' })).toThrow(/already in force/);
+    h.host({ type: 'show.startGame' });
+    expect(h.state.phase).toBe('game');
+  });
+});
+
+describe('Round winners (round points only)', () => {
+  const state = (ledger: [string, string, number][]): ShowState =>
+    ({
+      contestants: [
+        { id: 'a', name: 'A', colour: 'tomato' },
+        { id: 'b', name: 'B', colour: 'cobalt' },
+        { id: 'c', name: 'C', colour: 'mint' },
+      ],
+      ledger: ledger.map(([cid, gameId, points], i) => ({ key: `k${i}`, contestantId: cid, gameId, points, reason: '', at: 0 })),
+    }) as unknown as ShowState;
+  const round = (s: ShowState, extras: never[] = [], r = 0) => computeRound(s, { gameIndex: 2, gameId: 'g', title: 'G', extras }, { now: 1, random: () => r });
+
+  it('uses only points earned in that game, not the cumulative leader', () => {
+    const r = round(state([['a', 'other', 100], ['a', 'g', 5], ['b', 'g', 8]]));
+    expect(r.winners).toEqual(['b']);
+    expect(r.ruleMaker).toBe('b');
+    expect(r.scores.find((x) => x.id === 'a')!.score).toBe(5);
+  });
+
+  it('joint winners on a tie; one rule-maker drawn at random; all-zero → no privilege; highest negative still wins', () => {
+    const tie = state([['a', 'g', 7], ['c', 'g', 7], ['b', 'g', 2]]);
+    expect(round(tie, [], 0).winners).toEqual(['a', 'c']);
+    expect(round(tie, [], 0).ruleMaker).toBe('a');
+    expect(round(tie, [], 0.99).ruleMaker).toBe('c');
+    const zero = round(state([]));
+    expect(zero).toMatchObject({ allZero: true, winners: [], ruleMaker: null });
+    const neg = round(state([['a', 'g', -3], ['b', 'g', -8], ['c', 'g', -5]]));
+    expect(neg).toMatchObject({ winners: ['a'], ruleMaker: 'a', allZero: false });
+  });
+
+  it('end of a game → roundEnd celebration with a persisted draw and a privilege; the guest can win Game 7', () => {
+    const t = opened(FTL, { random: () => 0.6 });
+    playFtl(t, [true, true, false, false, false, false, false, false, false]); // Alise 5, Keisha 5, Keira 0 → tie
+    t.h.host({ type: 'show.finishGame' });
+    expect(t.h.state.phase).toBe('roundEnd');
+    const r = t.soc().round;
+    expect(r).toMatchObject({ winners: [t.a, t.b], ruleMaker: t.b, stage: 'celebrate' });
+    // Phones don't learn the draw before the spin; the TV gets the round (to animate it).
+    expect(t.pv(t.a).social.round.ruleMaker).toBeNull();
+    expect(() => t.h.host({ type: 'show.roundRule' })).toThrow(/Spin/);
+    t.h.host({ type: 'show.roundDraw' });
+    expect(t.soc().round).toMatchObject({ stage: 'draw', ruleMaker: t.b });
+    t.h.state = JSON.parse(JSON.stringify(t.h.state)); // restart: the draw is not re-rolled
+    expect(t.soc().round.ruleMaker).toBe(t.b);
+    t.h.host({ type: 'show.roundRule' });
+    expect(t.pv(t.b).social.privilege).toMatchObject({ status: 'open', holderId: t.b, gameTitle: 'Finish That Lyric' });
+    expect(t.pv(t.a).social.privilege).toBeNull();
+    // Round-only scores never expose cumulative standings to phones.
+    expect(t.pv(t.a)).not.toHaveProperty('totals');
+    t.h.host({ type: 'show.endRound' });
+    expect(t.h.state).toMatchObject({ phase: 'transition', gameIndex: FTL + 1 });
+  });
+
+  it('Game 7 guest (Arron) is a round participant and can earn the privilege, but never the ledger', () => {
+    const t = opened(7);
+    const { h } = t;
+    const run = (pid: string, results: string[]) => {
+      h.game({ type: 'select', pid });
+      h.game({ type: 'startTurn', pid });
+      for (const r of results) h.game({ type: 'judge', pid, index: h.hostGame().turn.index, result: r });
+      if (h.hostGame().turn.status !== 'done') {
+        h.advance(120_000);
+        h.game({ type: 'finishNoFinal', pid });
+      }
+      h.game({ type: 'nextParticipant', pid });
+    };
+    run(t.a, ['correct', 'incorrect']);
+    run('guest', Array(12).fill('correct'));
+    run(t.b, []);
+    run(t.d, []);
+    h.game({ type: 'showLeaderboard' });
+    h.host({ type: 'show.finishGame' });
+    const r = t.soc().round;
+    expect(r.winners).toEqual(['guest']);
+    expect(r.scores.find((x: { id: string }) => x.id === 'guest')).toMatchObject({ score: 60 + 10 + 10, guest: true });
+    expect(Object.keys(totals(h.state))).not.toContain('guest');
+    expect(t.soc().privileges.at(-1)).toMatchObject({ holderKind: 'guest', holderName: 'Arron' });
+  });
+});
+
+describe('House Rules', () => {
+  function withPrivilege(winner: 'a' | 'b' | 'd' = 'a') {
+    const t = opened(FTL);
+    const pattern = [winner === 'a', winner === 'b', winner === 'd', false, false, false, false, false, false];
+    playFtl(t, pattern);
+    t.h.host({ type: 'show.finishGame' });
+    t.h.host({ type: 'show.roundRule' });
+    const id = t[winner];
+    const pid = t.soc().privileges.at(-1).id;
+    return { ...t, id, pid };
+  }
+
+  it('winner submits privately on their phone; host approves (with an edit); TV proclaims it', () => {
+    const t = withPrivilege('a');
+    expect(() => t.phone(t.b, { type: 'submitRule', privilegeId: t.pid, title: 'X', text: 'Y' })).toThrow(/not your House Rule/);
+    t.phone(t.a, { type: 'submitRule', privilegeId: t.pid, title: 'No phones', text: 'No phones at the table' });
+    expect(t.soc().privileges.at(-1)).toMatchObject({ status: 'submitted', proposal: { title: 'No phones' } });
+    // Private until approved: not on the TV, not on other phones, not active.
+    expect(JSON.stringify(t.h.view({ role: 'tv' }))).not.toContain('No phones');
+    expect(JSON.stringify(t.pv(t.b))).not.toContain('No phones');
+    expect(t.soc().rules).toHaveLength(1);
+    t.social({ type: 'approveRule', privilegeId: t.pid, text: 'No phones at the table, ever' });
+    expect(t.soc().rules.map((r: { title: string }) => r.title)).toEqual(['LEFT HAND ONLY', 'No phones']);
+    expect(t.soc().rules[1]).toMatchObject({ authorName: 'Alise', originTitle: 'Finish That Lyric', text: 'No phones at the table, ever' });
+    expect(t.pv(t.b).social.rules).toHaveLength(2); // everyone's Rules button updates
+    expect(t.pv(t.a).social.privilege.status).toBe('approved');
+  });
+
+  it('revise / reject / decline; rules can only be written between games', () => {
+    const t = withPrivilege('b');
+    t.phone(t.b, { type: 'submitRule', privilegeId: t.pid, title: 'Bad', text: 'Something mean' });
+    t.social({ type: 'reviseRule', privilegeId: t.pid, note: 'Kinder please' });
+    expect(t.pv(t.b).social.privilege).toMatchObject({ status: 'revise', note: 'Kinder please' });
+    t.phone(t.b, { type: 'submitRule', privilegeId: t.pid, title: 'Nice', text: 'Compliment the host' });
+    t.social({ type: 'rejectRule', privilegeId: t.pid });
+    expect(t.pv(t.b).social.privilege.status).toBe('rejected');
+    expect(() => t.phone(t.b, { type: 'submitRule', privilegeId: t.pid, title: 'Again', text: 'Again' })).toThrow(/closed/);
+    expect(t.soc().rules).toHaveLength(1);
+  });
+
+  it('max three rules: a fourth winner chooses which to replace (incl. the host rule); REPEALED; log kept; host can repeal any', () => {
+    const t = opened(FTL);
+    const soc = t.h.state.social!;
+    const first = soc.rules[0].id;
+    // Fill to three via approved privileges (simulated rounds).
+    const give = (holderId: string, title: string, replaceRuleId: string | null = null) => {
+      const sx = t.h.state.social!;
+      sx.privileges.push({ id: `p-${title}`, holderId, holderName: 'X', holderColour: 'tomato', holderKind: 'contestant', gameIndex: 2, gameTitle: 'Out of Order', status: 'open', proposal: null, note: null, createdAt: 0, resolvedAt: null, ruleId: null });
+      t.h.state = { ...t.h.state, phase: 'transition' };
+      t.phone(holderId, { type: 'submitRule', privilegeId: `p-${title}`, title, text: `${title} text`, replaceRuleId });
+      t.social({ type: 'approveRule', privilegeId: `p-${title}` });
+    };
+    give(t.a, 'Two');
+    give(t.b, 'Three');
+    expect(ruleIds(t)).toHaveLength(3);
+    expect(() => give(t.d, 'Four')).toThrow(/choose the rule to replace/);
+    t.h.state.social!.privileges = t.h.state.social!.privileges.filter((p) => p.id !== 'p-Four');
+    give(t.d, 'Four', first);
+    expect(t.soc().rules.map((r: { title: string }) => r.title)).toEqual(['Two', 'Three', 'Four']);
+    expect(t.soc().ruleLog.filter((l: { type: string }) => l.type === 'replaced')).toEqual([expect.objectContaining({ title: 'LEFT HAND ONLY' })]);
+    expect(t.soc().overlays.find((o: { kind: string; data: { title: string } }) => o.kind === 'ruleAnnounce' && o.data.title === 'Four').data.repealed).toMatchObject({ title: 'LEFT HAND ONLY' });
+    t.social({ type: 'repealRule', ruleId: t.soc().rules[0].id });
+    expect(t.soc().rules).toHaveLength(2);
+    expect(t.soc().ruleLog.at(-1)).toMatchObject({ type: 'repealed', title: 'Two' });
+  });
+
+  it('the guest writes through the host panel', () => {
+    const t = opened(FTL);
+    t.h.state.social!.privileges.push({ id: 'pg', holderId: 'guest', holderName: 'Arron', holderColour: 'tangerine', holderKind: 'guest', gameIndex: 7, gameTitle: 'The Specialist Round', status: 'open', proposal: null, note: null, createdAt: 0, resolvedAt: null, ruleId: null });
+    t.social({ type: 'submitForGuest', privilegeId: 'pg', title: 'Arsenal chant', text: 'Sing before drinking' });
+    t.social({ type: 'approveRule', privilegeId: 'pg' });
+    expect(t.soc().rules.at(-1)).toMatchObject({ authorName: 'Arron', title: 'Arsenal chant' });
+  });
+});
+
+describe('RULE BREAK!, the Headmaster and Diplomatic Immunity', () => {
+  it('records at once (host can offend); deduplicates; undo; never touches scores; offences outlive their rule', () => {
+    const t = opened(FTL);
+    const rule = t.soc().rules[0].id;
+    const before = JSON.stringify(t.h.state.ledger);
+    t.social({ type: 'ruleBreak', offenderId: 'host', ruleId: rule, requestId: 'q1' });
+    expect(t.soc().incidents.at(-1)).toMatchObject({ offenderName: 'Arron', ruleTitle: 'LEFT HAND ONLY', voided: false });
+    expect(() => t.social({ type: 'ruleBreak', offenderId: 'host', ruleId: rule, requestId: 'q1' })).toThrow(/Already recorded/);
+    expect(() => t.social({ type: 'ruleBreak', offenderId: 'host', ruleId: rule, requestId: 'q2' })).toThrow(/Already recorded/); // within 2.5 s
+    t.social({ type: 'ruleBreak', offenderId: t.a, ruleId: rule, requestId: 'q3' });
+    t.social({ type: 'voidIncident', incidentId: t.soc().incidents.at(-1).id });
+    expect(t.soc().incidents.filter((i: { voided: boolean }) => !i.voided)).toHaveLength(1);
+    expect(JSON.stringify(t.h.state.ledger)).toBe(before);
+    t.social({ type: 'repealRule', ruleId: rule });
+    expect(t.soc().incidents[0]).toMatchObject({ ruleTitle: 'LEFT HAND ONLY', ruleText: wholeShow.firstRule.text });
+    expect(() => t.social({ type: 'ruleBreak', offenderId: t.a, ruleId: rule, requestId: 'q4' })).toThrow(/no longer active/);
+  });
+
+  it('the TV alarm waits while something is live (music) and shows at the next safe moment', () => {
+    const t = opened(FTL);
+    t.h.advance(10_000); // first-rule proclamation finished
+    t.h.game({ type: 'playCue', index: 0 }); // 8 s cue playing
+    t.social({ type: 'ruleBreak', offenderId: t.b, ruleId: t.soc().rules[0].id, requestId: 'r' });
+    expect(t.soc().incidents).toHaveLength(1); // recorded immediately
+    expect(t.tvSoc().overlay).toBeNull(); // but not on top of the music
+    t.h.advance(8_100);
+    expect(t.tvSoc().overlay).toMatchObject({ kind: 'ruleBreak', data: { name: 'Keisha', ruleTitle: 'LEFT HAND ONLY' } });
+    t.h.advance(4_000);
+    expect(t.tvSoc().overlay).toBeNull(); // auto-restores the previous screen
+  });
+
+  it('Headmaster losses are a separate statistic', () => {
+    const t = opened(FTL);
+    t.social({ type: 'headmaster', loserId: t.d, requestId: 'h1' });
+    t.h.advance(3000);
+    t.social({ type: 'headmaster', loserId: t.d, requestId: 'h2' });
+    expect(t.soc().headmaster.filter((x: { voided: boolean }) => !x.voided)).toHaveLength(2);
+    expect(t.soc().incidents).toHaveLength(0);
+    expect(() => t.social({ type: 'headmaster', loserId: 'host' })).toThrow(/Pick the contestant/);
+  });
+
+  it('immunity: rehearsal TEST designations only, exactly once from the ledger, POWER UNLOCKED, accumulates, redeem waives the forfeit but keeps the offence', () => {
+    const t = opened(FTL, { rehearsal: true });
+    const push = (key: string, cid: string, points = 10) => t.h.state.ledger.push({ key, contestantId: cid, points, gameId: 'x', reason: '', at: t.h.now });
+    push('big-fat-quiz:fff-1', t.a);
+    push('bullshit-or-britain:bob-01:' + t.a, t.a);
+    push('bullshit-or-britain:bob-01:' + t.b, t.b);
+    push('the-connection:conn-02', t.d); // not designated
+    t.social({ type: 'audio', music: 1, sfx: 1 }); // any action → announcements
+    expect(t.soc().immunity[t.a]).toMatchObject({ earned: 2, balance: 2 });
+    expect(t.soc().immunity[t.b].earned).toBe(1);
+    expect(t.soc().immunity[t.d].earned).toBe(0);
+    expect(t.pv(t.a).social.immunity).toBe(2);
+    expect(t.pv(t.b).social).not.toHaveProperty('designations');
+    expect(t.soc().overlays.filter((o: { kind: string }) => o.kind === 'immunityUnlocked')).toHaveLength(3);
+    t.social({ type: 'sfx', cue: 'applause' });
+    expect(t.soc().overlays.filter((o: { kind: string }) => o.kind === 'immunityUnlocked')).toHaveLength(3); // announced once
+    const rule = t.soc().rules[0].id;
+    t.social({ type: 'ruleBreak', offenderId: t.a, ruleId: rule, requestId: 'i1' });
+    const inc = t.soc().incidents.at(-1).id;
+    t.social({ type: 'redeemImmunity', incidentId: inc });
+    expect(() => t.social({ type: 'redeemImmunity', incidentId: inc })).toThrow(/already used/);
+    expect(t.soc().immunity[t.a]).toMatchObject({ earned: 2, redeemed: 1, balance: 1 });
+    expect(t.soc().incidents.at(-1)).toMatchObject({ waived: true, voided: false }); // still counts
+    expect(() => t.social({ type: 'voidIncident', incidentId: inc })).toThrow(/stays on the record/);
+    t.social({ type: 'ruleBreak', offenderId: t.d, ruleId: rule, requestId: 'i2' });
+    expect(() => t.social({ type: 'redeemImmunity', incidentId: t.soc().incidents.at(-1).id })).toThrow(/no Diplomatic Immunity/);
+    // An undone award removes the derived grant.
+    t.h.state.ledger = t.h.state.ledger.filter((e) => !e.key.startsWith('big-fat-quiz:fff-1'));
+    expect(t.soc().immunity[t.a]).toMatchObject({ earned: 1, balance: 0 });
+  });
+
+  it('the live show has no immunity designations until they are approved', () => {
+    const t = opened(FTL);
+    t.h.state.ledger.push({ key: 'big-fat-quiz:fff-1', contestantId: t.a, points: 10, gameId: 'x', reason: '', at: 0 });
+    expect(t.soc().immunity[t.a].earned).toBe(0);
+    expect(wholeShow.immunity.live).toEqual([]);
+  });
+});
+
+describe('TV takeovers, leaderboard and pause', () => {
+  it('leaderboard reveal: host-triggered snapshot of the three contestants only; counted; never on phones', () => {
+    const t = opened(7);
+    t.h.state.ledger.push({ key: 'k', contestantId: t.b, points: 30, gameId: 'x', reason: '', at: 0 });
+    t.h.advance(10_000);
+    expect(JSON.stringify(t.h.view({ role: 'tv' }))).not.toContain('"rows"');
+    t.social({ type: 'overlay', kind: 'leaderboard' });
+    expect(t.tvSoc().overlay).toMatchObject({ kind: 'leaderboard', data: { rows: [expect.objectContaining({ name: 'Keisha', score: 30, rank: 1 }), expect.anything(), expect.anything()], reveal: 1 } });
+    expect(t.tvSoc().overlay.data.rows).toHaveLength(3);
+    expect(t.soc().leaderboardReveals).toBe(1);
+    for (const id of [t.a, t.b, t.d]) expect(JSON.stringify(t.pv(id))).not.toContain('"rows"');
+    t.social({ type: 'dismissOverlay', overlayId: t.tvSoc().overlay.id });
+    expect(t.tvSoc().overlay).toBeNull();
+  });
+
+  it('VAR check: decision then auto-dismiss; breaking news needs text; queued overlays stay off the TV payload', () => {
+    const t = opened(FTL);
+    t.h.advance(10_000);
+    t.social({ type: 'overlay', kind: 'var' });
+    const id = t.tvSoc().overlay.id;
+    t.social({ type: 'varDecision', overlayId: id, decision: 'overturned' });
+    expect(t.tvSoc().overlay.data.decision).toBe('overturned');
+    t.h.advance(5_000);
+    expect(t.tvSoc().overlay).toBeNull();
+    expect(() => t.social({ type: 'overlay', kind: 'breakingNews', text: '  ' })).toThrow(/Enter the message/);
+    t.h.game({ type: 'playCue', index: 0 });
+    t.social({ type: 'overlay', kind: 'breakingNews', text: 'Keira spilt her drink' });
+    expect(t.tvSoc().overlay).toBeNull();
+    expect(JSON.stringify(t.h.view({ role: 'tv' }))).not.toContain('spilt');
+  });
+
+  it('pause/intermission only at a safe moment; game actions are refused while paused; resume restores', () => {
+    const t = opened(FTL);
+    t.h.game({ type: 'playCue', index: 0 });
+    expect(() => t.social({ type: 'pause' })).toThrow(/live/);
+    t.h.advance(9_000); // cue over
+    t.social({ type: 'pause', intermission: true });
+    expect(t.tvSoc().overlay).toMatchObject({ kind: 'intermission' });
+    expect(t.pv(t.a).social.paused).toBe(true);
+    expect(() => t.h.game({ type: 'originalCorrect', index: 0 })).toThrow(/paused/);
+    expect(() => t.h.host({ type: 'show.finishGame' })).toThrow(/Resume first|not finished/);
+    t.social({ type: 'resume' });
+    t.h.game({ type: 'originalCorrect', index: 0 });
+    expect(t.tvSoc().overlay).toBeNull();
+  });
+});

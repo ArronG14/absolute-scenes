@@ -1,0 +1,323 @@
+import { useState } from 'react';
+import { colourById } from '../../shared/palette';
+import { HOST_ID, SOUNDBOARD } from '../../shared/social';
+import type { HostView, Incident, RulePrivilege } from '../../shared/types';
+import type { ShowClient } from '../net/client';
+import { useAction } from './shared';
+
+/**
+ * Host Chaos Panel (docs/10-whole-show.md §6, §8, §10): RULE BREAK! in exactly
+ * three taps, the Headmaster, TV takeovers, soundboard, audio, pause, House
+ * Rule approvals and private stats. Nothing here changes any score.
+ */
+type Social = { type: string; [k: string]: unknown };
+const rid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+const OVERLAY_NAMES: Record<string, string> = {
+  ruleBreak: 'Rule break', headmaster: 'Headmaster', ruleAnnounce: 'New House Rule', ruleRepealed: 'Rule repealed', immunityUnlocked: 'Power unlocked', immunityWaived: 'Immunity used',
+  shotTime: 'Shot time', var: 'VAR check', breakingNews: 'Breaking news', tvMessage: 'TV message', houseRules: 'House Rules', leaderboard: 'Leaderboard', intermission: 'Intermission', pause: 'Paused', technical: 'Tech difficulties',
+};
+const LABELS: Record<string, string> = {
+  crickets: '🦗 Crickets', applause: '👏 Applause', booing: '👎 Booing', sadTrombone: '🎺 Sad trombone', gasp: '😱 Gasp', drumRoll: '🥁 Drum roll', airHorn: '📯 Air horn', suspense: '🎻 Suspense', awkwardSilence: '😶 Awkward silence',
+};
+
+export function useSocial(client: ShowClient) {
+  const act = useAction(client);
+  return { ...act, social: (action: Social) => act.run({ type: 'social', action }) };
+}
+
+function dot(colour: string) {
+  return <span className="dot" style={{ background: colour === 'ink' ? '#1a1714' : colourById(colour).hex }} />;
+}
+
+/** The three-tap RULE BREAK! flow. Tap 1 opens it; tap 2 offender; tap 3 rule = recorded. */
+export function RuleBreakFlow({ view, client, onDone, startOpen = false }: { view: HostView; client: ShowClient; onDone?: () => void; startOpen?: boolean }) {
+  const s = view.social;
+  const { social, err } = useSocial(client);
+  const [step, setStep] = useState<'closed' | 'who' | 'rule'>(startOpen ? 'who' : 'closed');
+  const [who, setWho] = useState<string | null>(null);
+  const people = [...view.contestants.map((c) => ({ id: c.id, name: c.name, colour: c.colour })), { id: HOST_ID, name: s.hostName, colour: 'ink' }];
+  const close = () => {
+    setStep('closed');
+    setWho(null);
+    onDone?.();
+  };
+  if (step === 'closed') {
+    return (
+      <button className="chaos-rulebreak" data-testid="host-rule-break" disabled={!s.rules.length} onClick={() => setStep('who')}>
+        🚨 RULE BREAK!{!s.rules.length && <small>No House Rules yet</small>}
+      </button>
+    );
+  }
+  return (
+    <div className="chaos-flow" data-testid="host-rule-break-flow">
+      <div className="chaos-flow-head">
+        <b>{step === 'who' ? 'Who broke a rule?' : `${people.find((p) => p.id === who)?.name} broke…`}</b>
+        <button className="btn btn-small btn-ghost" data-testid="host-rule-break-cancel" onClick={close}>Cancel</button>
+      </div>
+      {step === 'who' && (
+        <div className="chaos-grid">
+          {people.map((p) => (
+            <button key={p.id} className="chaos-person" data-testid={`host-rb-who-${p.name}`} style={{ background: p.colour === 'ink' ? '#1a1714' : colourById(p.colour).hex, color: p.colour === 'ink' ? '#f5ecd7' : colourById(p.colour).ink }} onClick={() => { setWho(p.id); setStep('rule'); }}>
+              {p.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {step === 'rule' && (
+        <div className="chaos-rules">
+          {s.rules.map((r, i) => (
+            <button key={r.id} className="chaos-rule" data-testid={`host-rb-rule-${i + 1}`} onClick={() => { void social({ type: 'ruleBreak', offenderId: who, ruleId: r.id, requestId: rid() }); close(); }}>
+              <b>{r.title}</b>
+              <span>{r.text}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {err && <div className="error-text">{err}</div>}
+    </div>
+  );
+}
+
+function HeadmasterFlow({ view, client }: { view: HostView; client: ShowClient }) {
+  const { social } = useSocial(client);
+  const [open, setOpen] = useState(false);
+  if (!open) return <button className="chaos-btn chaos-headmaster" data-testid="host-headmaster" onClick={() => setOpen(true)}>🫳 HEADMASTER</button>;
+  return (
+    <div className="chaos-flow" data-testid="host-headmaster-flow">
+      <div className="chaos-flow-head"><b>Who was last?</b><button className="btn btn-small btn-ghost" onClick={() => setOpen(false)}>Cancel</button></div>
+      <div className="chaos-grid">
+        {view.contestants.map((c) => (
+          <button key={c.id} className="chaos-person" data-testid={`host-hm-${c.name}`} style={{ background: colourById(c.colour).hex, color: colourById(c.colour).ink }} onClick={() => { void social({ type: 'headmaster', loserId: c.id, requestId: rid() }); setOpen(false); }}>
+            {c.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function RecentIncidents({ view, client }: { view: HostView; client: ShowClient }) {
+  const s = view.social;
+  const { social, busy } = useSocial(client);
+  const recent: (Incident & { kind: 'rule' } | { kind: 'hm'; id: string; loserId: string; loserName: string; at: number; voided: boolean })[] = [
+    ...s.incidents.map((i) => ({ ...i, kind: 'rule' as const })),
+    ...s.headmaster.map((h) => ({ ...h, kind: 'hm' as const })),
+  ]
+    .filter((x) => !x.voided)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 3);
+  if (!recent.length) return null;
+  return (
+    <div className="chaos-recent" data-testid="host-recent">
+      {recent.map((x) =>
+        x.kind === 'rule' ? (
+          <div key={x.id} className="chaos-recent-row" data-testid="host-incident">
+            <span>🚨 <b>{x.offenderName}</b> · {x.ruleTitle}{x.waived ? ' · 🛡 waived' : ''}</span>
+            {!x.waived && x.offenderId !== HOST_ID && (s.immunity[x.offenderId]?.balance ?? 0) > 0 && (
+              <button className="btn btn-small" data-testid="host-use-immunity" disabled={busy} onClick={() => social({ type: 'redeemImmunity', incidentId: x.id })}>🛡 Use immunity ({s.immunity[x.offenderId].balance})</button>
+            )}
+            {!x.waived && <button className="btn btn-small btn-ghost" data-testid="host-incident-undo" disabled={busy} onClick={() => social({ type: 'voidIncident', incidentId: x.id })}>Undo</button>}
+          </div>
+        ) : (
+          <div key={x.id} className="chaos-recent-row">
+            <span>🫳 <b>{x.loserName}</b> · Headmaster</span>
+            <button className="btn btn-small btn-ghost" disabled={busy} onClick={() => social({ type: 'voidHeadmaster', lossId: x.id })}>Undo</button>
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
+
+function Takeovers({ view, client }: { view: HostView; client: ShowClient }) {
+  const s = view.social;
+  const { social, busy, err } = useSocial(client);
+  const [text, setText] = useState('');
+  const front = s.overlays[0];
+  const on = front?.shownAt != null ? front : null;
+  const queued = s.overlays.filter((o) => o.shownAt == null);
+  const o = (kind: string, extra: Record<string, unknown> = {}) => social({ type: 'overlay', kind, ...extra });
+  return (
+    <section className="chaos-section">
+      <div className="label">TV takeovers {s.safe ? '' : '· ⏳ live moment — they’ll wait'}</div>
+      {on && (
+        <div className="chaos-on" data-testid="host-overlay-on">
+          <span>📺 On TV: <b>{OVERLAY_NAMES[on.kind] ?? on.kind}</b></span>
+          {on.kind === 'var' && !on.data.decision && (
+            <>
+              <button className="btn btn-small btn-correct" data-testid="host-var-stands" disabled={busy} onClick={() => social({ type: 'varDecision', overlayId: on.id, decision: 'stands' })}>Stands</button>
+              <button className="btn btn-small btn-incorrect" data-testid="host-var-overturned" disabled={busy} onClick={() => social({ type: 'varDecision', overlayId: on.id, decision: 'overturned' })}>Overturned</button>
+            </>
+          )}
+          {on.kind !== 'pause' && on.kind !== 'intermission' && <button className="btn btn-small" data-testid="host-overlay-dismiss" disabled={busy} onClick={() => social({ type: 'dismissOverlay', overlayId: on.id })}>Dismiss</button>}
+        </div>
+      )}
+      {queued.length > 0 && <div style={{ fontSize: 13, fontWeight: 700 }} data-testid="host-overlay-queue">Waiting for a safe moment: {queued.map((q) => OVERLAY_NAMES[q.kind] ?? q.kind).join(', ')}</div>}
+      <div className="chaos-grid3">
+        <button className="chaos-btn" data-testid="host-shot-time" disabled={busy} onClick={() => o('shotTime')}>🥂 Shot time</button>
+        <button className="chaos-btn" data-testid="host-var" disabled={busy} onClick={() => o('var')}>📹 VAR check</button>
+        <button className="chaos-btn" data-testid="host-show-rules" disabled={busy} onClick={() => o('houseRules')}>📜 Show rules</button>
+        <button className="chaos-btn" data-testid="host-leaderboard" disabled={busy} onClick={() => o('leaderboard')}>🏆 Leaderboard <small>used {s.leaderboardReveals}</small></button>
+        <button className="chaos-btn" data-testid="host-technical" disabled={busy} onClick={() => o('technical')}>📺 Tech difficulties</button>
+        {s.paused ? (
+          <button className="chaos-btn chaos-resume" data-testid="host-resume" disabled={busy} onClick={() => social({ type: 'resume' })}>▶ Resume</button>
+        ) : (
+          <>
+            <button className="chaos-btn" data-testid="host-pause" disabled={busy || !s.safe} onClick={() => social({ type: 'pause' })}>⏸ Pause</button>
+            <button className="chaos-btn" data-testid="host-intermission" disabled={busy || !s.safe} onClick={() => social({ type: 'pause', intermission: true })}>☕ Intermission</button>
+          </>
+        )}
+      </div>
+      <div className="chaos-message">
+        <input className="field" placeholder="Message for the TV…" value={text} maxLength={160} onChange={(e) => setText(e.target.value)} data-testid="host-message-text" />
+        <button className="btn btn-small" data-testid="host-breaking-news" disabled={busy || !text.trim()} onClick={() => { void o('breakingNews', { text }); setText(''); }}>📰 Breaking news</button>
+        <button className="btn btn-small" data-testid="host-tv-message" disabled={busy || !text.trim()} onClick={() => { void o('tvMessage', { text }); setText(''); }}>💬 TV message</button>
+      </div>
+      {!s.safe && !s.paused && <div style={{ fontSize: 12 }}>Pause/intermission unlock once nothing is live (no running clock, open question or music).</div>}
+      {err && <div className="error-text">{err}</div>}
+    </section>
+  );
+}
+
+function Soundboard({ view, client }: { view: HostView; client: ShowClient }) {
+  const { social } = useSocial(client);
+  const a = view.social.audio;
+  return (
+    <section className="chaos-section">
+      <div className="label">Soundboard (placeholder sounds)</div>
+      <div className="chaos-grid3">
+        {SOUNDBOARD.map((cue) => (
+          <button key={cue} className="chaos-sound" data-testid={`host-sfx-${cue}`} onClick={() => social({ type: 'sfx', cue })}>{LABELS[cue]}</button>
+        ))}
+      </div>
+      <div className="chaos-audio">
+        <label>🎵 Music <input type="range" min={0} max={100} value={Math.round(a.music * 100)} onChange={(e) => social({ type: 'audio', music: Number(e.target.value) / 100 })} data-testid="host-music-volume" /></label>
+        <label>🔊 SFX <input type="range" min={0} max={100} value={Math.round(a.sfx * 100)} onChange={(e) => social({ type: 'audio', sfx: Number(e.target.value) / 100 })} data-testid="host-sfx-volume" /></label>
+      </div>
+    </section>
+  );
+}
+
+function Proposal({ p, view, client }: { p: RulePrivilege; view: HostView; client: ShowClient }) {
+  const s = view.social;
+  const { social, busy, err } = useSocial(client);
+  const [title, setTitle] = useState(p.proposal?.title ?? '');
+  const [text, setText] = useState(p.proposal?.text ?? '');
+  const [replace, setReplace] = useState<string>(p.proposal?.replaceRuleId ?? '');
+  const [note, setNote] = useState('');
+  const full = s.rules.length >= s.maxRules;
+  return (
+    <div className="chaos-proposal" data-testid={`host-proposal-${p.holderName}`} data-status={p.status}>
+      <div><b>{p.holderName}</b> · {p.gameTitle} · <i>{p.status}</i></div>
+      {p.status === 'submitted' && p.proposal ? (
+        <>
+          <input className="field chaos-input" value={title} onChange={(e) => setTitle(e.target.value)} data-testid="host-proposal-title" />
+          <textarea className="field chaos-input" rows={2} value={text} onChange={(e) => setText(e.target.value)} data-testid="host-proposal-text" />
+          {full && (
+            <select className="field chaos-input" value={replace} onChange={(e) => setReplace(e.target.value)} data-testid="host-proposal-replace">
+              <option value="">Replace which rule?</option>
+              {s.rules.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
+            </select>
+          )}
+          <div className="chaos-row">
+            <button className="btn btn-small btn-correct" data-testid="host-approve-rule" disabled={busy || (full && !replace)} onClick={() => social({ type: 'approveRule', privilegeId: p.id, title, text, replaceRuleId: replace || null })}>Approve & announce</button>
+            <button className="btn btn-small btn-incorrect" data-testid="host-reject-rule" disabled={busy} onClick={() => social({ type: 'rejectRule', privilegeId: p.id })}>Reject</button>
+          </div>
+          <div className="chaos-row">
+            <input className="field chaos-input" placeholder="Note for a rewrite (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+            <button className="btn btn-small" data-testid="host-revise-rule" disabled={busy} onClick={() => social({ type: 'reviseRule', privilegeId: p.id, note })}>Ask to revise</button>
+          </div>
+        </>
+      ) : p.holderKind === 'guest' && (p.status === 'open' || p.status === 'revise') ? (
+        <GuestRuleForm p={p} view={view} client={client} />
+      ) : (
+        <div style={{ fontSize: 13 }}>{p.status === 'open' ? 'Waiting for them to write it (they can write it at any interlude).' : p.status === 'revise' ? 'Sent back for a rewrite.' : ''}</div>
+      )}
+      {(p.status === 'open' || p.status === 'revise' || p.status === 'submitted') && (
+        <button className="btn btn-small btn-ghost" disabled={busy} onClick={() => social({ type: 'declineRule', privilegeId: p.id })}>Mark declined</button>
+      )}
+      {err && <div className="error-text">{err}</div>}
+    </div>
+  );
+}
+
+function GuestRuleForm({ p, view, client }: { p: RulePrivilege; view: HostView; client: ShowClient }) {
+  const s = view.social;
+  const { social, busy } = useSocial(client);
+  const [title, setTitle] = useState('');
+  const [text, setText] = useState('');
+  const [replace, setReplace] = useState('');
+  const full = s.rules.length >= s.maxRules;
+  return (
+    <>
+      <div style={{ fontSize: 13 }}>Guest rule — write it here.</div>
+      <input className="field chaos-input" placeholder="Rule name" value={title} onChange={(e) => setTitle(e.target.value)} data-testid="host-guest-rule-title" />
+      <textarea className="field chaos-input" rows={2} placeholder="The rule" value={text} onChange={(e) => setText(e.target.value)} data-testid="host-guest-rule-text" />
+      {full && (
+        <select className="field chaos-input" value={replace} onChange={(e) => setReplace(e.target.value)}>
+          <option value="">Replace which rule?</option>
+          {s.rules.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
+        </select>
+      )}
+      <button className="btn btn-small" data-testid="host-guest-rule-submit" disabled={busy || !title.trim() || !text.trim() || (full && !replace)} onClick={() => social({ type: 'submitForGuest', privilegeId: p.id, title, text, replaceRuleId: replace || null })}>Submit</button>
+    </>
+  );
+}
+
+function RulesManager({ view, client }: { view: HostView; client: ShowClient }) {
+  const s = view.social;
+  const { social, busy } = useSocial(client);
+  const pending = s.privileges.filter((p) => p.status === 'open' || p.status === 'submitted' || p.status === 'revise');
+  return (
+    <section className="chaos-section" data-testid="host-rules-manager">
+      <div className="label">House Rules · {s.rules.length}/{s.maxRules} active</div>
+      {s.rules.map((r) => (
+        <div key={r.id} className="chaos-recent-row">
+          <span><b>{r.title}</b> · {r.authorName}</span>
+          <button className="btn btn-small btn-ghost" data-testid="host-repeal" disabled={busy} onClick={() => social({ type: 'repealRule', ruleId: r.id })}>Repeal</button>
+        </div>
+      ))}
+      {pending.map((p) => <Proposal key={`${p.id}-${p.status}`} p={p} view={view} client={client} />)}
+    </section>
+  );
+}
+
+function Stats({ view }: { view: HostView }) {
+  const s = view.social;
+  const people = [...view.contestants.map((c) => ({ id: c.id, name: c.name, colour: c.colour })), { id: HOST_ID, name: s.hostName, colour: 'ink' }];
+  return (
+    <section className="chaos-section" data-testid="host-private-stats">
+      <div className="label">Private · championship & offences</div>
+      <table className="scores">
+        <tbody>
+          {people.map((p) => (
+            <tr key={p.id}>
+              <td>{dot(p.colour)} {p.name}</td>
+              <td data-testid={`stat-score-${p.name}`}>{p.id === HOST_ID ? '—' : (view.totals[p.id] ?? 0)}</td>
+              <td title="Rule breaks">🚨 {s.incidents.filter((i) => !i.voided && i.offenderId === p.id).length}</td>
+              <td title="Headmaster losses">🫳 {s.headmaster.filter((h) => !h.voided && h.loserId === p.id).length}</td>
+              <td title="Immunity" data-testid={`stat-immunity-${p.name}`}>🛡 {p.id === HOST_ID ? '—' : `${s.immunity[p.id]?.balance ?? 0}/${s.immunity[p.id]?.earned ?? 0}`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {s.rounds.length > 0 && <div style={{ fontSize: 13, marginTop: 6 }}>Round winners: {s.rounds.map((r) => `${r.title}: ${r.winners.map((id) => r.scores.find((x) => x.id === id)?.name).join(' & ') || '—'}`).join(' · ')}</div>}
+      {s.designations.length > 0 && <div style={{ fontSize: 12, marginTop: 4 }}>Immunity rewards: {s.designations.map((d) => d.label ?? d.match).join(' · ')}</div>}
+    </section>
+  );
+}
+
+/** The whole panel (iPad side column, or the phone sheet). */
+export function ChaosPanel({ view, client, compact = false }: { view: HostView; client: ShowClient; compact?: boolean }) {
+  return (
+    <div className="chaos" data-testid="host-chaos">
+      {!compact && <RuleBreakFlow view={view} client={client} />}
+      <RecentIncidents view={view} client={client} />
+      <HeadmasterFlow view={view} client={client} />
+      <RulesManager view={view} client={client} />
+      <Takeovers view={view} client={client} />
+      <Soundboard view={view} client={client} />
+      <Stats view={view} />
+    </div>
+  );
+}

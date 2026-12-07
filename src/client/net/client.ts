@@ -244,6 +244,11 @@ export class ShowClient {
     return this.act({ type: 'game', action });
   }
 
+  /** TV only: report which music files decoded (host readiness check). */
+  reportMedia(reports: { src: string; ok: boolean; durationSec: number | null; error: string | null }[]) {
+    return this.send({ t: 'media', reports });
+  }
+
   auth(pin: string, as: 'host' | 'tv') {
     this.update({ error: null });
     return this.send({ t: 'auth', pin, as });

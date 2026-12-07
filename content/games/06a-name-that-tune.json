@@ -1,0 +1,176 @@
+{
+  "gameTitle": "Name That Tune",
+  "settings": {
+    "durations": [
+      1,
+      2,
+      3,
+      5
+    ],
+    "tierPoints": {
+      "1": 10,
+      "2": 7,
+      "3": 5,
+      "5": 2
+    },
+    "cluePoints": 1,
+    "artistBonus": 2,
+    "featureBonus": 2
+  },
+  "creditsStatus": "Locked bank (7 Dec 2026). Lead vs featured credits are provisional: check each against the actual recording before the final media swap (spec §2/§10). Duets (Rein Me In, Stateside Remix) list the second credited artist as a +2 credit slot.",
+  "tracks": [
+    {
+      "id": "ntt-01",
+      "title": "Flower in a Hurricane",
+      "mainArtist": "Justice",
+      "features": [
+        "Tame Impala",
+        "SZA",
+        "King Gizzard & the Lizard Wizard"
+      ],
+      "clue1": "This star-studded collaboration appeared in the launch trailer for Grand Theft Auto VI.",
+      "clue1Source": "https://au.variety.com/2026/music/news/gta-vi-trailer-justice-original-score-song-sza-tame-impala-41354",
+      "clue2": "ARTIST: Justice",
+      "media": {
+        "src": "placeholder/ntt-01.wav",
+        "startSeconds": 0,
+        "placeholder": true
+      }
+    },
+    {
+      "id": "ntt-02",
+      "title": "Raindance",
+      "mainArtist": "Dave",
+      "features": [
+        "Tems"
+      ],
+      "clue1": "The music video was filmed in Lagos, Nigeria, and released in January 2026.",
+      "clue1Source": "https://www.universalmusic.ca/press-releases/dave-shares-official-video-for-raindance-ft-tems/",
+      "clue2": "ARTIST: Dave",
+      "media": {
+        "src": "placeholder/ntt-02.wav",
+        "startSeconds": 0,
+        "placeholder": true
+      }
+    },
+    {
+      "id": "ntt-03",
+      "title": "Man I Need",
+      "mainArtist": "Olivia Dean",
+      "features": [],
+      "clue1": "This was the UK's most-streamed song of 2026 on Spotify.",
+      "clue1Source": "https://www.thetimes.com/uk/media/article/spotify-wrapped-2026-comedy-podcasts-drake-taylors-swift-olivia-dean-uk-20drqk99x",
+      "clue2": "ARTIST: Olivia Dean",
+      "media": {
+        "src": "placeholder/ntt-03.wav",
+        "startSeconds": 0,
+        "placeholder": true
+      }
+    },
+    {
+      "id": "ntt-04",
+      "title": "Rein Me In",
+      "mainArtist": "Sam Fender",
+      "features": [
+        "Olivia Dean"
+      ],
+      "clue1": "This duet won Song of the Year at the 2026 BRIT Awards.",
+      "clue1Source": "https://www.brits.co.uk/news/2026/rein-me-in-wins-song-of-the-year/",
+      "clue2": "ARTISTS: Sam Fender & Olivia Dean",
+      "media": {
+        "src": "placeholder/ntt-04.wav",
+        "startSeconds": 0,
+        "placeholder": true
+      }
+    },
+    {
+      "id": "ntt-05",
+      "title": "WHERE IS MY HUSBAND!",
+      "mainArtist": "RAYE",
+      "features": [],
+      "clue1": "This song became a wedding-video trend, despite being written from a single woman's perspective.",
+      "clue1Source": "https://people.com/raye-says-all-the-brides-are-ignoring-the-lyrics-to-where-is-my-husband-it-s-really-a-single-person-s-perspective-12293240",
+      "clue2": "ARTIST: RAYE",
+      "media": {
+        "src": "placeholder/ntt-05.wav",
+        "startSeconds": 0,
+        "placeholder": true
+      }
+    },
+    {
+      "id": "ntt-06",
+      "title": "Stateside (Remix)",
+      "mainArtist": "PinkPantheress",
+      "features": [
+        "Zara Larsson"
+      ],
+      "clue1": "A Swedish pop star joined a British singer for this remix, which they performed together at London's All Points East festival.",
+      "clue1Source": "https://www.jambase.com/article/zara-larsson-pinkpantheress-stateside-all-points-east",
+      "clue2": "ARTISTS: PinkPantheress & Zara Larsson",
+      "media": {
+        "src": "placeholder/ntt-06.wav",
+        "startSeconds": 0,
+        "placeholder": true
+      }
+    },
+    {
+      "id": "ntt-07",
+      "title": "good girl",
+      "mainArtist": "kwn",
+      "features": [],
+      "clue1": "This track appeared on the 2026 EP and all pride aside, released by an East London R&B singer.",
+      "clue1Source": "https://www.sonymusic.ca/press_release/rb-breakout-star-kwn-releases-anticipated-new-ep-and-all-pride-aside",
+      "clue2": "ARTIST: kwn",
+      "media": {
+        "src": "placeholder/ntt-07.wav",
+        "startSeconds": 0,
+        "placeholder": true
+      }
+    },
+    {
+      "id": "ntt-08",
+      "title": "Go Girl",
+      "mainArtist": "Summer Walker",
+      "features": [
+        "Latto",
+        "Doja Cat"
+      ],
+      "clue1": "Three major female artists teamed up on a track from the album Finally Over It.",
+      "clue1Source": "https://www.universalmusic.ca/2025/11/14/summer-walker-releases-her-highly-anticipated-third-studio-album-finally-over-it/",
+      "clue2": "ARTISTS: Summer Walker, Latto & Doja Cat",
+      "media": {
+        "src": "placeholder/ntt-08.wav",
+        "startSeconds": 0,
+        "placeholder": true
+      }
+    },
+    {
+      "id": "ntt-09",
+      "title": "Folded",
+      "mainArtist": "Kehlani",
+      "features": [],
+      "clue1": "This track earned its singer two Grammy Awards in 2026.",
+      "clue1Source": "https://pitchfork.com/news/kehlani-wins-best-randb-performance-for-folded-at-2026-grammys/",
+      "clue2": "ARTIST: Kehlani",
+      "media": {
+        "src": "placeholder/ntt-09.wav",
+        "startSeconds": 0,
+        "placeholder": true
+      }
+    },
+    {
+      "id": "ntt-10",
+      "title": "iloveitiloveitiloveit",
+      "mainArtist": "Bella Kay",
+      "features": [],
+      "clue1": "This viral hit inspired more than six million TikTok creations.",
+      "clue1Source": "https://newsroom.tiktok.com/tiktok-goes-behind-the-breakthrough-with-bella-kay?lang=en",
+      "clue2": "ARTIST: Bella Kay",
+      "media": {
+        "src": "placeholder/ntt-10.wav",
+        "startSeconds": 0,
+        "placeholder": true
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
-import { hostBtn, hostScore, jumpToGame, openShow } from './fixtures';
+import { hostBtn, hostScore, jumpToGame, openShow, finishRound } from './fixtures';
 
 /** Game 03 — Out of Order across five independent browser sessions. */
 const ooo = JSON.parse(fs.readFileSync('content/games/03-out-of-order.json', 'utf8'));
@@ -146,7 +146,7 @@ test('Game 03: five sets, drag/buttons reorder, timeout, automatic chronological
   await hostBtn(host, 'host-next').click();
   await expect(tv.getByTestId('game-complete')).toBeVisible();
   for (const p of players) expect(await hostScore(host, p.name)).toBe(pts[p.name]);
-  await hostBtn(host, 'host-finish-game').click();
+  await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('A Shot in the Dark');
   await show.close();
 });

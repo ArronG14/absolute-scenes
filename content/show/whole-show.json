@@ -1,0 +1,20 @@
+{
+  "hostName": "Arron",
+  "maxRules": 3,
+  "firstRule": {
+    "title": "LEFT HAND ONLY",
+    "text": "You may hold your drink in either hand, but when taking a sip your right hand cannot be touching the glass."
+  },
+  "trailer": { "src": null },
+  "intermission": { "musicSrc": "placeholder/intermission.wav" },
+  "immunity": {
+    "_note": "Live reward placements are NOT approved yet — keep 'live' empty until the producer chooses them. 'rehearsal' holds clearly labelled TEST designations for practice only.",
+    "live": [],
+    "rehearsal": [
+      { "id": "test-g01-fff-1", "match": "big-fat-quiz:fff-1", "mode": "first", "label": "TEST: Game 1 fastest-finger Q1" },
+      { "id": "test-g02-bob-01", "match": "bullshit-or-britain:bob-01", "mode": "each", "label": "TEST: Game 2 headline 1" },
+      { "id": "test-g05-conn-01", "match": "the-connection:conn-01", "mode": "first", "label": "TEST: Game 5 connection 1" }
+    ]
+  },
+  "limits": { "ruleTitle": 40, "ruleText": 220, "message": 160 }
+}

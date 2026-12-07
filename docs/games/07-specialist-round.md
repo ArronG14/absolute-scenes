@@ -302,3 +302,11 @@ Answer: A zombie
 - KUWTK Q18 "Jam (Turn It Up)": the host will likely want to accept "Jam".
 - Victorious Q12 "original principal… Eikner": the word "original" implies a later principal; worth confirming the intended wording.
 - Victorious Q24 (cane in stage-fighting class) and KUWTK Q08 (pig/chicken) are specific scene details I can't confirm from memory; include them in the factual QA.
+
+## Whole-show scoring amendment (7 Dec 2026)
+> Approved in `docs/10-whole-show.md` §11, superseding the point values above where they conflict. Mechanics otherwise unchanged.
+- [x] 5 points per correct; incorrect/pass 0 (`settings.pointsPerCorrect`).
+- [x] Stacking milestones when the correct count reaches 10/15/20/25/30: +10/+15/+20/+25/+30 (`settings.milestones`), awarded with the judgement that reaches them (ledger key `…:milestone:<n>`, exactly once; undo removes it).
+- [x] Perfect Round **amended**: +10 (`settings.perfectRoundBonus`) when the turn ends with ≥1 correct and **no incorrect answers or passes** (previously passes were allowed); key `…:perfect`. The PERFECT ROUND achievement follows the same rule; CLEAN SWEEP stays cosmetic. 30/30 = 260.
+- [x] Short non-blocking TV milestone banner (corner) + cue; results show the breakdown (n × 5 + bonuses). Leaderboard ranks by points. Guest computed the same way, never in the ledger.
+- [x] Rules text on the intro updated.

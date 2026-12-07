@@ -196,6 +196,8 @@ export function createBigFatQuiz(content: BfqContent): GameModule<BfqState> {
       return { cursor: 0, run: null };
     },
 
+    // Whole-show: a question accepting buzzes/answers is live (no takeovers, no pause).
+    live: (st) => !!st.run && (st.run.kind === 'fastestFinger' ? st.run.status === 'live' || st.run.status === 'buzzed' : st.run.status === 'open'),
     isComplete(state) {
       return state.cursor >= steps.length;
     },

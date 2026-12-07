@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { hostBtn, hostScore, jumpToGame, openShow, type Player } from './fixtures';
+import { hostBtn, hostScore, jumpToGame, openShow, type Player, finishRound } from './fixtures';
 import fs from 'node:fs';
 const bob = JSON.parse(fs.readFileSync('content/games/02-bullshit-or-britain.json', 'utf8'));
 
@@ -116,7 +116,7 @@ test('Game 02: ten headlines, automatic voting/verdict, host progression, scorin
   await hostBtn(host, 'host-next').click();
   await expect(tv.getByTestId('game-complete')).toBeVisible();
   for (const p of players) expect(await hostScore(host, p.name)).toBe(pts[p.name]);
-  await hostBtn(host, 'host-finish-game').click();
+  await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('Out of Order');
   await show.close();
 });

@@ -15,10 +15,25 @@ import type {
   ContestantPublic,
   DeviceInfo,
   LineupView,
+  MediaStatusItem,
   ShowState,
 } from '../shared/types';
 import { reject } from './errors';
 import type { GameContext, GameRegistry, Viewer } from './games/types';
+import { emptySocial, type WholeShowConfig } from '../shared/social';
+import {
+  advanceOverlays,
+  announceFirstRule,
+  announceImmunity,
+  computeRound,
+  ensureSocial,
+  grantPrivilege,
+  immunityBalances,
+  shownOverlay,
+  socialHostAction,
+  socialPlayerAction,
+  type SocialEnv,
+} from './social';
 
 export interface EngineEnv {
   now: number;
@@ -32,10 +47,15 @@ export interface EngineEnv {
   rehearsal?: boolean;
   /** QB_TEST_TIMINGS: allows test shortcuts (jump to game) on the live state. */
   testMode?: boolean;
+  /** Whole-show configuration (content/show/whole-show.json). */
+  whole: WholeShowConfig;
+  /** Randomness for tied-round draws (server: crypto). Defaults to Math.random. */
+  random?: () => number;
 }
 
 export interface ViewExtras {
   mode?: 'live' | 'rehearsal';
+  media?: MediaStatusItem[];
   privateGuestBank?: { loaded: boolean; count: number; importedAt: number | null };
   connected: Set<string>;
   devices: DeviceInfo[];
@@ -53,6 +73,7 @@ export function createShowState(env: EngineEnv): ShowState {
     ledger: [],
     game: null,
     rev: 0,
+    social: emptySocial(),
   };
 }
 
@@ -63,6 +84,7 @@ function lineup(env: EngineEnv): LineupView[] {
     index,
     id: g.id,
     title: g.title,
+    code: g.code,
     implemented: !!env.modules[g.id],
   }));
 }
@@ -88,6 +110,33 @@ function activeModule(s: ShowState, env: EngineEnv) {
   const id = SHOW_CONFIG.lineup[s.gameIndex]?.id;
   return id ? env.modules[id] : undefined;
 }
+
+/** Safe to interrupt the TV / pause: nothing live (question, clock, music) in the running game. */
+export function isSafe(s: ShowState, env: EngineEnv): boolean {
+  if (s.phase !== 'game' || s.social?.paused) return true;
+  const mod = activeModule(s, env);
+  return !mod?.live?.(s.game, env.now);
+}
+
+function socialEnv(s: ShowState, env: EngineEnv): SocialEnv {
+  return {
+    now: env.now,
+    config: env.whole,
+    rehearsal: !!env.rehearsal,
+    random: env.random ?? Math.random,
+    safe: isSafe(s, env),
+    gameTitle: (i) => SHOW_CONFIG.lineup[i]?.title ?? '',
+  };
+}
+
+/** After any committed change: celebrate new immunities once, and move the TV overlay queue on. */
+function afterChange(s: ShowState, env: EngineEnv) {
+  ensureSocial(s);
+  announceImmunity(s, env.whole, !!env.rehearsal, env.now);
+  advanceOverlays(s.social!, env.now, isSafe(s, env));
+}
+
+const currentRound = (s: ShowState) => (s.phase === 'roundEnd' ? (s.social?.rounds.find((r) => r.gameIndex === s.gameIndex) ?? null) : null);
 
 /** Every committed change bumps rev and invalidates any pending undo (unless the change just created it). */
 function commit(s: ShowState, keepUndo = false): ShowState {
@@ -166,7 +215,14 @@ export interface ActionOutcome {
 export function hostAction(state: ShowState, action: ShowAction, env: EngineEnv): ActionOutcome {
   // Apply due timers first so actions always see up-to-date state.
   const s = structuredClone(tickInPlace(structuredClone(state), env) ?? state);
+  const out = hostActionInner(s, action, env);
+  afterChange(out.state, env);
+  return out;
+}
+
+function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): ActionOutcome {
   const lineupNow = lineup(env);
+  const soc = ensureSocial(s);
 
   switch (action.type) {
     case 'show.startTrailer':
@@ -175,8 +231,29 @@ export function hostAction(state: ShowState, action: ShowAction, env: EngineEnv)
       s.phase = 'trailer';
       break;
 
+    case 'show.playTrailer':
+      if (s.phase !== 'trailer') reject('The trailer only plays in the trailer slot');
+      soc.trailerAt = env.now;
+      break;
+
+    case 'show.welcome':
+      // Opening order: trailer → host welcome + the Headmaster → Game 1 rules → House Rules → first rule → Game 1.
+      if (s.phase !== 'trailer') reject('The welcome follows the trailer');
+      s.phase = 'welcome';
+      break;
+
+    case 'show.houseRules':
+      if (s.phase !== 'gameIntro' || s.gameIndex !== 0) reject('House Rules are explained after the Game 1 rules');
+      s.phase = 'houseRulesIntro';
+      break;
+
+    case 'show.announceFirstRule':
+      if (s.phase !== 'houseRulesIntro') reject('Explain the House Rules first');
+      announceFirstRule(s, socialEnv(s, env));
+      break;
+
     case 'show.introduceGame': {
-      if (s.phase !== 'trailer' && s.phase !== 'transition') reject('Not between games');
+      if (s.phase !== 'trailer' && s.phase !== 'welcome' && s.phase !== 'transition') reject('Not between games');
       const entry = lineupNow[s.gameIndex];
       if (!entry) reject('There are no more games');
       if (!entry.implemented) reject(`${entry.title} is not implemented yet`);
@@ -195,7 +272,7 @@ export function hostAction(state: ShowState, action: ShowAction, env: EngineEnv)
     }
 
     case 'show.startGame': {
-      if (s.phase !== 'gameIntro') reject('Introduce the game first');
+      if (s.phase !== 'gameIntro' && s.phase !== 'houseRulesIntro') reject('Introduce the game first');
       const mod = activeModule(s, env);
       if (!mod) reject('Game not implemented');
       s.game = mod.create(gameContext(s, env));
@@ -204,14 +281,52 @@ export function hostAction(state: ShowState, action: ShowAction, env: EngineEnv)
     }
 
     case 'show.finishGame': {
+      // Game over → round-winner celebration (round points only; never the cumulative standings).
       if (s.phase !== 'game') reject('No game is running');
+      if (soc.paused) reject('Resume first');
       const mod = activeModule(s, env);
       if (!mod || !mod.isComplete(s.game)) reject('The game is not finished yet');
-      s.phase = 'transition';
-      s.gameIndex += 1;
+      const entry = lineupNow[s.gameIndex];
+      const extras = (mod.roundExtras?.(s.game) ?? []).map((x) => ({ ...x, guest: true }));
+      const round = computeRound(s, { gameIndex: s.gameIndex, gameId: entry.id, title: entry.title, extras }, { now: env.now, random: env.random ?? Math.random });
+      grantPrivilege(s, round, env.now);
+      soc.rounds = [...soc.rounds.filter((r) => r.gameIndex !== s.gameIndex), round];
+      s.phase = 'roundEnd';
       s.game = null;
       break;
     }
+
+    case 'show.roundDraw': {
+      // Tied winners: the TV spins for the House Rule (the result was drawn and saved at round end).
+      const r = currentRound(s);
+      if (s.phase !== 'roundEnd' || !r) reject('No round to celebrate');
+      if (r.winners.length < 2) reject('No tie to draw');
+      if (r.drawAt) reject('Already drawn');
+      r.stage = 'draw';
+      r.drawAt = env.now;
+      break;
+    }
+
+    case 'show.roundRule': {
+      const r = currentRound(s);
+      if (s.phase !== 'roundEnd' || !r) reject('No round to celebrate');
+      if (!r.ruleMaker) reject('Nobody earned a House Rule this round');
+      if (r.winners.length > 1 && !r.drawAt) reject('Spin for the tie first');
+      r.stage = 'rule';
+      break;
+    }
+
+    case 'show.endRound': {
+      // Moving on with a privilege still open simply defers it (the winner can write it at a later interlude).
+      if (s.phase !== 'roundEnd') reject('No round to finish');
+      s.phase = 'transition';
+      s.gameIndex += 1;
+      break;
+    }
+
+    case 'social':
+      socialHostAction(s, action.action, socialEnv(s, env), () => totals(s));
+      break;
 
     case 'show.undo': {
       const u = s.undo;
@@ -257,6 +372,7 @@ export function hostAction(state: ShowState, action: ShowAction, env: EngineEnv)
 
     case 'game': {
       if (s.phase !== 'game') reject('No game is running');
+      if (soc.paused) reject('The game is paused — resume first');
       const mod = activeModule(s, env);
       if (!mod) reject('Game not implemented');
       const before = structuredClone(s.game);
@@ -280,22 +396,34 @@ export function playerAction(
   contestantId: string,
   action: { type: string; [k: string]: unknown },
   env: EngineEnv,
+  channel: 'game' | 'social' = 'game',
 ): ActionOutcome {
   const s = structuredClone(tickInPlace(structuredClone(state), env) ?? state);
   if (!s.contestants.some((c) => c.id === contestantId)) reject('Unknown contestant');
+  if (channel === 'social') {
+    socialPlayerAction(s, contestantId, action, socialEnv(s, env));
+    afterChange(s, env);
+    return { state: commit(s), silent: false };
+  }
   if (s.phase !== 'game') reject('Nothing to answer right now');
+  if (s.social?.paused) reject('The game is paused');
   const mod = activeModule(s, env);
   if (!mod) reject('Game not implemented');
   const result = mod.player(s.game, contestantId, action, gameContext(s, env));
+  afterChange(s, env);
   return { state: commit(s), silent: !!result?.silent, privateTo: result?.privateToActor ? contestantId : undefined };
 }
 
 /** Mutates `s` in place for due timers; returns s if anything changed, else null. */
 function tickInPlace(s: ShowState, env: EngineEnv): ShowState | null {
-  if (s.phase !== 'game') return null;
-  const mod = activeModule(s, env);
-  if (!mod) return null;
-  return mod.tick(s.game, gameContext(s, env)) ? s : null;
+  let changed = false;
+  if (s.phase === 'game' && !s.social?.paused) {
+    const mod = activeModule(s, env);
+    if (mod && mod.tick(s.game, gameContext(s, env))) changed = true;
+  }
+  // Overlays: expire finished ones; show queued ones once the TV is safe to interrupt.
+  if (s.social?.overlays.length && advanceOverlays(s.social, env.now, isSafe(s, env))) changed = true;
+  return changed ? s : null;
 }
 
 export function tick(state: ShowState, env: EngineEnv): ShowState | null {
@@ -335,6 +463,8 @@ export function buildView(
   };
   const mod = state.phase === 'game' ? activeModule(state, env) : undefined;
   const gameView = (v: Viewer) => (mod ? mod.view(state.game, v, gameContext(state, env)) : null);
+  const soc = state.social ?? emptySocial();
+  const round = currentRound(state);
 
   switch (viewer.role) {
     case 'host':
@@ -348,6 +478,16 @@ export function buildView(
         contestantCount: capacity(env),
         privateGuestBank: extras.privateGuestBank ?? { loaded: false, count: 0, importedAt: null },
         undo: state.undo && state.undo.rev === state.rev ? { label: state.undo.label, rev: state.undo.rev } : null,
+        media: extras.media ?? [],
+        social: {
+          ...soc,
+          hostName: env.whole.hostName,
+          maxRules: env.whole.maxRules,
+          immunity: immunityBalances(state, env.whole, !!env.rehearsal),
+          designations: env.rehearsal ? env.whole.immunity.rehearsal : env.whole.immunity.live,
+          safe: isSafe(state, env),
+          round,
+        },
         game: gameView(viewer),
       };
     case 'tv':
@@ -355,13 +495,53 @@ export function buildView(
         ...base,
         role: 'tv',
         lanAddresses: extras.lanAddresses,
+        // Preload the current game's music during its intro and while it runs.
+        media: state.phase === 'gameIntro' || state.phase === 'game' ? (activeModule(state, env)?.media?.().map((m) => m.src) ?? []) : [],
         totals: SHOW_CONFIG.showRunningTotalsOnTv ? totals(state) : null,
+        // Only what is on screen now: queued overlays (and any leaderboard snapshot) stay on the server.
+        social: {
+          rules: soc.rules,
+          maxRules: env.whole.maxRules,
+          overlay: shownOverlay(soc),
+          paused: soc.paused,
+          round,
+          sfx: soc.sfx,
+          audio: soc.audio,
+          trailer: { src: env.whole.trailer.src, at: soc.trailerAt },
+          intermissionMusic: env.whole.intermission.musicSrc,
+          hostName: env.whole.hostName,
+        },
         game: gameView(viewer),
       };
     case 'player': {
       const me = state.contestants.find((c) => c.id === viewer.contestantId);
       if (!me) return buildView(state, { role: 'guest' }, env, extras);
-      return { ...base, role: 'player', me: publicContestant(me, extras), game: gameView(viewer) };
+      // Own House Rule privilege only (the latest one), own immunity count only, no totals.
+      const mine = [...soc.privileges].reverse().find((p) => p.holderKind === 'contestant' && p.holderId === me.id) ?? null;
+      const myScore = round?.scores.find((x) => x.id === me.id)?.score ?? null;
+      return {
+        ...base,
+        role: 'player',
+        me: publicContestant(me, extras),
+        social: {
+          rules: soc.rules,
+          maxRules: env.whole.maxRules,
+          immunity: immunityBalances(state, env.whole, !!env.rehearsal)[me.id]?.balance ?? 0,
+          privilege: mine,
+          paused: !!soc.paused,
+          round: round
+            ? {
+                title: round.title,
+                winners: round.winners.map((id) => round.scores.find((x) => x.id === id)!).map((x) => ({ id: x.id, name: x.name, colour: x.colour, score: x.score })),
+                ruleMaker: round.winners.length > 1 && !round.drawAt ? null : round.ruleMaker,
+                allZero: round.allZero,
+                myScore,
+              }
+            : null,
+          limits: { ruleTitle: env.whole.limits.ruleTitle, ruleText: env.whole.limits.ruleText },
+        },
+        game: gameView(viewer),
+      };
     }
     default:
       return {

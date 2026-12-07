@@ -307,7 +307,7 @@ function OooComplete({ g }: { g: OooTvView }) {
 }
 
 /** Themed intro: five cards fanned out of order. */
-export function OooIntro({ number }: { number: number; title: string }) {
+export function OooIntro({ number }: { number: string; title: string }) {
   const numbers = [3, 1, 5, 2, 4];
   return (
     <div style={scrapbook} data-testid="game-intro">

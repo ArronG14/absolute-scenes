@@ -96,13 +96,15 @@ test('Game 04: guesses held before the answer, rolling reveal, precision tiers, 
   // ---- Q3: impressive tier and a missing guess.
   await hostBtn(host, 'host-next').click();
   await hostBtn(host, 'host-start-question').click();
-  await guess(A.page, String(answers[2] + 2000));
-  await guess(B.page, '285000');
+  const a3 = answers[2];
+  await guess(A.page, String(a3 + Math.floor(a3 * 0.008))); // 0.8% → ABSOLUTELY RIDICULOUS
+  await guess(B.page, String(Math.round(a3 * 1.025))); // 2.5% → IMPRESSIVELY CLOSE
   await expect(tv.getByTestId('sitd-stage')).toHaveAttribute('data-phase', 'guesses', { timeout: 12_000 });
   await expect(tv.getByTestId(`sitd-card-${D.name}`)).toContainText('NO GUESS');
   await hostBtn(host, 'host-reveal').click();
   await expect(tv.getByTestId(`sitd-card-${B.name}`)).toHaveAttribute('data-tier', 'impressive');
-  tally(2, { [A.name]: answers[2] + 2000, [B.name]: 285000, [D.name]: null });
+  await expect(tv.getByTestId(`sitd-card-${A.name}`)).toHaveAttribute('data-tier', 'ridiculous');
+  tally(2, { [A.name]: a3 + Math.floor(a3 * 0.008), [B.name]: Math.round(a3 * 1.025), [D.name]: null });
   await tv.waitForTimeout(4500);
   await show.shot(tv, 'g04-09-impressive-missing');
 

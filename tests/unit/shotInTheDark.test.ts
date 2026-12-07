@@ -86,11 +86,23 @@ describe('Game 04 — input validation', () => {
     'rejects %j',
     (raw) => expect(parseGuess(raw)).toBeNull(),
   );
-  it('content: ten questions with positive integer answers; nothing marked verified', () => {
+  it('content: the producer-approved bank (7 Dec 2026) in the exact order with canonical answers', () => {
     expect(validateSitdContent(sitdContent)).toEqual([]);
-    expect(sitdContent.questions).toHaveLength(10);
-    expect(sitdContent.questions.some((q) => q.answerStatus === 'verified')).toBe(false);
-    expect(sitdContent.questions.find((q) => q.id === 'sitd-08')!.answerStatus).toBe('placeholder');
+    expect(sitdContent.questions.map((q) => q.answer)).toEqual([2618, 181, 80072, 70726, 4182, 45356, 1084625, 2857, 585396, 130855]);
+    expect(sitdContent.questions.every((q) => q.answerStatus === 'confirmed')).toBe(true);
+    expect(sitdContent.questions.some((q) => q.answerStatus === 'placeholder')).toBe(false);
+    expect(sitdContent.questions[0].text).not.toMatch(/urinal/i);
+    expect(sitdContent.questions[2].text).toContain('Kailan');
+    expect(JSON.stringify(sitdContent)).not.toMatch(/PLACEHOLDER|pending the actual weigh-in|293,?01[12]/);
+  });
+
+  it('calculated answers match their stated fixed assumptions (no system clock)', () => {
+    const utc = (y: number, m: number, d: number, h: number) => Date.UTC(y, m - 1, d, h);
+    expect(Math.ceil(330 / (6 * 0.3048))).toBe(181); // Q2: 6 ft, 330 m, round up
+    expect((utc(2026, 12, 12, 19) - utc(2017, 10, 24, 11)) / 3_600_000).toBe(80072); // Q3: 12:00 BST → 19:00 GMT
+    expect((utc(2026, 12, 12, 0) - utc(2015, 7, 1, 0)) / 86_400_000).toBe(4182); // Q5
+    expect(Math.round(25_000 / 8.75)).toBe(2857); // Q8: 25 kg, 8.75 g, nearest coin
+    expect(Math.ceil((365 * 86_400) / 241)).toBe(130855); // Q10: 4:01, round up
   });
 });
 

@@ -64,11 +64,17 @@ export function SitdHost({ view, client, children, undo }: Props) {
               🎯 {fmt(q.answer)} {q.unit}
             </div>
             <p style={{ margin: '8px 0 0', fontSize: 14 }}>
-              <span className="tag" style={{ background: q.answerStatus === 'placeholder' ? 'var(--tomato)' : q.answerStatus === 'verified' ? 'var(--mint)' : 'var(--sunflower)' }}>
-                {q.answerStatus === 'placeholder' ? '⛔ PLACEHOLDER answer' : q.answerStatus === 'verified' ? '✓ verified' : `⚠ ${q.answerStatus} — not yet source-verified`}
+              <span className="tag" style={{ background: q.answerStatus === 'placeholder' ? 'var(--tomato)' : q.answerStatus === 'verified' || q.answerStatus === 'confirmed' ? 'var(--mint)' : 'var(--sunflower)' }}>
+                {q.answerStatus === 'placeholder'
+                  ? '⛔ PLACEHOLDER answer'
+                  : q.answerStatus === 'verified'
+                    ? '✓ verified'
+                    : q.answerStatus === 'confirmed'
+                      ? '✓ canonical answer (producer-confirmed)'
+                      : `⚠ ${q.answerStatus} — not yet source-verified`}
               </span>
             </p>
-            <p style={{ margin: '8px 0 0', fontSize: 14 }}>📝 {q.notes}</p>
+            {q.notes && <p style={{ margin: '8px 0 0', fontSize: 14 }}>📝 {q.notes}</p>}
             {q.sources.map((u) => (
               <p key={u} style={{ margin: '4px 0 0', fontSize: 13, overflowWrap: 'anywhere' }}>
                 <a href={u} target="_blank" rel="noreferrer">{u}</a>

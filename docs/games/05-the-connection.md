@@ -136,7 +136,7 @@ All eleven questions are main-round questions, not reserves. Preserve the exact 
 - [x] Timed freezes expire independently; a thawed contestant can only buzz while the window is open and nobody holds it.
 - [x] Multiple simultaneous freezes; hints never clear timed freezes; unlimited attempts after clue 3; no deductions.
 - [x] All frozen: host can reveal the next clue or wait for timed freezes.
-- [?] **Interpretation — please confirm:** revealing the next clue or hint also *opens the buzzer window* (as well as thawing clue-based freezes). Without this, after "everyone frozen until clue 2" the host would need to tap Reveal clue *and* Reopen. Reopen remains available on its own for commentary pauses.
+- [x] Revealing the next clue or hint also *opens the buzzer window* (as well as thawing clue-based freezes) — **approved 7 Dec 2026**. Player-specific restrictions are preserved: frozen-until-clue players stay frozen until their clue, and timed freezes are never cleared by hints (unit + e2e tested). Reopen remains available on its own for commentary pauses.
 
 ## §3 Scoring and hints (locked)
 - [x] Clue 1 +10, clue 2 +5, clue 3 +3, hint 1 +2, hint 2 +1 (all five tiers tested unit + e2e).

@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 7 December 2026 (Batch 03 — Game 05 + rehearsal mode). Show date: **Saturday 12 December 2026**.
+Last updated: 7 December 2026 (Batch 03 + Game 04 content correction). Show date: **Saturday 12 December 2026**.
 
 Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` implemented and verified by automated tests · `[M]` manually verified by the producer · `[?]` outstanding decision/dependency · `[D]` deferred.
 **Automated ≠ physical.** `[x]` means verified in automated browsers (Chromium; WebKit for phone controls) on one machine. Real phones/TV have only been used by the producer for a manual run of Game 01.
@@ -39,8 +39,8 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 | 1 | The Big Fat Quiz of 2026 | [01](games/01-big-fat-quiz.md) | **[x] Playable** · [M] manually played. Batch 02 decisions applied (auto-reveal when all wrong, auto-submit selections, undo). Placeholder questions/points. |
 | 2 | Bullshit or Britain | [02](games/02-bullshit-or-britain.md) | **[x] Playable end-to-end** (automated). Approved bank loaded; **sources unverified**; points placeholder (2). |
 | 3 | Out of Order | [03](games/03-out-of-order.md) | **[x] Playable end-to-end** (automated, incl. drag on Chromium + WebKit). **Dates provisional; Set 5 answer key BLOCKED.** |
-| 4 | A Shot in the Dark | [04](games/04-a-shot-in-the-dark.md) | **[x] Playable end-to-end** (automated). Scoring locked; proposed defaults approved. **Answers unverified; Q08 placeholder; Q03 off-by-one query.** |
-| 5 | The Connection | [05](games/05-the-connection.md) | **[x] Playable end-to-end** (automated). Freezing/thawing, five tiers, undo. **Content unverified (river-branches check).** One interpretation to confirm (clue reveal reopens buzzers). |
+| 4 | A Shot in the Dark | [04](games/04-a-shot-in-the-dark.md) | **[x] Playable end-to-end** (automated). Scoring locked; defaults approved. **Producer-approved question bank loaded (7 Dec)**; calculated answers cross-checked; some sources still to be independently checked (listed in the spec). |
+| 5 | The Connection | [05](games/05-the-connection.md) | **[x] Playable end-to-end** (automated). Freezing/thawing, five tiers, undo; clue/hint reveal reopening buzzers approved. **Content unverified (river-branches check).** |
 | 6 | Jeopardy | — | [ ] Awaiting spec (TV shows transition placeholder) |
 | 7 | The Specialist Round | — | [ ] Awaiting spec |
 | 8 | The Blind Bet | — | [ ] Awaiting spec |
@@ -48,7 +48,7 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 
 ## Verification log
 
-- 2026-12-07 (Batch 03) — typecheck clean; **104 unit tests** pass; **20 Playwright e2e runs** pass (17 Chromium + 3 WebKit): Games 01–05 end-to-end, five-game show, rehearsal isolation, two server crash/restart scenarios (incl. mid-freeze), mobile controllers incl. Game 05 frost on WebKit. Screenshots of every major Game 05 and rehearsal state reviewed.
+- 2026-12-07 (Batch 03) — typecheck clean; **105 unit tests** pass (after the Game 04 content correction); **20 Playwright e2e runs** pass (17 Chromium + 3 WebKit): Games 01–05 end-to-end, five-game show, rehearsal isolation, two server crash/restart scenarios (incl. mid-freeze), mobile controllers incl. Game 05 frost on WebKit. Screenshots of every major Game 05 and rehearsal state reviewed.
 - 2026-12-07 (Batch 02) — `npm run typecheck` clean; **85 unit tests** pass; **17 Playwright e2e runs** pass (15 Chromium + 2 WebKit): each game end-to-end in 5 browser contexts, full four-game show, server crash/restart, mobile controllers on WebKit, authorisation, privacy, reconnection, seat release, LAN reachability, layout, rate limiting. Screenshots of every major TV/phone state reviewed (`test-screens/`, not committed).
 - 2026-12-07 — Producer manually played Game 01 on real devices.
 - 2026-12-07 (Batch 01) — 27 unit + 8 e2e; `caffeinate` verified.
@@ -57,9 +57,9 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 ## Open decisions for the producer
 
 1. Global scoring values (Games 01/02 points remain configurable placeholders by decision).
-2. Game 05: confirm that revealing the next clue/hint also reopens the buzzer window.
-3. Game 04 Q03: 293,011 vs 293,012 hours (BST/GMT).
-4. Content verification: Game 02 sources, Game 03 dates and Set 5, Game 04 answers and Nyla's weight, Game 05 explanations.
-5. The GitHub repository is public — the producer has chosen to keep it that way (7 Dec 2026); Batch 03 pushed.
+2. Content verification: Game 02 sources, Game 03 dates and Set 5 (to be handled separately), Game 04 independent source checks (listed in its spec), Game 05 explanations.
+3. **Do not push to GitHub while the repository is public** (instruction 7 Dec 2026, superseding the earlier go-ahead). Check visibility before any push.
+
+Decided 7 Dec 2026: Game 01/02 points stay configurable; Game 04 defaults approved and its question bank replaced with the producer-approved canonical answers; Game 02 one-tap next confirmed; Game 03 name confirmed; Game 05 clue/hint reveal reopens buzzers (freeze restrictions preserved).
 
 Decided 7 Dec 2026: Game 01/02 points stay configurable; Game 04 defaults approved; Game 02 one-tap next confirmed; Game 03 name confirmed.

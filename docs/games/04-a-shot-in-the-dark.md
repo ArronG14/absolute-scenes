@@ -99,13 +99,46 @@ Before live use: verify all factual answers with reliable source links, confirm 
 - [x] Tested: exact and ±1, inclusive 1/3/5% boundaries and just outside, ties, missing guesses, zero guess, invalid inputs, all lock early, timeout, reconnect, duplicate reveal, multiple bullseyes, manual next.
 
 ## §7–8 Content and release gate
-- [x] All ten approved questions loaded with working answers; no substitutions.
-- [?] **No answer is source-verified yet** (`answerStatus`: working / calculated / placeholder).
-- [?] **Q08 (Nyla) is a PLACEHOLDER** (2,857 assumes 25 kg). Replace after the weigh-in: round(kg × 1,000 / 8.75).
-- [?] **Q03 hours alive — please check:** the working value 293,011 counts from midnight 10 July 1993 to 19:00 on 12 Dec 2026 as wall-clock time. Midnight in July is BST (23:00 UTC the day before) and 19:00 in December is GMT, so true elapsed time is probably **293,012** hours. Value left unchanged; flagged in the host notes.
-- [?] Confirm Wembley figure includes urinals; tower height; film runtimes; McDonald's count; HP word count; ONS births; song runtime and rounding.
+- [x] **Superseded 7 Dec 2026** by the producer-approved question bank below (exact order, canonical answers). The earlier working values, the Arron-age question and the Nyla-weight placeholder are retired.
+- [x] Content file updated; every question `answerStatus: "confirmed"` (canonical, producer-approved). No system-clock date maths — all date answers are fixed values.
+- [?] Independent factual verification — see "Remaining verification" below (recorded separately; does not block play).
 - [x] Proposed defaults **approved 7 Dec 2026**: tie ranking, timeout draft submission, non-negative whole-number input, song rounding (round up to reach at least a year).
 - [D] Final audio/visual assets and global score balancing.
 
 ## Visual identity (as built)
 Retro carnival target game on deep forest green: concentric target rings, a cream/vermilion/gold target emblem, golden mustard type and an outlined question numeral. Guesses arrive as cream "tickets" with contestant-colour headers and big tabular numbers (count-up). Answer panel shows "? ? ?" while guesses are held, then slot-machine digit reels. Precision ribbons escalate in size, colour and motion; bullseye is a full-screen jackpot.
+
+## Approved question bank — 7 December 2026 (supersedes §7 above)
+
+Event date fixed: **Saturday 12 December 2026, 19:00**. Answers are canonical and stored in `content/games/04-a-shot-in-the-dark.json` (`answerStatus: "confirmed"`). The original §7 text above is kept as historical record only.
+
+| # | Question (exact wording) | Canonical answer | Host note / source |
+|---|---|---|---|
+| 1 | How many toilets are there inside Wembley Stadium? | 2,618 | [Wembley stats and facts](https://help.wembleystadium.com/support/solutions/articles/7000028145-stats-and-facts) — no explicit reference to urinals |
+| 2 | If I stacked identical copies of myself on top of each other, how many Arrons would it take to reach the top of the Eiffel Tower? | 181 | Arron 6 ft; tower 330 m; round up |
+| 3 | As of 7pm tonight, how many hours has Kailan been alive, assuming he was born at midday on 24 October 2017? | 80,072 | 12:00 BST 24 Oct 2017 → 19:00 GMT 12 Dec 2026 (replaces the Arron-age question) |
+| 4 | How many seconds long are all eight original Harry Potter films combined? | 70,726 | Standard UK 2D cinema runtimes listed by the BBFC |
+| 5 | As of 7pm tonight, considering Alise and I have been together since 1 July 2015, how many days have we been together? | 4,182 | Elapsed calendar days 1 Jul 2015 → 12 Dec 2026 |
+| 6 | How many McDonald's restaurants were there worldwide at the end of 2025? | 45,356 | [McDonald's Restaurants by Market 2025, p.4](https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/pdf/Restaurants%20by%20Market%202025.pdf#page=4) |
+| 7 | According to Renaissance Accelerated Reader, how many words are there across all seven original Harry Potter books? | 1,084,625 | Renaissance Accelerated Reader word counts |
+| 8 | How many £1 coins would it take to weigh the same as Nyla, to the nearest whole coin? | 2,857 | Nyla 25 kg (confirmed); £1 coin 8.75 g — [Royal Mint](https://www.royalmint.com/new-pound-coin/) |
+| 9 | How many babies were born alive in England and Wales in 2025? | 585,396 | [ONS 2025 final rates](https://www.ons.gov.uk/peoplepopulationandcommunity/birthsdeathsandmarriages/livebirths/bulletins/birthsummarytablesenglandandwales/2025finalrates) |
+| 10 | How many complete back-to-back plays of Mariah Carey's All I Want for Christmas Is You would it take to reach at least 365 days? | 130,855 | Original album recording 4:01; 365 days in seconds ÷ 241, rounded up — [Qobuz listing](https://www.qobuz.com/us-en/album/merry-christmas-mariah-carey/0886443100237) |
+
+### Arithmetic cross-check (development, 7 Dec 2026) — all match
+- [x] Q2: ⌈330 ÷ 1.8288⌉ = 181
+- [x] Q3: 11:00 UTC 24 Oct 2017 → 19:00 UTC 12 Dec 2026 = 80,072 h (12:00 BST = 11:00 UTC; 19:00 GMT = 19:00 UTC)
+- [x] Q5: 4,182 days
+- [x] Q8: 25,000 g ÷ 8.75 g = 2,857.14 → 2,857
+- [x] Q10: 31,536,000 s ÷ 241 = 130,854.8 → 130,855
+These are enforced by a unit test (`calculated answers match their stated fixed assumptions`).
+
+### Remaining verification (recorded separately; producer has approved the answers)
+Development has **not** opened the cited sources or independently checked the facts below; they are the producer's canonical values:
+- [?] Q1 Wembley figure (2,618) against the cited Wembley page.
+- [?] Q4 BBFC UK 2D runtimes summing to 70,726 s.
+- [?] Q6 McDonald's 45,356 against the cited PDF (p.4).
+- [?] Q7 Renaissance AR total of 1,084,625 (no URL supplied).
+- [?] Q9 ONS 585,396 against the cited bulletin.
+- [?] Q10 4:01 runtime against the cited Qobuz listing.
+- [x] Q2, Q3, Q5, Q8, Q10 arithmetic (above). Inputs (Arron 6 ft, Kailan's birth time, relationship start date, Nyla 25 kg) are producer-supplied.

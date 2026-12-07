@@ -5,7 +5,11 @@ export interface SitdQuestion {
   /** Positive integer. */
   answer: number;
   unit: string;
-  answerStatus: 'working' | 'calculated' | 'verified' | 'placeholder';
+  /**
+   * confirmed = canonical answer approved by the producer (may still need independent
+   * source verification — see the spec); verified = independently checked against the source.
+   */
+  answerStatus: 'confirmed' | 'working' | 'calculated' | 'verified' | 'placeholder';
   notes: string;
   sources: string[];
 }
@@ -24,6 +28,7 @@ export interface SitdSettings {
 
 export interface SitdContent {
   gameTitle: string;
+  contentVersion?: string;
   settings: SitdSettings;
   questions: SitdQuestion[];
 }

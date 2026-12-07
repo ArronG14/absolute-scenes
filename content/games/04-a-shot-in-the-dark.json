@@ -2,105 +2,129 @@
   "gameTitle": "A Shot in the Dark",
   "settings": {
     "guessSeconds": 45,
-    "placementPoints": [3, 1, 0],
+    "placementPoints": [
+      3,
+      1,
+      0
+    ],
     "exactWindow": 1,
     "exactPoints": 20,
     "precisionTiers": [
-      { "maxPercent": 1, "points": 10 },
-      { "maxPercent": 3, "points": 3 },
-      { "maxPercent": 5, "points": 1 }
+      {
+        "maxPercent": 1,
+        "points": 10
+      },
+      {
+        "maxPercent": 3,
+        "points": 3
+      },
+      {
+        "maxPercent": 5,
+        "points": 1
+      }
     ]
   },
   "questions": [
     {
       "id": "sitd-01",
-      "text": "How many individual toilets are there inside Wembley Stadium, including individual urinals and toilets?",
+      "text": "How many toilets are there inside Wembley Stadium?",
       "answer": 2618,
       "unit": "toilets",
-      "answerStatus": "working",
-      "notes": "Confirm the official figure actually includes urinals; if not, agree revised wording before use.",
-      "sources": []
+      "answerStatus": "confirmed",
+      "notes": "",
+      "sources": [
+        "https://help.wembleystadium.com/support/solutions/articles/7000028145-stats-and-facts"
+      ]
     },
     {
       "id": "sitd-02",
       "text": "If I stacked identical copies of myself on top of each other, how many Arrons would it take to reach the top of the Eiffel Tower?",
       "answer": 181,
       "unit": "Arrons",
-      "answerStatus": "calculated",
-      "notes": "Assumes 330 m including antenna and host height 6 ft = 1.8288 m; 330 / 1.8288 = 180.45, rounded up. Verify tower height.",
+      "answerStatus": "confirmed",
+      "notes": "Arron is 6 ft tall. The Eiffel Tower is 330 metres tall. Round up.",
       "sources": []
     },
     {
       "id": "sitd-03",
-      "text": "As of 7pm on quiz night, how many hours have I been alive?",
-      "answer": 293011,
+      "text": "As of 7pm tonight, how many hours has Kailan been alive, assuming he was born at midday on 24 October 2017?",
+      "answer": 80072,
       "unit": "hours",
-      "answerStatus": "calculated",
-      "notes": "Assumes birth at midnight on 10 July 1993, reference 12 Dec 2026 19:00 UK time. Confirm birth time if known; otherwise state the midnight assumption. ⚠ Check: midnight BST (July) is 23:00 UTC the previous day, and 19:00 in December is GMT, so the true elapsed time may be 293,012 hours. Agree which convention to use.",
+      "answerStatus": "confirmed",
+      "notes": "Assumed birth time is 12:00 BST on 24 October 2017. Fixed endpoint is 19:00 GMT on Saturday, 12 December 2026.",
       "sources": []
     },
     {
       "id": "sitd-04",
       "text": "How many seconds long are all eight original Harry Potter films combined?",
-      "answer": 70740,
+      "answer": 70726,
       "unit": "seconds",
-      "answerStatus": "working",
-      "notes": "1,179 minutes. Verify each theatrical runtime including credits; exclude extended editions and Fantastic Beasts.",
+      "answerStatus": "confirmed",
+      "notes": "Based on standard UK 2D cinema runtimes listed by the BBFC.",
       "sources": []
     },
     {
       "id": "sitd-05",
-      "text": "How many days have Alise and I been together?",
+      "text": "As of 7pm tonight, considering Alise and I have been together since 1 July 2015, how many days have we been together?",
       "answer": 4182,
       "unit": "days",
-      "answerStatus": "calculated",
-      "notes": "Elapsed days 1 July 2015 → 12 December 2026, excluding the start day, calendar dates.",
+      "answerStatus": "confirmed",
+      "notes": "Elapsed calendar days between 1 July 2015 and 12 December 2026.",
       "sources": []
     },
     {
       "id": "sitd-06",
-      "text": "How many McDonald's restaurants were there worldwide at the beginning of 2026?",
+      "text": "How many McDonald's restaurants were there worldwide at the end of 2025?",
       "answer": 45356,
       "unit": "restaurants",
-      "answerStatus": "working",
-      "notes": "Verify against the year-end 2025 annual report, including franchised and company-operated restaurants.",
-      "sources": []
+      "answerStatus": "confirmed",
+      "notes": "",
+      "sources": [
+        "https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/pdf/Restaurants%20by%20Market%202025.pdf#page=4"
+      ]
     },
     {
       "id": "sitd-07",
-      "text": "How many words are there across all seven original Harry Potter books?",
-      "answer": 1084170,
+      "text": "According to Renaissance Accelerated Reader, how many words are there across all seven original Harry Potter books?",
+      "answer": 1084625,
       "unit": "words",
-      "answerStatus": "working",
-      "notes": "Verify edition and counting convention; exclude ancillary books.",
+      "answerStatus": "confirmed",
+      "notes": "",
       "sources": []
     },
     {
       "id": "sitd-08",
-      "text": "How many £1 coins would it take to weigh the same as Nyla?",
+      "text": "How many £1 coins would it take to weigh the same as Nyla, to the nearest whole coin?",
       "answer": 2857,
       "unit": "£1 coins",
-      "answerStatus": "placeholder",
-      "notes": "PLACEHOLDER pending the actual weigh-in (2,857 assumes 25 kg). Formula: round(Nyla weight in kg × 1,000 / 8.75). Verify current UK £1 coin weight and record the measured weight before play.",
-      "sources": []
+      "answerStatus": "confirmed",
+      "notes": "Nyla's confirmed weight is 25 kg. Each £1 coin weighs 8.75 grams.",
+      "sources": [
+        "https://www.royalmint.com/new-pound-coin/"
+      ]
     },
     {
       "id": "sitd-09",
-      "text": "How many babies were born in England and Wales in 2025?",
+      "text": "How many babies were born alive in England and Wales in 2025?",
       "answer": 585396,
       "unit": "babies",
-      "answerStatus": "working",
-      "notes": "Verify the ONS live births figure; use the latest complete annual data.",
-      "sources": []
+      "answerStatus": "confirmed",
+      "notes": "",
+      "sources": [
+        "https://www.ons.gov.uk/peoplepopulationandcommunity/birthsdeathsandmarriages/livebirths/bulletins/birthsummarytablesenglandandwales/2025finalrates"
+      ]
     },
     {
       "id": "sitd-10",
-      "text": "How many times would you have to listen to Mariah Carey's All I Want for Christmas Is You back-to-back to fill an entire year?",
-      "answer": 131400,
+      "text": "How many complete back-to-back plays of Mariah Carey's All I Want for Christmas Is You would it take to reach at least 365 days?",
+      "answer": 130855,
       "unit": "plays",
-      "answerStatus": "working",
-      "notes": "Assumes exactly 240 seconds per play and 365 days. Verify the original recording runtime; proposed rounding: round up to reach at least one year. Recalculate if the runtime differs.",
-      "sources": []
+      "answerStatus": "confirmed",
+      "notes": "Original album recording lasts 4 minutes and 1 second. Divide 365 days in seconds by 241 and round up.",
+      "sources": [
+        "https://www.qobuz.com/us-en/album/merry-christmas-mariah-carey/0886443100237"
+      ]
     }
-  ]
+  ],
+  "contentVersion": "2026-12-07 producer-approved bank (supersedes all earlier working values)"
 }

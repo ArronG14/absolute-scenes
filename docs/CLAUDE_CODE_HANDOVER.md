@@ -2,7 +2,7 @@
 
 Authoritative technical handover for a fresh Claude Code session. It explains **how the system works, where everything lives and what is actually implemented**. Gameplay rules, scoring tables and question banks live in the individual specs (`docs/games/NN-*.md`) and content files (`content/games/*.json`) — read those only for the game you're working on.
 
-Verified against the code on 8 Dec 2026 after **Phase 2 (broadcast production)** — uncommitted working tree on top of `4282826`. Phase 2 authority: `docs/11-phase-2.md` (locked spec + status). If this document and the code disagree, **the code wins** — then fix this document.
+Verified against the code on 8 Dec 2026 after **Phase 2 (broadcast production)**, committed in `f3ab9cc`. Phase 2 authority: `docs/11-phase-2.md` (locked spec + status). If this document and the code disagree, **the code wins** — then fix this document.
 
 ---
 

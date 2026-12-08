@@ -58,6 +58,9 @@ export const OVERLAY_MS: Partial<Record<OverlayKind, number>> = {
   pointsAdjust: 4600,
 };
 
+/** First shield of the night: POWER UNLOCKED (~3.5 s) + three how-to beats, then it closes itself. */
+export const IMMUNITY_DEMO_MS = 15_500;
+
 export function enqueue(soc: SocialState, kind: OverlayKind, data: Record<string, unknown>, now: number, autoMs: number | null = OVERLAY_MS[kind] ?? null): Overlay {
   const o: Overlay = { id: newId(soc, 'o'), kind, data, createdAt: now, shownAt: null, autoMs, endsAt: null };
   soc.overlays.push(o);
@@ -143,9 +146,11 @@ export function announceImmunity(s: ShowState, cfg: WholeShowConfig, rehearsal: 
   const soc = ensureSocial(s);
   for (const g of immunityGrants(s, cfg, rehearsal)) {
     if (soc.immunityAnnounced.includes(g.key)) continue;
+    // The very first shield of the night also plays a short, self-closing how-to on the TV (once only).
+    const first = soc.immunityAnnounced.length === 0;
     soc.immunityAnnounced.push(g.key);
     const p = personOf(s, g.contestantId, cfg);
-    enqueue(soc, 'immunityUnlocked', { contestantId: g.contestantId, name: p.name, colour: p.colour, portrait: p.portrait }, now);
+    enqueue(soc, 'immunityUnlocked', { contestantId: g.contestantId, name: p.name, colour: p.colour, portrait: p.portrait, first }, now, first ? IMMUNITY_DEMO_MS : OVERLAY_MS.immunityUnlocked);
   }
 }
 

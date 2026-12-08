@@ -70,3 +70,5 @@ These override the locked Phase 2 wording where they differ (producer's instruct
 - [x] **Forfeits are a shot** (overrides "optional / non-alcoholic"): phones show a compact **🥃 Forfeits active: N** with the shots owed and the immunity button; the host's Chaos drawer has **🥃 Shots owed** with **✓ Shot taken**. Shot Time and copy updated ("Everybody drinks").
 - [x] **First Diplomatic Immunity:** a one-time explainer pops up on the earner's phone.
 - [x] **Immunity doubled to twelve opportunities:** added Game 1 T/F Q2, Game 2 headlines 2 and 9, Game 5 connection 3, Game 6A track 8, Game 6B song 3.
+- [x] **First shield of the night:** the TV plays POWER UNLOCKED then a ~12 s native how-to (shot = rule break/Headmaster → tap 🛡 on your phone → shot cancelled → stacks / yours only / gone at the end), and closes itself (`ImmunityFirstDemo`, `IMMUNITY_DEMO_MS` 15.5 s); later shields keep the short 4.3 s moment. The earner's phone explainer also closes itself after ~16 s.
+- [x] Host layout: extra bottom space so the last item always scrolls clear of the thumb bar.

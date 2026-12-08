@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { PlayerView } from '../../shared/types';
 import { colourById } from '../../shared/palette';
 import { useAction } from '../host/shared';
@@ -206,15 +206,21 @@ export function ImmunityExplainer({ view }: { view: PlayerView }) {
       return false;
     }
   });
-  if (seen || bal < 1) return null;
-  const done = () => {
+  const show = !seen && bal >= 1;
+  useEffect(() => {
+    if (!show) return;
+    const t = setTimeout(() => done(), 16_000); // closes itself with the TV demo
+    return () => clearTimeout(t);
+  }, [show]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!show) return null;
+  function done() {
     try {
       localStorage.setItem(key, '1');
     } catch {
       /* private mode: it just shows again next time */
     }
     setSeen(true);
-  };
+  }
   return (
     <div className="immunity-help-backdrop" data-testid="immunity-explainer" role="dialog" aria-modal="true">
       <motion.div className="immunity-help" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }}>

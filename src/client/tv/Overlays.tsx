@@ -6,7 +6,7 @@
  * (~4 s) auto-return; long ones hold until the host resumes.
  */
 import { motion } from 'motion/react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { brand } from '../../config/brand';
 import type { LeaderboardFrame, LeaderboardRow } from '../../shared/production';
 import type { Overlay } from '../../shared/social';
@@ -98,7 +98,7 @@ function OverlayScreen({ o, view, client }: { o: Overlay; view: TvView; client: 
       body = <Repealed title={d.title} text={d.text} />;
       break;
     case 'immunityUnlocked':
-      body = <Immunity d={d} unlock />;
+      body = d.first ? <ImmunityFirstDemo d={d} /> : <Immunity d={d} unlock />;
       break;
     case 'immunityWaived':
       body = <Immunity d={d} unlock={false} />;
@@ -276,6 +276,94 @@ function Immunity({ d, unlock }: { d: Record<string, any>; unlock: boolean }) { 
           <NamePlate name={d.name} colour={d.colour} size={90} />
         </div>
         {!unlock && <div className="serif" style={{ fontSize: 40, color: CREAM, opacity: 0.85 }}>The offence ({d.ruleTitle}) stays on the record.</div>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The first shield of the night: the normal POWER UNLOCKED moment, then a
+ * quick native how-to (three beats, mock phone tap), then it closes itself.
+ * Same navy/gold shield identity; never shown again.
+ */
+function ImmunityFirstDemo({ d }: { d: Record<string, any> }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [t, setT] = useState(0);
+  useEffect(() => {
+    const t0 = performance.now();
+    const id = setInterval(() => setT((performance.now() - t0) / 1000), 100);
+    return () => clearInterval(id);
+  }, []);
+  const beat = t < 3.6 ? 0 : t < 7.4 ? 1 : t < 11.4 ? 2 : 3;
+  useEffect(() => {
+    if (beat > 0) playCue(beat === 2 ? 'immunityRedeem' : 'whooshUp');
+  }, [beat]);
+  if (beat === 0) return <Immunity d={d} unlock />;
+  const card = (children: ReactNode, key: string) => (
+    <motion.div key={key} initial={{ y: 80, opacity: 0, rotate: -2 }} animate={{ y: 0, opacity: 1, rotate: -1 }} transition={spring.pop} style={{ background: CREAM, color: INK, border: `8px solid ${INK}`, boxShadow: `16px 16px 0 ${GOLD}`, padding: '34px 46px', borderRadius: 24, maxWidth: 1100 }}>
+      {children}
+    </motion.div>
+  );
+  return (
+    <div style={{ ...full, background: NAVY }} data-testid="ov-immunity-demo" data-beat={beat}>
+      <Particles preset="gold" intensity={0.6} />
+      <div style={{ position: 'absolute', left: 60, top: 60, display: 'flex', alignItems: 'center', gap: 24 }}>
+        <Glossy3D kind="shield" size={220} spin={0.8} tilt={0} intro={false} />
+        <div>
+          <div className="display" style={{ fontSize: 34, letterSpacing: '0.3em', color: CREAM, opacity: 0.8 }}>HOW IT WORKS</div>
+          <div className="display" style={{ fontSize: 86, lineHeight: 0.9, color: GOLD, textTransform: 'uppercase' }}>Diplomatic Immunity</div>
+        </div>
+      </div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 330, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 60 }}>
+        {beat === 1 &&
+          card(
+            <div style={{ display: 'flex', alignItems: 'center', gap: 40 }}>
+              <div style={{ fontSize: 120 }}>🚨</div>
+              <div className="display" style={{ fontSize: 74, lineHeight: 1, textTransform: 'uppercase' }}>
+                Break a House Rule
+                <br />
+                or lose the Headmaster…
+                <div style={{ color: RED, marginTop: 14 }}>= 🥃 a shot</div>
+              </div>
+            </div>,
+            'b1',
+          )}
+        {beat === 2 && (
+          <>
+            <motion.div key="phone" initial={{ x: -200, opacity: 0, rotate: -8 }} animate={{ x: 0, opacity: 1, rotate: -4 }} transition={spring.pop} style={{ width: 300, height: 560, borderRadius: 46, background: INK, border: `8px solid ${INK}`, boxShadow: `14px 14px 0 ${GOLD}`, padding: 18, position: 'relative' }}>
+              <div style={{ background: '#fff0ee', borderRadius: 30, height: '100%', padding: 18, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 16 }}>
+                <div className="display" style={{ fontSize: 30, textTransform: 'uppercase' }}>🥃 Forfeits active: 1</div>
+                <motion.div animate={{ scale: [1, 1, 0.92, 1] }} transition={{ duration: 1.2, times: [0, 0.5, 0.65, 1], delay: 0.6 }} style={{ background: '#14214a', color: GOLD, borderRadius: 16, padding: '18px 12px', textAlign: 'center', fontWeight: 900, fontSize: 24 }}>
+                  🛡 Use Diplomatic Immunity
+                </motion.div>
+              </div>
+              <motion.div aria-hidden initial={{ x: 140, y: 120, opacity: 0 }} animate={{ x: 70, y: 300, opacity: [0, 1, 1, 0] }} transition={{ duration: 1.4, delay: 0.2 }} style={{ position: 'absolute', left: 60, top: 80, fontSize: 80 }}>👆</motion.div>
+            </motion.div>
+            {card(
+              <div className="display" style={{ fontSize: 74, lineHeight: 1, textTransform: 'uppercase' }}>
+                Tap it on your phone
+                <div style={{ marginTop: 18 }}>
+                  <Stamp size={86} colour={MINT} rotate={-6} delay={1.4}>Shot cancelled</Stamp>
+                </div>
+              </div>,
+              'b2',
+            )}
+          </>
+        )}
+        {beat === 3 &&
+          card(
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              {['🛡 One shield = one shot skipped', '➕ They stack', '🔒 Yours only', '🌙 Gone at the end of the night'].map((x, i) => (
+                <motion.div key={x} initial={{ x: 120, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ ...spring.soft, delay: i * 0.35 }} className="display" style={{ fontSize: 66, lineHeight: 1, textTransform: 'uppercase' }}>
+                  {x}
+                </motion.div>
+              ))}
+            </div>,
+            'b3',
+          )}
+      </div>
+      <div style={{ position: 'absolute', right: 60, bottom: 50, display: 'flex', alignItems: 'center', gap: 20 }}>
+        <span className="serif" style={{ fontSize: 40, color: CREAM }}>First shield of the night:</span>
+        <NamePlate name={d.name} colour={d.colour} size={60} />
       </div>
     </div>
   );

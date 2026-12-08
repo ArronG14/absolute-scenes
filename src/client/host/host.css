@@ -1268,3 +1268,8 @@ html:has(.host) {
 .thumb-right {
   overflow: hidden;
 }
+
+/* Room to scroll the last item (e.g. Scores, devices & recovery) clear of a game's controls and the thumb bar. */
+.host {
+  padding-bottom: calc(var(--thumbbar-h) + 170px + env(safe-area-inset-bottom));
+}

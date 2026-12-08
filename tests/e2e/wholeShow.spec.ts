@@ -278,6 +278,13 @@ test('rehearsal: TEST immunity designation → POWER UNLOCKED → shield on the 
   await A.page.getByTestId('buzzer').dispatchEvent('pointerdown');
   await hostBtn(host, 'host-correct').click(); // designated TEST answer (rehearsal only)
   await expect(tv.getByTestId('ov-immunity')).toBeVisible({ timeout: 15_000 });
+  // First shield of the night: a short, self-closing how-to follows on the TV.
+  for (const beat of ['1', '2', '3']) {
+    await expect(tv.locator(`[data-testid="ov-immunity-demo"][data-beat="${beat}"]`)).toBeVisible({ timeout: 10_000 });
+    await tv.waitForTimeout(2000);
+    await show.shot(tv, `ws-30b-tv-immunity-demo-${beat}`);
+  }
+  await expect(tv.getByTestId('ov-immunity-demo')).toHaveCount(0, { timeout: 10_000 }); // closes itself
   await tv.waitForTimeout(800);
   await show.shot(tv, 'ws-30-power-unlocked');
   await expect(A.page.getByTestId('immunity-badge')).toHaveText('🛡 1');
@@ -289,7 +296,7 @@ test('rehearsal: TEST immunity designation → POWER UNLOCKED → shield on the 
   await host.getByTestId('host-fab-chaos').click();
   const sheet = host.getByTestId('host-chaos-sheet');
   await sheet.getByTestId('host-use-immunity').click();
-  await expect(tv.getByTestId('ov-immunity')).toContainText('Immunity invoked', { timeout: 15_000 });
+  await expect(tv.getByTestId('ov-immunity')).toContainText('Immunity invoked', { timeout: 25_000 });
   await expect(A.page.getByTestId('immunity-badge')).toHaveCount(0);
   await expect(sheet.getByTestId(`stat-immunity-${names[0]}`)).toHaveText('🛡 0/1');
   await expect(sheet.getByTestId('host-private-stats')).toContainText('🚨 1');

@@ -224,7 +224,7 @@ describe('Forfeits and Diplomatic Immunity on the phone (Phase 2 §4.4)', () => 
     expect(t.pv(t.a).social.immunity).toBe(1);
     expect(t.pv(t.a).social.moment).toMatchObject({ kind: 'immunityUnlocked' });
     expect(t.pv(t.b).social.moment).toBeNull(); // own balance/unlock only
-    t.h.advance(5000);
+    t.h.advance(16_000); // the first shield of the night plays its ~15 s how-to
     const rule = t.h.state.social!.rules[0].id;
     t.social({ type: 'ruleBreak', offenderId: t.a, ruleId: rule, requestId: 'x1' });
     expect(t.pv(t.a).social.moment).toMatchObject({ kind: 'ruleBreak', targetId: t.a, title: 'LEFT HAND ONLY' });

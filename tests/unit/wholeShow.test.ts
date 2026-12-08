@@ -312,6 +312,16 @@ describe('RULE BREAK!, the Headmaster and Diplomatic Immunity', () => {
     t.h.player(t.a, { type: 'lock', qid, text: 'Spain' });
   });
 
+  it('the first shield of the night plays the self-closing how-to on the TV, once only', () => {
+    const t = opened(FTL);
+    t.h.state.ledger.push({ key: `big-fat-quiz:typed-3:${t.a}`, contestantId: t.a, points: 10, gameId: 'big-fat-quiz', reason: '', at: 0 });
+    t.social({ type: 'sfx', cue: 'applause' });
+    t.h.state.ledger.push({ key: `big-fat-quiz:mc-4:${t.b}`, contestantId: t.b, points: 10, gameId: 'big-fat-quiz', reason: '', at: 0 });
+    t.social({ type: 'sfx', cue: 'applause' });
+    const unlocks = t.soc().overlays.filter((o: { kind: string }) => o.kind === 'immunityUnlocked');
+    expect(unlocks.map((o: { data: { first: boolean }; autoMs: number }) => [o.data.first, o.autoMs])).toEqual([[true, 15_500], [false, 4300]]);
+  });
+
   it('Headmaster losses are a separate statistic', () => {
     const t = opened(FTL);
     t.social({ type: 'headmaster', loserId: t.d, requestId: 'h1' });

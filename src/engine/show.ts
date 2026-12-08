@@ -12,6 +12,9 @@ import { CONTESTANT_COLOURS } from '../shared/palette';
 import type { ShowAction } from '../shared/protocol';
 import type {
   AnyView,
+  CeremonyPerson,
+  PlayerCeremonyView,
+  TvCeremonyView,
   Contestant,
   ContestantPublic,
   DeviceInfo,
@@ -23,7 +26,7 @@ import type {
 import { reject } from './errors';
 import type { GameContext, GameRegistry, Viewer } from './games/types';
 import { HOST_ID, emptySocial, type Overlay, type WholeShowConfig } from '../shared/social';
-import { emptyProduction, type ShowMediaStatus } from '../shared/production';
+import { CEREMONY_BLACKOUT_MS, CEREMONY_HOST_INDEX, emptyProduction, type PersonCard, type ShowMediaStatus } from '../shared/production';
 import {
   advanceOverlays,
   announceFirstRule,
@@ -53,6 +56,8 @@ import {
   track,
 } from './production';
 import { deskFor, type ProductionCopy } from './desk';
+import { ceremonyHost, ceremonyPlayer, ceremonyTvCue, startIntro } from './ceremony';
+import { seedSims, simSeats } from './sims';
 
 export interface EngineEnv {
   now: number;
@@ -222,6 +227,7 @@ export function join(state: ShowState, input: { sessionId: string; rosterId: str
   const r = ROSTER.find((x) => x.id === input.rosterId);
   if (!r) reject('Pick your name');
   const existing = state.contestants.find((c) => c.id === r.id);
+  if (existing?.sim) reject(`${r.name}'s seat is simulated in this rehearsal — ask the host to make it a real seat`);
   if (existing) reject(existing.seatReleased ? 'Tap “It’s me” to reclaim your seat' : `${r.name} is already registered on another phone`);
   const s = structuredClone(state);
   const contestant: Contestant = {
@@ -301,14 +307,20 @@ export function hostAction(state: ShowState, action: ShowAction, env: EngineEnv)
 
 /** The TV's narrow set of actions: owner videos finished (or failed) → move on with no host click. */
 export function tvAction(state: ShowState, action: ShowAction, env: EngineEnv): ActionOutcome {
-  if (action.type !== 'tv.mediaEnded') reject('Not allowed');
+  if (action.type !== 'tv.mediaEnded' && action.type !== 'tv.introCue') reject('Not allowed');
   const s = structuredClone(state);
   const soc = ensureSocial(s);
   const p = ensureProduction(s, env.now);
+  if (action.type === 'tv.introCue') {
+    ceremonyTvCue(s, p, action, env.now);
+    afterChange(s, env);
+    return { state: commit(s), silent: false };
+  }
   if (action.slot === 'openingTrailer') {
+    // Phase 2.1: trailer ended → 2 s blackout → Alise's introduction (no host click).
     if (s.phase !== 'trailer' || !soc.trailerAt || action.startedAt !== soc.trailerAt) reject('Stale');
-    setPhase(s, 'hostEntrance', env.now);
-    p.hostEntranceAt = env.now;
+    setPhase(s, 'contestantIntros', env.now);
+    startIntro(s, p, 0, env.now);
   } else if (action.slot === 'finaleTrailer') {
     if (s.phase !== 'finale' || !p.finale || p.finale.step !== 'retro' || action.startedAt !== p.finale.startedAt) reject('Stale');
     p.finale.trailerEndedAt = env.now;
@@ -373,37 +385,34 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       soc.trailerAt = now;
       break;
 
-    case 'show.hostEntrance':
-      // Normally automatic when the trailer ends (TV report); this is the host's manual skip.
-      if (s.phase !== 'trailer') reject('The host entrance follows the trailer');
+    case 'show.skipTrailer':
+      // Normally automatic when the trailer ends (TV report); this is the host's manual skip/recovery.
+      if (s.phase !== 'trailer') reject('Not showing the trailer');
+      setPhase(s, 'contestantIntros', now);
+      startIntro(s, p, 0, now);
+      break;
+
+    // ---- Phase 2.1 contestant-led introductions: host start + recovery overrides
+    case 'show.startHostIntro':
+    case 'show.introEndApplause':
+    case 'show.replayIntro':
+    case 'show.nextIntro':
+      ceremonyHost(s, p, action, now);
+      break;
+
+    case 'show.continueShow': {
+      // After the host's own introduction: on to the live host welcome.
+      const c = p.ceremony;
+      if (s.phase !== 'contestantIntros' || !c || c.index !== CEREMONY_HOST_INDEX || c.step === 'hostReady') reject('Start your introduction first');
+      if (c.step === 'playing' && !c.revealedAt) reject('Your introduction is still playing — use End applause to cut it short');
+      p.introsDone = true;
       setPhase(s, 'hostEntrance', now);
       p.hostEntranceAt = now;
       break;
-
-    case 'show.contestantIntros':
-      if (s.phase !== 'hostEntrance') reject('Contestant intros follow the host entrance');
-      setPhase(s, 'contestantIntros', now);
-      p.introIndex = 0;
-      p.introAt = now;
-      p.introduced = [s.contestants[0].id];
-      break;
-
-    case 'show.nextIntro':
-      if (s.phase !== 'contestantIntros') reject('Not introducing contestants');
-      if (p.introIndex + 1 >= s.contestants.length) reject('Everyone has been introduced — the Headmaster is next');
-      p.introIndex += 1;
-      p.introAt = now;
-      p.introduced = [...new Set([...p.introduced, s.contestants[p.introIndex].id])];
-      break;
-
-    case 'show.replayIntro':
-      if (s.phase !== 'contestantIntros') reject('Not introducing contestants');
-      p.introAt = now;
-      break;
+    }
 
     case 'show.headmaster':
-      if (s.phase !== 'contestantIntros') reject('The Headmaster follows the contestant intros');
-      if (p.introIndex + 1 < s.contestants.length) reject('Introduce everyone first');
+      if (s.phase !== 'hostEntrance') reject('The Headmaster follows the host welcome');
       p.introsDone = true;
       setPhase(s, 'headmaster', now);
       break;
@@ -694,6 +703,36 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       break;
     }
 
+    // ---- Phase 2.2 quick rehearsal
+    case 'show.simSeat': {
+      if (!env.rehearsal) reject('Simulated contestants only exist in rehearsal mode');
+      if (s.phase !== 'lobby') reject('Choose real and simulated seats in the rehearsal lobby');
+      const id = String(action.contestantId);
+      if (!ROSTER.some((r) => r.id === id)) reject('Unknown seat');
+      const seats = new Set(s.sim?.seats ?? ROSTER.map((r) => r.id));
+      const c = s.contestants.find((x) => x.id === id);
+      if (action.sim) {
+        if (c && !c.sim) reject(`${c.actualName} has joined from a real phone — free the seat first`);
+        seats.add(id);
+      } else {
+        seats.delete(id);
+        if (c?.sim) s.contestants = s.contestants.filter((x) => x.id !== id);
+      }
+      s.sim = { seats: ROSTER.map((r) => r.id).filter((x) => seats.has(x)) };
+      seedSims(s, env);
+      break;
+    }
+
+    case 'show.rehearsalReset': {
+      if (!env.rehearsal) reject('Only available in rehearsal mode');
+      const fresh = createShowState(env);
+      fresh.sessionId = s.sessionId;
+      fresh.contestants = s.contestants.map((c) => ({ ...c }));
+      fresh.sim = s.sim;
+      fresh.rev = s.rev;
+      return { state: commit(fresh), silent: false };
+    }
+
     case 'show.newSession': {
       const fresh = createShowState(env);
       fresh.rev = s.rev;
@@ -773,12 +812,17 @@ export function playerAction(
   contestantId: string,
   action: { type: string; [k: string]: unknown },
   env: EngineEnv,
-  channel: 'game' | 'social' | 'profile' = 'game',
+  channel: 'game' | 'social' | 'profile' | 'ceremony' = 'game',
 ): ActionOutcome {
   const s = structuredClone(tickInPlace(structuredClone(state), env) ?? state);
   if (!s.contestants.some((c) => c.id === contestantId)) reject('Unknown contestant');
   if (channel === 'profile') {
     profileAction(s, contestantId, action, env);
+    return { state: commit(s), silent: false };
+  }
+  if (channel === 'ceremony') {
+    ceremonyPlayer(s, ensureProduction(s, env.now), contestantId, action, env.now);
+    afterChange(s, env);
     return { state: commit(s), silent: false };
   }
   if (channel === 'social') {
@@ -855,6 +899,64 @@ const mediaRef = (extras: ViewExtras, slot: string) => {
   return { src: m?.src ?? null, exists: !!m?.exists };
 };
 
+const personCard = (whole: WholeShowConfig, id: string): PersonCard | null => {
+  const c = whole.profiles?.[id];
+  return c && typeof c === 'object' ? { representing: c.representing ?? '', theme: c.theme ?? '', icks: Array.isArray(c.icks) ? c.icks : [] } : null;
+};
+
+/** TV: the active person's card from the start of their introduction (shown only at the reveal cue). */
+function tvCeremony(state: ShowState, env: EngineEnv, extras: ViewExtras): TvCeremonyView | null {
+  const c = state.phase === 'contestantIntros' ? state.production?.ceremony : null;
+  if (!c) return null;
+  const isHost = c.index >= CEREMONY_HOST_INDEX;
+  const who = isHost ? null : state.contestants[c.index];
+  const key = isHost ? 'host' : (who?.id ?? '');
+  const card = personCard(env.whole, key) ?? { representing: '', theme: '', icks: [] };
+  const person: CeremonyPerson | null =
+    c.step === 'hostReady'
+      ? null
+      : isHost
+        ? { id: HOST_ID, name: env.whole.hostFullName ?? env.whole.hostName, colour: 'ink', portrait: hostPortraitUrl(env.whole), quote: '', isHost: true, ...card }
+        : who
+          ? { id: who.id, name: who.name, colour: who.colour, portrait: who.portrait, quote: who.quote, isHost: false, ...card }
+          : null;
+  return {
+    instance: c.instance,
+    index: c.index,
+    number: isHost ? null : c.index + 1,
+    step: c.step,
+    at: c.at,
+    revealedAt: c.revealedAt,
+    liveAt: c.liveAt,
+    blackoutMs: CEREMONY_BLACKOUT_MS,
+    person,
+    cues: env.whole.media?.introCues?.[key] ?? null,
+    voice: c.step === 'hostReady' ? { src: null, exists: false } : mediaRef(extras, isHost ? 'hostEntrance' : `introduce-${key}`),
+  };
+}
+
+/** Phone: ceremony status. The active person's display name only once the TV has revealed it. */
+function playerCeremony(state: ShowState, me: string): PlayerCeremonyView | null {
+  const c = state.phase === 'contestantIntros' ? state.production?.ceremony : null;
+  if (!c) return null;
+  const isHost = c.index >= CEREMONY_HOST_INDEX;
+  const who = isHost ? null : state.contestants[c.index];
+  const revealed = c.step !== 'hostReady' && (!!c.revealedAt || c.step === 'live' || c.step === 'hold');
+  return {
+    instance: c.instance,
+    index: c.index,
+    step: c.step,
+    number: isHost ? null : c.index + 1,
+    myNumber: state.contestants.findIndex((x) => x.id === me) + 1,
+    mine: !!who && who.id === me,
+    done: c.done.includes(me),
+    revealed,
+    activeName: revealed ? (who?.name ?? null) : null,
+    at: c.at,
+    liveAt: c.liveAt,
+  };
+}
+
 export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, env: EngineEnv, extras: ViewExtras): AnyView {
   const prod = state.production ?? emptyProduction(state.createdAt);
   const base = {
@@ -886,6 +988,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
       return {
         ...base,
         role: 'host',
+        sim: env.rehearsal ? { seats: simSeats(state), seated: state.contestants.filter((c) => c.sim).map((c) => c.id) } : null,
         totals: totals(state),
         ledger: state.ledger,
         devices: extras.devices,
@@ -918,7 +1021,6 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
       };
     }
     case 'tv': {
-      const introC = state.phase === 'contestantIntros' ? state.contestants[prod.introIndex] : null;
       const act = state.phase === 'actTitle' && prod.actId ? SHOW_CONFIG.acts.find((a) => a.id === prod.actId) ?? null : null;
       const aw = state.phase === 'awards' && prod.awards ? prod.awards : null;
       const award = aw?.list[aw.index] ?? null;
@@ -963,9 +1065,8 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
           hostName: env.whole.hostName,
           hostFullName: env.whole.hostFullName ?? env.whole.hostName,
           hostEntranceAt: prod.hostEntranceAt,
-          intro: introC
-            ? { index: prod.introIndex, total: state.contestants.length, at: prod.introAt, contestant: { id: introC.id, name: introC.name, colour: introC.colour, portrait: introC.portrait, quote: introC.quote }, voice: mediaRef(extras, `introduce-${introC.id}`) }
-            : null,
+          ceremony: tvCeremony(state, env, extras),
+          logo: env.whole.media?.logo ? `/media/${env.whole.media.logo}` : null,
           act: act ? { id: act.id, numeral: act.numeral, title: act.title, subtitle: act.subtitle, at: prod.phaseAt, games: act.games.map((g) => LINEUP.find((x) => x.id === g)!).map((g) => ({ code: g.code, title: g.title })) } : null,
           gameIntro: state.phase === 'gameIntro' ? prod.gameIntro : null,
           roundReplayAt: prod.roundReplayAt,
@@ -997,7 +1098,8 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
         ...base,
         role: 'player',
         me: publicContestant(state, me, extras, true),
-        profile: { actualName: me.actualName, name: me.name, colour: me.colour, quote: me.quote, portrait: me.portrait, submitted: !!me.profileAt },
+        profile: { actualName: me.actualName, name: me.name, colour: me.colour, quote: me.quote, portrait: me.portrait, submitted: !!me.profileAt, card: personCard(env.whole, me.id) },
+        ceremony: playerCeremony(state, me.id),
         takenColours: state.contestants.filter((c) => c.id !== me.id && c.colour).map((c) => c.colour),
         social: {
           rules: soc.rules,

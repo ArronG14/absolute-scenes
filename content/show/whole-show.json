@@ -7,7 +7,7 @@
     "text": "You may hold your drink in either hand, but when taking a sip your right hand cannot be touching the glass."
   },
   "media": {
-    "_note": "Owner media slots (Phase 2 §11). Paths are under media/ (git-ignored). Missing files fall back gracefully. See media/show/README.md.",
+    "_note": "Owner media slots (Phase 2 §11 / 2.1). Paths are under media/ (git-ignored). Missing files fall back gracefully. See media/show/README.md.",
     "openingTrailer": "show/opening-trailer.mp4",
     "hostEntrance": "show/host-entrance.mp3",
     "hostEntranceInTrailer": false,
@@ -17,24 +17,158 @@
       "keira": "show/introduce-keira.mp3"
     },
     "finaleTrailer": "show/finale-trailer.mp4",
-    "hostPortrait": null
+    "hostPortrait": null,
+    "introCues": {
+      "_note": "Phase 2.1 locked cue sheets, seconds from the narration's actual playback start, checked against the supplied files on 8 Dec 2026 (speech-energy analysis). Alise, Keisha and Arron match their sheets. Keira's sheet said reveal 00:56 / name ends 00:58, but her recording is 55.8 s long and the name is shouted at ~54.2–55.5 s, so reveal = 54 and nameEnd = 55.6 (the end of the file). Applause also starts if the file ends first.",
+      "alise": {
+        "duration": 47.49,
+        "build": [
+          33
+        ],
+        "spotlights": 40,
+        "reveal": 45,
+        "nameEnd": 47,
+        "applause": 5
+      },
+      "keisha": {
+        "duration": 51.41,
+        "build": [
+          36
+        ],
+        "spotlights": 43,
+        "reveal": 49,
+        "nameEnd": 51,
+        "applause": 5
+      },
+      "keira": {
+        "duration": 55.8,
+        "build": [
+          39
+        ],
+        "spotlights": 48,
+        "reveal": 54,
+        "nameEnd": 55.6,
+        "applause": 5
+      },
+      "host": {
+        "duration": 85.63,
+        "build": [
+          10,
+          45,
+          51,
+          61,
+          70
+        ],
+        "spotlights": 75,
+        "converge": 77,
+        "reveal": 83,
+        "nameEnd": 85.6,
+        "applause": 18
+      }
+    },
+    "logo": null
   },
-  "intermission": { "musicSrc": null },
+  "intermission": {
+    "musicSrc": null
+  },
   "immunity": {
     "_note": "Phase 2 §4.4: six secretly designated opportunities (placement delegated to development, 7 Dec 2026 — producer may move them). 'each' = every contestant who answers that question correctly earns one (buzzer questions have a single correct answerer). Rehearsal holds clearly labelled TEST designations.",
     "live": [
-      { "id": "di-1", "match": "big-fat-quiz:typed-3", "mode": "each", "label": "Game 1 · Typed answers Q3" },
-      { "id": "di-2", "match": "big-fat-quiz:mc-4", "mode": "each", "label": "Game 1 · Multiple choice Q4" },
-      { "id": "di-3", "match": "bullshit-or-britain:bob-06", "mode": "each", "label": "Game 2 · Headline 6" },
-      { "id": "di-4", "match": "the-connection:conn-07", "mode": "each", "label": "Game 5 · Connection 7" },
-      { "id": "di-5", "match": "name-that-tune:ntt-04", "mode": "each", "label": "Game 6A · Track 4" },
-      { "id": "di-6", "match": "finish-that-lyric:ftl-08", "mode": "each", "label": "Game 6B · Song 8" }
+      {
+        "id": "di-1",
+        "match": "big-fat-quiz:typed-3",
+        "mode": "each",
+        "label": "Game 1 · Typed answers Q3"
+      },
+      {
+        "id": "di-2",
+        "match": "big-fat-quiz:mc-4",
+        "mode": "each",
+        "label": "Game 1 · Multiple choice Q4"
+      },
+      {
+        "id": "di-3",
+        "match": "bullshit-or-britain:bob-06",
+        "mode": "each",
+        "label": "Game 2 · Headline 6"
+      },
+      {
+        "id": "di-4",
+        "match": "the-connection:conn-07",
+        "mode": "each",
+        "label": "Game 5 · Connection 7"
+      },
+      {
+        "id": "di-5",
+        "match": "name-that-tune:ntt-04",
+        "mode": "each",
+        "label": "Game 6A · Track 4"
+      },
+      {
+        "id": "di-6",
+        "match": "finish-that-lyric:ftl-08",
+        "mode": "each",
+        "label": "Game 6B · Song 8"
+      }
     ],
     "rehearsal": [
-      { "id": "test-g01-fff-1", "match": "big-fat-quiz:fff-1", "mode": "first", "label": "TEST: Game 1 fastest-finger Q1" },
-      { "id": "test-g02-bob-01", "match": "bullshit-or-britain:bob-01", "mode": "each", "label": "TEST: Game 2 headline 1" },
-      { "id": "test-g05-conn-01", "match": "the-connection:conn-01", "mode": "first", "label": "TEST: Game 5 connection 1" }
+      {
+        "id": "test-g01-fff-1",
+        "match": "big-fat-quiz:fff-1",
+        "mode": "first",
+        "label": "TEST: Game 1 fastest-finger Q1"
+      },
+      {
+        "id": "test-g02-bob-01",
+        "match": "bullshit-or-britain:bob-01",
+        "mode": "each",
+        "label": "TEST: Game 2 headline 1"
+      },
+      {
+        "id": "test-g05-conn-01",
+        "match": "the-connection:conn-01",
+        "mode": "first",
+        "label": "TEST: Game 5 connection 1"
+      }
     ]
   },
-  "limits": { "ruleTitle": 40, "ruleText": 220, "message": 160, "adjustReason": 80, "intermissionReason": 100 }
+  "limits": {
+    "ruleTitle": 40,
+    "ruleText": 220,
+    "message": 160,
+    "adjustReason": 80,
+    "intermissionReason": 100
+  },
+  "profiles": {
+    "_note": "Phase 2.1 profile configuration (producer-supplied; contestants don't type these). Shown on each person's introduction card only, after their name reveal. Biggest Icks never appear in narration.",
+    "alise": {
+      "representing": "The Reading Rastas",
+      "theme": "Expensive Chaos",
+      "icks": [
+        "Weaponised incompetence / grown adult people pleasers"
+      ]
+    },
+    "keisha": {
+      "representing": "New York City",
+      "theme": "Organised Mess",
+      "icks": [
+        "Being repeatedly aired in a group conversation"
+      ]
+    },
+    "keira": {
+      "representing": "Hounslow",
+      "theme": "Barely Surviving",
+      "icks": [
+        "Men posing for Instagram pictures / men who aren't rated whatsoever"
+      ]
+    },
+    "host": {
+      "representing": "Jamaica",
+      "theme": "Calculated Chaos",
+      "icks": [
+        "Men wearing flip-flops",
+        "People running for buses"
+      ]
+    }
+  }
 }

@@ -37,6 +37,8 @@ export default defineConfig({
       HOST_PIN: E2E_PIN,
       QB_TEST_TIMINGS: '1',
       QB_NO_CAFFEINATE: '1',
+      // Owner trailers/narrations stay out of the shared e2e server (fallback paths); phase21.spec spawns its own with real-format test media.
+      QB_SHOW_MEDIA_DIR: 'data/e2e-show-media',
     },
   },
 });

@@ -5,8 +5,8 @@ import { hostBtn, hostScore, next, openShow, startGame01, type Player, type Show
  * Full Game 01 run across five independent browser contexts:
  * TV (1920×1080), host phone and three contestant phones.
  */
-const MC_CORRECT = ['B', 'C', 'A', 'D', 'B'];
-const TF_CORRECT = ['true', 'false', 'false', 'true', 'true'];
+const MC_CORRECT = ['C', 'B', 'B', 'A', 'B'];
+const TF_CORRECT = ['false', 'true', 'false', 'true', 'true'];
 const wrongMc = (c: string) => (c === 'A' ? 'B' : 'A');
 
 async function buzzerState(p: Player) {
@@ -75,7 +75,7 @@ test('Game 01: all 20 questions, four stages, host-controlled, correct points', 
   await expectBuzzer(stealers[0], 'won');
   await hostBtn(host, 'host-correct').click();
   await expect(tv.getByTestId('judgement-correct')).toBeVisible();
-  await expect(tv.getByTestId('answer-banner')).toContainText('Mars');
+  await expect(tv.getByTestId('answer-banner')).toContainText('Brooklyn Beckham');
   await expect(tv.getByTestId(`points-${stealers[0].name}`)).toHaveText('+10');
   await show.shot(tv, '05-tv-correct');
   pts[stealers[0].name] += 10;
@@ -87,7 +87,7 @@ test('Game 01: all 20 questions, four stages, host-controlled, correct points', 
   await buzz(A);
   await expectBuzzer(A, 'won');
   const qText = tv.getByTestId('question-text');
-  await expect(qText).toContainText('PLACEHOLDER 2');
+  await expect(qText).toContainText('baby monkey');
   const frozen = Number(await qText.getAttribute('data-visible-words'));
   await tv.waitForTimeout(800);
   expect(Number(await qText.getAttribute('data-visible-words'))).toBe(frozen);
@@ -111,7 +111,7 @@ test('Game 01: all 20 questions, four stages, host-controlled, correct points', 
   await expect(hostBtn(host, 'host-activate-steal')).toHaveCount(0);
   // Agreed: the answer is revealed automatically after the final incorrect attempt.
   await expect(tv.getByTestId('judgement-incorrect')).toBeVisible();
-  await expect(tv.getByTestId('answer-banner')).toContainText('Berlin');
+  await expect(tv.getByTestId('answer-banner')).toContainText('Bad Bunny');
   await expect(hostBtn(host, 'host-next')).toBeVisible();
   await show.shot(tv, '06-tv-nobody');
   await next(show);
@@ -167,7 +167,7 @@ test('Game 01: all 20 questions, four stages, host-controlled, correct points', 
   await hostBtn(host, 'host-reveal').click();
   pts[A.name] += 10;
   await expect(tv.getByTestId('revealed-answer')).toHaveCount(3);
-  await expect(tv.getByTestId('answer-banner')).toContainText('Canberra');
+  await expect(tv.getByTestId('answer-banner')).toContainText('Spain');
   await tv.waitForTimeout(3200);
   await show.shot(tv, '09-tv-typed-reveal');
   await expect(A.page.getByTestId('player-result')).toContainText('+10');

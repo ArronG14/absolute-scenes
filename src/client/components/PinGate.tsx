@@ -15,7 +15,7 @@ export function PinGate({ client, as, error }: { client: ShowClient; as: 'host' 
           client.auth(pin.trim(), as);
         }}
       >
-        <div className="label">{brand.showName}</div>
+        <div className="label">{brand.shortName}</div>
         <h1 className="display" style={{ fontSize: 48, margin: 0 }}>
           {as === 'host' ? 'Host sign-in' : 'Connect the TV'}
         </h1>

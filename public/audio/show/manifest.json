@@ -404,5 +404,75 @@
     "loop": false,
     "seconds": 2.5,
     "gain": 1
+  },
+  "ceremonyDrone": {
+    "file": "ceremonyDrone.m4a",
+    "kind": "music",
+    "loop": true,
+    "seconds": 10.67,
+    "gain": 0.6
+  },
+  "ceremonyBuild1": {
+    "file": "ceremonyBuild1.m4a",
+    "kind": "music",
+    "loop": true,
+    "seconds": 8,
+    "gain": 0.52
+  },
+  "ceremonyBuild2": {
+    "file": "ceremonyBuild2.m4a",
+    "kind": "music",
+    "loop": true,
+    "seconds": 8,
+    "gain": 0.59
+  },
+  "ceremonyBuild3": {
+    "file": "ceremonyBuild3.m4a",
+    "kind": "music",
+    "loop": true,
+    "seconds": 8,
+    "gain": 0.66
+  },
+  "ceremonyBuild4": {
+    "file": "ceremonyBuild4.m4a",
+    "kind": "music",
+    "loop": true,
+    "seconds": 8,
+    "gain": 0.73
+  },
+  "ceremonyBuild5": {
+    "file": "ceremonyBuild5.m4a",
+    "kind": "music",
+    "loop": true,
+    "seconds": 8,
+    "gain": 0.8
+  },
+  "ceremonyCelebrate": {
+    "file": "ceremonyCelebrate.m4a",
+    "kind": "music",
+    "loop": false,
+    "seconds": 10,
+    "gain": 0.9
+  },
+  "hostTriumph": {
+    "file": "hostTriumph.m4a",
+    "kind": "music",
+    "loop": false,
+    "seconds": 23,
+    "gain": 0.95
+  },
+  "stadiumCheer": {
+    "file": "stadiumCheer.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 18.5,
+    "gain": 0.85
+  },
+  "spotlightOn": {
+    "file": "spotlightOn.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 2,
+    "gain": 0.9
   }
 }

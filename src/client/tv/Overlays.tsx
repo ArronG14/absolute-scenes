@@ -345,7 +345,7 @@ function News({ text, person }: { text: string; person?: { name: string; colour:
       <div style={{ position: 'absolute', right: 40, top: 60 }}><Glossy3D kind="globe" size={560} spin={0.35} tilt={0.3} /></div>
       <div style={{ position: 'absolute', left: 90, top: 80, display: 'flex', alignItems: 'center', gap: 20 }}>
         <motion.span animate={{ opacity: [1, 0.4, 1] }} transition={{ duration: 1, repeat: Infinity }} className="display" style={{ background: RED, color: '#fff', padding: '4px 24px 10px', fontSize: 60, border: `5px solid #fff` }}>● LIVE</motion.span>
-        <span className="display" style={{ fontSize: 46, color: '#cfd8ee', letterSpacing: '0.1em', textTransform: 'uppercase' }}>{brand.showName} News</span>
+        <span className="display" style={{ fontSize: 46, color: '#cfd8ee', letterSpacing: '0.1em', textTransform: 'uppercase' }}>{brand.newsDesk}</span>
       </div>
       <motion.div initial={{ x: -1920 }} animate={{ x: 0 }} transition={spring.slam} style={{ position: 'absolute', left: 0, right: 600, top: 260, background: RED, borderTop: `8px solid #fff`, borderBottom: `8px solid #fff`, padding: '10px 90px 16px' }}>
         <span className="display" style={{ fontSize: 120, color: '#fff', textTransform: 'uppercase' }}>Breaking news</span>

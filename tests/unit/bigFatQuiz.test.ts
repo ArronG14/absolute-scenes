@@ -135,7 +135,7 @@ describe('Stage 1 — Fastest Finger First', () => {
     expect(tv).not.toContain(answer);
     expect(pl).not.toContain(answer);
     expect(pl).not.toContain(h.hostGame().question.text); // phones do not get FFF text
-    expect(h.view({ role: 'tv' }).game.question.text).toContain('PLACEHOLDER');
+    expect(h.view({ role: 'tv' }).game.question.text).toContain('celebrity son');
   });
 });
 
@@ -201,7 +201,7 @@ describe('Stage 2 — Typed Answers', () => {
     expect(totals(h.state)).toMatchObject({ [ids[0]]: PTS, [ids[1]]: 0, [ids[2]]: 0 });
     const tv = h.view({ role: 'tv' }).game;
     expect(tv.run.subs[ids[0]]).toMatchObject({ answer: 'Canberra', correct: true, points: PTS });
-    expect(tv.question.answer).toBe('Canberra');
+    expect(tv.question.answer).toBe('Spain');
     expect(h.view({ role: 'player', contestantId: ids[0] }).game.result).toMatchObject({ correct: true, points: PTS });
   });
 

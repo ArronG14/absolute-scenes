@@ -15,7 +15,8 @@ import { TvAudioDirector } from './AudioDirector';
 import { TvAwards } from './Awards';
 import { TvCredits, TvFinale } from './Finale';
 import { TvGameIntro, TvHouseRulesIntro } from './GameIntro';
-import { TvActTitle, TvContestantIntro, TvHeadmasterIntro, TvHostEntrance, TvLobby, TvTrailer, TvTransition } from './Opening';
+import { TvActTitle, TvHeadmasterIntro, TvHostEntrance, TvLobby, TvTrailer, TvTransition } from './Opening';
+import { TvCeremony } from './Ceremony';
 import { TvSocialLayer } from './Overlays';
 import { TvRoundEnd } from './RoundEnd';
 
@@ -96,7 +97,8 @@ function sceneKey(view: TvView): string {
       return `roundEnd-${view.gameIndex}-${st === 'draw' ? 'draw' : st === 'holding' ? 'hold' : 'main'}`;
     }
     case 'contestantIntros':
-      return `intro-${p.intro?.index ?? 0}`;
+      // One continuous scene: the ceremony handles its own blackouts between people.
+      return 'ceremony';
     case 'gameIntro':
       return `gameIntro-${view.gameIndex}-${p.gameIntro?.stage}`;
     case 'awards':
@@ -149,7 +151,7 @@ function TvScene({ view, client }: { view: TvView; client: ShowClient }) {
       scene = <TvHostEntrance view={view} client={client} />;
       break;
     case 'contestantIntros':
-      scene = <TvContestantIntro view={view} client={client} />;
+      scene = <TvCeremony view={view} client={client} />;
       break;
     case 'headmaster':
       scene = <TvHeadmasterIntro view={view} />;
@@ -186,7 +188,7 @@ function TvScene({ view, client }: { view: TvView; client: ShowClient }) {
   }
   // The finale's own cuts (blackout, the champion) must be instantaneous — no colour wipe.
   return (
-    <SceneWipe sceneKey={sceneKey(view)} plain={view.phase === 'finale'}>
+    <SceneWipe sceneKey={sceneKey(view)} plain={view.phase === 'finale' || view.phase === 'trailer' || view.phase === 'contestantIntros'}>
       {scene}
     </SceneWipe>
   );

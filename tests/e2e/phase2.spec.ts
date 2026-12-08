@@ -75,30 +75,29 @@ test('Phase 2: the whole production, end to end', async ({ browser }) => {
   expect(B.frames.join('')).not.toContain('Lisey');
   expect(B.frames.join('')).not.toContain('came here to win');
 
-  // ---- Opening: trailer (placeholder → automatic host entrance, no host click)
+  // ---- Opening (Phase 2.1): trailer (placeholder) → blackout → contestant-led intros, no host click until host-ready
   await primary(pad, /Start the show/);
   await hostBtn(pad, 'host-play-trailer').click();
   await expect(tv.getByTestId('trailer-placeholder')).toBeVisible();
   await tv.waitForTimeout(3000);
   await shot(tv, '02-tv-trailer-placeholder');
-  await expect(tv.getByTestId('tv-host-entrance')).toBeVisible({ timeout: 12_000 });
-  await tv.waitForTimeout(4000);
-  await shot(tv, '03-tv-host-entrance');
-  await tv.waitForTimeout(6000);
+  await expect(tv.getByTestId('tv-ceremony')).toBeVisible({ timeout: 12_000 });
+  for (const [i, p] of [A, B, D].entries()) {
+    await expect(p.page.getByTestId('ceremony-handover')).toBeVisible({ timeout: 20_000 });
+    await expect(tv.getByTestId('intro-card')).toBeVisible();
+    await tv.waitForTimeout(2500);
+    await shot(tv, `0${5 + i}-tv-intro-${i + 1}${i === 2 ? '-no-photo' : ''}`);
+    await p.page.getByTestId('ceremony-handover').click();
+    await expect(p.page.getByTestId('ceremony-done')).toBeVisible();
+  }
+  await expect(pad.getByTestId('host-start-my-intro')).toBeVisible();
+  await pad.getByTestId('host-start-my-intro').click();
+  await expect(tv.getByTestId('intro-card')).toHaveAttribute('data-theme', 'calculated-chaos', { timeout: 12_000 });
+  await primary(pad, /Continue show/);
+  await expect(tv.getByTestId('tv-host-entrance')).toBeVisible();
+  await tv.waitForTimeout(2500);
   await shot(tv, '04-tv-host-welcome');
   await shot(pad, '04-ipad-entrance');
-
-  // ---- Contestant intros (photo, nickname, quote), Headmaster, Act I
-  await primary(pad, /Introduce the contestants/);
-  await expect(tv.getByTestId('tv-contestant-intro')).toHaveAttribute('data-name', 'Lisey');
-  await tv.waitForTimeout(5000);
-  await shot(tv, '05-tv-intro-1');
-  await primary(pad, /Introduce Keisha/);
-  await tv.waitForTimeout(4000);
-  await shot(tv, '06-tv-intro-2');
-  await primary(pad, /Introduce Keira/);
-  await tv.waitForTimeout(4000);
-  await shot(tv, '07-tv-intro-3-no-photo');
   await primary(pad, /Headmaster/);
   await tv.waitForTimeout(5500);
   await shot(tv, '08-tv-headmaster');

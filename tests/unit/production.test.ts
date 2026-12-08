@@ -57,14 +57,21 @@ describe('Registration and stable identities (Phase 2 §1.1)', () => {
     expect(t.tv().production).toMatchObject({ allRegistered: true });
     expect(t.tv().contestants.map((c: { name: string; registered: boolean }) => [c.name, c.registered])).toEqual([['Alise', true], ['Keisha', true], ['Keira', true]]);
     t.h.host({ type: 'show.startTrailer' });
-    t.h.host({ type: 'show.hostEntrance' });
-    t.h.host({ type: 'show.contestantIntros' });
-    // Alise is revealed at her intro; the others are still secret.
-    expect(t.tv().production.intro.contestant).toMatchObject({ name: 'Lisey', quote: 'I came to win', colour: 'tomato' });
+    t.h.host({ type: 'show.skipTrailer' });
+    // Alise's introduction has begun: the TV holds her card for the reveal cue; phones and host don't have it yet.
+    expect(t.tv().production.ceremony.person).toMatchObject({ name: 'Lisey', quote: 'I came to win', colour: 'tomato' });
     expect(leak(t.tv())).not.toContain('K-Dawg');
+    expect(t.host().contestants[0].name).toBe('Alise');
+    expect(leak(t.pv(t.b))).not.toContain('Lisey');
+    t.h.tv({ type: 'tv.introCue', instance: t.h.instance, cue: 'reveal' });
     expect(t.host().contestants[0].name).toBe('Lisey');
-    t.h.host({ type: 'show.nextIntro' });
-    t.h.host({ type: 'show.nextIntro' });
+    expect(t.pv(t.b).ceremony).toMatchObject({ activeName: 'Lisey', revealed: true });
+    t.h.tv({ type: 'tv.introCue', instance: t.h.instance, cue: 'applauseDone' });
+    t.h.ceremony(t.a, { type: 'handover', instance: t.h.instance });
+    expect(leak(t.tv())).not.toContain('Kiki');
+    t.h.host({ type: 'show.nextIntro', instance: t.h.instance });
+    t.h.host({ type: 'show.nextIntro', instance: t.h.instance });
+    t.h.runHostIntro();
     t.h.host({ type: 'show.headmaster' });
     expect(t.tv().contestants.map((c: { name: string }) => c.name)).toEqual(['Lisey', 'K-Dawg', 'Kiki']);
     // Actual names stay available privately to the host.
@@ -87,7 +94,10 @@ describe('Opening ceremony and acts', () => {
     const at = t.h.state.social!.trailerAt!;
     expect(() => tvAction(t.h.state, { type: 'tv.mediaEnded', slot: 'openingTrailer', startedAt: at - 1 }, { now: t.h.now, modules: {}, token: () => 'x', code: () => 'c', whole: wholeShow })).toThrow(/Stale/);
     t.h.state = tvAction(t.h.state, { type: 'tv.mediaEnded', slot: 'openingTrailer', startedAt: at }, { now: t.h.now, modules: {}, token: () => 'x', code: () => 'c', whole: wholeShow }).state;
-    expect(t.h.state.phase).toBe('hostEntrance');
+    // Phase 2.1: straight into Alise's introduction (2 s TV blackout, then her narration).
+    expect(t.h.state.phase).toBe('contestantIntros');
+    expect(t.h.state.production!.ceremony).toMatchObject({ index: 0, step: 'playing', instance: 1 });
+    expect(t.tv().production.ceremony).toMatchObject({ number: 1, blackoutMs: 2000, cues: { reveal: 45, nameEnd: 47, applause: 5 } });
   });
 
   it('act titles play once, before Games 1, 4 and 7', () => {
@@ -112,7 +122,14 @@ describe('Opening ceremony and acts', () => {
     expect(primary().action).toEqual({ type: 'show.startTrailer' });
     t.h.host(primary().action);
     expect(primary().action).toEqual({ type: 'show.playTrailer' });
-    t.h.host({ type: 'show.hostEntrance' });
+    t.h.host({ type: 'show.skipTrailer' });
+    // The contestants run their own handovers: no primary action for the host until host-ready.
+    expect(primary()).toBeNull();
+    t.h.runIntros();
+    expect(primary()).toMatchObject({ label: '🎤 Start my introduction', action: { type: 'show.startHostIntro' } });
+    t.h.host(primary().action);
+    t.h.tv({ type: 'tv.introCue', instance: t.h.instance, cue: 'applauseDone' });
+    expect(primary().action).toEqual({ type: 'show.continueShow' });
     for (let i = 0; i < 30 && t.h.state.phase !== 'game'; i++) t.h.host(primary().action);
     expect(t.h.state).toMatchObject({ phase: 'game', gameIndex: 0 });
     expect(t.h.state.social!.rules.map((r) => r.title)).toEqual(['LEFT HAND ONLY']);
@@ -325,5 +342,114 @@ describe('Round reveal and privilege timing', () => {
     t.h.host({ type: 'show.roundRule' });
     expect(t.h.state.social!.privileges).toHaveLength(1);
     expect(t.pv(t.a).social.privilege).toMatchObject({ status: 'open' });
+  });
+});
+
+describe('Phase 2.1 contestant-led opening ceremony', () => {
+  const cue = (t: ReturnType<typeof registered>, c: 'reveal' | 'applauseDone', instance = t.h.instance) => t.h.tv({ type: 'tv.introCue', instance, cue: c });
+  const handover = (t: ReturnType<typeof registered>, cid: string, instance = t.h.instance) => t.h.ceremony(cid, { type: 'handover', instance });
+  const started = () => {
+    const t = registered();
+    t.h.host({ type: 'show.startTrailer' });
+    t.h.host({ type: 'show.playTrailer' });
+    t.h.tv({ type: 'tv.mediaEnded', slot: 'openingTrailer', startedAt: t.h.state.social!.trailerAt! });
+    return t;
+  };
+
+  it('runs Alise → Keisha → Keira → host-ready with no host action; only the active contestant, only once live', () => {
+    const t = started();
+    // No premature handover: not live yet, not her turn, wrong instance.
+    expect(() => handover(t, t.a)).toThrow(/finished on the telly/);
+    expect(() => handover(t, t.b)).toThrow(/isn’t your turn/);
+    cue(t, 'reveal');
+    expect(() => cue(t, 'reveal')).toThrow(/Already/);
+    cue(t, 'applauseDone');
+    expect(t.pv(t.a).ceremony).toMatchObject({ mine: true, step: 'live', number: 1, activeName: 'Lisey' });
+    expect(t.pv(t.b).ceremony).toMatchObject({ mine: false, step: 'live', myNumber: 2 });
+    expect(() => handover(t, t.a, t.h.instance - 1)).toThrow(/out of date/);
+    handover(t, t.a);
+    // Duplicate tap / retry after success never skips Keisha.
+    expect(() => handover(t, t.a)).toThrow(/already handed over/);
+    expect(() => handover(t, t.a, t.h.instance)).toThrow(/already handed over/);
+    expect(t.h.state.production!.ceremony).toMatchObject({ index: 1, step: 'playing' });
+    expect(t.pv(t.a).ceremony).toMatchObject({ done: true, mine: false });
+    // Keisha isn't revealed to phones until the TV reaches her name.
+    expect(JSON.stringify(t.pv(t.a))).not.toContain('K-Dawg');
+    expect(JSON.stringify(t.host())).not.toContain('K-Dawg');
+    // A stale TV report for Alise's instance is refused.
+    expect(() => cue(t, 'applauseDone', t.h.instance - 1)).toThrow(/Stale/);
+    cue(t, 'applauseDone'); // applause end implies the reveal
+    expect(t.pv(t.d).ceremony).toMatchObject({ activeName: 'K-Dawg', step: 'live' });
+    handover(t, t.b);
+    cue(t, 'reveal');
+    cue(t, 'applauseDone');
+    handover(t, t.d);
+    expect(t.h.state.production!.ceremony).toMatchObject({ index: 3, step: 'hostReady' });
+    expect(t.tv().production.ceremony).toMatchObject({ step: 'hostReady', person: null });
+    expect(t.pv(t.a).ceremony).toMatchObject({ step: 'hostReady', revealed: false, activeName: null });
+    // Only the host starts his own introduction (twice from two devices = once).
+    expect(t.host().production.primary).toMatchObject({ testid: 'host-start-my-intro' });
+    t.h.host({ type: 'show.startHostIntro' });
+    const inst = t.h.instance;
+    expect(() => t.h.host({ type: 'show.startHostIntro' })).toThrow(/already started/);
+    expect(t.h.instance).toBe(inst);
+    expect(t.tv().production.ceremony).toMatchObject({ number: null, person: { isHost: true, theme: 'Calculated Chaos', icks: ['Men wearing flip-flops', 'People running for buses'] }, cues: { reveal: 83, applause: 18 } });
+    expect(() => t.h.host({ type: 'show.continueShow' })).toThrow(/still playing/);
+    cue(t, 'reveal');
+    cue(t, 'applauseDone');
+    expect(t.h.state.production!.ceremony!.step).toBe('hold');
+    t.h.host({ type: 'show.continueShow' });
+    expect(t.h.state.phase).toBe('hostEntrance');
+    expect(t.h.state.production!.introsDone).toBe(true);
+    // No scoring, rules or registration side effects.
+    expect(t.h.state.ledger).toEqual([]);
+    expect(t.h.state.social!.rules).toEqual([]);
+    expect(t.h.state.contestants.every((c) => c.profileAt)).toBe(true);
+  });
+
+  it('TV card details: theme, representation and Biggest Ick from config; phones never get another person’s card', () => {
+    const t = started();
+    expect(t.tv().production.ceremony.person).toMatchObject({ name: 'Lisey', representing: 'The Reading Rastas', theme: 'Expensive Chaos', icks: [expect.stringContaining('Weaponised incompetence')] });
+    // Each phone sees only its own card ingredients (for the registration explainer).
+    expect(t.pv(t.a).profile.card).toMatchObject({ theme: 'Expensive Chaos' });
+    expect(JSON.stringify(t.pv(t.b))).not.toContain('Expensive Chaos');
+    expect(JSON.stringify(t.pv(t.b))).not.toContain('Weaponised');
+    expect(JSON.stringify(t.host())).not.toContain('Lisey');
+  });
+
+  it('host recovery: End applause, Replay (invalidates older taps), Hand over for a dead phone', () => {
+    const t = started();
+    const i1 = t.h.instance;
+    t.h.host({ type: 'show.introEndApplause', instance: i1 });
+    expect(t.h.state.production!.ceremony).toMatchObject({ step: 'live', index: 0 });
+    // Replay restarts Alise from blackout; her old button is stale.
+    t.h.host({ type: 'show.replayIntro', instance: i1 });
+    expect(t.h.state.production!.ceremony).toMatchObject({ step: 'playing', index: 0, revealedAt: null });
+    expect(() => handover(t, t.a, i1)).toThrow();
+    // A host override aimed at an older instance (second device) is refused.
+    expect(() => t.h.host({ type: 'show.nextIntro', instance: i1 })).toThrow(/moved on/);
+    cue(t, 'applauseDone');
+    // Alise's phone died: the host hands over for her.
+    t.h.host({ type: 'show.nextIntro', instance: t.h.instance });
+    expect(t.h.state.production!.ceremony).toMatchObject({ index: 1, step: 'playing', done: ['alise'] });
+    t.h.host({ type: 'show.nextIntro', instance: t.h.instance });
+    t.h.host({ type: 'show.nextIntro', instance: t.h.instance });
+    expect(t.h.state.production!.ceremony!.step).toBe('hostReady');
+    expect(() => t.h.host({ type: 'show.nextIntro', instance: t.h.instance })).toThrow(/Everyone/);
+    expect(() => t.h.host({ type: 'show.replayIntro' })).toThrow(/start your introduction/);
+    t.h.host({ type: 'show.startHostIntro' });
+    t.h.host({ type: 'show.introEndApplause', instance: t.h.instance });
+    t.h.host({ type: 'show.replayIntro', instance: t.h.instance });
+    expect(t.h.state.production!.ceremony).toMatchObject({ index: 3, step: 'playing' });
+  });
+
+  it('the persisted ceremony survives a save/restore (reconnect resumes the same step and instance)', () => {
+    const t = started();
+    cue(t, 'applauseDone');
+    const saved = JSON.parse(JSON.stringify(t.h.state)) as ShowState;
+    t.h.state = saved;
+    expect(t.pv(t.a).ceremony).toMatchObject({ mine: true, step: 'live', instance: 1 });
+    handover(t, t.a);
+    expect(t.h.state.production!.ceremony!.index).toBe(1);
   });
 });

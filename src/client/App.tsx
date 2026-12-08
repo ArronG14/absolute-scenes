@@ -3,7 +3,7 @@ import { TvApp } from './tv/TvApp';
 import { HostApp } from './host/HostApp';
 import { PlayApp } from './play/PlayApp';
 import { CheckApp } from './CheckApp';
-import { Wordmark } from './components/Wordmark';
+import { ShowLogo } from './components/ShowLogo';
 
 /** Tiny path router: each device opens its own URL. */
 export function App() {
@@ -15,7 +15,7 @@ export function App() {
   return (
     <div className="page halftone" style={{ display: 'grid', placeItems: 'center' }}>
       <div className="stack" style={{ width: 'min(520px, 100%)' }}>
-        <Wordmark size={64} />
+        <ShowLogo width={420} />
         <p className="serif" style={{ fontSize: 26, margin: 0 }}>{brand.edition}</p>
         <a className="btn btn-primary btn-block" href="/tv">TV display</a>
         <a className="btn btn-go btn-block" href="/host">Host panel</a>

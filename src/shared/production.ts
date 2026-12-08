@@ -118,6 +118,61 @@ export interface GameIntroState {
   demoAt: number;
 }
 
+/**
+ * Phase 2.1 audio-driven introduction cue sheet (seconds from the start of
+ * the narration's actual playback). Build-ups affect music only; nothing is
+ * shown before `spotlights` (screen completely black) and no profile before
+ * `reveal`. Applause starts at `nameEnd` and lasts at least `applause` s.
+ */
+export interface IntroCueSheet {
+  /** Measured length of the supplied recording. */
+  duration: number;
+  /** Music build-up points (contestants: one; host: several, escalating). */
+  build: number[];
+  spotlights: number;
+  /** Host only: spotlights converge on the reveal position. */
+  converge?: number;
+  reveal: number;
+  nameEnd: number;
+  /** Minimum applause after the name (contestants 5 s; host ~15–20 s). */
+  applause: number;
+}
+
+/** Personal card details supplied by the producer (content/show/profiles.json) — never typed by contestants. */
+export interface PersonCard {
+  representing: string;
+  theme: string;
+  /** Contestants: one Biggest Ick; the host: two. Card only, never narration. */
+  icks: string[];
+}
+
+/**
+ * Phase 2.1 contestant-led opening ceremony. index 0–2 = contestants in
+ * roster order, 3 = the host. Each (re)start bumps `instance`, so stale
+ * handovers, TV reports and double taps for an older instance are refused.
+ *   playing   — TV: 2 s blackout, narration, spotlights, reveal, applause
+ *   live      — contestant's live self-introduction (held until she hands over)
+ *   hostReady — after Keira's handover: TV black, waiting for the host
+ *   hold      — host card held after his applause, until Continue show
+ */
+export type CeremonyStep = 'playing' | 'live' | 'hostReady' | 'hold';
+
+export interface CeremonyState {
+  instance: number;
+  index: number;
+  step: CeremonyStep;
+  at: number;
+  /** TV reported the name/profile reveal (phones may now show "Meet …"). */
+  revealedAt: number | null;
+  /** Applause finished (TV report or host End applause): the live speech begins. */
+  liveAt: number | null;
+  /** Contestant ids who have handed over (or the host did it for them). */
+  done: string[];
+}
+
+export const CEREMONY_HOST_INDEX = 3;
+export const CEREMONY_BLACKOUT_MS = 2000;
+
 export interface ProductionState {
   showStartedAt: number | null;
   phaseAt: number;
@@ -127,6 +182,8 @@ export interface ProductionState {
   introAt: number;
   introduced: string[];
   introsDone: boolean;
+  /** Phase 2.1 opening ceremony (null until the trailer ends / is skipped). Older saves lack it. */
+  ceremony?: CeremonyState | null;
   actsShown: string[];
   actId: string | null;
   gameIntro: GameIntroState;
@@ -155,6 +212,7 @@ export function emptyProduction(now = 0): ProductionState {
     introAt: now,
     introduced: [],
     introsDone: false,
+    ceremony: null,
     actsShown: [],
     actId: null,
     gameIntro: { stage: 'title', at: now, demoStep: 0, demoAt: now },
@@ -181,6 +239,10 @@ export interface ShowMediaConfig {
   contestantIntros: Record<string, string>;
   finaleTrailer: string | null;
   hostPortrait: string | null;
+  /** Phase 2.1: per-person introduction cue sheets, keyed by roster id and "host". */
+  introCues?: Record<string, IntroCueSheet>;
+  /** Optional show logo artwork (the app renders its own wordmark when absent). */
+  logo?: string | null;
 }
 
 export type ShowMediaSlot = 'openingTrailer' | 'hostEntrance' | 'introduce-alise' | 'introduce-keisha' | 'introduce-keira' | 'finaleTrailer' | 'hostPortrait';

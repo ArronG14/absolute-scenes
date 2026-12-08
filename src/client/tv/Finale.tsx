@@ -18,7 +18,9 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { brand } from '../../config/brand';
 import type { PodiumEntry, RetroStat } from '../../shared/production';
 import type { TvView } from '../../shared/types';
-import { playCue, stopAll } from '../audio/showAudio';
+import { masterLevel, playCue, stopAll } from '../audio/showAudio';
+import { ShowLogo } from '../components/ShowLogo';
+import { useVideoVolume } from './Opening';
 import { Glossy3D } from '../components/Glossy3D';
 import { Particles } from '../components/Particles';
 import { Portrait } from '../components/Portrait';
@@ -154,8 +156,10 @@ function TrailerAct({ view, client, offsetMs }: { view: TvView; client: ShowClie
     if (!useVideo || !ref.current) return;
     const v = ref.current;
     v.currentTime = Math.max(0, offsetMs / 1000);
+    v.volume = masterLevel();
     void v.play().catch(() => setFailed(true));
   }, [useVideo]); // eslint-disable-line react-hooks/exhaustive-deps
+  useVideoVolume(ref, view);
   useEffect(() => {
     if (useVideo) return;
     const timer = setTimeout(report, Math.max(0, PLACEHOLDER_TRAILER_MS - Math.max(0, offsetMs)));
@@ -377,7 +381,9 @@ export function TvCredits({ view }: { view: TvView }) {
       <Particles preset="snow" intensity={0.5} />
       <motion.div initial={{ y: 1100 }} animate={{ y: -2900 }} transition={{ duration: 55, ease: 'linear' }} style={{ position: 'absolute', left: 0, right: 0, top: 0 }}>
         <div style={rollStyle}>
-          <div className="display" style={{ ...goldText(150), textTransform: 'uppercase' }}>{brand.showName}</div>
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <ShowLogo width={900} animate={false} testid="credits-logo" />
+          </div>
           <div className="serif" style={{ fontSize: 50, marginTop: 10 }}>{brand.showDate}</div>
           <Credit role="Hosted, directed and unnecessarily overproduced by" names={[host]} />
           <Credit role="Starring" names={c.contestants.map((x) => x.name)} />

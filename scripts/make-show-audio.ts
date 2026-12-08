@@ -675,10 +675,140 @@ function misc() {
   simple('drumrollShort', reverb(b, 0.2));
 }
 
+
+// ---------------------------------------------------------------- Phase 2.1 opening ceremony
+
+/** Restrained suspense bed under the narrations (low drone, slow pulse, distant shimmer). */
+function ceremonyDrone() {
+  reseed(81);
+  const bpm = 90, bars = 4, bar = beat(bpm) * 4;
+  const len = bar * bars;
+  const b = new Buf(len + 3);
+  b.add(0, mul(sum(osc('saw', midi(33), len + 1), osc('saw', midi(33) * 1.004, len + 1)), env(len, 1.5, 0.2, 1, 1.5)).map((v) => v * 0.07), 1);
+  [45, 52, 57].forEach((n, k) => b.add(0, strings(n, len, 0.45, 2.5), 0.5, (k - 1) * 0.6));
+  for (let i = 0; i < bars * 2; i++) b.add(i * bar / 2, kick(0.5), 0.35);
+  b.add(0, strings(81, len, 0.18, 3), 0.25, 0.5);
+  return save('ceremonyDrone', loopify(reverb(b, 0.4, 1.3), len), 'music', { loop: true, gain: 0.6 });
+}
+
+/** Five loops of the same 4-bar build at rising intensity (same tempo/key, so crossfades are seamless). */
+function ceremonyBuild(level: number) {
+  reseed(90 + level);
+  const bpm = 120, bars = 4, bar = beat(bpm) * 4;
+  const len = bar * bars;
+  const b = new Buf(len + 3);
+  const x = level / 5;
+  const prog: [number, 'min' | 'maj'][] = [[45, 'min'], [41, 'maj'], [43, 'maj'], [40, 'maj']];
+  for (let i = 0; i < bars; i++) {
+    const [r, q] = prog[i];
+    chord(r + 12, q).forEach((n, k) => b.add(i * bar, strings(n, bar, 0.5 + x, 0.4), 0.8, (k - 1) * 0.6));
+    for (let k = 0; k < 8; k++) b.add(i * bar + k * beat(bpm) / 2, bass(r - 12, 0.2), 0.45 + x * 0.4);
+    if (level >= 2) for (let k = 0; k < 4; k++) b.add(i * bar + k * beat(bpm), kick(1), 0.5 + x * 0.3);
+    if (level >= 3) drums(b, i * bar, 1, bpm, { s: '....S.......S..S', h: 'h.h.h.h.h.h.h.h.' }, 0.5 + x * 0.3);
+    if (level >= 4) chord(r + 24, q).forEach((n, k) => b.add(i * bar, brass(n, bar * 0.9, 0.5 + x * 0.5, 1), 0.45, (k - 1) * 0.5));
+    if (level >= 4) for (let k = 0; k < 4; k++) b.add(i * bar + k * beat(bpm), timpani(r - 12 + 12, 0.8, x), 0.5);
+    if (level >= 5) for (let k = 0; k < 16; k++) b.add(i * bar + k * beat(bpm) / 4, snare(0.35 + 0.4 * (k / 16)), 0.25);
+  }
+  b.add(0, strings(69 + (level >= 3 ? 12 : 0), len, 0.2 + x * 0.5, 2), 0.35, 0.3);
+  return save(`ceremonyBuild${level}`, loopify(reverb(b, 0.3, 1.2), len), 'music', { loop: true, gain: 0.45 + x * 0.35 });
+}
+
+/** A contestant's name lands: impact, short fanfare, warm settle (~9 s, then the bed fades). */
+function ceremonyCelebrate() {
+  reseed(97);
+  const b = new Buf(10);
+  b.add(0, impact(1.3, 3), 1);
+  b.add(0, crash(1, 4), 0.8);
+  const q = 0.36;
+  fanfare(b, 0, [[67, 0, q], [72, q, q], [76, q * 2, q], [79, q * 3, q * 4], [77, q * 7, q], [79, q * 8, q * 6]], 1);
+  [[60, 'maj'], [65, 'maj'], [67, 'maj'], [60, 'maj']].forEach(([r, qq], i) => chord(r as number, qq as 'maj').forEach((n, k) => b.add(i * 1.6, strings(n, 1.6 + (i === 3 ? 3 : 0), 1.2, 0.05), 0.9, (k - 1) * 0.5)));
+  for (let i = 0; i < 4; i++) b.add(i * 1.6, timpani(36 + (i % 2 ? 7 : 0), 1.4, 1), 0.7);
+  return save('ceremonyCelebrate', reverb(b, 0.3, 1.3), 'music', { gain: 0.9 });
+}
+
+/** The host's name lands: a bigger, longer triumphal theme (~20 s). */
+function hostTriumph() {
+  reseed(98);
+  const len = 20;
+  const b = new Buf(len + 3);
+  b.add(0, impact(1.6, 3.5), 1);
+  b.add(0, crash(1, 5), 1);
+  const q = 0.4;
+  const mel: [number, number, number][] = [[60, 0, q], [64, q, q], [67, q * 2, q], [72, q * 3, q * 3], [71, q * 6, q], [72, q * 7, q], [74, q * 8, q], [76, q * 9, q * 4], [74, q * 13, q], [76, q * 14, q], [79, q * 15, q * 3], [84, q * 18, q * 8]];
+  fanfare(b, 0, mel, 1.2);
+  fanfare(b, 11, mel.map(([n, t, d]) => [n + 2, t, d] as [number, number, number]), 1.1);
+  const prog: [number, 'maj' | 'min'][] = [[48, 'maj'], [53, 'maj'], [55, 'maj'], [57, 'min'], [53, 'maj'], [55, 'maj'], [48, 'maj'], [50, 'maj'], [55, 'maj'], [57, 'min'], [55, 'maj'], [50, 'maj'], [55, 'maj']];
+  prog.forEach(([r, qq], i) => chord(r, qq).forEach((n, k) => {
+    b.add(i * 1.5, strings(n, 1.5 + (i === prog.length - 1 ? 2.5 : 0), 1.5, 0.05), 1, (k - 1) * 0.6);
+    b.add(i * 1.5, strings(n + 12, 1.5, 1, 0.05), 0.7, (1 - k) * 0.6);
+  }));
+  drums(b, 0, 9, 120, { k: 'K...K...K...K...', s: '....S.......S...', o: '..o...o...o...o.' }, 0.7);
+  for (let i = 0; i < 13; i++) b.add(i * 1.5, timpani(36 + (i % 2 ? 7 : 0), 1.4, 1), 0.7);
+  b.add(10.8, impact(1.2, 3), 0.9);
+  b.add(10.8, crash(1, 4), 0.8);
+  return save('hostTriumph', reverb(b, 0.35, 1.4), 'music', { gain: 0.95 });
+}
+
+/** Stadium crowd: applause, cheering voices and fingers-in-mouth whistles (~18 s). */
+function stadiumCheer() {
+  reseed(99);
+  const d = 18;
+  const swell = (x: number) => Math.min(1, x * 5) * (1 - Math.max(0, x - 0.8) * 4);
+  const b = applause(d, 90, swell, 1);
+  // Cheering: many rising "wooo" voices.
+  for (let v = 0; v < 40; v++) {
+    const t = rnd() * (d - 3);
+    const f = 220 + rnd() * 260;
+    const dur = 1 + rnd() * 1.6;
+    const sig = mul(biquad(osc('saw', (x) => f * (1 + 0.25 * Math.sin(Math.min(1, x / dur) * Math.PI * 0.6)), dur), 'bp', 700 + rnd() * 600, 2.5), env(dur, 0.15, 0.2, 0.8, 0.4));
+    b.add(t, sig, 0.07 * swell(t / d), rnd() * 1.6 - 0.8);
+  }
+  // Whistles: two-tone wolf/finger whistles.
+  for (let w = 0; w < 14; w++) {
+    const t = 0.5 + rnd() * (d - 3);
+    const base = 1900 + rnd() * 900;
+    const dur = 0.5 + rnd() * 0.5;
+    const sig = mul(osc('sine', (x) => base * (1 + 0.35 * Math.min(1, x / (dur * 0.4))) * (x > dur * 0.6 ? 0.85 : 1), dur), env(dur, 0.03, 0.05, 0.9, 0.1));
+    b.add(t, sig, 0.09 * swell(t / d), rnd() * 1.4 - 0.7);
+  }
+  return save('stadiumCheer', reverb(b, 0.3, 1.3), 'sfx', { gain: 0.85 });
+}
+
+/** Theatre spotlights snapping on (two clunks + hum). */
+function spotlightOn() {
+  reseed(100);
+  const b = new Buf(2);
+  [0, 0.35].forEach((t) => {
+    b.add(t, mul(biquad(noise(0.04), 'bp', 900, 3), expDecay(0.04, 0.008)), 1);
+    b.add(t, mul(osc('sine', 70, 0.4), expDecay(0.4, 0.12)), 0.7);
+  });
+  b.add(0.4, mul(osc('saw', 100, 1.4), env(1.4, 0.05, 0.2, 0.3, 0.6)).map((v) => v * 0.06), 1);
+  return save('spotlightOn', reverb(b, 0.35, 1.3), 'sfx', { gain: 0.9 });
+}
+
+const CEREMONY = () => {
+  ceremonyDrone();
+  for (let l = 1; l <= 5; l++) ceremonyBuild(l);
+  ceremonyCelebrate();
+  hostTriumph();
+  stadiumCheer();
+  spotlightOn();
+};
+
 // ---------------------------------------------------------------- build
 
-console.log('Rendering show audio → public/audio/show');
+const only = process.argv.includes('--ceremony-only');
+console.log(`Rendering show audio → public/audio/show${only ? ' (Phase 2.1 ceremony cues only)' : ''}`);
 const t0 = Date.now();
+if (only) {
+  // Re-render just the ceremony cues and merge them into the existing manifest.
+  Object.assign(manifest, JSON.parse(fs.readFileSync(path.join(OUT, 'manifest.json'), 'utf8')));
+  CEREMONY();
+  fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2));
+  fs.writeFileSync(path.resolve('src/client/audio/manifest.json'), JSON.stringify(manifest, null, 2));
+  console.log(`Done in ${((Date.now() - t0) / 1000).toFixed(1)}s — ${Object.keys(manifest).length} cues.`);
+  process.exit(0);
+}
 lobbyLoop();
 introBed();
 demoBed();
@@ -716,6 +846,7 @@ points('pointsDown', false);
 fireworks();
 soundboard();
 misc();
+CEREMONY();
 fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2));
 // The client imports the manifest from src (Vite shouldn't import from public/).
 fs.writeFileSync(path.resolve('src/client/audio/manifest.json'), JSON.stringify(manifest, null, 2));

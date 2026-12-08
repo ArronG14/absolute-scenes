@@ -48,8 +48,14 @@ export function DeskStrip({ view, client, compact = false }: { view: HostView; c
       {(d.primary || d.secondary.length > 0) && (
         <div className="desk-actions">
           {d.primary && (
-            <button className="btn btn-primary btn-xl desk-primary" data-testid={d.primary.testid} disabled={act.busy} onClick={() => act.run(d.primary!.action)}>
-              {d.primary.label}
+            <button
+              className={`btn btn-primary btn-xl desk-primary ${d.primary.testid === 'host-start-my-intro' ? 'desk-primary-hero' : ''}`}
+              data-testid={d.primary.testid}
+              disabled={act.busy}
+              aria-busy={act.busy}
+              onClick={() => act.run(d.primary!.action)}
+            >
+              {act.busy && d.primary.testid === 'host-start-my-intro' ? 'Starting… ⏳' : d.primary.label}
             </button>
           )}
           {d.secondary.map((b) => (

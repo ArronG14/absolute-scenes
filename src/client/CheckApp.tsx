@@ -26,7 +26,7 @@ export function CheckApp() {
   return (
     <div className="page halftone" style={{ background: ok ? 'var(--mint)' : 'var(--sunflower)', display: 'grid', placeItems: 'center' }}>
       <div className="card stack" style={{ width: 'min(440px, 100%)' }} data-testid="network-check">
-        <div className="label">{brand.showName} · Network check</div>
+        <div className="label">{brand.abbreviation} · Network check</div>
         <h1 className="display" style={{ fontSize: 44, margin: 0 }} data-testid="check-verdict">{verdict}</h1>
         <ul style={{ margin: 0, paddingLeft: 20, fontWeight: 700, lineHeight: 1.7 }}>
           <li>Page loaded from laptop: {http === 'ok' ? '✓' : http === 'fail' ? '✗' : '…'}</li>

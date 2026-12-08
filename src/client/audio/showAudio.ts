@@ -204,31 +204,77 @@ export function setMediaBed(key: string | null, url: string) {
 // ---------------------------------------------------------------- voices (owner recordings)
 
 let voice: AudioBufferSourceNode | null = null;
+/** Where the current narration sits on the AudioContext clock (Phase 2.1: cues follow actual playback). */
+let voiceAnchor: { ctxTime: number; offset: number; duration: number; url: string; token: number } | null = null;
+let voiceToken = 0;
 
-/** Plays an owner voice file once (ducking the bed). Resolves false if it's missing or undecodable. */
-export async function playVoice(url: string, offset = 0): Promise<boolean> {
+/**
+ * Plays an owner voice file once (ducking the bed). Resolves false if it's
+ * missing, undecodable, or audio is still locked. `duckTo` = music level under
+ * the voice (default 0.3; the ceremony keeps its build-ups audible).
+ */
+export async function playVoice(url: string, offset = 0, opts: { duckTo?: number } = {}): Promise<boolean> {
   const ctx = graph();
   if (!ctx) return false;
+  const token = ++voiceToken;
   const buf = await load(url);
+  if (token !== voiceToken) return false; // superseded (replay / next person) while decoding
   if (!buf || ctx.state !== 'running') return false;
   stopVoice();
+  voiceToken = token;
   const src = ctx.createBufferSource();
   src.buffer = buf;
   src.connect(voiceBus!);
   if (offset >= buf.duration) return false;
-  src.start(0, offset);
+  const at = ctx.currentTime + 0.02;
+  src.start(at, offset);
   voice = src;
-  duck(0.3, (buf.duration - offset) * 1000);
+  voiceAnchor = { ctxTime: at, offset, duration: buf.duration, url, token };
+  duck(opts.duckTo ?? 0.3, (buf.duration - offset) * 1000);
   return true;
 }
 
+/**
+ * The narration's actual playback position in seconds (keeps counting after
+ * the file ends, so applause cues can be timed from the same clock), or null
+ * if no narration is playing on this TV.
+ */
+export function voiceClock(url?: string): { position: number; duration: number } | null {
+  const ctx = audioContext();
+  if (!ctx || !voiceAnchor || (url && voiceAnchor.url !== url)) return null;
+  return { position: Math.max(0, ctx.currentTime - voiceAnchor.ctxTime + voiceAnchor.offset), duration: voiceAnchor.duration };
+}
+
+/** Decoded duration of a voice file (null until loaded / if missing). */
+export async function voiceDuration(url: string): Promise<number | null> {
+  const b = await load(url);
+  return b?.duration ?? null;
+}
+
 export function stopVoice() {
+  voiceToken++;
   try {
     voice?.stop();
   } catch {
     /* ignore */
   }
   voice = null;
+  voiceAnchor = null;
+}
+
+/** Master output level (0–1) for media elements that can't route through Web Audio (the trailer videos). */
+export function masterLevel(): number {
+  return mix.muted ? 0 : mix.master;
+}
+
+/** Cancels any ducking (the music should come straight back up). */
+export function unduck(fade = 0.4) {
+  const ctx = graph();
+  if (!ctx || !duckNode) return;
+  const g = duckNode.gain;
+  g.cancelScheduledValues(ctx.currentTime);
+  g.setValueAtTime(g.value, ctx.currentTime);
+  g.linearRampToValueAtTime(1, ctx.currentTime + fade);
 }
 
 /** Host STOP ALL: beds, stings and voices stop at once. */

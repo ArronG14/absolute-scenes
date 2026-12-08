@@ -1,35 +1,45 @@
-# Your six show media files (Phase 2 §11)
+# Owner show media (Phase 2 §11 / Phase 2.1)
 
-Drop these files **into this folder** (`media/show/`) with **exactly these names**. They are git-ignored (never committed — the repo is public). Restart the server after adding or replacing a file; the host desk's **Scores, devices & recovery → Show media** card shows ✓ and the file size for each one it can see.
+These files live **in this folder** (`media/show/`). They are git-ignored (never committed — the repo is public). Restart the server after adding or replacing a file; the host drawer **Scores, devices & recovery → Show media** shows ✓ and the size of each file it can see.
 
-| # | File | What it is | Format | Plays |
+## Status (8 Dec 2026)
+
+| Slot | File here | Source supplied | Verified | Plays |
 |---|---|---|---|---|
-| 1 | `opening-trailer.mp4` | The opening trailer, **including the opening announcer narration** | MP4 (H.264 video + AAC audio), 1920×1080 or 1280×720, 16:9 | On the TV when you press **▶ Roll the opening trailer**. When it ends, the TV moves straight to the host entrance by itself. |
-| 2 | `host-entrance.mp3` | ElevenLabs: “Please welcome your host… ARRON GILLLLLLL!” | MP3 (or M4A — then change the path in the config) | Automatically as the host-entrance graphic starts, over the entrance music (ducked). |
-| 3 | `introduce-alise.mp3` | ElevenLabs: Alise’s introduction (actual name) | MP3 | ~1.2 s into Alise’s intro, over the intro sting. |
-| 4 | `introduce-keisha.mp3` | ElevenLabs: Keisha’s introduction (actual name) | MP3 | ~1.2 s into Keisha’s intro. |
-| 5 | `introduce-keira.mp3` | ElevenLabs: Keira’s introduction (actual name) | MP3 | ~1.2 s into Keira’s intro. |
-| 6 | `finale-trailer.mp4` | The AI-generated cinematic grand-finale trailer (**results-independent**) | MP4 (H.264 + AAC), 16:9 | Automatically after the retrospective → CLACK → 2 s silence → bass impact. When it ends, the TV moves to the hidden podium by itself. |
+| Opening trailer | `opening-trailer.mp4` (H.264 + AAC, 1920×1080, 45.4 s, fast-start) | `bfqoty_intro.MOV` (HEVC/H.265 + AAC, 45.5 s) — kept untouched as `opening-trailer-original.mov` | Converted with macOS `avconvert` (same pictures and sound, H.264 so every browser can play it) | When you press **▶ Roll the opening trailer**. Its own audio, at the desk's master volume. When it ends: 2 s black, then Alise's introduction — no click. |
+| Alise narration | `introduce-alise.mp3` (byte-identical copy) | `Bfqoty_alise.mp3` — mono 44.1 kHz MP3, **47.49 s** | Cues match the locked sheet | Automatically, 2 s after the trailer ends. |
+| Keisha narration | `introduce-keisha.mp3` (byte-identical) | `Bfqoty_keisha.mp3` — **51.41 s** | Cues match | 2 s after Alise hands over. |
+| Keira narration | `introduce-keira.mp3` (byte-identical) | `Bfqoty_keira.mp3` — **55.80 s** | ⚠ see below | 2 s after Keisha hands over. |
+| Host entrance | `host-entrance.mp3` (byte-identical) | `Bfqoty_arron.mp3` — **85.63 s** | Cues match | When you tap **🎤 Start my introduction** (after Keira's Continue). |
+| Finale trailer | `finale-trailer.mp4` | **not supplied yet** | — | After the retrospective → CLACK → 2 s silence → bass impact. Missing → a ~7 s native beat, then the podium. |
+| Logo artwork | (optional) `logo` in the config | **not supplied** | — | Not needed: the app draws its own logo (`src/client/components/ShowLogo.tsx`). |
+| Host portrait | (optional) `host.jpg` + `"hostPortrait": "show/host.jpg"` | not supplied | — | Centre of Arron's introduction card; without it a gold "AG" monogram is used. |
 
-Optional: a host portrait (`media/show/host.jpg`, square-ish JPEG) — set `"hostPortrait": "show/host.jpg"` in `content/show/whole-show.json` → `media`. Without it the host entrance uses type only.
+### Cue sheets (seconds from the narration's actual playback start)
 
-## If the host entrance voice is already inside the trailer
+Configured in `content/show/whole-show.json → media.introCues`, checked against the files by measuring speech energy:
 
-Set `"hostEntranceInTrailer": true` in `content/show/whole-show.json` → `media`, so it isn’t played twice.
+| Person | Build-up | Spotlights | Name reveal | Name ends → applause | Min applause |
+|---|---|---|---|---|---|
+| Alise | 33 | 40 | 45 | 47 | 5 s |
+| Keisha | 36 | 43 | 49 | 51 | 5 s |
+| Keira | 39 | 48 | **54** (sheet said 56) | **55.6** (sheet said 58) | 5 s |
+| Arron | 10 · 45 · 51 · 61 · 70 | 75 (converge 77) | 83 | 85.6 | 18 s |
 
-## Different file names or formats?
+⚠ **Keira**: the locked sheet says reveal 00:56 and name-end 00:58, but her recording is only 55.8 s long and "KEIRA" is shouted at ~54.2–55.5 s. Using 56/58 would reveal her card after the recording had finished. The configured values follow the actual audio; please listen at rehearsal and adjust the two numbers if you prefer.
 
-Edit the paths in `content/show/whole-show.json` → `media` (paths are relative to `media/`). Any format the TV’s browser can play works (MP4/MOV/WebM video; MP3/M4A/WAV audio). Large videos are streamed with HTTP range requests, so seeking and Safari playback work.
+## Different files later?
 
-## If a file is missing or broken
+Drop a replacement with the same name, restart the server, and check the drawer. To use different names or formats, edit the paths in `content/show/whole-show.json → media` (paths are relative to `media/`). If a narration changes length, update its cue sheet too. A new HEVC/`.mov` trailer should be converted the same way:
+
+```bash
+avconvert -s new-trailer.mov -p Preset1920x1080 -o media/show/opening-trailer.mp4 --replace
+```
+
+## If something is missing or fails
 
 Nothing blocks the show:
-- **Opening trailer missing/fails:** a short native teaser plays (~9 s), then the host entrance follows automatically. You can also tap **Skip to host entrance** at any time.
-- **Voices missing:** the graphics and music play without the voice.
-- **Finale trailer missing/fails:** a ~7 s native “The Championship” beat plays, then the podium. If the TV disconnects mid-trailer, tap **Skip to the podium** on the desk.
-
-## Checking
-
-1. Put the files here, restart the server (`npm start`).
-2. Host desk → **Scores, devices & recovery** → **Show media**: all six ✓.
-3. Rehearse on the real TV (rehearsal mode → *Awards & finale* jump for the finale trailer) and listen through the venue speakers.
+- **Opening trailer missing/fails:** a short native teaser (~9 s), then the introductions. **Skip trailer → introductions** on the desk at any time.
+- **A narration missing:** that person's introduction runs a short native version (spotlights → reveal → applause) so nobody waits in silence. If the TV's sound was never enabled, the cue sheet runs on the clock (silent).
+- **TV frozen / disconnected mid-introduction:** the desk has **End applause** (unlocks the live speech), **Replay**, and **Hand over for …** (if a contestant's phone dies).
+- **Finale trailer missing/fails:** a ~7 s native "The Championship" beat, then the podium. If the TV disconnects mid-trailer, tap **Skip to the podium**.

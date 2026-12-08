@@ -8,14 +8,14 @@ import { motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { brand } from '../../config/brand';
 import type { TvView } from '../../shared/types';
-import { playCue, playVoice, stopVoice } from '../audio/showAudio';
+import { masterLevel, playCue } from '../audio/showAudio';
 import { Particles } from '../components/Particles';
-import { Portrait, colourOfId } from '../components/Portrait';
+import { ShowLogo } from '../components/ShowLogo';
 import { QrCode } from '../components/QrCode';
 import { padCode } from '../components/RulesScreen';
 import { isRecent, spring } from '../design/motion';
 import { inkOutline } from '../design/outline';
-import { useServerNow, type ShowClient } from '../net/client';
+import { type ShowClient } from '../net/client';
 import { mediaUrl } from '../media/clips';
 import { useShowCue } from './AudioDirector';
 import { Big, Bulbs, COBALT, CREAM, GOLD, Halftone, INK, NamePlate, PINK, RED, Spotlights, Stamp, Sunburst, YELLOW, full } from './kit';
@@ -25,18 +25,6 @@ export function joinUrl(view: { lanAddresses: string[]; sessionId: string }): st
   const host = isLocal ? (view.lanAddresses[0] ?? location.hostname) : location.hostname;
   const port = location.port ? `:${location.port}` : '';
   return `${location.protocol}//${host}${port}/play?s=${view.sessionId}`;
-}
-
-function Wordmark({ size = 150, colour = '#fff' }: { size?: number; colour?: string }) {
-  return (
-    <div aria-label={brand.showName}>
-      {brand.showNameLines.map((line, i) => (
-        <motion.div key={line} initial={{ x: -200, opacity: 0, rotate: -6 }} animate={{ x: 0, opacity: 1, rotate: -4 }} transition={{ ...spring.pop, delay: 0.1 + i * 0.15 }} className="display" style={{ fontSize: size, lineHeight: 0.85, textTransform: 'uppercase', color: colour, textShadow: inkOutline(size / 26, INK, size / 12, 24), marginLeft: i * size * 0.4 }}>
-          {line}
-        </motion.div>
-      ))}
-    </div>
-  );
 }
 
 /** Plays a cue when a counter goes up while this screen is showing (not on first mount for counters > 1). */
@@ -64,9 +52,9 @@ export function TvLobby({ view }: { view: TvView }) {
       <Halftone colour="rgba(0,0,0,0.14)" />
       <Bulbs n={34} style={{ left: 0, top: 18 }} />
       <Bulbs n={34} style={{ left: 0, bottom: 18 }} />
-      <div style={{ position: 'absolute', left: 110, top: 120 }}>
-        <Wordmark size={170} />
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }} className="serif" style={{ fontSize: 46, color: YELLOW, marginTop: 24 }}>{brand.tagline}</motion.div>
+      <div style={{ position: 'absolute', left: 80, top: 70 }}>
+        <ShowLogo width={860} />
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }} className="serif" style={{ fontSize: 44, color: CREAM, marginTop: 28, marginLeft: 30, textShadow: `3px 3px 0 ${INK}` }}>{brand.tagline}</motion.div>
       </div>
       <div style={{ position: 'absolute', left: 110, bottom: 110, display: 'flex', gap: 30 }} data-testid="tv-registration">
         {p.roster.map((r, i) => (
@@ -99,6 +87,9 @@ function AllRegistered({ view }: { view: TvView }) {
     <div style={{ ...full, background: INK }} data-testid="tv-all-registered">
       <Sunburst colour="rgba(245,183,0,0.12)" speed={40} />
       <Spotlights count={5} />
+      <div style={{ position: 'absolute', left: 60, top: 40 }}>
+        <ShowLogo width={300} animate={false} testid="tv-all-registered-logo" />
+      </div>
       <div style={{ position: 'absolute', left: 0, right: 0, top: 150 }}>
         <Big size={170} colour={YELLOW} testid="tv-all-registered-title">All contestants</Big>
         <Big size={220} delay={0.25}>registered</Big>
@@ -122,6 +113,14 @@ function AllRegistered({ view }: { view: TvView }) {
 
 const PLACEHOLDER_MS = 9000;
 
+/** Keeps an owner video at the host's master volume / mute. */
+export function useVideoVolume(ref: React.RefObject<HTMLVideoElement | null>, view: TvView) {
+  const a = view.social?.audio;
+  useEffect(() => {
+    if (ref.current) ref.current.volume = masterLevel();
+  }, [a?.master, a?.muted]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 export function TvTrailer({ view, client }: { view: TvView; client: ShowClient }) {
   const at = view.social.trailerAt ?? null;
   const m = view.production.media.openingTrailer;
@@ -139,8 +138,11 @@ export function TvTrailer({ view, client }: { view: TvView; client: ShowClient }
     const v = ref.current;
     const late = Math.max(0, (client.now() - at) / 1000);
     v.currentTime = late;
+    v.volume = masterLevel();
     void v.play().catch(() => setFailed(true));
   }, [at, useVideo]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The finished video's own audio, at the host's master volume (it can't route through Web Audio).
+  useVideoVolume(ref, view);
   // Placeholder: a short native teaser, then on to the host entrance.
   useEffect(() => {
     if (!at || useVideo) return;
@@ -180,113 +182,38 @@ function TrailerPlaceholder({ at, serverNow }: { at: number; serverNow: number }
           <div className="serif" style={{ fontSize: 80, color: CREAM }}>Tonight…</div>
         </motion.div>
       )}
-      <motion.div initial={fresh ? { scale: 3, opacity: 0 } : false} animate={{ scale: 1, opacity: 1 }} transition={{ delay: fresh ? 2.3 : 0, ...spring.slam }} style={{ position: 'absolute', left: 200, top: 300 }}>
-        <Wordmark size={210} colour={YELLOW} />
-      </motion.div>
+      <div style={{ position: 'absolute', left: 960 - 500, top: 210 }}>
+        <ShowLogo width={1000} delay={fresh ? 2.3 : 0} animate={fresh} />
+      </div>
       <div style={{ position: 'absolute', right: 60, bottom: 40, fontSize: 22, color: '#666', fontWeight: 700 }}>Opening trailer not supplied yet — media/show/opening-trailer.mp4</div>
     </div>
   );
 }
 
-// ---------------------------------------------------------------- host entrance
+// ---------------------------------------------------------------- live host welcome (Phase 2.1)
 
-export function TvHostEntrance({ view, client }: { view: TvView; client: ShowClient }) {
+/** After the host's own entrance: the show's title card while he delivers his live welcome. */
+export function TvHostEntrance({ view }: { view: TvView; client: ShowClient }) {
   const p = view.production;
   const at = p.hostEntranceAt ?? p.phaseAt;
-  const now = useServerNow(client, 250);
-  const t = (now - at) / 1000;
-  const fresh = isRecent(at, view.serverNow, 15000);
-  // Announcer voice (owner file), unless it's already embedded in the trailer.
-  useEffect(() => {
-    if (!fresh || p.media.hostEntranceInTrailer || !p.media.hostEntrance.exists || !p.media.hostEntrance.src) return;
-    void playVoice(mediaUrl(p.media.hostEntrance.src), Math.max(0, (client.now() - at) / 1000));
-    return () => stopVoice();
-  }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shout = p.hostFullName.toUpperCase().replace(/L+$/, (l) => l + 'LLLLL') + '!';
-  const settled = !fresh || t > 9;
+  const fresh = isRecent(at, view.serverNow, 6000);
+  useShowCue('introSting', at, view.serverNow, 150);
   return (
-    <div style={{ ...full, background: settled ? COBALT : '#07081a' }} data-testid="tv-host-entrance">
-      {!settled && <Spotlights count={6} colour="rgba(255,236,180,0.22)" sweep={22} />}
-      {settled && <Sunburst colour="rgba(255,255,255,0.08)" speed={70} />}
-      {(!fresh || t > 3) && <Particles preset={settled ? 'gold' : 'confetti'} intensity={settled ? 0.6 : 1.4} />}
-      {fresh && t < 3.2 && (
-        <motion.div initial={{ opacity: 0, letterSpacing: '0.6em' }} animate={{ opacity: 1, letterSpacing: '0.12em' }} transition={{ duration: 1.6 }} className="display" style={{ position: 'absolute', left: 0, right: 0, top: 440, textAlign: 'center', fontSize: 84, color: CREAM, textTransform: 'uppercase' }}>
-          Please welcome your host…
-        </motion.div>
-      )}
-      {(!fresh || t >= 3) && !settled && (
-        <div style={{ position: 'absolute', left: 0, right: 0, top: p.media.hostPortrait ? 200 : 330, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 30 }}>
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="display" style={{ fontSize: 64, color: CREAM, letterSpacing: '0.3em', textTransform: 'uppercase' }}>★ Your host ★</motion.div>
-          {p.media.hostPortrait && (
-            <motion.div initial={{ scale: 0 }} animate={{ scale: 1, rotate: -3 }} transition={spring.pop}>
-              <Portrait src={p.media.hostPortrait} name={p.hostName} colour="ink" size={300} />
-            </motion.div>
-          )}
-          <motion.div initial={{ scaleX: 0.2, opacity: 0 }} animate={{ scaleX: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 90, damping: 11 }} className="display" data-testid="tv-host-name" style={{ fontSize: shout.length > 16 ? 200 : 260, lineHeight: 0.85, color: YELLOW, textShadow: inkOutline(10, INK, 22, 28), whiteSpace: 'nowrap' }}>
-            {shout}
-          </motion.div>
-        </div>
-      )}
-      {settled && (
-        <div style={{ position: 'absolute', left: 0, right: 0, top: 170, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 34 }}>
-          <Big size={110} colour={CREAM} from="rise">Welcome to</Big>
-          <Wordmark size={190} colour={YELLOW} />
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }} style={{ marginTop: 30 }}>
-            <span className="serif" style={{ fontSize: 54, color: CREAM }}>with your host </span>
-            <NamePlate name={p.hostFullName} colour="sunflower" size={70} delay={0.6} />
-          </motion.div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- contestant intros
-
-export function TvContestantIntro({ view, client }: { view: TvView; client: ShowClient }) {
-  const i = view.production.intro;
-  const now = useServerNow(client, 200);
-  useShowCue('introSting', i?.at, view.serverNow, 300);
-  useEffect(() => {
-    if (!i || !isRecent(i.at, view.serverNow, 8000) || !i.voice.exists || !i.voice.src) return;
-    const late = (client.now() - i.at) / 1000;
-    const timer = setTimeout(() => void playVoice(mediaUrl(i.voice.src!), Math.max(0, late - 1.2)), Math.max(0, 1200 - late * 1000));
-    return () => {
-      clearTimeout(timer);
-      stopVoice();
-    };
-  }, [i?.at]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!i) return null;
-  const c = i.contestant;
-  const col = colourOfId(c.colour);
-  const fresh = isRecent(i.at, view.serverNow, 9000);
-  const t = (now - i.at) / 1000;
-  const quoteChars = fresh ? Math.max(0, Math.floor((t - 2.6) * 32)) : 9999;
-  return (
-    <div key={i.at} style={{ ...full, background: col.hex }} data-testid="tv-contestant-intro" data-name={c.name}>
-      <Sunburst colour="rgba(255,255,255,0.16)" speed={30} />
+    <div style={{ ...full, background: COBALT }} data-testid="tv-host-entrance">
+      <Sunburst colour="rgba(255,255,255,0.08)" speed={70} />
       <Halftone colour="rgba(0,0,0,0.12)" />
-      <motion.div initial={fresh ? { x: -2200 } : false} animate={{ x: 0 }} transition={{ duration: 0.5, ease: [0.7, 0, 0.3, 1] }} style={{ position: 'absolute', left: -100, right: -100, top: 70, height: 120, background: INK, transform: 'rotate(-3deg)', display: 'flex', alignItems: 'center', paddingLeft: 230 }}>
-        <span className="display" style={{ fontSize: 70, color: YELLOW, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Contestant {i.index + 1} of {i.total}</span>
-      </motion.div>
-      <motion.div initial={fresh ? { scale: 0, rotate: -40 } : false} animate={{ scale: 1, rotate: -4 }} transition={{ ...spring.pop, delay: fresh ? 0.75 : 0 }} style={{ position: 'absolute', left: 150, top: 260 }}>
-        <div style={{ padding: 18, background: GOLD, border: `9px solid ${INK}`, borderRadius: '50%', boxShadow: `22px 22px 0 ${INK}` }}>
-          <Portrait src={c.portrait} name={c.name} colour={c.colour} size={560} border={9} shadow={false} testid="tv-intro-portrait" />
+      <Bulbs n={34} style={{ left: 0, top: 18 }} />
+      <Bulbs n={34} style={{ left: 0, bottom: 18 }} />
+      <Particles preset="gold" intensity={0.6} />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 70, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        <Big size={96} colour={CREAM} from={fresh ? 'rise' : 'none'}>Welcome to</Big>
+        <div style={{ marginTop: 10 }}>
+          <ShowLogo width={1020} animate={fresh} delay={0.3} testid="tv-welcome-logo" />
         </div>
-      </motion.div>
-      <div style={{ position: 'absolute', left: 860, right: 90, top: 300 }}>
-        <motion.div initial={fresh ? { x: 900, opacity: 0 } : false} animate={{ x: 0, opacity: 1 }} transition={{ ...spring.slam, delay: fresh ? 1.15 : 0 }} className="display" data-testid="tv-intro-name" style={{ fontSize: c.name.length > 10 ? 150 : 210, lineHeight: 0.85, textTransform: 'uppercase', color: '#fff', textShadow: inkOutline(8, INK, 18, 28) }}>
-          {c.name}
+        <motion.div initial={fresh ? { opacity: 0, y: 30 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: fresh ? 1.4 : 0 }} style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 22 }}>
+          <span className="serif" style={{ fontSize: 54, color: CREAM, textShadow: `3px 3px 0 ${INK}` }}>with your host</span>
+          <NamePlate name={p.hostFullName} colour="sunflower" size={70} delay={fresh ? 1.5 : 0} testid="tv-host-name" />
         </motion.div>
-        {c.quote && (
-          <motion.div initial={fresh ? { y: 60, opacity: 0 } : false} animate={{ y: 0, opacity: 1 }} transition={{ ...spring.soft, delay: fresh ? 2.3 : 0 }} style={{ marginTop: 60, position: 'relative', background: CREAM, color: INK, border: `7px solid ${INK}`, boxShadow: `14px 14px 0 ${INK}`, padding: '26px 40px 32px', borderRadius: 26, maxWidth: 900 }}>
-            <div aria-hidden style={{ position: 'absolute', left: 70, top: -44, width: 0, height: 0, borderLeft: '30px solid transparent', borderRight: '30px solid transparent', borderBottom: `44px solid ${INK}` }} />
-            <div className="serif" data-testid="tv-intro-quote" style={{ fontSize: c.quote.length > 80 ? 46 : 58, lineHeight: 1.15 }}>
-              “{c.quote.slice(0, quoteChars)}
-              {quoteChars < c.quote.length ? <span style={{ opacity: 0.3 }}>{c.quote.slice(quoteChars)}</span> : '”'}
-            </div>
-          </motion.div>
-        )}
       </div>
     </div>
   );

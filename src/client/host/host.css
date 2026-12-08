@@ -191,6 +191,18 @@
   box-shadow: none;
 }
 
+.rehearsal-seats,
+.rehearsal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.rehearsal-banner .btn-small {
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 14px;
+}
 .rehearsal-banner {
   position: sticky;
   top: 56px;
@@ -927,6 +939,25 @@
   flex: 1 1 260px;
   min-height: 64px;
   font-size: 22px;
+}
+.desk-primary-hero {
+  flex-basis: 100%;
+  min-height: 96px;
+  font-size: 30px;
+  background: var(--sunflower, #f5b700);
+  color: var(--ink);
+  animation: desk-hero-pulse 1.6s ease-in-out infinite;
+}
+.desk-primary-hero:disabled {
+  animation: none;
+  opacity: 0.75;
+}
+@keyframes desk-hero-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 183, 0, 0.85), 6px 6px 0 var(--ink); }
+  50% { box-shadow: 0 0 0 14px rgba(245, 183, 0, 0), 6px 6px 0 var(--ink); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk-primary-hero { animation: none; }
 }
 .desk-status {
   display: flex;

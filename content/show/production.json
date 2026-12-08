@@ -2,11 +2,9 @@
   "_note": "Host-only production copy (Phase 2 §3): Your Cue lines and per-game talking points. Never sent to the TV or phones. Edit freely.",
   "cues": {
     "lobby": "Get everyone to scan the QR and build their profile (name, colour, photo, opening quote). Profiles stay secret — even from you — until their intro.",
-    "lobbyReady": "Everyone's registered. Lights down, drinks in hand — play the opening trailer when the room is ready.",
-    "trailer": "Opening trailer is rolling. Get to your entrance spot — the host entrance fires automatically when it ends.",
-    "hostEntrance": "That's you! Walk on in the vest and the Christmas tie. Soak up the applause, then welcome everyone.",
-    "contestantIntro": "Introduce {name}. Read their opening quote aloud if you fancy, enjoy the banter, then move on.",
-    "contestantIntrosDone": "All three introduced. Explain the Headmaster next.",
+    "lobbyReady": "Everyone's registered. Go and stand outside the room, then roll the opening trailer. You won't need to touch anything again until Keira hands over to you.",
+    "trailer": "Trailer rolling. Stay outside. When it ends the TV goes black for 2 s and Alise's introduction starts by itself — the contestants run their own handovers.",
+    "hostEntrance": "Your live welcome: \"GOOOOOD evening, ladies and gentlemen! And WELCOME… to the BIG FAM QUIZ OF THE YEAR… TWENTY TWENTY-SIX!\" Then explain the Headmaster.",
     "headmaster": "Explain the Headmaster: you silently put a hand on your head, they copy, last one gets detention. It runs all night.",
     "actTitle": "{act}: {subtitle}. Let it breathe, then bring on the first game of the act.",
     "gameTitle": "Title sequence for {game}. Build it up, then show the how-to-play demo.",
@@ -30,7 +28,12 @@
     "third": "Third place is out. Two left standing. Milk it — then reveal the champion.",
     "champion": "THE CHAMPION. Let the celebration run, then show the final standings.",
     "standings": "Final standings. When you're done, roll the credits.",
-    "credits": "That's the show. Thank everyone. Goodnight!"
+    "credits": "That's the show. Thank everyone. Goodnight!",
+    "ceremonyPlaying": "{name}'s recorded introduction is on. No action needed. If the TV has frozen or gone quiet, End applause unlocks her live speech.",
+    "ceremonyLive": "{name} is introducing herself live. Her phone has the handover button. Only if her phone has died: Hand over for her.",
+    "hostReady": "All three contestants are done and the TV is black. Take a breath outside the room, then tap Start my introduction. Walk in when the TV says your name.",
+    "hostIntro": "Your entrance is playing. Walk in as your name lands (01:23) — wave, smile, shake hands. The applause runs ~18 s.",
+    "hostHold": "Your card is holding. When the room settles, Continue show and deliver your live welcome."
   },
   "games": {
     "big-fat-quiz": {
@@ -111,7 +114,9 @@
     },
     "final-gamble": {
       "tagline": "Coming soon.",
-      "talkingPoints": ["Game 9 is parked until its spec is approved. Skip it."]
+      "talkingPoints": [
+        "Game 9 is parked until its spec is approved. Skip it."
+      ]
     }
   }
 }

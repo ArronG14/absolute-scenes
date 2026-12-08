@@ -12,6 +12,7 @@ import { SHOW_CONFIG } from '../../config/show';
 import { CONTESTANT_COLOURS, colourById } from '../../shared/palette';
 import type { GuestView, PlayerView } from '../../shared/types';
 import { Portrait } from '../components/Portrait';
+import { ShowLogo } from '../components/ShowLogo';
 import { useAction } from '../host/shared';
 import type { ShowClient } from '../net/client';
 
@@ -26,8 +27,10 @@ export function PickIdentity({ view, client, error }: { view: GuestView; client:
       {view.mode === 'rehearsal' && <div className="rehearsal-chip" data-testid="play-rehearsal">🎭 Rehearsal — practice only. Any live-show seat is kept safe.</div>}
       <div className="card stack" data-testid="pick-identity">
         <div>
-          <div className="display" style={{ fontSize: 36, lineHeight: 0.9, textTransform: 'uppercase' }}>{brand.showName}</div>
-          <div className="serif" style={{ fontSize: 20 }}>{brand.edition}</div>
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <ShowLogo width={280} testid="phone-logo" />
+          </div>
+          <div className="serif" style={{ fontSize: 20, textAlign: 'center' }}>{brand.edition}</div>
         </div>
         {view.phase === 'lobby' && open.length > 0 && (
           <>
@@ -57,6 +60,56 @@ export function PickIdentity({ view, client, error }: { view: GuestView; client:
         {view.phase !== 'lobby' && open.length > 0 && <p style={{ margin: 0 }}>The show has started — ask the host for help.</p>}
         {error && <div className="error-text" data-testid="join-error">{error}</div>}
       </div>
+    </div>
+  );
+}
+
+/** Phase 2.1: what goes on your introduction card, and what's already been supplied (never the finished card). */
+function CardExplainer({ view, compact = false }: { view: PlayerView; compact?: boolean }) {
+  const card = view.profile.card;
+  return (
+    <div className="card-explainer" data-testid="card-explainer" style={{ background: 'var(--cream)', border: '3px solid var(--ink)', borderRadius: 14, padding: '12px 14px', fontSize: 15, lineHeight: 1.35 }}>
+      {!compact && (
+        <p style={{ margin: '0 0 8px', fontWeight: 800, fontSize: 17 }}>
+          🎬 Tonight you get your own TV introduction — a personalised card revealed on the big screen. What it looks like is a surprise.
+        </p>
+      )}
+      <div style={{ fontWeight: 800 }}>On your introduction card:</div>
+      <ul style={{ margin: '4px 0 8px', paddingLeft: 20 }}>
+        <li><b>Your photo</b> — the centrepiece</li>
+        <li><b>Your name for the telly</b> and <b>your colour</b> (your colour follows you all night)</li>
+        <li><b>Your opening message</b> to your fellow contestants</li>
+        {card && (
+          <>
+            <li>Representing <b data-testid="card-representing">{card.representing}</b></li>
+            <li>Your theme <b data-testid="card-theme">{card.theme}</b> — it styles your whole card</li>
+            <li>Your Biggest Ick: <b data-testid="card-ick">{card.icks.join(' · ')}</b></li>
+          </>
+        )}
+      </ul>
+      {card && <div style={{ fontSize: 13, opacity: 0.8 }}>Representing, theme and Biggest Ick come from the questionnaire you already answered — ask Arron if something’s wrong.</div>}
+      <div style={{ fontSize: 13, opacity: 0.8, marginTop: 4 }}>Your photo, name and colour are also used for your points, celebrations, leaderboards and awards.</div>
+    </div>
+  );
+}
+
+/** Your own submitted details (review only — not the themed card). */
+function MyDetails({ view }: { view: PlayerView }) {
+  const p = view.profile;
+  const c = colourById(p.colour);
+  return (
+    <div data-testid="my-details" style={{ background: 'var(--cream)', border: '3px solid var(--ink)', borderRadius: 14, padding: '12px 14px', textAlign: 'left', fontSize: 16 }}>
+      <div><span className="label">Name for the telly</span><div style={{ fontWeight: 800, fontSize: 20 }}>{p.name}</div></div>
+      <div style={{ marginTop: 6 }}><span className="label">Colour</span><div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800 }}><span style={{ width: 22, height: 22, borderRadius: 6, background: c.hex, border: '2px solid var(--ink)' }} />{c.name}</div></div>
+      <div style={{ marginTop: 6 }}><span className="label">Opening message</span><div className="serif" style={{ fontSize: 19 }}>“{p.quote}”</div></div>
+      <div style={{ marginTop: 6 }}><span className="label">Photo</span><div style={{ fontWeight: 700 }}>{p.portrait ? '✓ Uploaded' : 'None — a monogram in your colour is used'}</div></div>
+      {p.card && (
+        <>
+          <div style={{ marginTop: 6 }}><span className="label">Representing</span><div style={{ fontWeight: 800 }}>{p.card.representing}</div></div>
+          <div style={{ marginTop: 6 }}><span className="label">Theme</span><div style={{ fontWeight: 800 }}>{p.card.theme}</div></div>
+          <div style={{ marginTop: 6 }}><span className="label">Biggest Ick</span><div style={{ fontWeight: 800 }}>{p.card.icks.join(' · ')}</div></div>
+        </>
+      )}
     </div>
   );
 }
@@ -125,12 +178,14 @@ export function ProfileForm({ view, client }: { view: PlayerView; client: ShowCl
     return (
       <div className="page play-guest" style={{ background: c.hex }} data-testid="profile-preview">
         <div className="card stack" style={{ textAlign: 'center' }}>
-          <div className="label">Preview — this is how the telly will introduce you</div>
+          <div className="label">Check your details</div>
+          <p style={{ margin: 0, fontSize: 15, fontWeight: 650 }}>This is just a check — your finished introduction card is a surprise.</p>
           <div style={{ display: 'flex', justifyContent: 'center' }}>
             <Portrait src={portrait} name={name} colour={colour!} size={180} />
           </div>
           <div className="display" style={{ fontSize: 46, textTransform: 'uppercase', lineHeight: 1 }}>{name}</div>
           <div className="serif" style={{ fontSize: 22 }}>“{quote}”</div>
+          <CardExplainer view={view} compact />
           {act.err && <div className="error-text" data-testid="profile-error">{act.err}</div>}
           <button className="btn btn-primary btn-block btn-xl" data-testid="profile-submit" disabled={act.busy} onClick={() => void submit()}>
             Lock it in ✓
@@ -145,6 +200,7 @@ export function ProfileForm({ view, client }: { view: PlayerView; client: ShowCl
       <div className="card stack">
         <div className="label">Hi {p.actualName} — build your profile</div>
         <p style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>It stays secret — even from the host — until your big introduction.</p>
+        <CardExplainer view={view} />
         <label className="stack" style={{ display: 'block' }}>
           <span className="label">Name for the telly</span>
           <input className="field" data-testid="profile-name" value={name} maxLength={SHOW_CONFIG.maxNameLength} autoCapitalize="words" onChange={(e) => setName(e.target.value)} placeholder={`e.g. ${p.actualName} or a nickname`} />
@@ -164,7 +220,7 @@ export function ProfileForm({ view, client }: { view: PlayerView; client: ShowCl
           </div>
         </fieldset>
         <div className="stack">
-          <span className="label">Your photo (go on…)</span>
+          <span className="label">Your photo — the centrepiece of your card (go on…)</span>
           <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
             <Portrait src={portrait} name={name || p.actualName} colour={colour ?? ''} size={92} border={4} />
             <label className="btn" style={{ flex: 1, textAlign: 'center' }} data-testid="profile-photo-label">
@@ -175,8 +231,9 @@ export function ProfileForm({ view, client }: { view: PlayerView; client: ShowCl
           {uploadErr && <div className="error-text" data-testid="profile-photo-error">{uploadErr} — you can carry on without one.</div>}
         </div>
         <label className="stack" style={{ display: 'block' }}>
-          <span className="label">Opening quote</span>
-          <textarea className="field" data-testid="profile-quote" rows={2} maxLength={SHOW_CONFIG.maxQuoteLength} value={quote} onChange={(e) => setQuote(e.target.value)} placeholder="Your words as you walk on stage…" style={{ minHeight: 70 }} />
+          <span className="label">Opening message to your fellow contestants (on your card)</span>
+          <textarea className="field" data-testid="profile-quote" rows={2} maxLength={SHOW_CONFIG.maxQuoteLength} value={quote} onChange={(e) => setQuote(e.target.value)} placeholder="A word to your rivals before battle…" style={{ minHeight: 70 }} />
+          <span style={{ fontSize: 13, opacity: 0.75 }}>{quote.length}/{SHOW_CONFIG.maxQuoteLength}</span>
         </label>
         <button className="btn btn-primary btn-block btn-xl" data-testid="profile-preview-btn" disabled={!ready} onClick={() => setPreview(true)}>
           Preview ▶
@@ -197,7 +254,18 @@ export function Registered({ view, client }: { view: PlayerView; client: ShowCli
       </div>
       <div className="display" style={{ fontSize: 44, textTransform: 'uppercase' }}>You’re registered!</div>
       <p style={{ fontSize: 18, fontWeight: 650, margin: '10px 0 16px' }}>Your profile is a secret until your intro. Waiting for the show to start…</p>
+      <ReviewToggle view={view} />
       <button className="btn btn-small" data-testid="profile-edit" disabled={act.busy} onClick={() => act.run({ type: 'profile', action: { type: 'edit' } })}>Edit my profile</button>
     </motion.div>
+  );
+}
+
+function ReviewToggle({ view }: { view: PlayerView }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <button className="btn btn-small" data-testid="profile-review" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide my details' : 'Review my details'}</button>
+      {open && <div style={{ marginTop: 10 }}><MyDetails view={view} /></div>}
+    </div>
   );
 }

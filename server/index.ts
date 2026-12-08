@@ -26,6 +26,7 @@ import {
   tvAction,
   type EngineEnv,
 } from '../src/engine/show';
+import { seedSims, simActions } from '../src/engine/sims';
 import { immunityWarnings, loadProductionCopy, showMediaStatus } from './content';
 import { handlePortraitUpload, resolvePortraitFile } from './portraits';
 import type { ClientMessage, ServerMessage } from '../src/shared/protocol';
@@ -48,6 +49,10 @@ const AUTH_FILE = path.join(DATA_DIR, 'auth.json');
 const DIST_DIR = path.join(ROOT, 'dist');
 const MEDIA_DIR = path.join(ROOT, 'media');
 const TEST_TIMINGS = process.env.QB_TEST_TIMINGS === '1';
+/** Owner show media (trailers, narrations). Tests point this at their own folder so real files never slow them down. */
+const SHOW_MEDIA_DIR = process.env.QB_SHOW_MEDIA_DIR ? path.resolve(ROOT, process.env.QB_SHOW_MEDIA_DIR) : path.join(MEDIA_DIR, 'show');
+/** /media/show/… is served from SHOW_MEDIA_DIR; everything else from media/. */
+const mediaFile = (urlPath: string) => (urlPath.startsWith('/media/show/') ? resolveMediaFile(SHOW_MEDIA_DIR, urlPath.replace(/^\/media\/show\//, '/media/')) : resolveMediaFile(MEDIA_DIR, urlPath));
 
 // ---------- Content & engine ----------
 
@@ -55,7 +60,7 @@ const content = loadAllContent(ROOT, TEST_TIMINGS);
 const PER_TURN = content.specialistRound.settings.questionsPerTurn;
 const modules = createRegistry(content, { getPrivateGuestBank: () => loadPrivateGuestBank(DATA_DIR, PER_TURN) });
 const MEDIA_REFS = Object.entries(modules).flatMap(([gameId, m]) => (m.media?.() ?? []).map((r) => ({ gameId, ...r })));
-const WHOLE = loadWholeShow(ROOT);
+const WHOLE = loadWholeShow(ROOT, TEST_TIMINGS);
 const COPY = loadProductionCopy(ROOT);
 const IMMUNITY_WARNINGS = immunityWarnings(content, WHOLE);
 for (const w of IMMUNITY_WARNINGS) console.warn(`[immunity] ${w}`);
@@ -143,6 +148,8 @@ function send(c: Conn, msg: ServerMessage) {
 function connectedContestants(): Set<string> {
   const s = new Set<string>();
   for (const c of conns) if (c.role === 'player' && c.contestantId) s.add(c.contestantId);
+  // Phase 2.2: simulated rehearsal seats are always "connected".
+  for (const c of state.contestants) if (c.sim) s.add(c.id);
   return s;
 }
 
@@ -170,7 +177,7 @@ function sendState(c: Conn, e = env()) {
     mode,
     privateGuestBank: privateGuestBankStatus(DATA_DIR, PER_TURN),
     media: c.role === 'host' ? mediaStatus(MEDIA_DIR, MEDIA_REFS) : undefined,
-    showMedia: c.role === 'host' || c.role === 'tv' ? showMediaStatus(MEDIA_DIR, WHOLE) : undefined,
+    showMedia: c.role === 'host' || c.role === 'tv' ? showMediaStatus(MEDIA_DIR, WHOLE, SHOW_MEDIA_DIR) : undefined,
     immunityWarnings: c.role === 'host' ? IMMUNITY_WARNINGS : undefined,
     connected: connectedContestants(),
     devices: devices(),
@@ -352,13 +359,13 @@ function handle(c: Conn, msg: ClientMessage) {
           return;
         }
         if (c.role === 'host') outcome = hostAction(state, msg.action, env());
-        else if (c.role === 'tv' && msg.action?.type === 'tv.mediaEnded') outcome = tvAction(state, msg.action, env());
+        else if (c.role === 'tv' && (msg.action?.type === 'tv.mediaEnded' || msg.action?.type === 'tv.introCue')) outcome = tvAction(state, msg.action, env());
         else if (c.role === 'player' && c.contestantId && msg.action?.type === 'profile') {
           // A portrait must be a file this server stored for this contestant.
           const a = msg.action.action as { type: string; portrait?: unknown };
           if (a?.type === 'submit' && typeof a.portrait === 'string' && a.portrait && !resolvePortraitFile(DATA_DIR, a.portrait)) throw new ActionError('That photo did not upload — try again');
           outcome = playerAction(state, c.contestantId, msg.action.action as { type: string }, env(), 'profile');
-        } else if (c.role === 'player' && c.contestantId && (msg.action?.type === 'game' || msg.action?.type === 'social'))
+        } else if (c.role === 'player' && c.contestantId && (msg.action?.type === 'game' || msg.action?.type === 'social' || msg.action?.type === 'ceremony'))
           outcome = playerAction(state, c.contestantId, msg.action.action, env(), msg.action.type);
         else throw new ActionError('Not allowed');
         send(c, { t: 'ack', id });
@@ -421,7 +428,7 @@ const server = http.createServer((req, res) => {
   }
   if (url.pathname.startsWith('/media/')) {
     // Local music for Games 06A/06B (placeholders committed; real recordings git-ignored).
-    const file = resolveMediaFile(MEDIA_DIR, url.pathname);
+    const file = mediaFile(url.pathname);
     if (!file) {
       res.writeHead(404, { 'content-type': 'text/plain' });
       res.end('Not found');
@@ -517,6 +524,26 @@ setInterval(() => {
   const next = tick(state, env());
   if (next) setState(next);
 }, 100);
+
+// Phase 2.2 quick rehearsal: simulated contestants fill empty seats and answer
+// through the ordinary player actions (rehearsal state only — never the live show).
+setInterval(() => {
+  if (mode !== 'rehearsal') return;
+  const e = env();
+  const seeded = structuredClone(state);
+  if (seedSims(seeded, e)) {
+    seeded.rev += 1;
+    setState(seeded);
+  }
+  for (const a of simActions(state, e)) {
+    try {
+      const out = playerAction(state, a.contestantId, a.action, env(), a.channel);
+      setState(out.state, out.silent, out.privateTo);
+    } catch {
+      /* refused (moment passed, already answered…) — a real phone would simply see the new state */
+    }
+  }
+}, 250);
 
 // Keep the host's device list (latency) fresh.
 setInterval(() => broadcast((c) => c.role === 'host'), 3000);

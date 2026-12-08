@@ -1,14 +1,14 @@
-# Claude Code handover — The 2026 Game Show
+# Claude Code handover — The Big Fam Quiz of the Year 2026 (BFQOTY 26)
 
 Authoritative technical handover for a fresh Claude Code session. It explains **how the system works, where everything lives and what is actually implemented**. Gameplay rules, scoring tables and question banks live in the individual specs (`docs/games/NN-*.md`) and content files (`content/games/*.json`) — read those only for the game you're working on.
 
-Verified against the code on 8 Dec 2026 after **Phase 2 (broadcast production)** — committed and pushed to `origin/main` (`f3ab9cc` + docs). **Next package: Phase 2.1** (the producer's brief arrives in the new session), then a full physical run-through. Phase 2 authority: `docs/11-phase-2.md` (locked spec + status). If this document and the code disagree, **the code wins** — then fix this document.
+Verified against the code on 8 Dec 2026 after **Phase 2.1 (final broadcast, branding & personalisation)** — implemented in the working tree, **not committed** (Phase 2 is on `origin/main` at `019e846`; local tag `phase2-baseline`). **Next: the full physical run-through.** Authority: `docs/12-phase-2-1.md` (2.1, supersedes the Phase 2 opening/branding) and `docs/11-phase-2.md` (everything else in Phase 2). If this document and the code disagree, **the code wins** — then fix this document.
 
 ---
 
 ## 1. Project overview
 
-A bespoke live gameshow app for a private, in-person event on **Saturday 12 December 2026**: three contestants (Alise, Keisha, Keira — a preset roster) + one host, ten lineup entries (Games 1–5, 6A, 6B, 7–9) in three acts, ~2–3 hours. Working title "The 2026 Game Show" (show name parked; all branding in `src/config/brand.ts`).
+A bespoke live gameshow app for a private, in-person event on **Saturday 12 December 2026**: three contestants (Alise, Keisha, Keira — a preset roster) + one host, ten lineup entries (Games 1–5, 6A, 6B, 7–9) in three acts, ~2–3 hours. Official title **The Big Fam Quiz of the Year 2026** (short: The Big Fam Quiz; BFQOTY 26) — all branding in `src/config/brand.ts`, logo drawn by `src/client/components/ShowLogo.tsx`.
 
 Three synchronised interfaces served by one laptop:
 - **TV** (`/tv`) — the laptop, fullscreen over HDMI. The entertainment surface; never needs touching during play.
@@ -30,10 +30,13 @@ Plus `/check` (network diagnostic page) and `/` (link hub).
 - **Reconnect:** `ShowClient` (`src/client/net/client.ts`) reconnects with backoff, immediately on visibility/online/focus, and via a 7 s silence watchdog; it resends stored tokens in `hello` and the server re-resolves the role. Phones keep separate live and rehearsal contestant tokens.
 - **Scoring:** one append-only ledger in `ShowState.ledger`; modules award via `ctx.award(uniqueKey, contestantId, points, reason)`, which is idempotent by key. Totals are derived and host-only. The cumulative leaderboard is **secret**: it reaches the TV only inside a host-triggered leaderboard overlay (intended 2–3 times a night) and never reaches phones.
 - **Undo:** one-step, show-level. A module's `host()` returns `{ undoLabel }` for reversible actions; the engine snapshots the pre-action game state + ledger length. Undo is valid only while `state.rev` is unchanged since that action (any other commit — a buzz, a tick, a draft — invalidates it) and the client must echo that `rev`.
-- **Show lifecycle** (`src/engine/show.ts`): `lobby → trailer → hostEntrance → contestantIntros → headmaster → actTitle → gameIntro (title → demo → ready; Game 1: → houseRulesIntro → ready) → game → roundEnd (holding → celebrate → [draw] → rule) → transition (scheduled leaderboard after Games 3 and 6B) → … → awards → finale (retro → podium → third → champion → standings) → credits`. Every step is a host action except two TV reports (`tv.mediaEnded`: opening trailer → host entrance; finale trailer → podium), which carry the start timestamp and are refused if stale. The game's own recap stays up; the host presses ROUND COMPLETE (`show.finishGame`). `show.jumpToGame` (rehearsal / `QB_TEST_TIMINGS`) can also jump to `lineup.length` = straight to the awards. The host desk's primary action for each moment is computed server-side (`src/engine/desk.ts`).
+- **Show lifecycle** (`src/engine/show.ts`): `lobby → trailer → contestantIntros (Phase 2.1 ceremony: Alise → Keisha → Keira → hostReady → host's own entrance → hold) → hostEntrance (= live host welcome screen) → headmaster → actTitle → gameIntro (title → demo → ready; Game 1: → houseRulesIntro → ready) → game → roundEnd (holding → celebrate → [draw] → rule) → transition (scheduled leaderboard after Games 3 and 6B) → … → awards → finale (retro → podium → third → champion → standings) → credits`. Every step is a host action except the TV reports (`tv.mediaEnded`: opening trailer → Alise's intro; finale trailer → podium; `tv.introCue`: an introduction's reveal / end of its minimum applause) and the contestants' own ceremony handovers (`{type:'ceremony'}` from the active phone). All carry a start timestamp or ceremony `instance` and are refused if stale. The game's own recap stays up; the host presses ROUND COMPLETE (`show.finishGame`). `show.jumpToGame` (rehearsal / `QB_TEST_TIMINGS`) can also jump to `lineup.length` = straight to the awards. The host desk's primary action for each moment is computed server-side (`src/engine/desk.ts`).
 - **Production layer** (`ShowState.production`, `src/shared/production.ts`, `src/engine/production.ts`): profiles reveal state, acts shown, game-intro stage/demo step, stat events (`ctx.track`, undone with the host action), discretionary adjustments (championship only — `totals()` = ledger + adjustments; rounds use the ledger only), leaderboard checkpoints, intermission time, awards, finale. Awards/retrospective/podium are derived, never stored scores.
 - **Whole-show layer** (`docs/10-whole-show.md`, `src/engine/social.ts`, `src/shared/social.ts`, state in `ShowState.social`): House Rules, rule breaks, Headmaster, Diplomatic Immunity, round results, a server-side TV overlay queue, pause/intermission, soundboard + volumes. Never touches scores or game state. Host actions are `{type:'social', action}`; phones use the same envelope for House Rule proposals. Each game declares `live(state, now)` (question/clock/music in progress): takeovers appear only when not live and pause is refused while live. Immunity is derived from the ledger + designations (`content/show/whole-show.json`) → exactly-once and undo-safe.
+- **Quick rehearsal (Phase 2.2, `docs/13-phase-2-2.md`):** in rehearsal, seats default to simulated contestants (`src/engine/sims.ts`): seeded by the server's 250 ms loop in the rehearsal lobby, answering through ordinary `playerAction`s. Host rehearsal bar: seat toggles (lobby), Skip opening, Jump to round, Reset to lobby (keep seats).
 - **Rehearsal mode:** a second, fully separate `ShowState` (own session code, contestants, tokens, scores, file). Entered from the live lobby only (`show.enterRehearsal`, handled in `server/index.ts`), refused once the live show has left the lobby.
+
+**Opening ceremony (Phase 2.1):** `src/engine/ceremony.ts` holds `production.ceremony` (`instance`, `index` 0–2 contestants / 3 host, `step` playing → live | hostReady | hold, `revealedAt`, `liveAt`, `done`). The TV (`src/client/tv/Ceremony.tsx`) plays each narration and times everything from its actual playback position (`voiceClock` in `showAudio.ts`; wall-clock fallback; short native version when a file is missing), reporting `reveal` and `applauseDone`. Cue sheets: `content/show/whole-show.json → media.introCues`; card details (representing, theme, icks): `→ profiles`. Phones: `src/client/play/CeremonyPhone.tsx`. Music: `ceremonyBed` in `chooseBed`, fed by `src/client/tv/ceremonyStage.ts`. Cards: `src/client/tv/IntroCards.tsx`.
 
 **Registration:** the guest view lists the roster; `join` claims an identity (contestant id = roster id); the profile (name/colour/quote/portrait path) is a `profile` channel action, lobby only. Portraits are uploaded to `POST /api/portrait` (device token header, JPEG only, ≤4 MB) and served from `/portraits/<mode>/<id>-<random>.jpg`. Until a contestant's intro (or `introsDone`), every view — host included — shows the actual name, no colour, no portrait.
 
@@ -60,7 +63,10 @@ Plus `/check` (network diagnostic page) and `/` (link hub).
 | `src/shared/social.ts` | Whole-show types (`SocialState`, rules, privileges, incidents, overlays, round results), `HOST_ID`, soundboard cue list. |
 | `src/engine/social.ts` | Whole-show logic: rules/privileges, rule breaks, Headmaster, immunity (derived), overlay queue (`advanceOverlays`), round winners (`computeRound`). |
 | `src/client/tv/Overlays.tsx` | TV takeovers / signature moments (rule break, detention, proclamation, repeal, immunity, VAR, Shot Time, news, message, rules board, leaderboard race, intermission, pause, technical, points) + soundboard. |
-| `src/client/tv/Opening.tsx`, `GameIntro.tsx`, `RoundEnd.tsx`, `Awards.tsx`, `Finale.tsx` | Lobby/registration, trailer, host entrance, intros, Headmaster, act titles, transitions; title sequence/demo/ready + House Rules; round hold/reveal/wheel; awards; finale + credits. |
+| `src/client/tv/Ceremony.tsx`, `IntroCards.tsx`, `ceremonyStage.ts` | Phase 2.1 ceremony scene (blackout, narration clock, spotlights, reveal, applause, handover reminder) and the four bespoke introduction cards. |
+| `src/engine/ceremony.ts`, `src/client/play/CeremonyPhone.tsx` | Ceremony state machine (server) and the contestant phone's stage-management screen. |
+| `src/client/components/ShowLogo.tsx` | The show logo (hero + `CompactLogo`). |
+| `src/client/tv/Opening.tsx`, `GameIntro.tsx`, `RoundEnd.tsx`, `Awards.tsx`, `Finale.tsx` | Lobby/registration, trailer, live host welcome, Headmaster, act titles, transitions; title sequence/demo/ready + House Rules; round hold/reveal/wheel; awards; finale + credits. |
 | `src/client/tv/AudioDirector.tsx`, `src/client/audio/showAudio.ts` | Which music bed plays now; the TV audio manager (master/music/SFX/voice buses, crossfades, ducking, stop all). Library: `public/audio/show/` (generated by `scripts/make-show-audio.ts`). |
 | `src/client/tv/kit.tsx`, `src/client/components/{Glossy3D,Particles,Portrait}.tsx` | Broadcast design kit, three.js glossy objects, canvas particles, contestant portraits. |
 | `src/client/games/demos/` | Native animated demos for every game (mock phones, taps, buzzers, scoring). |
@@ -79,7 +85,7 @@ Plus `/check` (network diagnostic page) and `/` (link hub).
 | `scripts/dev.mjs` | Runs server (watch) + Vite dev server together. |
 | `scripts/netcheck.ts` | Pre-show LAN/firewall check with terminal QR for `/check`. |
 | `scripts/import-arsenal.ts` | CLI import of the private Game 07 guest bank. |
-| `src/config/brand.ts` | Show name (working title), edition, tagline, sign-off — the only place branding strings live. |
+| `src/config/brand.ts` | Official show name, short name, abbreviation, logo lock-up pieces, edition, tagline, awards/news names, sign-off — the only place branding strings live. |
 | `src/config/show.ts` | Running order (`lineup` with display `code`), roster, acts, scheduled leaderboards, name/quote limits. `src/config/demos.ts`: demo step counts. |
 | `src/shared/types.ts` | `ShowState`, roles, per-role view types, `UndoEntry`. |
 | `src/shared/protocol.ts` | Client↔server messages and show-level actions. |
@@ -112,11 +118,11 @@ Plus `/check` (network diagnostic page) and `/` (link hub).
 
 ## 4. Implementation status by game
 
-Lineup positions are **0-based in code** (`gameIndex`), titles as in `src/config/show.ts`. "Tests pass" = last full run on 8 Dec 2026 — counts in the `docs/IMPLEMENTATION_STATUS.md` verification log. Only Game 01 has been played on real devices (by the producer); everything else is automated-browser-verified only.
+Lineup positions are **0-based in code** (`gameIndex`), titles as in `src/config/show.ts`. "Tests pass" = last full run on 8 Dec 2026 (Phase 2.1: 227 unit, 41/41 e2e) — counts in the `docs/IMPLEMENTATION_STATUS.md` verification log. Only Game 01 has been played on real devices (by the producer); everything else is automated-browser-verified only.
 
 | # (index) | Game | Status | Engine / client | Tests |
 |---|---|---|---|---|
-| 01 (0) | The Big Fat Quiz of 2026 | **Complete**, manually played (pre-Phase 2). Placeholder questions (bank still to finish); +10 per correct (approved). Two immunity designations (typed Q3, MC Q4) to revalidate once the bank lands. | `src/engine/games/bigFatQuiz/`, `src/client/games/bigFatQuiz/` | `tests/unit/bigFatQuiz.test.ts`, `tests/e2e/game01.spec.ts` ✓ |
+| 01 (0) | The Big Fat Quiz of 2026 | **Complete**, manually played (pre-Phase 2, placeholder bank). **Final locked bank integrated 8 Dec** (host-only notes carry variants/explanations/sources); +10 per correct; immunity typed Q3 (Q08) and MC Q4 (Q14) revalidated. | `src/engine/games/bigFatQuiz/`, `src/client/games/bigFatQuiz/` | `tests/unit/bigFatQuiz.test.ts`, `tests/e2e/game01.spec.ts` ✓ |
 | 02 (1) | Bullshit or Britain | **Complete** (automated). Approved bank; sources unverified; +5 per correct (approved amendment). | `…/bullshitOrBritain/` | `tests/unit/bullshitOrBritain.test.ts`, `tests/e2e/game02.spec.ts` ✓ |
 | 03 (2) | Out of Order | **Complete** (automated). Dates provisional; Set 5 answer key flagged BLOCKED in content. | `…/outOfOrder/` | `tests/unit/outOfOrder.test.ts`, `tests/e2e/game03.spec.ts` ✓ |
 | 04 (3) | A Shot in the Dark | **Complete** (automated). Producer-approved canonical answers; some sources still to check. | `…/shotInTheDark/` | `tests/unit/shotInTheDark.test.ts`, `tests/e2e/game04.spec.ts` ✓ |
@@ -129,7 +135,7 @@ Lineup positions are **0-based in code** (`gameIndex`), titles as in `src/config
 
 Whole show: `tests/unit/wholeShow.test.ts`, `tests/e2e/wholeShow.spec.ts` (iPad desk, opening order, RULE BREAK!, takeovers, round winners + tie wheel, House Rule law-making, rehearsal immunity). Cross-cutting tests: `tests/unit/show.test.ts` (joining, persistence, rehearsal jump/skip), `tests/e2e/show.spec.ts` (one session G1→G8 incl. 6A and 6B), `tests/e2e/rehearsal.spec.ts`, `tests/e2e/restart.spec.ts` (crash recovery in G04/G05/G07), `tests/e2e/reliability.spec.ts` (auth, privacy, reconnect, seat release, LAN, layout), `tests/e2e/mobile.spec.ts` (320 px phones incl. WebKit), `tests/e2e/ratelimit.spec.ts`.
 
-Phase 2: `tests/unit/production.test.ts`, `tests/e2e/phase2.spec.ts` (whole production walkthrough with photo uploads; screenshots `test-screens/p2-*`).
+Phase 2: `tests/unit/production.test.ts`, `tests/e2e/phase2.spec.ts` (whole production walkthrough with photo uploads; screenshots `test-screens/p2-*`). Phase 2.1: `tests/e2e/phase21.spec.ts` (own server + test media; screenshots `test-screens/p21-*`, incl. the four cards) and the Phase 2.1 block in `production.test.ts`.
 
 Every implemented game opens title → native demo → ready card (no placeholder boxes remain). Per-requirement status and content flags are in each spec's "Implementation status" section.
 
@@ -167,8 +173,8 @@ npm run show           # server only (no rebuild)
 npm run dev            # server (watch) + Vite on :5173, LAN-exposed
 npm run build          # vite build → dist/
 npm run typecheck      # tsc over client, server, tests
-npm test               # Vitest unit (223)
-npm run test:e2e       # Playwright (≈19 min, 39 runs; builds and starts its own server on :3200)
+npm test               # Vitest unit (227)
+npm run test:e2e       # Playwright (≈23 min, 41 runs; builds and starts its own server on :3200)
 npm run test:all       # typecheck + unit + e2e
 npm run netcheck       # LAN/firewall check + terminal QR for /check
 npm run import:arsenal -- path/to/bank.json   # Game 07 private guest bank
@@ -180,7 +186,7 @@ There is **no lint script**.
 
 - **Views:** TV `http://localhost:3000/tv`; host `http://<laptop-LAN-IP>:3000/host`; contestants scan the TV QR (`/play?s=<code>`); diagnostics `/check`. The server prints the PIN and LAN URLs on start (PIN is stored in `data/auth.json` — never copy it into docs).
 - **Phones:** same Wi-Fi as the laptop (no guest-network client isolation); allow incoming connections for `node` if macOS asks; open `/check` on each phone first.
-- **Env vars:** `PORT`, `HOST_PIN` (changing it signs every device out), `PUBLIC_HOST` (override LAN IP in the QR), `QB_DATA_DIR`, `QB_TEST_TIMINGS=1` (short timers + allows live `jumpToGame` — tests only), `QB_NO_CAFFEINATE=1`, `QB_DEV_PORT` (set by `scripts/dev.mjs`).
+- **Env vars:** `PORT`, `HOST_PIN` (changing it signs every device out), `PUBLIC_HOST` (override LAN IP in the QR), `QB_DATA_DIR`, `QB_SHOW_MEDIA_DIR` (where `/media/show/…` owner files are read from; tests use an empty folder), `QB_TEST_TIMINGS=1` (short timers + allows live `jumpToGame` — tests only), `QB_NO_CAFFEINATE=1`, `QB_DEV_PORT` (set by `scripts/dev.mjs`).
 - **Practising:** from the live lobby, host drawer → Enter rehearsal mode → jump to any implemented game, or "Awards & finale" (`host-jump-end`).
 
 ## 8. Known issues and technical debt
@@ -188,12 +194,13 @@ There is **no lint script**.
 Confirmed:
 - **Pause is safe-boundary only.** No game supports freezing a running clock; `social.pause` / intermission are refused while `live()` is true and every game action is refused while paused. Don't fake a pause of a running timer.
 - **Two Chaos Panels in the DOM on phones** (the hidden iPad column and the sheet): e2e selectors must scope to `host-chaos-sheet` (phone) or `host-side` (iPad).
-- **E2E fixtures:** `openShow` registers the roster (`register`), `startGame01` runs the full opening (trailer → entrance → intros via `introduceNext` → Headmaster → Act I → Game 1 title/demo/ready), `finishRound(host)` = ROUND COMPLETE → reveal → continue, `primary(host)` presses the desk's primary button, `hostAct` sends a raw host action and waits for ack/nack. Tests that use rehearsal must leave it as a fresh session (New show session inside rehearsal) or later rehearsal tests break.
+- **E2E fixtures:** `openShow` registers the roster (`register`), `startGame01` runs the full opening (trailer skipped → `runCeremony(show, { fast: true })`: End applause + each phone's handover → host-ready → Start my introduction → Continue show → Headmaster → Act I → Game 1 title/demo/ready), `finishRound(host)` = ROUND COMPLETE → reveal → continue, `primary(host)` presses the desk's primary button, `hostAct` sends a raw host action and waits for ack/nack. Tests that use rehearsal must leave it as a fresh session (New show session inside rehearsal) or later rehearsal tests break.
 - **Never write files with `open(p,'w').write(open(p).read())`** in helper scripts — it truncates before reading (this wiped two files during development; both were restored).
 - **Rehearsal is unavailable once the live show has left the lobby.** To rehearse after starting, the host must use "New show session" (wipes the live session). By design, but it has caught the producer out.
 - **Lineup positions are positional.** `gameIndex`, `show.jumpToGame`, unit tests (`harness().startAt(i)`, `GAME_INDEX` constants) and e2e `jumpToGame(show, i)` / `host-jump-N` all use array indexes. Current indexes: 0–4 = Games 1–5, **5 = 6A, 6 = 6B**, 7 = Game 7, 8 = Game 8, 9 = Game 9. What people see is the entry's `code`. Inserting or removing an entry shifts everything after it: update `src/config/show.ts` and every hard-coded index in tests, and note that a persisted live state mid-show would point at a different game (the 06A/06B change was made before the live show started).
 - **No linter**; formatting is by convention only.
-- **Owner media missing** until the producer adds the six files; native fallbacks play (`media/show/README.md`).
+- **Owner media:** trailer + four narrations in place (git-ignored); the **finale trailer** is still missing (fallback plays). The opening trailer was supplied as HEVC `.MOV` — the original is kept and an H.264 `.mp4` copy plays (`media/show/README.md`). **Keira's cue sheet** was adjusted to her actual recording (reveal 54 s, name end 55.6 s vs 56/58 on the sheet) — producer to confirm.
+- **E2E and owner media:** the shared e2e server and `spawnServer` set `QB_SHOW_MEDIA_DIR` to an empty test folder (so real 45–86 s files never slow tests) and `QB_TEST_TIMINGS` shortens every intro cue sheet to ~3 s (+1.5 s applause).
 - **Generated audio not listened to** by a human; levels/loop seams unknown on the TV speakers.
 - **`intermission.musicSrc`** in `whole-show.json` is not wired (the generated loop always plays).
 - **One e2e click is dispatched** (`wholeShow.spec.ts`, Approve & announce) because an emulated phone resized to iPad width misplaces pointer hits; the true iPad-size test in `phase2.spec.ts` clicks normally.
@@ -213,11 +220,11 @@ Suspected / fragile:
 
 **Done:** Games 1–5, 6A, 6B, 7, 8; Phase 1 whole-show layer (`docs/10-whole-show.md`); **Phase 2 broadcast production** (`docs/11-phase-2.md` — read its status section): registration/profiles, opening ceremony, acts, title/demo/ready per game, the nine signature moments, discretionary points, leaderboard races, awards, grand finale, credits, generated audio library + TV audio manager, iPad production desk, phone moments/forfeits.
 
-**Next (code): Phase 2.1** — the producer's next brief (not yet supplied to Claude). Treat it like the earlier packages: implement only what it approves, keep `docs/11-phase-2.md` authoritative for Phase 2 behaviour unless 2.1 overrides it explicitly, add a `docs/12-phase-2-1.md` (verbatim spec + status) if a written spec is supplied, and keep `npm run test:all` green.
+**Done (code, 8 Dec): Phase 2.1** — `docs/12-phase-2-1.md` (verbatim brief + Section 13 + status): branding + logo, media integration, contestant-led audio-driven ceremony, four bespoke cards, registration transparency, Game 01 bank.
 
-**Then (not code):** a full run-through / physical rehearsal on the real kit (iPad Mini, iPhones with photo upload, TV/HDMI, venue Wi-Fi, speakers — listen to every generated cue); the six owner media files (`media/show/README.md`); Game 01's final bank (then revalidate the immunity designations); 6A/6B real recordings and 6B lyrics; content verification.
+**Next (not code):** the full run-through / physical rehearsal on the real kit (iPad Mini, iPhones with photo upload, TV/HDMI, venue Wi-Fi, speakers — listen to the narrations against the ceremony music and every generated cue); the finale trailer file; 6A/6B real recordings and 6B lyrics; content verification; make the repo private before any push.
 
-**Not now:** Game 9 (separate spec), Specialist Subjects spectator betting (parked), final show name.
+**Not now:** Game 9 (separate spec), Specialist Subjects spectator betting (parked).
 
 ### Pitfalls (Phase 2)
 - Moments render above the still-mounted scene (`TvSocialLayer`); anything that hides game state goes through the overlay queue (`live()` false only). Long moments hold (`autoMs: null`) until the host continues.
@@ -227,8 +234,15 @@ Suspected / fragile:
 - Demos: step counts live in `src/config/demos.ts` and must match `GAME_DEMOS` in `src/client/games/demos/demos.tsx`.
 - Finale timing constants: `src/client/tv/finaleTiming.ts` (retro duration per stat; trailer start).
 
+### Pitfalls (Phase 2.1)
+- The ceremony is ONE TV scene (`sceneKey` 'ceremony', no colour wipe): it draws its own blackouts. Nothing may appear before a person's spotlight cue; the profile only at the reveal cue.
+- Never time ceremony cues with `setTimeout`/wall clock when the narration is playing: use `voiceClock()` (actual playback position). The wall clock is only the fallback.
+- Any new ceremony action must carry and check `ceremony.instance`; never let a retry, a second host device or an old TV report restart a narration or skip a person.
+- Phones/host get the active person's display name only after `revealedAt`/live (`playerCeremony`); the TV gets the card at intro start (needed for the instant reveal). Add a frame check if you change either.
+- `whole.profiles` and Game 01's answers are personal/answer-key data in tracked files: check repo visibility before any push.
+
 ### Open producer decisions (don't decide them yourself)
-Show name; all-zero-round interpretation; real pause of running clocks; final immunity placements after Game 01's bank; anything about Game 9.
+All-zero-round interpretation; real pause of running clocks; Keira's adjusted cue times; anything about Game 9.
 
 ## 10. Important decisions and pitfalls (don't reverse)
 
@@ -245,7 +259,7 @@ Show name; all-zero-round interpretation; real pause of running clocks; final im
 
 ## 11. Recommended next-session reading order
 
-For **Phase 2.1 / show-layer work**:
+For **show-layer work** (read `docs/12-phase-2-1.md` first for anything in the opening ceremony or branding):
 1. `CLAUDE.md`
 2. This file — especially §2 (lifecycle, production layer), §9 and the Phase 2 pitfalls
 3. `docs/11-phase-2.md` (locked spec + status, incl. producer clarifications) and, if relevant, `docs/10-whole-show.md`

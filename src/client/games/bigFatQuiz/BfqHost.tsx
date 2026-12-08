@@ -170,7 +170,7 @@ function QuestionCard({ g, client, run }: { g: HostGameView; client: ShowClient;
         </ul>
       ) : null}
       <div className="host-answer" data-testid="host-answer">✓ {q.answer}</div>
-      {q.hostNote && <p style={{ margin: '8px 0 0', fontSize: 15 }}>📝 {q.hostNote}</p>}
+      {q.hostNote && <p style={{ margin: '8px 0 0', fontSize: 15, overflowWrap: 'anywhere' }}>📝 {q.hostNote}</p>}
     </section>
   );
 }

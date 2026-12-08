@@ -1,6 +1,6 @@
 /** Core show-level types shared by server and clients. */
 import type { HouseRule, ImmunityDesignation, Incident, Overlay, RoundResult, RulePrivilege, SocialState } from './social';
-import type { AwardResult, AwardWinner, FinaleStep, GameIntroState, MediaRefView, PodiumEntry, ProductionState, RetroStat, ShowMediaStatus } from './production';
+import type { AwardResult, AwardWinner, CeremonyStep, FinaleStep, GameIntroState, IntroCueSheet, MediaRefView, PersonCard, PodiumEntry, ProductionState, RetroStat, ShowMediaStatus } from './production';
 import type { ShowAction } from './protocol';
 
 export type ShowPhase =
@@ -43,6 +43,8 @@ export interface Contestant {
   joinedAt: number;
   /** Host has released this seat so the contestant can reclaim it from a new device. */
   seatReleased: boolean;
+  /** Phase 2.2: a simulated contestant filling an empty seat (rehearsal state only, never live). */
+  sim?: boolean;
 }
 
 export interface ContestantPublic {
@@ -98,6 +100,8 @@ export interface ShowState {
   social?: SocialState;
   /** Phase 2 production layer (opening, acts, stats, adjustments, awards, finale). Absent in older saves. */
   production?: ProductionState;
+  /** Phase 2.2 quick rehearsal: which roster seats are simulated (rehearsal only; default all three). */
+  sim?: { seats: string[] };
 }
 
 export interface LineupView {
@@ -151,6 +155,8 @@ interface BaseView {
 
 export interface HostView extends BaseView {
   role: 'host';
+  /** Phase 2.2 (rehearsal only): which seats are simulated, and which are seated by a simulation now. */
+  sim: { seats: string[]; seated: string[] } | null;
   totals: Record<string, number>;
   ledger: LedgerEntry[];
   devices: DeviceInfo[];
@@ -224,7 +230,10 @@ export interface TvProductionView {
   hostName: string;
   hostFullName: string;
   hostEntranceAt: number | null;
-  intro: { index: number; total: number; at: number; contestant: { id: string; name: string; colour: string; portrait: string | null; quote: string }; voice: MediaRefView } | null;
+  /** Phase 2.1 opening ceremony. `person` (the card) is sent once that person's introduction has begun — the TV holds it black until the reveal cue. */
+  ceremony: TvCeremonyView | null;
+  /** Optional owner logo artwork (the app's own wordmark is used when absent). */
+  logo: string | null;
   act: { id: string; numeral: string; title: string; subtitle: string; at: number; games: { code: string; title: string }[] } | null;
   gameIntro: GameIntroState | null;
   roundReplayAt: number | null;
@@ -232,6 +241,50 @@ export interface TvProductionView {
   awards: { index: number; total: number; at: number; revealed: boolean; revealAt: number | null; title: string; citation: string; trophy: string; winners: AwardWinner[] | null; stat: string | null } | null;
   finale: { step: FinaleStep; at: number; startedAt: number; retro: RetroStat[]; podium: (PodiumEntry | null)[]; trailerEndedAt: number | null } | null;
   credits: { at: number; contestants: { name: string; colour: string }[] } | null;
+}
+
+export interface CeremonyPerson extends PersonCard {
+  id: string;
+  name: string;
+  colour: string;
+  portrait: string | null;
+  /** Contestants: their opening message. Host: empty. */
+  quote: string;
+  isHost: boolean;
+}
+
+export interface TvCeremonyView {
+  instance: number;
+  index: number;
+  /** 1–3 for contestants, null for the host. */
+  number: number | null;
+  step: CeremonyStep;
+  at: number;
+  revealedAt: number | null;
+  liveAt: number | null;
+  blackoutMs: number;
+  person: CeremonyPerson | null;
+  cues: IntroCueSheet | null;
+  voice: MediaRefView;
+}
+
+/** What a contestant phone knows about the ceremony (no unrevealed profile data). */
+export interface PlayerCeremonyView {
+  instance: number;
+  index: number;
+  step: CeremonyStep;
+  /** Contestant number being introduced (1–3), or null for the host. */
+  number: number | null;
+  myNumber: number;
+  /** I'm the one being introduced right now. */
+  mine: boolean;
+  /** I've handed over (or the host did it for me). */
+  done: boolean;
+  revealed: boolean;
+  /** Display name of the person being introduced — only once revealed. */
+  activeName: string | null;
+  at: number;
+  liveAt: number | null;
 }
 
 /** A TV moment mirrored on the phones (rule break, detention, immunity, points): only once it's on the TV. */
@@ -281,7 +334,9 @@ export interface PlayerView extends BaseView {
   role: 'player';
   me: ContestantPublic;
   /** Own profile (the phone that owns it always sees it; nobody else does until the intro). */
-  profile: { actualName: string; name: string; colour: string; quote: string; portrait: string | null; submitted: boolean };
+  profile: { actualName: string; name: string; colour: string; quote: string; portrait: string | null; submitted: boolean; card: PersonCard | null };
+  /** Phase 2.1 opening ceremony status (contestantIntros only). */
+  ceremony: PlayerCeremonyView | null;
   takenColours: string[];
   social: PlayerSocialView;
   game: unknown;

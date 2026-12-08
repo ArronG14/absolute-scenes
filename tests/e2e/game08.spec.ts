@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { hostBtn, hostScore, jumpToGame, openShow, type Player, type Show, finishRound, register, ROSTER } from './fixtures';
+import { hostBtn, hostScore, jumpToGame, openShow, type Player, type Show, finishRound, register, ROSTER, allSeatsReal } from './fixtures';
 import { kill9, spawnServer, waitHealthy, cleanData } from './server';
 
 /**
@@ -422,6 +422,7 @@ test('Game 08 in rehearsal: jump straight in, play a bid, and the live show is u
   await host.getByTestId('host-enter-rehearsal').click();
   await host.getByTestId('host-enter-rehearsal-confirm').click();
   await expect(host.getByTestId('host-rehearsal-banner')).toBeVisible();
+  await allSeatsReal(host);
   const names = ['Practice A', 'Practice B', 'Practice D'];
   for (const [i, p] of players.entries()) await register(p.page, ROSTER[i], names[i], ['plum', 'teal', 'sunflower'][i]);
   if (await btn.isVisible()) await btn.click();

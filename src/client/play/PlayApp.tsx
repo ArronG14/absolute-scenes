@@ -10,6 +10,7 @@ import { useShowClient, type ShowClient } from '../net/client';
 import './play.css';
 import { ForfeitCard, Intermission, PhoneMoment, PrivilegeCard, RoundEndPhone, RulesButton, RulesSheet, Shield } from './SocialPhone';
 import { PickIdentity, ProfileForm, Registered } from './Register';
+import { CeremonyPhone } from './CeremonyPhone';
 import { Portrait } from '../components/Portrait';
 
 export function PlayApp() {
@@ -45,11 +46,13 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
       content = <Registered view={view} client={client} />;
       break;
     case 'trailer':
-    case 'hostEntrance':
       content = <Waiting big="Eyes on the telly" small="The show is about to begin…" />;
       break;
+    case 'hostEntrance':
+      content = <Waiting big="Welcome!" small="Your host is welcoming everyone. Let the games begin…" />;
+      break;
     case 'contestantIntros':
-      content = <Waiting big="Intros!" small="Smile — you might be next on the telly." />;
+      content = <CeremonyPhone view={view} client={client} />;
       break;
     case 'headmaster':
       content = <Waiting big="The Headmaster" small="Watch the host’s hands. All night." />;

@@ -1,4 +1,4 @@
-import type { ShowMediaConfig } from './production';
+import type { PersonCard, ShowMediaConfig } from './production';
 
 /**
  * Whole-show layer (docs/10-whole-show.md): round winners, House Rules,
@@ -21,6 +21,8 @@ export interface WholeShowConfig {
   /** Diplomatic Immunity reward designations. Live is empty until the producer approves placements. */
   immunity: { live: ImmunityDesignation[]; rehearsal: ImmunityDesignation[] };
   limits: { ruleTitle: number; ruleText: number; message: number; adjustReason: number; intermissionReason: number };
+  /** Phase 2.1 card details by roster id (+ "host"): representation, two-word theme, Biggest Ick(s). */
+  profiles?: Record<string, PersonCard>;
 }
 
 /**

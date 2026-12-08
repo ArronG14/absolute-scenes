@@ -55,6 +55,81 @@ Acceptance checks: exactly one buzzer winner under concurrent presses; early buz
 Global scoring values, bonus points, deductions, comeback mechanics, contestant powers, leaderboard timing, universal recovery controls and final visual/audio design will be specified after all nine games. Do not hard-code proposed point values. The 15/10-second selection timers and timeout handling are configurable proposed defaults, not immutable rules. Actual question content and factual verification are a separate task.  
 Optional enhancement only after the core app is complete: synchronise TV light bars with contestant colours and green/red judgement animations. No external lighting dependency for the initial build. Trailer production and replacement of introduction placeholders are also separate from core mechanics.  
 
+10\. LOCKED QUESTION BANK — 7 December 2026  
+Approved final question bank; source-backed recheck completed 8 December 2026\. See source register below. Preserve the existing four stages of five questions, 10 points per correct answer under the newer whole-show rules, and host-controlled progression. No additional media required by the questions. The two secret Diplomatic Immunity opportunities remain typed question 3 (08) and multiple-choice question 4 (14). Never expose immunity placement or answers before the appropriate reveal.  
+STAGE 1 — Fastest Finger First  
+01\. Which celebrity son kicked off 2026 by publicly exposing his feud with his famous parents?  
+Answer: Brooklyn Beckham.  
+02\. What was the name of the baby monkey that went viral after being seen clinging to a cuddly toy?  
+Answer: Punch.  
+03\. Which Puerto Rican artist took home Album of the Year at the 2026 Grammy Awards?  
+Answer: Bad Bunny.  
+04\. Which legendary singer had his life portrayed on the big screen by his own nephew in 2026?  
+Answer: Michael Jackson.  
+05\. After more than a decade of waiting, which video game franchise finally released its sixth numbered instalment in November?  
+Answer: Grand Theft Auto (accept GTA VI or GTA).  
+STAGE 2 — Typed Answers  
+06\. Which country won the 2026 FIFA World Cup?  
+Answer: Spain.  
+07\. Which British singer won the most awards at the 2026 BRIT Awards?  
+Answer: Olivia Dean.  
+08\. Who officiated Taylor Swift and Travis Kelce's wedding in July 2026?  
+Answer: Adam Sandler. Secret immunity opportunity.  
+09\. Which everyday dairy product inspired a viral stick-shaped squishy stress-relief toy in 2026?  
+Answer: Butter.  
+10\. Which pop star went viral for using a laptop during his Coachella performance?  
+Answer: Justin Bieber.  
+STAGE 3 — Multiple Choice  
+11\. How many years had Arsenal gone without winning the Premier League before their 2026 triumph?  
+A. 18 years; B. 20 years; C. 22 years; D. 24 years. Answer: C.  
+12\. One of TikTok's biggest interactive trends of 2026 involved finding increasingly creative ways to kill which insect?  
+A. Cockroach; B. Mosquito; C. Wasp; D. Fly. Answer: B.  
+13\. Which 2015 song experienced a huge resurgence thanks to Zara Larsson's viral onstage dance?  
+A. Never Forget You; B. Lush Life; C. Ain't My Fault; D. Symphony. Answer: B.  
+14\. In September's viral ancestor photo prank, whose existing photograph did people give a vintage makeover and send to their parents, pretending it showed a long-lost relative?  
+A. A celebrity; B. Their next-door neighbour; C. A waxwork; D. Their own partner. Answer: A. Secret immunity opportunity.  
+15\. Which of these artists performed at the 2026 World Cup final half-time show?  
+A. Taylor Swift; B. Justin Bieber; C. Drake; D. Beyoncé. Answer: B.  
+STAGE 4 — True or False  
+16\. NASA successfully landed astronauts on the Moon in April 2026\.  
+Answer: False — Artemis II flew around the Moon without landing.  
+17\. A couple actually got married during Bad Bunny's Super Bowl half-time performance.  
+Answer: True — a genuine wedding.  
+18\. Taylor Swift and Travis Kelce got married at Wembley Stadium.  
+Answer: False — they married at Madison Square Garden in New York.  
+19\. According to TikTok's 2026 annual review, the most-liked TikTok video in the US was filmed through an aeroplane window.  
+Answer: True — it showed the Artemis II launch. Source: TikTok's US annual review, 4 December 2026\.  
+20\. A runner completed the 2026 London Marathon in under two hours.  
+Answer: True — Sabastian Sawe, 1:59:30.  
+FINAL VERIFICATION AND INTEGRATION GATE  
+Final bank approved for Phase 2.1 integration. Source-backed recheck and wording amendments completed 8 December. Q08 and Q14 retain secret immunity. True/False answers: False, True, False, True, True. Preserve existing mechanics, manual marking and 10 points per correct answer. No further creative approval required.
+
+8 DECEMBER 2026 — CONTENT STATUS  
+Final bank approved for Phase 2.1 integration. Source-backed recheck and wording amendments completed 8 December. Q08 and Q14 retain secret immunity. True/False answers: False, True, False, True, True. Preserve existing mechanics, manual marking and 10 points per correct answer. No further creative approval required.
+
+SOURCE REGISTER — 8 DECEMBER 2026  
+All 20 answers supported by retrieved web source extracts; source URLs retained for host reference. Q14 has weaker trade-publication evidence than official results but specifically identifies the celebrity-photo version of the trend. No outstanding question selection or factual research blocker. Keep URLs and answer keys host-private.  
+01 Brooklyn Beckham — Sky News: https\://news.sky.com/story/in-full-brooklyn-beckhams-explosive-statement-addressing-family-rift-13496601  
+02 Punch — AP: https\://apnews.com/article/7911e0597837b97199a810601f91c35d  
+03 Bad Bunny — Grammy: https\://www\.grammy.com/news/2026-grammys-nominations-full-winners-nominees-list/  
+04 Michael Jackson — TikTok UK annual review: https\://newsroom.tiktok.com/year-on-tiktok-2026-the-moments-we-already-miss?lang=en-GB  
+05 GTA VI — Rockstar: https\://www\.rockstargames.com/newswire/article/39akk424a9oo53/grand-theft-auto-vi-now-available  
+06 Spain — FIFA: https\://inside.fifa.com/organisation/news/spain-crowned-world-cup-2026-champions-new-york-new-jersey  
+07 Olivia Dean — BRIT Awards: https\://www\.brits.co.uk/news/2026/the-brit-awards-2026-winners/  
+08 Adam Sandler — AP: https\://apnews.com/article/09fe20408ed795a47aeb600cc4adf2e8  
+09 Butter — Scientific American: https\://www\.scientificamerican.com/article/squishies-are-everywhere-but-what-are-they-made-of-are-they-safe/  
+10 Justin Bieber — LA Times: https\://www\.latimes.com/entertainment-arts/music/story/2026-04-12/coachella-justin-bieber-review  
+11 22 years — Premier League: https\://www\.premierleague.com/en/news/4662306/arsenal-win-2025-26-premier-league-title  
+12 Mosquito — TikTok UK: https\://newsroom.tiktok.com/year-on-tiktok-2026-the-moments-we-already-miss?lang=en-GB  
+13 Lush Life — Sony Music: https\://www\.sonymusic.eu/sony-music-presents-zara-larsson-with-a-diamond-award-for-lush-life-at-the-superbloom-festival-in-munich/  
+14 Celebrity — New Engen: https\://newengen.com/insights/september-tiktok-trends/  
+15 Justin Bieber — FIFA: https\://www\.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/best-of-closing-ceremony-halftime-show  
+16 False — NASA: https\://www\.nasa.gov/mission/artemis-ii/  
+17 True — AP: https\://apnews.com/article/2c3e605f21ffc2dd15d71a8322c167b6  
+18 False — AP: https\://apnews.com/article/09fe20408ed795a47aeb600cc4adf2e8  
+19 True — TikTok US: https\://newsroom.tiktok.com/the-year-on-tiktok-2026-the-moments-we-already-miss?lang=en\&preview=true  
+20 True — World Athletics: https\://worldathletics.org/competitions/world-athletics-label-road-races/news/sawe-two-hour-assefa-world-record-london-marathon  
+
 ---
 
 # Implementation status (living section — maintained by development)
@@ -214,3 +289,8 @@ Decisions from the producer after manually playing Game 01 (all `[x]` = verified
 - [x] Opens with a title sequence → host-stepped native animated demo (dummy content, approved points) → ready card (`src/client/games/demos/demos.tsx`; see `docs/11-phase-2.md`). After the game's own recap the host presses **ROUND COMPLETE** → results hold → reveal.
 - [x] Genuine statistics recorded via `ctx.track` where applicable (graded answers, passes, accepted buzzes, steals) for the awards and retrospective; undone with the host action that created them.
 - [~] Not yet seen on the physical TV/iPad/phones.
+
+### Phase 2.1 (8 Dec 2026) — final bank integrated
+- [x] The locked 20-question bank (§10 above, supplied verbatim) is in `content/games/01-big-fat-quiz.json` with the approved wording; MC answers C, B, B, A, B; T/F answers False, True, False, True, True. Accepted variants, T/F explanations and the source URLs are **host-only** notes (`hostNote`, stripped from TV/phone views). Formats, timings, marking and +10 per correct unchanged.
+- [x] Immunity designations revalidated: `di-1` = typed Q3 (Q08, Adam Sandler), `di-2` = MC Q4 (Q14, celebrity photo prank) — start-up check reports no mismatches.
+- [~] Not yet played with the real bank on the real devices.

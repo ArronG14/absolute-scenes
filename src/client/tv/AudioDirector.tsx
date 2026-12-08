@@ -4,13 +4,14 @@
  * and honours STOP ALL. One-off stings are played by the scenes themselves
  * through useShowCue (timestamped, recent-only → reconnects never replay).
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { TvView } from '../../shared/types';
 import { playCue, releaseStop, setBed, setMediaBed, setMix, stopAll } from '../audio/showAudio';
 import { isRecent } from '../design/motion';
 import { mediaUrl } from '../media/clips';
 import { useServerNow, type ShowClient } from '../net/client';
 import { RETRO } from './finaleTiming';
+import { getCeremonyStage, subscribeCeremonyStage } from './ceremonyStage';
 
 interface BedChoice {
   key: string;
@@ -38,11 +39,11 @@ export function chooseBed(view: TvView, now: number): BedChoice | null {
       return { key: 'lobby', name: 'lobbyLoop' };
     case 'trailer':
       return null;
-    case 'hostEntrance': {
-      const t = sec(now, p.hostEntranceAt);
-      return t < 13.5 ? { key: `entrance-${p.hostEntranceAt}`, name: 'entrance', offset: t } : { key: 'introBed', name: 'introBed', gain: 0.7 };
-    }
+    case 'hostEntrance':
+      // The live host welcome: a warm bed, low enough to talk over.
+      return { key: 'welcomeBed', name: 'introBed', gain: 0.35 };
     case 'contestantIntros':
+      return ceremonyBed(view);
     case 'headmaster':
       return { key: 'introBed', name: 'introBed', gain: 0.75 };
     case 'actTitle': {
@@ -86,8 +87,41 @@ export function chooseBed(view: TvView, now: number): BedChoice | null {
   return null;
 }
 
+/**
+ * Phase 2.1 ceremony music, following the narration's playback position
+ * (published by the ceremony scene): silence in the blackout, a restrained
+ * drone under the narration, the build-ups, the celebration from the name's
+ * end, then a very quiet bed so the live speech is audible.
+ */
+function ceremonyBed(view: TvView): BedChoice | null {
+  const c = view.production.ceremony;
+  const st = getCeremonyStage();
+  if (!c || c.step === 'hostReady') return null;
+  const live = c.step === 'live' || c.step === 'hold';
+  if (live || !st || st.instance !== c.instance) return live ? { key: `speech-${c.instance}`, name: 'introBed', gain: c.step === 'hold' ? 0.22 : 0.12 } : null;
+  const k = `cer-${c.instance}`;
+  switch (st.stage) {
+    case 'blackout':
+      return null;
+    case 'narration':
+      return { key: `${k}-drone`, name: 'ceremonyDrone', gain: 0.8 };
+    case 'spotlights':
+    case 'reveal':
+      return { key: `${k}-build5`, name: 'ceremonyBuild5' };
+    case 'celebrate':
+      return st.host ? { key: `${k}-triumph`, name: 'hostTriumph' } : { key: `${k}-celebrate`, name: 'ceremonyCelebrate' };
+    case 'speech':
+      return { key: `speech-${c.instance}`, name: 'introBed', gain: st.host ? 0.22 : 0.12 };
+  }
+  if (st.stage.startsWith('build')) return { key: `${k}-${st.stage}`, name: `ceremony${st.stage[0].toUpperCase()}${st.stage.slice(1)}` };
+  return null;
+}
+
 export function TvAudioDirector({ view, client }: { view: TvView; client: ShowClient }) {
   const now = useServerNow(client, 500);
+  // Re-evaluate immediately when the ceremony moves to a new musical stage (not just every 500 ms).
+  const [, bump] = useState(0);
+  useEffect(() => subscribeCeremonyStage(() => bump((n) => n + 1)), []);
   const a = view.social?.audio;
   useEffect(() => {
     if (a) setMix({ master: a.master ?? 0.9, music: a.music, sfx: a.sfx, muted: !!a.muted });

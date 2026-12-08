@@ -35,12 +35,19 @@ export type ShowAction =
   | { type: 'show.jumpToGame'; gameIndex: number; resetScores?: boolean }
   | { type: 'show.enterRehearsal' }
   | { type: 'show.skipGame' }
+  /** Phase 2.2 (rehearsal only): make a roster seat simulated or real (lobby). */
+  | { type: 'show.simSeat'; contestantId: string; sim: boolean }
+  /** Phase 2.2 (rehearsal only): back to the lobby with everyone still seated; scores, rules and stats cleared. */
+  | { type: 'show.rehearsalReset' }
   | { type: 'admin.importGuestBank'; text: string }
   | { type: 'show.exitRehearsal' }
-  | { type: 'show.hostEntrance' }
-  | { type: 'show.contestantIntros' }
-  | { type: 'show.nextIntro' }
-  | { type: 'show.replayIntro' }
+  /** Phase 2.1 opening ceremony: skip/recover the trailer, host start, recovery overrides, continue to the welcome. */
+  | { type: 'show.skipTrailer' }
+  | { type: 'show.startHostIntro' }
+  | { type: 'show.introEndApplause'; instance?: number }
+  | { type: 'show.nextIntro'; instance?: number }
+  | { type: 'show.replayIntro'; instance?: number }
+  | { type: 'show.continueShow' }
   | { type: 'show.headmaster' }
   | { type: 'show.introStage'; stage: 'title' | 'demo' | 'ready' }
   | { type: 'show.demoStep'; step: number }
@@ -67,5 +74,9 @@ export type ShowAction =
   | { type: 'profile'; action: { type: 'submit'; name: string; colour: string; quote: string; portrait: string | null } | { type: 'edit' } }
   /** TV only: an owner video/audio slot finished (or failed) — moves the show on with no extra host click. */
   | { type: 'tv.mediaEnded'; slot: 'openingTrailer' | 'finaleTrailer'; startedAt: number }
+  /** TV only (Phase 2.1): an introduction reached its name reveal, or its minimum applause finished. */
+  | { type: 'tv.introCue'; instance: number; cue: 'reveal' | 'applauseDone' }
+  /** Contestant phone (Phase 2.1): hand the ceremony on after a live self-introduction. */
+  | { type: 'ceremony'; action: { type: 'handover'; instance: number } }
   /** Whole-show layer (host: rules, rule breaks, overlays…; players: House Rule proposals). */
   | { type: 'social'; action: { type: string; [k: string]: unknown } };

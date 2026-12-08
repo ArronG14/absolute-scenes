@@ -46,19 +46,19 @@ test('privacy: answers and private submissions never reach contestant or TV devi
   await startGame01(show);
   await next(show);
 
-  // FFF: the answer ("Mars") is not sent to contestants or the TV before judgement,
+  // FFF: the answer ("Brooklyn Beckham") is not sent to contestants or the TV before judgement,
   // and contestants never receive the question text at all before it's judged.
   await hostBtn(host, 'host-start-question').click();
   await expect(A.page.getByTestId('buzzer')).toHaveAttribute('data-state', 'active');
   await A.page.getByTestId('buzzer').dispatchEvent('pointerdown');
   await expect(hostBtn(host, 'host-correct')).toBeVisible();
   for (const p of players) {
-    expect(p.frames.join('')).not.toContain('Mars');
-    expect(p.frames.join('')).not.toContain('Red Planet');
+    expect(p.frames.join('')).not.toContain('Beckham');
+    expect(p.frames.join('')).not.toContain('celebrity son');
   }
-  expect(tvFrames.join('')).not.toContain('Mars');
+  expect(tvFrames.join('')).not.toContain('Beckham');
   await hostBtn(host, 'host-correct').click();
-  await expect(tv.getByTestId('answer-banner')).toContainText('Mars');
+  await expect(tv.getByTestId('answer-banner')).toContainText('Beckham');
 
   // Skip to the typed stage.
   await next(show);
@@ -77,8 +77,8 @@ test('privacy: answers and private submissions never reach contestant or TV devi
   expect(B.frames.join('')).not.toContain('Zebracorn');
   expect(tvFrames.join('')).not.toContain('Zebracorn');
   expect(A.frames.join('')).not.toContain('Secretdraft');
-  expect(tvFrames.join('')).not.toContain('Canberra');
-  expect(A.frames.join('')).not.toContain('Canberra');
+  expect(tvFrames.join('')).not.toContain('Spain');
+  expect(A.frames.join('')).not.toContain('Spain');
   // Drafts are not shown even to the host – only locked answers.
   await expect(host.getByTestId(`host-sub-${B.name}`)).not.toContainText('Secretdraft');
   await show.close();

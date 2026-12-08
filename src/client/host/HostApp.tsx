@@ -24,7 +24,7 @@ export function HostApp() {
     <div className="host">
       <ConnectionBanner status={status} compact />
       <HostHeader view={view} online={status === 'open'} extra={<PhoneChaos view={view} client={client} />} />
-      {view.mode === 'rehearsal' && <RehearsalBanner client={client} />}
+      {view.mode === 'rehearsal' && <RehearsalBanner view={view} client={client} />}
       {/* Production desk: game controls left, Chaos Panel right (iPad landscape); the panel becomes a sheet on phones. */}
       <div className="host-desk">
         <div className="host-game">
@@ -79,7 +79,7 @@ function HostHeader({ view, online, extra }: { view: HostView; online: boolean; 
   return (
     <header className="host-header">
       <div className="host-header-title">
-        <div className="label" style={{ color: 'var(--cream)', opacity: 0.7 }}>{brand.showName}</div>
+        <div className="label" style={{ color: 'var(--cream)', opacity: 0.7 }}>{brand.abbreviation}</div>
         <div className="display" style={{ fontSize: 22 }} data-testid="host-header-now">{view.production.nowShowing}</div>
       </div>
       <span className="tag" data-testid="host-mode-tag" style={{ background: !online ? 'var(--tomato)' : view.mode === 'rehearsal' ? 'var(--sunflower)' : 'var(--mint)' }}>
@@ -174,16 +174,77 @@ function PrivateBankCard({ view, client }: { view: HostView; client: ShowClient 
   );
 }
 
-/** Always-visible strip while rehearsing, with the way back to the live show. */
-function RehearsalBanner({ client }: { client: ShowClient }) {
+/**
+ * Always-visible strip while rehearsing (Phase 2.2 quick rehearsal): real or
+ * simulated seats (lobby), skip the opening, jump to a round, reset — and the
+ * way back to the live show. Everything else on the desk is the real show.
+ */
+function RehearsalBanner({ view, client }: { view: HostView; client: ShowClient }) {
   const act = useAction(client);
+  const [jump, setJump] = useState('');
+  const [confirmReset, setConfirmReset] = useState(false);
+  const sim = view.sim;
+  const opening = ['lobby', 'trailer', 'contestantIntros', 'hostEntrance', 'headmaster'].includes(view.phase);
+  const registered = view.contestants.length === view.contestantCount && view.contestants.every((c) => c.registered);
   return (
     <div className="rehearsal-banner" data-testid="host-rehearsal-banner">
-      <span>🎭 REHEARSAL MODE — practice only, scores don't count</span>
-      <button className="btn btn-small" data-testid="host-exit-rehearsal" disabled={act.busy} onClick={() => act.run({ type: 'show.exitRehearsal' })}>
-        Back to live show
-      </button>
-      {act.err && <div className="error-text">{act.err}</div>}
+      <span>🎭 REHEARSAL — practice only, scores don’t count</span>
+      {view.phase === 'lobby' && sim && (
+        <span className="rehearsal-seats" data-testid="host-sim-seats">
+          {view.production.roster.map((r) => {
+            const isSim = sim.seats.includes(r.id);
+            const realJoined = !isSim && r.claimed;
+            return (
+              <button
+                key={r.id}
+                className="btn btn-small"
+                data-testid={`host-sim-${r.id}`}
+                data-sim={isSim ? 'sim' : 'real'}
+                disabled={act.busy || realJoined}
+                title={realJoined ? 'Joined from a real phone' : undefined}
+                onClick={() => act.run({ type: 'show.simSeat', contestantId: r.id, sim: !isSim })}
+              >
+                {r.actualName}: {isSim ? '🤖 Simulated' : realJoined ? '📱 Real (joined)' : '📱 Real'}
+              </button>
+            );
+          })}
+        </span>
+      )}
+      <span className="rehearsal-actions">
+        {opening && registered && view.phase !== 'headmaster' && (
+          <button className="btn btn-small" data-testid="host-skip-opening" disabled={act.busy} onClick={() => act.run({ type: 'show.jumpToGame', gameIndex: 0 })}>
+            ⏭ Skip opening
+          </button>
+        )}
+        {registered && (
+          <>
+            <select className="field" data-testid="host-jump-select" value={jump} onChange={(e) => setJump(e.target.value)} style={{ width: 'auto', minHeight: 36, padding: '2px 8px', fontSize: 15 }}>
+              <option value="">Jump to round…</option>
+              {view.lineup.filter((g) => g.implemented).map((g) => (
+                <option key={g.id} value={g.index}>{padCode(g.code)} · {g.title}</option>
+              ))}
+              <option value={view.lineup.length}>Awards &amp; finale</option>
+            </select>
+            <button className="btn btn-small" data-testid="host-jump-go" disabled={act.busy || jump === ''} onClick={async () => { await act.run({ type: 'show.jumpToGame', gameIndex: Number(jump) }); setJump(''); }}>
+              Go
+            </button>
+          </>
+        )}
+        {!confirmReset ? (
+          <button className="btn btn-small" data-testid="host-rehearsal-reset" disabled={act.busy} onClick={() => setConfirmReset(true)}>↺ Reset</button>
+        ) : (
+          <>
+            <button className="btn btn-small btn-primary" data-testid="host-rehearsal-reset-confirm" disabled={act.busy} onClick={async () => { await act.run({ type: 'show.rehearsalReset' }); setConfirmReset(false); }}>
+              Reset to lobby (keep seats)
+            </button>
+            <button className="btn btn-small" onClick={() => setConfirmReset(false)}>Cancel</button>
+          </>
+        )}
+        <button className="btn btn-small" data-testid="host-exit-rehearsal" disabled={act.busy} onClick={() => act.run({ type: 'show.exitRehearsal' })}>
+          Back to live show
+        </button>
+      </span>
+      {act.err && <div className="error-text" style={{ flexBasis: '100%' }}>{act.err}</div>}
     </div>
   );
 }

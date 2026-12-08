@@ -53,7 +53,7 @@ export function TvAwards({ view, client }: { view: TvView; client: ShowClient })
       <Spotlights count={5} colour="rgba(247,205,104,0.16)" sweep={10} />
       <Particles preset="gold" intensity={showWinners ? 1.6 : 0.7} />
       <div style={{ position: 'absolute', left: 0, right: 0, top: 30, textAlign: 'center' }}>
-        <div className="display" style={{ fontSize: 34, color: GOLD, letterSpacing: '0.4em', textTransform: 'uppercase' }}>{brand.showName} Awards · {a.index + 1} of {a.total}</div>
+        <div className="display" style={{ fontSize: 34, color: GOLD, letterSpacing: '0.4em', textTransform: 'uppercase' }}>{brand.awardsName} · {a.index + 1} of {a.total}</div>
       </div>
       <motion.div initial={fresh ? { y: -40, opacity: 0 } : false} animate={{ y: 0, opacity: 1 }} transition={{ duration: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 100, textAlign: 'center' }}>
         <div className="display" data-testid="tv-award-title" style={{ ...goldText(a.title.length > 18 ? 130 : 160), textTransform: 'uppercase' }}>{a.title}</div>

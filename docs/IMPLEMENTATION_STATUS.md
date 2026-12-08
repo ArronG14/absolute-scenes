@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 8 December 2026 (Phase 2 broadcast production — see `docs/11-phase-2.md`; committed and pushed to `main`). **Next: Phase 2.1** (producer brief pending), then a full physical run-through. Show date: **Saturday 12 December 2026**.
+Last updated: 8 December 2026 (**Phase 2.1** — final broadcast, branding & personalisation: see `docs/12-phase-2-1.md`; uncommitted). Phase 2: `docs/11-phase-2.md` (pushed at `019e846`, local tag `phase2-baseline`). **Next: the full physical run-through.** Show date: **Saturday 12 December 2026**.
 
 Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` implemented and verified by automated tests · `[M]` manually verified by the producer · `[?]` outstanding decision/dependency · `[D]` deferred.
 **Automated ≠ physical.** `[x]` means verified in automated browsers (Chromium; WebKit for phone controls) on one machine. Real phones/TV have only been used by the producer for a manual run of Game 01.
@@ -18,13 +18,15 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 - [x] Auto-reconnect (backoff, wake/visibility/online triggers, silence watchdog)
 - [x] Seat release for lost phones
 - [x] **Whole-show layer (Phase 1, `docs/10-whole-show.md`)**: opening order (superseded by the Phase 2 opening ceremony); round-winner celebration after every game (round points only, tie wheel persisted, all-zero = no rule, guest eligible in Game 7); House Rules (max 3, private proposals, approve/edit/revise/reject/decline/defer, replace when full, repeal, log); three-tap RULE BREAK! (dedupe, undo, deferred while live); Headmaster; Diplomatic Immunity (data-driven, derived from the ledger; six provisional live placements since Phase 2); TV takeover queue (safe moments only) with Chaos Panel controls; pause/intermission at safe boundaries only; soundboard + separate music/SFX volume; iPad production desk + phone fallback; phone RULES (n) button + shield count. See the spec's status section for details and open decisions.
-- [x] Host-controlled show flow (Phase 2): Lobby → Trailer → Host entrance → Contestant intros → Headmaster → Act I → G1–G3 → leaderboard → Act II → G4, G5, 6A, 6B → leaderboard → Act III → G7, G8, Game 9 (parked, skipped) → Awards → Grand finale → Credits. Each game: title → demo → ready → play → recap → ROUND COMPLETE → reveal → House Rule.
+- [x] **Phase 2.1 opening ceremony**: trailer → 2 s black → Alise / Keisha / Keira (audio-driven reveals, live self-introductions, contestant-led handovers from their phones, TV reminder) → host-ready → host starts his own entrance → card holds → Continue show → live welcome. Four bespoke 3D introduction cards. Official branding + native logo. See `docs/12-phase-2-1.md`.
+- [x] Host-controlled show flow (Phase 2, opening amended by 2.1): Lobby → Trailer → Contestant-led intros → Host entrance → Live welcome → Headmaster → Act I → G1–G3 → leaderboard → Act II → G4, G5, 6A, 6B → leaderboard → Act III → G7, G8, Game 9 (parked, skipped) → Awards → Grand finale → Credits. Each game: title → demo → ready → play → recap → ROUND COMPLETE → reveal → House Rule.
 - [x] **Phase 2 production layer** (`docs/11-phase-2.md`): signature moments, leaderboard races, discretionary points, awards, finale, generated audio library, iPad production desk, phone moments/forfeits — see that file's status section.
 - [x] Idempotent points ledger; cumulative totals across games (host-only display)
 - [x] **One-step undo of the latest host grading decision** (Game 01) with ledger rollback; refused once gameplay moves on
 - [x] **Every implemented game** has a title sequence, a host-stepped native animated demo and a ready card (6A/6B/8 keep their RulesScreen as the ready card). No placeholder boxes remain.
 - [x] Music media: local files under `media/` served at `/media/…`; TV clip player (sample-accurate, never layered, no replay on reconnect); host readiness badges (placeholder / real / missing + TV decode result); `npm run media:check`, `media:extract`, `media:placeholders`
 - [x] Private player actions (`privateToActor`): broadcast to host + acting contestant only; state revision hidden from non-host views (Game 08 bid locks)
+- [x] **Phase 2.2 quick rehearsal** (`docs/13-phase-2-2.md`): simulated seats (default all three; any can be made real), automatic answers through the real player actions, Skip opening / Jump to round / Reset (keep seats) on the rehearsal bar; never in the live show.
 - [x] **Isolated rehearsal mode**: a separate session (own join code, contestants, device tokens, scores, save file) entered from the live lobby only, with confirmation; locked once the live show starts (UI + server); TV/host/phones clearly badged; jump to any implemented game (optional score reset) only inside rehearsal; returning to live restores everyone's live identity without rejoining
 - [x] Network check (`/check`, host device latencies, `npm run netcheck`)
 - [x] Mac sleep prevention (`caffeinate`), TV Screen Wake Lock
@@ -32,7 +34,8 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 - [x] Reduced-motion support (global)
 - [M] Game 01 played manually by the producer on real devices (6–7 Dec 2026)
 - [~] Sound: 58 original cues generated in-repo (`public/audio/show`), correct/incorrect + whole-show + soundboard use them; other game cues remain Web Audio synthesis. **Nothing listened to on the TV/speakers yet.**
-- [?] Owner media: opening trailer, host entrance voice, three intro voices, finale trailer (`media/show/README.md`). Show name parked (working title).
+- [x] Owner media (8 Dec): opening trailer (HEVC original kept; H.264 copy plays) and all four narrations in place and cue-checked (`media/show/README.md`). [?] Finale trailer and logo artwork not supplied (fallbacks). [?] Keira's cue sheet adjusted to her actual recording (reveal 54 s, name end 55.6 s) — confirm by ear.
+- [x] Show name: **The Big Fam Quiz of the Year 2026** (`src/config/brand.ts`).
 - [x] Host discretionary points (championship only), scheduled leaderboards, awards, final podium (Phase 2)
 - [D] Smart lighting
 
@@ -40,7 +43,7 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 
 | # | Game | Spec | Status |
 |---|---|---|---|
-| 1 | The Big Fat Quiz of 2026 | [01](games/01-big-fat-quiz.md) | **[x] Playable** · [M] manually played. Batch 02 decisions applied (auto-reveal when all wrong, auto-submit selections, undo). Placeholder questions; +10 approved. |
+| 1 | The Big Fat Quiz of 2026 | [01](games/01-big-fat-quiz.md) | **[x] Playable** · [M] manually played (pre-Phase 2, placeholder bank). **Final locked 20-question bank integrated (8 Dec)**, source-backed by the producer; immunity typed Q3 (Q08) + MC Q4 (Q14) revalidated; +10 approved. |
 | 2 | Bullshit or Britain | [02](games/02-bullshit-or-britain.md) | **[x] Playable end-to-end** (automated). Approved bank loaded; **sources unverified**; +5 per correct (approved). |
 | 3 | Out of Order | [03](games/03-out-of-order.md) | **[x] Playable end-to-end** (automated, incl. drag on Chromium + WebKit). **Dates provisional; Set 5 answer key BLOCKED.** |
 | 4 | A Shot in the Dark | [04](games/04-a-shot-in-the-dark.md) | **[x] Playable end-to-end** (automated). Scoring locked; defaults approved. **Producer-approved question bank loaded (7 Dec)**; calculated answers cross-checked; some sources still to be independently checked (listed in the spec). |
@@ -52,6 +55,10 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 | 9 | Game 9 (to be announced) | — | [D] Separate future package (personalised finale); slot kept and skipped. Don't implement or revive the old Final Gamble. |
 
 ## Verification log
+
+- 2026-12-08 (Phase 2.2 quick rehearsal) — typecheck clean; **232 unit tests** (5 new in `sims.test.ts`). Full Playwright run: 38/43 passed; the 5 failures were older rehearsal tests (and the new spec) assuming an empty rehearsal lobby — fixed with an `allSeatsReal` fixture and a fresh rehearsal session in `phase22.spec.ts`; those four spec files then re-run **14/14** (Chromium + WebKit). No single clean full run after the fix. Not yet used on the physical devices.
+
+- 2026-12-08 (Phase 2.1) — typecheck clean; production build OK; **227 unit tests** (4 new Phase 2.1 ceremony tests + updated opening/desk/privacy tests); **Playwright 41/41 passed** (Chromium + WebKit, 22.6 min) incl. new `phase21.spec.ts` on both engines (3 s cut of the real trailer played in both; narrations = test tones on the audio clock). Found and fixed on the way: Game 01 host-note source URLs overflowed the 390 px phone host (wrapped now); the Q2 early-buzz e2e check updated for the real wording. TV (1920×1080), iPad (1133×744), iPhone and phone screenshots reviewed (`test-screens/p21-*`); fixes applied to all four cards and the logo proportions. **Not tested on the physical iPad Mini, iPhones, TV/HDMI, venue Wi-Fi or speakers; no narration/music balance heard.**
 
 - 2026-12-08 (Phase 2 broadcast production) — typecheck clean; production build OK; **223 unit tests** (13 new in `production.test.ts`: registration privacy, opening/TV auto-advance, acts, desk primary action, stats + undo, discretionary points, leaderboard history, phone forfeits/immunity, awards, finale/ties, round privilege timing). New `tests/e2e/phase2.spec.ts` walks the whole production with photo uploads and an iPad-size desk (passed, ~4 min). **Full Playwright suite: 39/39 passed** (Chromium + WebKit, 19 min). Failures found on the way and fixed: outdated test expectations for the new flow; a real iPad-desk bug (lower Chaos Panel buttons unreachable / fighting the sticky panel) — the Chaos Panel is now a fixed, independently scrolling right-hand pane, ordered quick actions → takeovers → incidents → rules → points → soundboard → stats. TV/iPad/phone screenshots (`test-screens/p2-*`) reviewed; fixes applied (entrance layout, title motif contrast, ready-card density, leaderboard camera clipping, champion crown, retrospective composition, stamp colour, points reason card, phone header). **Not tested on physical devices, TV or speakers; audio not listened to.**
 
@@ -72,7 +79,7 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 3. Game 07: real Arsenal bank to be imported privately by Alise; physical rehearsal of the phone hand-over.
 4. Game 07 delegated defaults to glance at: subjects auto-assigned (Alise → Friends, others by join order, host can swap before the first turn); guest colour = first free colour if his preferred one is taken.
 5. **Repository visibility:** it is public and holds answer keys. Check `gh repo view --json visibility` before any push and remind the producer if it is still public; never push private content (`data/private/`) or personal information.
-8. Whole show: all-zero vs "top score 0 with a negative" interpretation; real pause of running clocks (still safe-boundary only). Phase 2: six owner media files; show name; Game 01 immunity placements to revalidate after its final bank; human listening pass of the generated audio.
+8. Whole show: all-zero vs "top score 0 with a negative" interpretation; real pause of running clocks (still safe-boundary only). Phase 2/2.1: finale trailer file (and optional logo artwork / host portrait); confirm Keira's adjusted cue times by ear; human listening pass of all generated audio incl. the ten ceremony cues; repo privacy before any push (now holds the Game 01 answer key and the card details).
 7. Games 6A/6B: real recordings (10 + 9), 6B song choices, timings and lyric lines (workflow in `media/README.md`); confirm 6A lead/featured credits per recording; confirm the delegated defaults (6A "nobody got it" resolve; 6B skip-reveal option, name→seat fallback).
 6. Game 08: compile (or drop) the optional reference banks; confirm the five delegated defaults listed in its spec (stale-lock grace, recovery lock, sudden-death order, pause after elimination, end recap).
 

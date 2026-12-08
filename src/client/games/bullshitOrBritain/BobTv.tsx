@@ -51,7 +51,7 @@ export function Masthead({ ear, small = false }: { ear: ReactNode; small?: boole
       </div>
       <div style={{ position: 'absolute', left: 0, right: 0, top: small ? 140 : 168, height: 44, background: TABLOID.ink, color: TABLOID.paper, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 44px', fontWeight: 800, fontSize: 20, letterSpacing: '0.12em', textTransform: 'uppercase' }}>
         <span>{brand.showDate}</span>
-        <span>★ {brand.showName} ★</span>
+        <span>★ {brand.shortName} ★</span>
         <span>Late edition</span>
       </div>
     </>

@@ -9,6 +9,7 @@ import { DEMO_STEPS } from '../config/demos';
 import type { ShowAction } from '../shared/protocol';
 import type { LineupView, ShowState } from '../shared/types';
 import type { EngineEnv } from './show';
+import { CEREMONY_HOST_INDEX } from '../shared/production';
 
 export interface ProductionCopy {
   cues: Record<string, string>;
@@ -53,26 +54,54 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
     case 'trailer':
       nowShowing = soc.trailerAt ? 'Opening trailer (rolling)' : 'Opening trailer (ready)';
       cueText = cue('trailer');
-      upNext = 'Host entrance (fires automatically when the trailer ends)';
+      upNext = 'Alise’s introduction (starts by itself 2 s after the trailer ends)';
       if (!soc.trailerAt) primary = btn('▶ Roll the opening trailer', { type: 'show.playTrailer' }, 'host-play-trailer');
-      secondary.push(btn('Skip to host entrance', { type: 'show.hostEntrance' }, 'host-entrance-skip'));
-      break;
-    case 'hostEntrance':
-      nowShowing = `Host entrance · ${env.whole.hostFullName ?? env.whole.hostName}`;
-      cueText = cue('hostEntrance');
-      upNext = 'Contestant introductions';
-      primary = btn('Introduce the contestants ▶', { type: 'show.contestantIntros' });
+      secondary.push(btn('Skip trailer → introductions', { type: 'show.skipTrailer' }, 'host-skip-trailer'));
       break;
     case 'contestantIntros': {
-      const c = s.contestants[p.introIndex];
-      const next = s.contestants[p.introIndex + 1];
-      nowShowing = `Introducing ${c?.name ?? ''}`;
-      cueText = cue('contestantIntro', { name: c?.name ?? '' });
-      upNext = next ? `Introduce ${next.actualName}` : 'The Headmaster';
-      primary = next ? btn(`Introduce ${next.actualName} ▶`, { type: 'show.nextIntro' }) : btn('The Headmaster ▶', { type: 'show.headmaster' });
-      secondary.push(btn('↺ Replay this intro', { type: 'show.replayIntro' }, 'host-replay-intro'));
+      const c = p.ceremony;
+      if (!c) break;
+      const inst = c.instance;
+      const person = s.contestants[c.index];
+      const isHost = c.index >= CEREMONY_HOST_INDEX;
+      const name = isHost ? (env.whole.hostFullName ?? env.whole.hostName) : (person?.actualName ?? '');
+      const nextName = s.contestants[c.index + 1]?.actualName;
+      if (c.step === 'hostReady') {
+        nowShowing = 'TV black · the contestants are done';
+        cueText = cue('hostReady');
+        upNext = 'Your grand entrance (01:26 + ~18 s applause)';
+        primary = btn('🎤 Start my introduction', { type: 'show.startHostIntro' }, 'host-start-my-intro');
+        break;
+      }
+      if (isHost) {
+        nowShowing = c.step === 'hold' ? 'Your host card (holding)' : c.revealedAt ? 'Your entrance · applause' : 'Your entrance · narration';
+        cueText = cue(c.step === 'hold' ? 'hostHold' : 'hostIntro');
+        upNext = 'Your live welcome';
+        if (c.step === 'hold' || c.revealedAt) primary = btn('Continue show ▶', { type: 'show.continueShow' }, 'host-continue-show');
+        if (c.step === 'playing') secondary.push(btn('⏹ End applause', { type: 'show.introEndApplause', instance: inst }, 'host-end-applause'));
+        secondary.push(btn('↺ Replay my introduction', { type: 'show.replayIntro', instance: inst }, 'host-replay-intro'));
+        break;
+      }
+      const num = c.index + 1;
+      if (c.step === 'playing') {
+        nowShowing = `Contestant ${num} · ${name} — ${c.revealedAt ? 'applause' : 'recorded introduction'}`;
+        cueText = cue('ceremonyPlaying', { name });
+      } else {
+        nowShowing = `Contestant ${num} · ${name} — live self-introduction`;
+        cueText = cue('ceremonyLive', { name });
+      }
+      upNext = nextName ? `${nextName} (after ${name} taps her button)` : `Host-ready (after ${name} taps Continue)`;
+      if (c.step === 'playing') secondary.push(btn('⏹ End applause', { type: 'show.introEndApplause', instance: inst }, 'host-end-applause'));
+      secondary.push(btn(`↺ Replay ${name}`, { type: 'show.replayIntro', instance: inst }, 'host-replay-intro'));
+      secondary.push(btn(nextName ? `Hand over for ${name} → ${nextName}` : `Hand over for ${name} → host-ready`, { type: 'show.nextIntro', instance: inst }, 'host-next-intro'));
       break;
     }
+    case 'hostEntrance':
+      nowShowing = 'Your live welcome';
+      cueText = cue('hostEntrance');
+      upNext = 'The Headmaster';
+      primary = btn('The Headmaster ▶', { type: 'show.headmaster' });
+      break;
     case 'headmaster':
       nowShowing = 'The Headmaster';
       cueText = cue('headmaster');

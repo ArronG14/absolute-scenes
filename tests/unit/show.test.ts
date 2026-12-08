@@ -65,12 +65,12 @@ describe('Lobby and joining', () => {
     h.host({ type: 'show.startTrailer' });
     expect(() => h.host({ type: 'show.startTrailer' })).toThrow();
     expect(() => h.host({ type: 'show.introduceGame' })).toThrow();
-    h.host({ type: 'show.hostEntrance' });
-    h.host({ type: 'show.contestantIntros' });
-    expect(() => h.host({ type: 'show.headmaster' })).toThrow(/Introduce everyone/);
-    h.host({ type: 'show.nextIntro' });
-    h.host({ type: 'show.nextIntro' });
-    expect(() => h.host({ type: 'show.nextIntro' })).toThrow(/Headmaster/);
+    h.host({ type: 'show.skipTrailer' });
+    expect(() => h.host({ type: 'show.headmaster' })).toThrow(/host welcome/);
+    h.runIntros();
+    expect(() => h.host({ type: 'show.nextIntro' })).toThrow(/Everyone/);
+    expect(() => h.host({ type: 'show.continueShow' })).toThrow(/Start your introduction/);
+    h.runHostIntro();
     h.host({ type: 'show.headmaster' });
     h.host({ type: 'show.introduceGame' });
     expect(h.state.phase).toBe('actTitle');

@@ -11,8 +11,16 @@ import type { ShowMediaStatus } from '../src/shared/production';
 import type { ProductionCopy } from '../src/engine/desk';
 
 /** Whole-show configuration: host name, first House Rule, trailer, intermission music, immunity designations. */
-export function loadWholeShow(root: string): WholeShowConfig {
-  return JSON.parse(fs.readFileSync(path.join(root, 'content/show/whole-show.json'), 'utf8')) as WholeShowConfig;
+export function loadWholeShow(root: string, testTimings = false): WholeShowConfig {
+  const whole = JSON.parse(fs.readFileSync(path.join(root, 'content/show/whole-show.json'), 'utf8')) as WholeShowConfig;
+  if (testTimings && whole.media?.introCues) {
+    // e2e: a few seconds per introduction instead of 47–86 s (cue order and applause rules unchanged).
+    for (const [id, c] of Object.entries(whole.media.introCues)) {
+      if (id.startsWith('_') || typeof c !== 'object') continue;
+      whole.media.introCues[id] = { duration: 3, build: [0.5], spotlights: 1, converge: c.converge === undefined ? undefined : 1.5, reveal: 2, nameEnd: 3, applause: 1.5 };
+    }
+  }
+  return whole;
 }
 
 const read = <T>(root: string, file: string): T => JSON.parse(fs.readFileSync(path.join(root, 'content/games', file), 'utf8')) as T;
@@ -54,10 +62,11 @@ const SLOT_LABELS: Record<string, string> = {
   'introduce-keira': 'Keira introduction (audio)',
   finaleTrailer: 'Grand finale trailer (video)',
   hostPortrait: 'Host portrait (optional image)',
+  logo: 'Show logo artwork (optional — the app draws its own logo)',
 };
 
 /** Owner media slots (Phase 2 §11): configured path + whether the file is on the laptop. */
-export function showMediaStatus(mediaDir: string, whole: WholeShowConfig): ShowMediaStatus[] {
+export function showMediaStatus(mediaDir: string, whole: WholeShowConfig, showDir = path.join(mediaDir, 'show')): ShowMediaStatus[] {
   const m = whole.media;
   const slots: [string, string | null][] = [
     ['openingTrailer', m.openingTrailer],
@@ -65,10 +74,12 @@ export function showMediaStatus(mediaDir: string, whole: WholeShowConfig): ShowM
     ...Object.entries(m.contestantIntros ?? {}).map(([id, src]) => [`introduce-${id}`, src] as [string, string]),
     ['finaleTrailer', m.finaleTrailer],
     ['hostPortrait', m.hostPortrait],
+    ['logo', m.logo ?? null],
   ];
   return slots.map(([slot, src]) => {
-    const file = src ? path.resolve(mediaDir, src) : null;
-    const ok = !!file && file.startsWith(path.resolve(mediaDir) + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile();
+    const base = src?.startsWith('show/') ? showDir : mediaDir;
+    const file = src ? path.resolve(base, src.startsWith('show/') ? src.slice(5) : src) : null;
+    const ok = !!file && file.startsWith(path.resolve(base) + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile();
     return { slot, label: SLOT_LABELS[slot] ?? slot, src, exists: ok, bytes: ok ? fs.statSync(file!).size : 0 };
   });
 }

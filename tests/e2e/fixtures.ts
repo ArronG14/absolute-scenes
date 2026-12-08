@@ -168,19 +168,27 @@ export async function hostAct(show: Show, action: Record<string, unknown> | 'dis
   });
 }
 
+/** Phase 2.2: rehearsal seats default to simulated — make all three real so phones can join (rehearsal lobby). */
+export async function allSeatsReal(host: Page) {
+  for (const id of ROSTER) {
+    const b = host.getByTestId(`host-sim-${id}`);
+    await expect(b).toBeVisible();
+    if ((await b.getAttribute('data-sim')) === 'sim') {
+      await b.click();
+      await expect(b).toHaveAttribute('data-sim', 'real');
+    }
+  }
+}
+
 /** Runs the show from the lobby to Game 01's first stage intro. */
 export async function startGame01(show: Show) {
   const { host, tv } = show;
   await hostBtn(host, 'host-seats').waitFor();
-  // Phase 2 opening: trailer → host entrance → three intros → Headmaster → Act I → Game 1 title/demo → House Rules → LEFT HAND ONLY → ready → Game 1.
+  // Phase 2.1 opening: trailer → three contestant-led intros → host entrance → live welcome → Headmaster → Act I → Game 1 title/demo → House Rules → LEFT HAND ONLY → ready → Game 1.
   await primary(host, /Start the show/);
   await expect(tv.getByTestId('trailer-standby')).toBeVisible();
-  await hostBtn(host, 'host-entrance-skip').click();
-  await expect(tv.getByTestId('tv-host-entrance')).toBeVisible();
-  await primary(host, /Introduce the contestants/);
-  await expect(tv.getByTestId('tv-contestant-intro')).toBeVisible();
-  await primary(host, /Introduce Keisha/);
-  await primary(host, /Introduce Keira/);
+  await hostBtn(host, 'host-skip-trailer').click();
+  await runCeremony(show, { fast: true });
   await primary(host, /Headmaster/);
   await expect(tv.getByTestId('tv-welcome')).toBeVisible();
   await primary(host, /Act One/);
@@ -198,6 +206,32 @@ export async function startGame01(show: Show) {
   await expect(tv.getByTestId('tv-game-ready')).toBeVisible();
   await hostBtn(host, 'host-start-game').click();
   await expect(tv.getByTestId('stage-intro')).toBeVisible();
+}
+
+/**
+ * Phase 2.1 ceremony: each contestant hands over from her own phone; then the
+ * host starts his own entrance and continues to the live welcome. `fast` cuts
+ * each recorded intro short with the host's End applause override.
+ */
+export async function runCeremony(show: Show, opts: { fast?: boolean } = {}) {
+  const { host, tv, players } = show;
+  await expect(tv.getByTestId('tv-ceremony')).toBeVisible();
+  for (let i = 0; i < 3; i++) {
+    const phone = players[i].page;
+    if (opts.fast) {
+      await expect(hostBtn(host, 'host-end-applause')).toBeVisible();
+      await hostBtn(host, 'host-end-applause').click();
+    }
+    const btn = phone.getByTestId('ceremony-handover');
+    await expect(btn).toBeVisible({ timeout: 20_000 });
+    await btn.click();
+    await expect(phone.getByTestId('ceremony-done')).toBeVisible();
+  }
+  await expect(tv.getByTestId('tv-ceremony')).toHaveAttribute('data-stage', 'hostReady');
+  await primary(host, /Start my introduction/);
+  if (opts.fast) await hostBtn(host, 'host-end-applause').click();
+  await primary(host, /Continue show/);
+  await expect(tv.getByTestId('tv-host-entrance')).toBeVisible();
 }
 
 /** From between games: (skip a due leaderboard) → act title if any → title sequence → demo → ready to play. */

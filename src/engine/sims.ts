@@ -1,0 +1,194 @@
+/**
+ * Phase 2.2 Quick Rehearsal: simulated contestants fill empty seats.
+ *
+ * They exist ONLY in the rehearsal state (seeded by the server tick while the
+ * rehearsal lobby is open; `show.simSeat` is refused outside rehearsal) and
+ * are ordinary contestants as far as every game, view and score is concerned
+ * — flagged `sim: true` on the Contestant. They act through exactly the same
+ * player actions a phone sends (`playerAction`), so all validation, scoring,
+ * privacy and animation paths are the real ones. Policy per game:
+ *   - timed inputs (typed, choices, votes, orders, guesses, bids): answered
+ *     within 1–5 s, a mixture of right and wrong;
+ *   - buzzers: they buzz only sometimes and only after a human-length delay,
+ *     so a real contestant can win; the host judges them like anyone else;
+ *   - the opening ceremony: they hand over ~3 s after their speech unlocks.
+ * Nothing else changes: no dashboards, no extra host workflow.
+ */
+import { SHOW_CONFIG } from '../config/show';
+import { CONTESTANT_COLOURS } from '../shared/palette';
+import type { ShowState } from '../shared/types';
+import { buildView, type EngineEnv } from './show';
+
+export interface SimAction {
+  contestantId: string;
+  channel: 'game' | 'ceremony';
+  action: { type: string; [k: string]: unknown };
+}
+
+/** Seats simulated in this rehearsal (default: all three). */
+export const simSeats = (s: ShowState): string[] => s.sim?.seats ?? SHOW_CONFIG.roster.map((r) => r.id);
+
+/** Rehearsal lobby only: claim every simulated seat that nobody holds, with a placeholder profile. */
+export function seedSims(s: ShowState, env: EngineEnv): boolean {
+  if (!env.rehearsal || s.phase !== 'lobby') return false;
+  let changed = false;
+  for (const id of simSeats(s)) {
+    if (s.contestants.some((c) => c.id === id)) continue;
+    const r = SHOW_CONFIG.roster.find((x) => x.id === id);
+    if (!r) continue;
+    // Colours from the end of the palette, so a real phone keeps the popular ones.
+    const colour = [...CONTESTANT_COLOURS].reverse().find((c) => !s.contestants.some((x) => x.colour === c.id))?.id ?? CONTESTANT_COLOURS[0].id;
+    s.contestants.push({
+      id: r.id,
+      name: r.name,
+      actualName: r.name,
+      colour,
+      quote: 'Just keeping this seat warm for the real thing.',
+      portrait: null,
+      profileAt: env.now,
+      token: env.token(),
+      joinedAt: env.now,
+      seatReleased: false,
+      sim: true,
+    });
+    changed = true;
+  }
+  if (changed) s.contestants.sort((a, b) => SHOW_CONFIG.roster.findIndex((r) => r.id === a.id) - SHOW_CONFIG.roster.findIndex((r) => r.id === b.id));
+  return changed;
+}
+
+// ---------------------------------------------------------------- behaviour
+
+/** Per-moment decisions (timing, whether to act, right or wrong), made once and remembered. */
+interface Plan {
+  firstSeen: number;
+  delay: number;
+  act: boolean;
+  right: boolean;
+  n: number;
+}
+const plans = new Map<string, Plan>();
+
+function plan(key: string, now: number, rnd: () => number, o: { min: number; max: number; p?: number; right?: number }): Plan {
+  let p = plans.get(key);
+  if (!p) {
+    p = { firstSeen: now, delay: o.min + rnd() * (o.max - o.min), act: rnd() < (o.p ?? 1), right: rnd() < (o.right ?? 0.5), n: Math.floor(rnd() * 1000) };
+    plans.set(key, p);
+    if (plans.size > 4000) plans.delete(plans.keys().next().value!);
+  }
+  return p;
+}
+const due = (p: Plan, now: number) => p.act && now - p.firstSeen >= p.delay;
+
+const WRONG = ['No idea', 'Beyoncé', 'Pass', 'Something Kardashian', 'Adele'];
+
+const shuffled = <T,>(xs: T[], seed: number) => {
+  const a = [...xs];
+  let x = seed + 1;
+  for (let i = a.length - 1; i > 0; i--) {
+    x = (x * 9301 + 49297) % 233280;
+    const j = Math.floor((x / 233280) * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/** The actions simulated contestants want to take right now (the server applies them; refusals are ignored). */
+export function simActions(s: ShowState, env: EngineEnv): SimAction[] {
+  if (!env.rehearsal) return [];
+  const sims = s.contestants.filter((c) => c.sim);
+  if (!sims.length) return [];
+  const now = env.now;
+  const rnd = env.random ?? Math.random;
+  const out: SimAction[] = [];
+
+  // Opening ceremony: hand over a few seconds after the live speech unlocks.
+  const cer = s.production?.ceremony;
+  if (s.phase === 'contestantIntros' && cer?.step === 'live' && cer.liveAt && now - cer.liveAt > 3000) {
+    const who = s.contestants[cer.index];
+    if (who?.sim) out.push({ contestantId: who.id, channel: 'ceremony', action: { type: 'handover', instance: cer.instance } });
+  }
+  if (s.phase !== 'game' || s.social?.paused) return out;
+  const gameId = SHOW_CONFIG.lineup[s.gameIndex]?.id;
+  const extras = { connected: new Set<string>(), devices: [], lanAddresses: [] };
+  const hv: any = (buildView(s, { role: 'host' }, env, extras) as any).game;
+  if (!hv) return out;
+
+  for (const c of sims) {
+    const g: any = (buildView(s, { role: 'player', contestantId: c.id }, env, extras) as any).game;
+    if (!g || g.complete) continue;
+    const k = (x: string) => `${s.sessionId}:${c.id}:${gameId}:${x}`;
+    const push = (action: SimAction['action']) => out.push({ contestantId: c.id, channel: 'game', action });
+    switch (gameId) {
+      case 'big-fat-quiz': {
+        const ctl = g.control;
+        const qid = g.qid;
+        if (!ctl || !qid) break;
+        if (ctl.type === 'buzzer' && ctl.state === 'active') {
+          const p = plan(k(`${qid}:buzz:${ctl.winnerId ?? ''}`), now, rnd, { min: 4000, max: 9000, p: 0.4 });
+          if (due(p, now)) push({ type: 'buzz', qid });
+        } else if (ctl.type === 'typed' && ctl.state === 'open') {
+          const p = plan(k(`${qid}:typed`), now, rnd, { min: 1500, max: 5000, right: 0.55 });
+          if (due(p, now)) push({ type: 'lock', qid, text: p.right ? (hv.question?.answer ?? 'Yes') : WRONG[p.n % WRONG.length] });
+        } else if (ctl.type === 'choice' && ctl.options?.length && (ctl.state === 'open' || (ctl.state === 'waiting' && ctl.opensAt && now >= ctl.opensAt))) {
+          const p = plan(k(`${qid}:choice`), now, rnd, { min: 1000, max: 3500, right: 0.5 });
+          const correct = hv.question?.correct;
+          const opts: string[] = ctl.options.map((o: { value: string }) => o.value);
+          const wrong = opts.filter((o) => o !== correct);
+          if (due(p, now)) push({ type: 'lock', qid, option: p.right && correct ? correct : wrong[p.n % wrong.length] ?? opts[0] });
+        }
+        break;
+      }
+      case 'bullshit-or-britain':
+        if (g.status === 'open' && !g.locked && g.hid) {
+          const p = plan(k(`${g.hid}:vote`), now, rnd, { min: 1000, max: 3500 });
+          if (due(p, now)) push({ type: 'lock', hid: g.hid, option: p.right ? 'britain' : 'bullshit' });
+        }
+        break;
+      case 'out-of-order':
+        if (g.status === 'open' && !g.locked && g.sid && g.events?.length) {
+          const p = plan(k(`${g.sid}:order`), now, rnd, { min: 2000, max: 5000 });
+          if (due(p, now)) push({ type: 'lock', sid: g.sid, order: shuffled(g.events.map((e: { id: string }) => e.id), p.n) });
+        }
+        break;
+      case 'shot-in-the-dark':
+        if (g.qid && !g.locked && !['ready', 'guesses', 'results'].includes(g.status)) {
+          const p = plan(k(`${g.qid}:guess`), now, rnd, { min: 1500, max: 5000 });
+          const answer = Number(hv.question?.answer ?? 100);
+          const guess = Math.max(0, Math.round(answer * (p.right ? 0.92 + rnd() * 0.16 : 0.4 + rnd() * 1.4)));
+          if (due(p, now)) push({ type: 'lock', qid: g.qid, value: String(guess) });
+        }
+        break;
+      case 'the-connection': {
+        const run = g.run;
+        if (run?.buzzerOpen && run.qid) {
+          const p = plan(k(`${run.qid}:${run.revealedClues?.length ?? 0}:${run.revealedHints?.length ?? 0}:${run.awaitingReopen ? 'r' : ''}`), now, rnd, { min: 4000, max: 9000, p: 0.3 });
+          if (due(p, now)) push({ type: 'buzz', qid: run.qid });
+        }
+        break;
+      }
+      case 'name-that-tune':
+        if (g.buzzOpen && !g.buzz) {
+          const p = plan(k(`${g.index}:${g.playing?.until ?? ''}`), now, rnd, { min: 2500, max: 6000, p: 0.3 });
+          if (due(p, now)) push({ type: 'buzz', index: g.index });
+        }
+        break;
+      case 'finish-that-lyric':
+        if (Array.isArray(g.stealers) && g.stealers.includes(c.id) && !g.stealBuzz && (g.stage === 'steal' || g.stage === 'floor')) {
+          const p = plan(k(`${g.index}:steal`), now, rnd, { min: 2500, max: 6000, p: 0.6 });
+          if (due(p, now)) push({ type: 'buzz', index: g.index });
+        }
+        break;
+      case 'blind-bet':
+        if (g.phase === 'bidding' && !g.myLock && g.category?.id && typeof g.bid === 'number') {
+          const p = plan(k(`${g.category.id}:limit`), now, rnd, { min: 0, max: 0 });
+          const limit = 2 + (p.n % 7);
+          if (g.bid >= limit) push({ type: 'lock', categoryId: g.category.id, bid: g.bid });
+        }
+        break;
+      // specialist-round: no phone input (the host judges verbally).
+    }
+  }
+  return out;
+}

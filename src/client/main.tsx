@@ -18,4 +18,4 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-document.title = `${brand.showName} — ${brand.edition}`;
+document.title = `${brand.shortName} · ${brand.abbreviation}`;

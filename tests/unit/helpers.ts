@@ -26,6 +26,7 @@ import {
   join,
   playerAction,
   tick,
+  tvAction,
   type EngineEnv,
 } from '../../src/engine/show';
 import type { ShowAction } from '../../src/shared/protocol';
@@ -87,6 +88,10 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
 
   const h = {
     content: c,
+    /** The engine environment at the current harness time. */
+    env() {
+      return env();
+    },
     get state() {
       return state;
     },
@@ -145,13 +150,39 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
       h.host({ type: 'show.startGame' });
       return [a.id, b.id, d.id] as const;
     },
-    /** Opening ceremony from the lobby to the Headmaster (trailer → host entrance → three intros → Headmaster). */
+    /** A TV report (trailer ended, intro cue). */
+    tv(action: ShowAction) {
+      state = tvAction(state, action, env()).state;
+    },
+    /** A contestant phone's ceremony action (Phase 2.1 handover). */
+    ceremony(cid: string, action: { type: string; [k: string]: unknown }) {
+      state = playerAction(state, cid, action, env(), 'ceremony').state;
+    },
+    /** The current ceremony instance (Phase 2.1). */
+    get instance() {
+      return state.production!.ceremony!.instance;
+    },
+    /** Phase 2.1: the three contestant-led intros (TV reveal + applause reports, phone handovers) → host-ready. */
+    runIntros() {
+      for (let i = 0; i < 3; i++) {
+        h.tv({ type: 'tv.introCue', instance: h.instance, cue: 'reveal' });
+        h.tv({ type: 'tv.introCue', instance: h.instance, cue: 'applauseDone' });
+        h.ceremony(state.contestants[i].id, { type: 'handover', instance: h.instance });
+      }
+    },
+    /** Host-ready → the host's entrance → his card holds → Continue show (live welcome). */
+    runHostIntro() {
+      h.host({ type: 'show.startHostIntro' });
+      h.tv({ type: 'tv.introCue', instance: h.instance, cue: 'reveal' });
+      h.tv({ type: 'tv.introCue', instance: h.instance, cue: 'applauseDone' });
+      h.host({ type: 'show.continueShow' });
+    },
+    /** Opening ceremony from the lobby to the Headmaster (trailer → three contestant-led intros → host entrance → welcome → Headmaster). */
     openShow() {
       h.host({ type: 'show.startTrailer' });
-      h.host({ type: 'show.hostEntrance' });
-      h.host({ type: 'show.contestantIntros' });
-      h.host({ type: 'show.nextIntro' });
-      h.host({ type: 'show.nextIntro' });
+      h.host({ type: 'show.skipTrailer' });
+      h.runIntros();
+      h.runHostIntro();
       h.host({ type: 'show.headmaster' });
     },
     /** From the ROUND COMPLETE hold: reveal, then continue to the next game (privilege deferred if unwritten). */

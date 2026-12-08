@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { hostBtn, hostScore, openShow, register, ROSTER, primary } from './fixtures';
+import { hostBtn, hostScore, openShow, register, ROSTER, primary, allSeatsReal } from './fixtures';
 
 /**
  * Rehearsal mode isolation: a separate session (own join code, contestants,
@@ -23,6 +23,7 @@ test('rehearsal mode is isolated from the live show and locked once the show sta
   await host.getByTestId('host-enter-rehearsal').click();
   await host.getByTestId('host-enter-rehearsal-confirm').click();
   await expect(host.getByTestId('host-rehearsal-banner')).toBeVisible();
+  await allSeatsReal(host);
   await expect(tv.getByTestId('tv-rehearsal-badge')).toBeVisible();
   const rehearsalCode = await host.getByTestId('host-session-code').textContent();
   expect(rehearsalCode).not.toBe(liveCode);

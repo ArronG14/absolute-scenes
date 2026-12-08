@@ -60,10 +60,9 @@ describe('Opening order and the first House Rule', () => {
     h.host({ type: 'show.startTrailer' });
     h.host({ type: 'show.playTrailer' });
     expect(soc().trailerAt).toBe(h.now);
-    h.host({ type: 'show.hostEntrance' });
-    h.host({ type: 'show.contestantIntros' });
-    h.host({ type: 'show.nextIntro' });
-    h.host({ type: 'show.nextIntro' });
+    h.host({ type: 'show.skipTrailer' });
+    h.runIntros();
+    h.runHostIntro();
     h.host({ type: 'show.headmaster' });
     expect(h.state.phase).toBe('headmaster');
     h.host({ type: 'show.introduceGame' });

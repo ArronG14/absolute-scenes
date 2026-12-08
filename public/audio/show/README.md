@@ -29,5 +29,11 @@ Every file in this folder is **original audio generated in this repository** by 
 | creditsMusic | music loop | Closing credits (also the Shot Time party bed) |
 | crickets, booing, sadTrombone, gasp, airHorn, awkwardSilence, suspense | sting | Soundboard |
 | registered, slam, whooshUp, whooshDown, tick, techBeep | sting | UI moments |
+| ceremonyDrone / ceremonyBuild1–5 | loops | Phase 2.1 introductions: restrained bed under each narration, then build-ups of rising intensity (same tempo/key, crossfaded on the narration's cue points) |
+| ceremonyCelebrate / applause | music / sting | A contestant's name lands (≥5 s applause) |
+| hostTriumph / stadiumCheer / fireworks | music / sting | The host's name lands (~18 s stadium cheering and whistles) |
+| spotlightOn | sting | Theatre spotlights snap on |
+
+`npm run audio:build -- --ceremony-only` re-renders just the ten Phase 2.1 cues.
 
 To swap any cue for a different file, replace the `.m4a` with the same name (keep the length similar for loops) — no code change.

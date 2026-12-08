@@ -1,6 +1,5 @@
 {
   "gameTitle": "The Big Fat Quiz of 2026",
-  "rulesPlaceholder": "RULES PLACEHOLDER — 20 questions about 2026 across four stages. A mini-trailer will replace this screen.",
   "settings": {
     "revealMsPerWord": 380,
     "typedSeconds": 30,
@@ -20,11 +19,36 @@
       "title": "Fastest Finger First",
       "intro": "Buzz the moment you know it. Answer out loud. Wrong answers sit out while the others steal.",
       "questions": [
-        { "id": "fff-1", "text": "PLACEHOLDER 1: Which planet in our solar system is known as the Red Planet?", "answer": "Mars" },
-        { "id": "fff-2", "text": "PLACEHOLDER 2: How many sides does a hexagon have?", "answer": "Six" },
-        { "id": "fff-3", "text": "PLACEHOLDER 3: In which European capital city would you find the Brandenburg Gate, a former checkpoint called Checkpoint Charlie, and a famous television tower in Alexanderplatz?", "answer": "Berlin", "hostNote": "Long question for layout testing." },
-        { "id": "fff-4", "text": "PLACEHOLDER 4: What is the chemical symbol for gold?", "answer": "Au" },
-        { "id": "fff-5", "text": "PLACEHOLDER 5: Which ocean lies between Africa and Australia?", "answer": "The Indian Ocean" }
+        {
+          "id": "fff-1",
+          "text": "Which celebrity son kicked off 2026 by publicly exposing his feud with his famous parents?",
+          "answer": "Brooklyn Beckham",
+          "hostNote": "Source: https://news.sky.com/story/in-full-brooklyn-beckhams-explosive-statement-addressing-family-rift-13496601"
+        },
+        {
+          "id": "fff-2",
+          "text": "What was the name of the baby monkey that went viral after being seen clinging to a cuddly toy?",
+          "answer": "Punch",
+          "hostNote": "Source: https://apnews.com/article/7911e0597837b97199a810601f91c35d"
+        },
+        {
+          "id": "fff-3",
+          "text": "Which Puerto Rican artist took home Album of the Year at the 2026 Grammy Awards?",
+          "answer": "Bad Bunny",
+          "hostNote": "Source: https://www.grammy.com/news/2026-grammys-nominations-full-winners-nominees-list/"
+        },
+        {
+          "id": "fff-4",
+          "text": "Which legendary singer had his life portrayed on the big screen by his own nephew in 2026?",
+          "answer": "Michael Jackson",
+          "hostNote": "Source: https://newsroom.tiktok.com/year-on-tiktok-2026-the-moments-we-already-miss?lang=en-GB"
+        },
+        {
+          "id": "fff-5",
+          "text": "After more than a decade of waiting, which video game franchise finally released its sixth numbered instalment in November?",
+          "answer": "Grand Theft Auto",
+          "hostNote": "Accept GTA VI or GTA. Source: https://www.rockstargames.com/newswire/article/39akk424a9oo53/grand-theft-auto-vi-now-available"
+        }
       ]
     },
     {
@@ -32,11 +56,36 @@
       "title": "Typed Answers",
       "intro": "Type your answer on your phone. You have 30 seconds. Lock it in — no take-backs.",
       "questions": [
-        { "id": "typed-1", "text": "PLACEHOLDER 6: What is the capital city of Australia?", "answer": "Canberra" },
-        { "id": "typed-2", "text": "PLACEHOLDER 7: Which composer wrote the Four Seasons?", "answer": "Antonio Vivaldi", "hostNote": "Accept 'Vivaldi'." },
-        { "id": "typed-3", "text": "PLACEHOLDER 8: What is the largest organ of the human body?", "answer": "The skin" },
-        { "id": "typed-4", "text": "PLACEHOLDER 9: In what year did the first person walk on the Moon?", "answer": "1969" },
-        { "id": "typed-5", "text": "PLACEHOLDER 10: Which element has the atomic number 1?", "answer": "Hydrogen" }
+        {
+          "id": "typed-1",
+          "text": "Which country won the 2026 FIFA World Cup?",
+          "answer": "Spain",
+          "hostNote": "Source: https://inside.fifa.com/organisation/news/spain-crowned-world-cup-2026-champions-new-york-new-jersey"
+        },
+        {
+          "id": "typed-2",
+          "text": "Which British singer won the most awards at the 2026 BRIT Awards?",
+          "answer": "Olivia Dean",
+          "hostNote": "Source: https://www.brits.co.uk/news/2026/the-brit-awards-2026-winners/"
+        },
+        {
+          "id": "typed-3",
+          "text": "Who officiated Taylor Swift and Travis Kelce's wedding in July 2026?",
+          "answer": "Adam Sandler",
+          "hostNote": "Source: https://apnews.com/article/09fe20408ed795a47aeb600cc4adf2e8"
+        },
+        {
+          "id": "typed-4",
+          "text": "Which everyday dairy product inspired a viral stick-shaped squishy stress-relief toy in 2026?",
+          "answer": "Butter",
+          "hostNote": "Source: https://www.scientificamerican.com/article/squishies-are-everywhere-but-what-are-they-made-of-are-they-safe/"
+        },
+        {
+          "id": "typed-5",
+          "text": "Which pop star went viral for using a laptop during his Coachella performance?",
+          "answer": "Justin Bieber",
+          "hostNote": "Source: https://www.latimes.com/entertainment-arts/music/story/2026-04-12/coachella-justin-bieber-review"
+        }
       ]
     },
     {
@@ -44,11 +93,66 @@
       "title": "Multiple Choice",
       "intro": "Four options. Pick one, lock it in before the clock runs out.",
       "questions": [
-        { "id": "mc-1", "text": "PLACEHOLDER 11: Which of these is the longest river?", "options": ["The Thames", "The Nile", "The Danube", "The Seine"], "correct": "B" },
-        { "id": "mc-2", "text": "PLACEHOLDER 12: How many players are on the pitch for one football team?", "options": ["Nine", "Ten", "Eleven", "Twelve"], "correct": "C" },
-        { "id": "mc-3", "text": "PLACEHOLDER 13: Which instrument has 88 keys as standard?", "options": ["Piano", "Accordion", "Harpsichord", "Pipe organ with an unusually long name for layout testing"], "correct": "A" },
-        { "id": "mc-4", "text": "PLACEHOLDER 14: What colour do you get by mixing blue and yellow?", "options": ["Purple", "Orange", "Brown", "Green"], "correct": "D" },
-        { "id": "mc-5", "text": "PLACEHOLDER 15: Which is the smallest prime number?", "options": ["One", "Two", "Three", "Five"], "correct": "B" }
+        {
+          "id": "mc-1",
+          "text": "How many years had Arsenal gone without winning the Premier League before their 2026 triumph?",
+          "options": [
+            "18 years",
+            "20 years",
+            "22 years",
+            "24 years"
+          ],
+          "correct": "C",
+          "hostNote": "Source: https://www.premierleague.com/en/news/4662306/arsenal-win-2025-26-premier-league-title"
+        },
+        {
+          "id": "mc-2",
+          "text": "One of TikTok's biggest interactive trends of 2026 involved finding increasingly creative ways to kill which insect?",
+          "options": [
+            "Cockroach",
+            "Mosquito",
+            "Wasp",
+            "Fly"
+          ],
+          "correct": "B",
+          "hostNote": "Source: https://newsroom.tiktok.com/year-on-tiktok-2026-the-moments-we-already-miss?lang=en-GB"
+        },
+        {
+          "id": "mc-3",
+          "text": "Which 2015 song experienced a huge resurgence thanks to Zara Larsson's viral onstage dance?",
+          "options": [
+            "Never Forget You",
+            "Lush Life",
+            "Ain't My Fault",
+            "Symphony"
+          ],
+          "correct": "B",
+          "hostNote": "Source: https://www.sonymusic.eu/sony-music-presents-zara-larsson-with-a-diamond-award-for-lush-life-at-the-superbloom-festival-in-munich/"
+        },
+        {
+          "id": "mc-4",
+          "text": "In September's viral ancestor photo prank, whose existing photograph did people give a vintage makeover and send to their parents, pretending it showed a long-lost relative?",
+          "options": [
+            "A celebrity",
+            "Their next-door neighbour",
+            "A waxwork",
+            "Their own partner"
+          ],
+          "correct": "A",
+          "hostNote": "Trade-publication source (weaker than official results). Source: https://newengen.com/insights/september-tiktok-trends/"
+        },
+        {
+          "id": "mc-5",
+          "text": "Which of these artists performed at the 2026 World Cup final half-time show?",
+          "options": [
+            "Taylor Swift",
+            "Justin Bieber",
+            "Drake",
+            "Beyoncé"
+          ],
+          "correct": "B",
+          "hostNote": "Source: https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/best-of-closing-ceremony-halftime-show"
+        }
       ]
     },
     {
@@ -56,12 +160,38 @@
       "title": "True or False",
       "intro": "One statement. True or false? Ten seconds. Trust your gut.",
       "questions": [
-        { "id": "tf-1", "text": "PLACEHOLDER 16: Water boils at 100 degrees Celsius at sea level.", "correct": "true" },
-        { "id": "tf-2", "text": "PLACEHOLDER 17: Spiders are insects.", "correct": "false" },
-        { "id": "tf-3", "text": "PLACEHOLDER 18: The Great Wall of China is visible from the Moon with the naked eye.", "correct": "false" },
-        { "id": "tf-4", "text": "PLACEHOLDER 19: An octopus has three hearts.", "correct": "true" },
-        { "id": "tf-5", "text": "PLACEHOLDER 20: Mount Everest is the tallest mountain on Earth measured from sea level.", "correct": "true" }
+        {
+          "id": "tf-1",
+          "text": "NASA successfully landed astronauts on the Moon in April 2026.",
+          "correct": "false",
+          "hostNote": "FALSE — Artemis II flew around the Moon without landing. Source: https://www.nasa.gov/mission/artemis-ii/"
+        },
+        {
+          "id": "tf-2",
+          "text": "A couple actually got married during Bad Bunny's Super Bowl half-time performance.",
+          "correct": "true",
+          "hostNote": "TRUE — a genuine wedding. Source: https://apnews.com/article/2c3e605f21ffc2dd15d71a8322c167b6"
+        },
+        {
+          "id": "tf-3",
+          "text": "Taylor Swift and Travis Kelce got married at Wembley Stadium.",
+          "correct": "false",
+          "hostNote": "FALSE — they married at Madison Square Garden in New York. Source: https://apnews.com/article/09fe20408ed795a47aeb600cc4adf2e8"
+        },
+        {
+          "id": "tf-4",
+          "text": "According to TikTok's 2026 annual review, the most-liked TikTok video in the US was filmed through an aeroplane window.",
+          "correct": "true",
+          "hostNote": "TRUE — it showed the Artemis II launch (TikTok's US annual review, 4 December 2026). Source: https://newsroom.tiktok.com/the-year-on-tiktok-2026-the-moments-we-already-miss?lang=en&preview=true"
+        },
+        {
+          "id": "tf-5",
+          "text": "A runner completed the 2026 London Marathon in under two hours.",
+          "correct": "true",
+          "hostNote": "TRUE — Sabastian Sawe, 1:59:30. Source: https://worldathletics.org/competitions/world-athletics-label-road-races/news/sawe-two-hour-assefa-world-record-london-marathon"
+        }
       ]
     }
-  ]
+  ],
+  "rulesPlaceholder": "Twenty questions about 2026 across four stages."
 }

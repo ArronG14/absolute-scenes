@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { finishRound, hostBtn, jumpToGame, openShow, startGame01, type Player, type Show, register, ROSTER, hostAct } from './fixtures';
+import { finishRound, hostBtn, jumpToGame, openShow, startGame01, type Player, type Show, register, ROSTER, hostAct, allSeatsReal } from './fixtures';
 
 /**
  * Whole-show layer (docs/10-whole-show.md) across five browser sessions:
@@ -256,6 +256,7 @@ test('rehearsal: TEST immunity designation → POWER UNLOCKED → shield on the 
   if (!(await newSession.isVisible())) await host.getByRole('button', { name: /Scores, devices/ }).click();
   await newSession.click();
   await host.getByRole('button', { name: 'Yes, start a new session' }).click();
+  await allSeatsReal(host);
   await expect(host.getByTestId('host-seat-alise')).toContainText('not joined');
   const names = ['Practice A', 'Practice B', 'Practice D'];
   for (const [i, p] of players.entries()) await register(p.page, ROSTER[i], names[i], ['plum', 'teal', 'sunflower'][i]);

@@ -28,7 +28,7 @@ All show strings come from `src/config/brand.ts` (name, wordmark line split, edi
 
 ## Sound (`design/sound.ts`)
 
-Named cues: `buzz`, `correct`, `incorrect`, `tick`, `lock`, `reveal`, `whoosh`, `timeup`. They're synthesised with Web Audio for now. To use real files, add them to `public/sfx/` and map them in `FILE_CUES`. The TV shows an "Enable sound & fullscreen" button when the browser blocks audio.
+Named game cues (`buzz`, `correct`, `incorrect`, `tick`, `lock`, `reveal`, `whoosh`, `timeup`, …) live in `src/client/design/sound.ts`; those listed in `SHOW_CUES` play from the generated library in `public/audio/show/` (Phase 2), the rest are Web Audio synthesis. Music beds are chosen in `src/client/tv/AudioDirector.tsx`. The TV shows an "Enable sound & fullscreen" button when the browser blocks audio.
 
 ## Rules of thumb
 

@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 8 December 2026 (Phase 2 broadcast production — see `docs/11-phase-2.md`). Show date: **Saturday 12 December 2026**.
+Last updated: 8 December 2026 (Phase 2 broadcast production — see `docs/11-phase-2.md`; committed and pushed to `main`). **Next: Phase 2.1** (producer brief pending), then a full physical run-through. Show date: **Saturday 12 December 2026**.
 
 Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` implemented and verified by automated tests · `[M]` manually verified by the producer · `[?]` outstanding decision/dependency · `[D]` deferred.
 **Automated ≠ physical.** `[x]` means verified in automated browsers (Chromium; WebKit for phone controls) on one machine. Real phones/TV have only been used by the producer for a manual run of Game 01.
@@ -17,7 +17,7 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 - [x] Atomic persistence (temp + fsync + rename, `.bak` fallback) — unit-tested **and** e2e: server SIGKILLed mid-question and restarted, all devices recovered without reloads
 - [x] Auto-reconnect (backoff, wake/visibility/online triggers, silence watchdog)
 - [x] Seat release for lost phones
-- [x] **Whole-show layer (Phase 1, `docs/10-whole-show.md`)**: opening order (trailer → welcome + Headmaster → Game 1 rules → House Rules → LEFT HAND ONLY → Game 1); round-winner celebration after every game (round points only, tie wheel persisted, all-zero = no rule, guest eligible in Game 7); House Rules (max 3, private proposals, approve/edit/revise/reject/decline/defer, replace when full, repeal, log); three-tap RULE BREAK! (dedupe, undo, deferred while live); Headmaster; Diplomatic Immunity (data-driven, derived from the ledger; live list empty); TV takeover queue (safe moments only) with Chaos Panel controls; pause/intermission at safe boundaries only; soundboard + separate music/SFX volume; iPad production desk + phone fallback; phone RULES (n) button + shield count. See the spec's status section for details and open decisions.
+- [x] **Whole-show layer (Phase 1, `docs/10-whole-show.md`)**: opening order (superseded by the Phase 2 opening ceremony); round-winner celebration after every game (round points only, tie wheel persisted, all-zero = no rule, guest eligible in Game 7); House Rules (max 3, private proposals, approve/edit/revise/reject/decline/defer, replace when full, repeal, log); three-tap RULE BREAK! (dedupe, undo, deferred while live); Headmaster; Diplomatic Immunity (data-driven, derived from the ledger; six provisional live placements since Phase 2); TV takeover queue (safe moments only) with Chaos Panel controls; pause/intermission at safe boundaries only; soundboard + separate music/SFX volume; iPad production desk + phone fallback; phone RULES (n) button + shield count. See the spec's status section for details and open decisions.
 - [x] Host-controlled show flow (Phase 2): Lobby → Trailer → Host entrance → Contestant intros → Headmaster → Act I → G1–G3 → leaderboard → Act II → G4, G5, 6A, 6B → leaderboard → Act III → G7, G8, Game 9 (parked, skipped) → Awards → Grand finale → Credits. Each game: title → demo → ready → play → recap → ROUND COMPLETE → reveal → House Rule.
 - [x] **Phase 2 production layer** (`docs/11-phase-2.md`): signature moments, leaderboard races, discretionary points, awards, finale, generated audio library, iPad production desk, phone moments/forfeits — see that file's status section.
 - [x] Idempotent points ledger; cumulative totals across games (host-only display)
@@ -49,7 +49,7 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 | 6B | Finish That Lyric | [06](games/06-music-games.md) | **[x] Playable end-to-end** (automated). Nine turns, automatic cut, THE FLOOR IS OPEN trapdoor, steal + final chance, reveal + continuation. **All songs, audio, timings and lyrics are PLACEHOLDERS.** |
 | 7 | The Specialist Round | [07](games/07-specialist-round.md) | **[x] Playable end-to-end** (automated). 90 approved questions loaded; private Arsenal import (host panel or CLI); guest isolated from show scores. **Real Arsenal bank and factual QA outstanding.** |
 | 8 | The Blind Bet | [08](games/08-the-blind-bet.md) | **[x] Playable end-to-end** (automated). All ten approved categories; native rules screen; private bids, sudden death, recovery lock. **Reference banks not compiled** (optional host aid shows "NOT COMPILED"). Delegated defaults listed in the spec. |
-| 9 | The Final Gamble | — | [ ] Finale being reconsidered — awaiting spec |
+| 9 | Game 9 (to be announced) | — | [D] Separate future package (personalised finale); slot kept and skipped. Don't implement or revive the old Final Gamble. |
 
 ## Verification log
 
@@ -63,7 +63,7 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 - 2026-12-07 (Batch 02) — `npm run typecheck` clean; **85 unit tests** pass; **17 Playwright e2e runs** pass (15 Chromium + 2 WebKit): each game end-to-end in 5 browser contexts, full four-game show, server crash/restart, mobile controllers on WebKit, authorisation, privacy, reconnection, seat release, LAN reachability, layout, rate limiting. Screenshots of every major TV/phone state reviewed (`test-screens/`, not committed).
 - 2026-12-07 — Producer manually played Game 01 on real devices.
 - 2026-12-07 (Batch 01) — 27 unit + 8 e2e; `caffeinate` verified.
-- Not yet: Games 02–05, 07, 08 and rehearsal mode on physical phones/TV, audio on TV speakers, physical iPhone Safari (WebKit automation only), multi-hour soak.
+- Not yet: Games 02–08, all of Phase 2 and rehearsal mode on physical phones/iPad Mini/TV, audio on TV speakers, physical iPhone Safari (WebKit automation only), multi-hour soak.
 
 ## Open decisions for the producer
 

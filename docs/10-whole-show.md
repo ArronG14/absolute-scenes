@@ -98,7 +98,7 @@ All game-specific rules remain authoritative except the explicit scoring amendme
 > Everything above this line is the producer's specification, preserved verbatim (supplied as a file, 7 Dec 2026).
 > Legend: `[x]` implemented and verified by automated tests · `[~]` implemented, needs verification on real devices · `[?]` open decision / content · `[D]` deferred (Phase 2 / Game 9).
 > **Not yet tested on a physical iPad, phones, TV, venue Wi-Fi or speakers.** All new sounds are synthesised placeholders.
-> Code: `src/engine/social.ts`, `src/shared/social.ts` (state/types), `src/engine/show.ts` (phases, overlay queue, pause, views), `src/client/tv/Overlays.tsx`, `src/client/tv/ShowScenes.tsx`, `src/client/host/ChaosPanel.tsx`, `src/client/play/SocialPhone.tsx`. Config: `content/show/whole-show.json`. Tests: `tests/unit/wholeShow.test.ts`, `tests/e2e/wholeShow.spec.ts` (+ scoring changes in the per-game suites).
+> Code: `src/engine/social.ts`, `src/shared/social.ts` (state/types), `src/engine/show.ts` (phases, overlay queue, pause, views), `src/client/tv/Overlays.tsx`, the TV scene files (`Opening`, `GameIntro`, `RoundEnd` — `ShowScenes.tsx` was replaced in Phase 2), `src/client/host/ChaosPanel.tsx`, `src/client/play/SocialPhone.tsx`. Config: `content/show/whole-show.json`. Tests: `tests/unit/wholeShow.test.ts`, `tests/e2e/wholeShow.spec.ts` (+ scoring changes in the per-game suites).
 
 ## §2 Round winners
 - [x] New `roundEnd` phase after every game (Finish game → celebration → Continue). Winner = highest points **earned in that game** (ledger entries for that game id); never the cumulative leader; cumulative totals never shown.

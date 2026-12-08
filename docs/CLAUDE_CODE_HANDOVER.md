@@ -2,7 +2,7 @@
 
 Authoritative technical handover for a fresh Claude Code session. It explains **how the system works, where everything lives and what is actually implemented**. Gameplay rules, scoring tables and question banks live in the individual specs (`docs/games/NN-*.md`) and content files (`content/games/*.json`) — read those only for the game you're working on.
 
-Verified against the code on 8 Dec 2026 after **Phase 2 (broadcast production)**, committed in `f3ab9cc`. Phase 2 authority: `docs/11-phase-2.md` (locked spec + status). If this document and the code disagree, **the code wins** — then fix this document.
+Verified against the code on 8 Dec 2026 after **Phase 2 (broadcast production)** — committed and pushed to `origin/main` (`f3ab9cc` + docs). **Next package: Phase 2.1** (the producer's brief arrives in the new session), then a full physical run-through. Phase 2 authority: `docs/11-phase-2.md` (locked spec + status). If this document and the code disagree, **the code wins** — then fix this document.
 
 ---
 
@@ -56,7 +56,7 @@ Plus `/check` (network diagnostic page) and `/` (link hub).
 | `server/content.ts` | Loads every game's content; `QB_TEST_TIMINGS` shortens timers. |
 | `server/persist.ts` | Atomic JSON write and `.bak`-fallback read. |
 | `server/network.ts` | LAN IPv4 detection for the QR code (`PUBLIC_HOST` override). |
-| `content/show/whole-show.json` | Whole-show config: host name, first House Rule (exact wording), max rules, trailer file, intermission music, Diplomatic Immunity designations (live = empty until approved; rehearsal = TEST), text limits. |
+| `content/show/whole-show.json` | Whole-show config: host name (+ `hostFullName`), first House Rule (exact wording), max rules, owner `media` slots (six files + `hostEntranceInTrailer`, `hostPortrait`), intermission (`musicSrc` currently unused — the generated loop plays), Diplomatic Immunity designations (six provisional live placements; rehearsal = TEST; validated at start-up), text limits. |
 | `src/shared/social.ts` | Whole-show types (`SocialState`, rules, privileges, incidents, overlays, round results), `HOST_ID`, soundboard cue list. |
 | `src/engine/social.ts` | Whole-show logic: rules/privileges, rule breaks, Headmaster, immunity (derived), overlay queue (`advanceOverlays`), round winners (`computeRound`). |
 | `src/client/tv/Overlays.tsx` | TV takeovers / signature moments (rule break, detention, proclamation, repeal, immunity, VAR, Shot Time, news, message, rules board, leaderboard race, intermission, pause, technical, points) + soundboard. |
@@ -95,7 +95,7 @@ Plus `/check` (network diagnostic page) and `/` (link hub).
 | `src/client/main.tsx` | Entry: fonts, CSS, `MotionConfig reducedMotion="user"`, document title. |
 | `src/client/App.tsx` | Path router (`/tv`, `/host`, `/play`, `/check`, `/`). |
 | `src/client/net/client.ts` | `ShowClient` (reconnect, clock sync, acks, tokens) + `useShowClient` / `useServerNow`. |
-| `src/client/tv/TvApp.tsx` | TV shell: PIN gate, 16:9 stage, scene wipe, lobby QR, phase → scene switch, whole-show overlay layer on top, generic Game 1 intro + trailer/transition placeholders, rehearsal badge, sound unlock. |
+| `src/client/tv/TvApp.tsx` | TV shell: PIN gate, 16:9 stage, scene wipe (plain during the finale), phase → scene switch (scenes live in `Opening`/`GameIntro`/`RoundEnd`/`Awards`/`Finale`), whole-show overlay layer on top, audio director, rehearsal badge, sound unlock. |
 | `src/client/host/HostApp.tsx` | Host shell: header (phone 🚨/⚡), desk layout (game column + Chaos Panel column), phase body (desk strip + panels; game phase = compact strip + the game's host module), undo bar, recovery drawer (scores, devices, seat release, show media, private bank, rehearsal incl. Awards & finale jump, new session). |
 | `src/client/host/shared.tsx` | `useAction` (in-flight guard + error) and `ActionBar` (sticky bottom controls). |
 | `src/client/play/PlayApp.tsx` | Contestant shell: join/reclaim, colour-coded controller, `Waiting`. |
@@ -112,11 +112,11 @@ Plus `/check` (network diagnostic page) and `/` (link hub).
 
 ## 4. Implementation status by game
 
-Lineup positions are **0-based in code** (`gameIndex`), titles as in `src/config/show.ts`. "Tests pass" = last full run on 7 Dec 2026 — counts in the `docs/IMPLEMENTATION_STATUS.md` verification log. Only Game 01 has been played on real devices (by the producer); everything else is automated-browser-verified only.
+Lineup positions are **0-based in code** (`gameIndex`), titles as in `src/config/show.ts`. "Tests pass" = last full run on 8 Dec 2026 — counts in the `docs/IMPLEMENTATION_STATUS.md` verification log. Only Game 01 has been played on real devices (by the producer); everything else is automated-browser-verified only.
 
 | # (index) | Game | Status | Engine / client | Tests |
 |---|---|---|---|---|
-| 01 (0) | The Big Fat Quiz of 2026 | **Complete**, manually played. Placeholder questions (bank still to finish); +10 per correct (approved). Uses the generic intro (no themed `Intro`). | `src/engine/games/bigFatQuiz/`, `src/client/games/bigFatQuiz/` | `tests/unit/bigFatQuiz.test.ts`, `tests/e2e/game01.spec.ts` ✓ |
+| 01 (0) | The Big Fat Quiz of 2026 | **Complete**, manually played (pre-Phase 2). Placeholder questions (bank still to finish); +10 per correct (approved). Two immunity designations (typed Q3, MC Q4) to revalidate once the bank lands. | `src/engine/games/bigFatQuiz/`, `src/client/games/bigFatQuiz/` | `tests/unit/bigFatQuiz.test.ts`, `tests/e2e/game01.spec.ts` ✓ |
 | 02 (1) | Bullshit or Britain | **Complete** (automated). Approved bank; sources unverified; +5 per correct (approved amendment). | `…/bullshitOrBritain/` | `tests/unit/bullshitOrBritain.test.ts`, `tests/e2e/game02.spec.ts` ✓ |
 | 03 (2) | Out of Order | **Complete** (automated). Dates provisional; Set 5 answer key flagged BLOCKED in content. | `…/outOfOrder/` | `tests/unit/outOfOrder.test.ts`, `tests/e2e/game03.spec.ts` ✓ |
 | 04 (3) | A Shot in the Dark | **Complete** (automated). Producer-approved canonical answers; some sources still to check. | `…/shotInTheDark/` | `tests/unit/shotInTheDark.test.ts`, `tests/e2e/game04.spec.ts` ✓ |
@@ -129,7 +129,9 @@ Lineup positions are **0-based in code** (`gameIndex`), titles as in `src/config
 
 Whole show: `tests/unit/wholeShow.test.ts`, `tests/e2e/wholeShow.spec.ts` (iPad desk, opening order, RULE BREAK!, takeovers, round winners + tie wheel, House Rule law-making, rehearsal immunity). Cross-cutting tests: `tests/unit/show.test.ts` (joining, persistence, rehearsal jump/skip), `tests/e2e/show.spec.ts` (one session G1→G8 incl. 6A and 6B), `tests/e2e/rehearsal.spec.ts`, `tests/e2e/restart.spec.ts` (crash recovery in G04/G05/G07), `tests/e2e/reliability.spec.ts` (auth, privacy, reconnect, seat release, LAN, layout), `tests/e2e/mobile.spec.ts` (320 px phones incl. WebKit), `tests/e2e/ratelimit.spec.ts`.
 
-Per-game placeholders/gaps: every implemented game except 6A, 6B and 8 still shows a dashed `RULES / MINI-TRAILER PLACEHOLDER` box in its intro; sounds are synthesised placeholders. Per-requirement status and content flags are in each spec's "Implementation status" section.
+Phase 2: `tests/unit/production.test.ts`, `tests/e2e/phase2.spec.ts` (whole production walkthrough with photo uploads; screenshots `test-screens/p2-*`).
+
+Every implemented game opens title → native demo → ready card (no placeholder boxes remain). Per-requirement status and content flags are in each spec's "Implementation status" section.
 
 ## 5. Shared UI and design system
 
@@ -137,9 +139,9 @@ Per-game placeholders/gaps: every implemented game except 6A, 6B and 8 still sho
 - **TV conventions:** everything designed at 1920×1080 inside `<Stage>` (scaled/letterboxed). Each state is a full composition; no persistent chrome. Scene changes wipe (`SceneWipe` in `src/client/tv/TvApp.tsx`, keyed by the view's `cursor`/`number`/`complete`). One-off animations are driven by server timestamps and only play if recent (`isRecent`, `src/client/design/sequence.ts`), so reconnects never replay them. Text outlines use `inkOutline()` (`src/client/design/outline.ts`) — `-webkit-text-stroke` shows contour artefacts on this font.
 - **Host conventions:** a practical control desk, not TV styling. iPad: game column (sticky `ActionBar` with only currently-valid controls, undo bar above it, "Scores, devices & recovery" drawer) + Chaos Panel column. Phone: same game column; Chaos Panel as a portalled sheet from the header. Buttons guard double-taps via `useAction`; game actions carry a step/question id so stale taps are rejected server-side.
 - **Phone conventions:** background = contestant colour; big touch targets; explicit waiting/locked/result states; nothing private; `.buzzer` styles in `src/client/play/play.css` are shared.
-- **Intros & rules screens:** each game may export a themed `Intro` (TV) — Games 2–5, 6A, 6B, 7, 8 do; Game 1 uses the generic one in `src/client/tv/TvApp.tsx`. **Requirement:** every game ultimately opens with a short, animated, *native* TV rules screen the host talks through — **not** AI-generated video. It is the `Intro`, shown during `gameIntro`, so it stays until the host taps Start game. Build it with `src/client/components/RulesScreen.tsx` (palette, title, ≤3 steps each with a looping `visual`, footnote) and set `rulesScreen: true` in the client registry (changes the host's intro text). **Games 6A, 6B and 8 have one so far.** Intro components receive the display code (`number: string`, e.g. "6A"; pad with `padCode`). The main show-opening trailer is separate (still a placeholder).
+- **Game openings (Phase 2):** `gameIntro` runs title → demo → ready (`src/client/tv/GameIntro.tsx`). Demos are native, host-stepped animations in `src/client/games/demos/demos.tsx` (step counts in `src/config/demos.ts` — keep them in sync). The ready card is built from the demo steps, except games with `rulesScreen: true` (6A, 6B, 8), whose `Intro` (`src/client/components/RulesScreen.tsx`) is the ready card. Intro components receive the display code (`number: string`, e.g. "6A"; pad with `padCode`). Never AI-generated video for rules.
 - **Animation:** `motion/react`; shared springs in `src/client/design/motion.ts`; reduced motion respected globally.
-- **Sound:** `src/client/design/sound.ts` — named cues synthesised with Web Audio. `useCue` only fires on key *changes after mount*; for a cue on the event that mounts a scene use the mount-safe `useEventCue` in `src/client/design/sequence.ts` (Game 07's Results `reveal`/`fanfare` cue looks silent for this reason — not checked by ear); `FILE_CUES` maps a cue to a file in `public/sfx/` (empty today; no audio asset pipeline yet). Sound effects and music have separate gain nodes (`setSfxVolume`, `setMusicVolume` in `src/client/media/clips.ts`), driven by the host's volume sliders. Browsers need one click on the TV ("Enable sound & fullscreen") to unlock audio. Cues fire via `useCue` (recent events only).
+- **Sound:** the show library is 58 generated cues in `public/audio/show/` (`npm run audio:build`; list in its README), played by the TV audio manager `src/client/audio/showAudio.ts` (master → music/SFX/voice buses, one bed at a time with crossfades, ducking, stop all). Music beds are chosen declaratively by `chooseBed` in `src/client/tv/AudioDirector.tsx`; one-off show stings use `useShowCue`. Game cues go through `src/client/design/sound.ts`: `SHOW_CUES` maps a cue to a library file, anything unmapped or not yet decoded falls back to Web Audio synthesis. `useCue` only fires on key *changes after mount*; for a cue on the event that mounts a scene use `useEventCue` (`src/client/design/sequence.ts`). Music clips for 6A/6B (`src/client/media/clips.ts`) route through the same master. Host desk controls master/music/SFX/mute/Stop all. Browsers need one click on the TV ("Enable sound & fullscreen") to unlock and decode audio. **Nothing has been listened to on the TV speakers.**
 
 ## 6. How to develop a new game (checklist)
 
@@ -155,7 +157,7 @@ Copy the closest existing game rather than inventing structure (buzzer games: `t
 8. **Tests:** unit tests through `harness().startAt(index)`; e2e via `openShow` + `jumpToGame(show, index)`; include privacy (inspect WebSocket frames), reconnect, undo, stale/duplicate actions; screenshots to `test-screens/` and review them.
 9. **Docs:** update the spec status, `docs/IMPLEMENTATION_STATUS.md`, this handover.
 
-## 7. How to run and test (verified 7 Dec 2026)
+## 7. How to run and test (verified 8 Dec 2026)
 
 ```bash
 npm install
@@ -166,7 +168,7 @@ npm run dev            # server (watch) + Vite on :5173, LAN-exposed
 npm run build          # vite build → dist/
 npm run typecheck      # tsc over client, server, tests
 npm test               # Vitest unit (223)
-npm run test:e2e       # Playwright (≈17 min, 38 runs; builds and starts its own server on :3200)
+npm run test:e2e       # Playwright (≈19 min, 39 runs; builds and starts its own server on :3200)
 npm run test:all       # typecheck + unit + e2e
 npm run netcheck       # LAN/firewall check + terminal QR for /check
 npm run import:arsenal -- path/to/bank.json   # Game 07 private guest bank
@@ -179,25 +181,27 @@ There is **no lint script**.
 - **Views:** TV `http://localhost:3000/tv`; host `http://<laptop-LAN-IP>:3000/host`; contestants scan the TV QR (`/play?s=<code>`); diagnostics `/check`. The server prints the PIN and LAN URLs on start (PIN is stored in `data/auth.json` — never copy it into docs).
 - **Phones:** same Wi-Fi as the laptop (no guest-network client isolation); allow incoming connections for `node` if macOS asks; open `/check` on each phone first.
 - **Env vars:** `PORT`, `HOST_PIN` (changing it signs every device out), `PUBLIC_HOST` (override LAN IP in the QR), `QB_DATA_DIR`, `QB_TEST_TIMINGS=1` (short timers + allows live `jumpToGame` — tests only), `QB_NO_CAFFEINATE=1`, `QB_DEV_PORT` (set by `scripts/dev.mjs`).
-- **Practising:** from the live lobby, host drawer → Enter rehearsal mode → jump to any implemented game.
+- **Practising:** from the live lobby, host drawer → Enter rehearsal mode → jump to any implemented game, or "Awards & finale" (`host-jump-end`).
 
 ## 8. Known issues and technical debt
 
 Confirmed:
 - **Pause is safe-boundary only.** No game supports freezing a running clock; `social.pause` / intermission are refused while `live()` is true and every game action is refused while paused. Don't fake a pause of a running timer.
 - **Two Chaos Panels in the DOM on phones** (the hidden iPad column and the sheet): e2e selectors must scope to `host-chaos-sheet` (phone) or `host-side` (iPad).
-- **E2E fixtures:** use `finishRound(host)` to end a game (Finish → round end → Continue) and `startGame01` for the full opening order. Tests that use rehearsal must leave it as a fresh session (New show session inside rehearsal) or later rehearsal tests break.
+- **E2E fixtures:** `openShow` registers the roster (`register`), `startGame01` runs the full opening (trailer → entrance → intros via `introduceNext` → Headmaster → Act I → Game 1 title/demo/ready), `finishRound(host)` = ROUND COMPLETE → reveal → continue, `primary(host)` presses the desk's primary button, `hostAct` sends a raw host action and waits for ack/nack. Tests that use rehearsal must leave it as a fresh session (New show session inside rehearsal) or later rehearsal tests break.
 - **Never write files with `open(p,'w').write(open(p).read())`** in helper scripts — it truncates before reading (this wiped two files during development; both were restored).
 - **Rehearsal is unavailable once the live show has left the lobby.** To rehearse after starting, the host must use "New show session" (wipes the live session). By design, but it has caught the producer out.
 - **Lineup positions are positional.** `gameIndex`, `show.jumpToGame`, unit tests (`harness().startAt(i)`, `GAME_INDEX` constants) and e2e `jumpToGame(show, i)` / `host-jump-N` all use array indexes. Current indexes: 0–4 = Games 1–5, **5 = 6A, 6 = 6B**, 7 = Game 7, 8 = Game 8, 9 = Game 9. What people see is the entry's `code`. Inserting or removing an entry shifts everything after it: update `src/config/show.ts` and every hard-coded index in tests, and note that a persisted live state mid-show would point at a different game (the 06A/06B change was made before the live show started).
 - **No linter**; formatting is by convention only.
-- **Native rules screens** exist for Games 6A, 6B and 8; other intros show a placeholder box. Main trailer is a placeholder.
-- **Sounds are placeholders** (synthesised; `FILE_CUES` empty); not yet heard on the real TV.
+- **Owner media missing** until the producer adds the six files; native fallbacks play (`media/show/README.md`).
+- **Generated audio not listened to** by a human; levels/loop seams unknown on the TV speakers.
+- **`intermission.musicSrc`** in `whole-show.json` is not wired (the generated loop always plays).
+- **One e2e click is dispatched** (`wholeShow.spec.ts`, Approve & announce) because an emulated phone resized to iPad width misplaces pointer hits; the true iPad-size test in `phase2.spec.ts` clicks normally.
 - **Phones can't hold a screen wake lock** over plain HTTP; they reconnect after sleeping.
 - **Undo is one step** and is invalidated by any other commit (including silent typing drafts).
 - **Device tokens never expire** (only a `HOST_PIN` change revokes them).
-- **Physical-device testing**: only Game 1 played on real devices; Games 2–8 (incl. 6A/6B and all music playback through real speakers), rehearsal mode and the Game 07 phone hand-over are untested on hardware; WebKit automation ≠ real iPhone.
-- **Repository visibility:** the GitHub repo is **public** (the producer pushed `3efc60b` knowingly). Before any push check `gh repo view --json visibility` and remind the producer if it's still public; commit/push only when asked. Specs and content in the repo contain answer keys and personal details. The real Game 07 guest bank must only ever live in `data/private/`.
+- **Physical-device testing**: only Game 1 played on real devices (before Phase 2); Games 2–8, all of Phase 2 (photo upload on iPhone, iPad Mini desk, TV trailers, audio), rehearsal mode and the Game 07 phone hand-over are untested on hardware; WebKit automation ≠ real iPhone.
+- **Repository visibility:** the GitHub repo (`ArronG14/absolute-scenes`) is **public** (the producer asked for `3efc60b` and Phase 2 to be pushed knowingly). Before any push check `gh repo view --json visibility` and remind the producer if it's still public; commit/push only when asked. Specs and content in the repo contain answer keys and personal details. The real Game 07 guest bank must only ever live in `data/private/`.
 - **Content verification** outstanding across games (lists in each spec / `docs/IMPLEMENTATION_STATUS.md`).
 
 Suspected / fragile:
@@ -209,7 +213,9 @@ Suspected / fragile:
 
 **Done:** Games 1–5, 6A, 6B, 7, 8; Phase 1 whole-show layer (`docs/10-whole-show.md`); **Phase 2 broadcast production** (`docs/11-phase-2.md` — read its status section): registration/profiles, opening ceremony, acts, title/demo/ready per game, the nine signature moments, discretionary points, leaderboard races, awards, grand finale, credits, generated audio library + TV audio manager, iPad production desk, phone moments/forfeits.
 
-**Next (not code):** physical rehearsal on the real kit (iPad Mini, iPhones with photo upload, TV/HDMI, venue Wi-Fi, speakers — listen to every generated cue); the six owner media files (`media/show/README.md`); Game 01's final bank (then revalidate the immunity designations); 6A/6B real recordings and 6B lyrics; content verification.
+**Next (code): Phase 2.1** — the producer's next brief (not yet supplied to Claude). Treat it like the earlier packages: implement only what it approves, keep `docs/11-phase-2.md` authoritative for Phase 2 behaviour unless 2.1 overrides it explicitly, add a `docs/12-phase-2-1.md` (verbatim spec + status) if a written spec is supplied, and keep `npm run test:all` green.
+
+**Then (not code):** a full run-through / physical rehearsal on the real kit (iPad Mini, iPhones with photo upload, TV/HDMI, venue Wi-Fi, speakers — listen to every generated cue); the six owner media files (`media/show/README.md`); Game 01's final bank (then revalidate the immunity designations); 6A/6B real recordings and 6B lyrics; content verification.
 
 **Not now:** Game 9 (separate spec), Specialist Subjects spectator betting (parked), final show name.
 
@@ -239,14 +245,14 @@ Show name; all-zero-round interpretation; real pause of running clocks; final im
 
 ## 11. Recommended next-session reading order
 
-For **Phase 2**:
+For **Phase 2.1 / show-layer work**:
 1. `CLAUDE.md`
-2. This file — especially §9
-3. `docs/10-whole-show.md` (spec + Phase 1 status) and `docs/DESIGN_SYSTEM.md`
-4. `src/shared/social.ts`, `src/engine/social.ts`, `src/engine/show.ts` (phases, overlay queue, views)
-5. `src/client/tv/TvApp.tsx`, `src/client/tv/ShowScenes.tsx`, `src/client/tv/Overlays.tsx`, `src/client/components/RulesScreen.tsx` + one finished rules screen (`BbIntro` in `src/client/games/blindBet/BbTv.tsx`)
-6. `src/client/host/HostApp.tsx`, `src/client/host/ChaosPanel.tsx`
-7. `tests/unit/helpers.ts`, `tests/e2e/fixtures.ts` (`startGame01`, `finishRound`, `jumpToGame`) before writing tests
+2. This file — especially §2 (lifecycle, production layer), §9 and the Phase 2 pitfalls
+3. `docs/11-phase-2.md` (locked spec + status, incl. producer clarifications) and, if relevant, `docs/10-whole-show.md`
+4. `src/shared/production.ts`, `src/engine/production.ts`, `src/engine/desk.ts`, `src/engine/show.ts` (phases, views), `src/engine/social.ts` (moments)
+5. TV: `src/client/tv/TvApp.tsx` then the scene file you need (`Opening`, `GameIntro`, `RoundEnd`, `Overlays`, `Awards`, `Finale`), `AudioDirector.tsx`, `kit.tsx`
+6. Host: `src/client/host/HostApp.tsx`, `Desk.tsx`, `ChaosPanel.tsx`; phone: `src/client/play/PlayApp.tsx`, `Register.tsx`, `SocialPhone.tsx`
+7. `tests/unit/helpers.ts`, `tests/unit/production.test.ts`, `tests/e2e/fixtures.ts`, `tests/e2e/phase2.spec.ts` before writing tests
 
 For **a game**: `src/engine/games/types.ts`, `src/engine/show.ts`, the closest existing game, both registries + `src/config/show.ts`, then only that game's spec.
 

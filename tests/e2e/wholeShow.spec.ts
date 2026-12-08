@@ -42,6 +42,9 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   const tvFrames: string[] = [];
   tv.on('websocket', (ws) => ws.on('framereceived', (f) => tvFrames.push(String(f.payload))));
   await host.setViewportSize(IPAD);
+  // Phase 2.2 thumb layout: the Chaos Panel is a drawer opened from the thumb bar; keep it open for this test.
+  await host.getByTestId('host-fab-chaos').click();
+  await expect(host.getByTestId('host-side')).toBeVisible();
 
   // ---- Opening order: no rules in the lobby; trailer → welcome (Headmaster) → Game 1 rules → House Rules → first rule → Game 1.
   await expect(A.page.getByTestId('rules-button')).toHaveText('RULES (0)');

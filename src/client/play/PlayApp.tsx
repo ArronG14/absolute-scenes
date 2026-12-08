@@ -8,7 +8,7 @@ import { useWakeLock } from '../components/useWakeLock';
 import { CLIENT_GAMES } from '../games/registry';
 import { useShowClient, type ShowClient } from '../net/client';
 import './play.css';
-import { ForfeitCard, Intermission, PhoneMoment, PrivilegeCard, RoundEndPhone, RulesButton, RulesSheet, Shield } from './SocialPhone';
+import { ForfeitCard, ImmunityExplainer, Intermission, PhoneMoment, PrivilegeCard, RoundEndPhone, RulesButton, RulesSheet, Shield } from './SocialPhone';
 import { PickIdentity, ProfileForm, Registered } from './Register';
 import { CeremonyPhone } from './CeremonyPhone';
 import { Portrait } from '../components/Portrait';
@@ -100,6 +100,7 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
       {rulesOpen && <RulesSheet view={view} onClose={() => setRulesOpen(false)} />}
       {view.social?.paused && view.phase === 'game' && !view.social.intermission && <div className="paused-strip" data-testid="player-paused">⏸ Paused — hang tight</div>}
       <PhoneMoment view={view} />
+      <ImmunityExplainer view={view} />
       <div className="play-body">
         <ForfeitCard view={view} client={client} />
         <PrivilegeCard view={view} client={client} />

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { brand } from '../../config/brand';
 import { colourById } from '../../shared/palette';
 import type { ShowAction } from '../../shared/protocol';
@@ -7,10 +7,10 @@ import { ConnectionBanner } from '../components/ConnectionBanner';
 import { PinGate } from '../components/PinGate';
 import { useWakeLock } from '../components/useWakeLock';
 import { CLIENT_GAMES } from '../games/registry';
-import { useShowClient, type ShowClient } from '../net/client';
+import { useShowClient, type ConnStatus, type ShowClient } from '../net/client';
 import './host.css';
 import { useAction } from './shared';
-import { ChaosPanel, RuleBreakFlow } from './ChaosPanel';
+import { ChaosPanel, HeadmasterFlow, RuleBreakFlow, RuleProposals } from './ChaosPanel';
 import { createPortal } from 'react-dom';
 import { padCode } from '../components/RulesScreen';
 import { DeskAwards, DeskLobby, DeskMedia, DeskRound, DeskStandings, DeskStatus, DeskStrip } from './Desk';
@@ -20,53 +20,91 @@ export function HostApp() {
   useWakeLock(true);
   if (!view) return <ConnectionBanner status={status} />;
   if (role !== 'host' || view.role !== 'host') return <PinGate client={client} as="host" error={error} />;
+  return <HostShell view={view} client={client} online={status === 'open'} status={status} />;
+}
+
+const useWide = () => {
+  const q = '(min-width: 900px)';
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia?.(q);
+    if (!m) return;
+    const on = () => setWide(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return wide;
+};
+
+/**
+ * Host layout for an iPad Mini held in both hands: everything you press lives
+ * in the THUMB BAR along the bottom — left thumb: Rule break, Headmaster, Chaos
+ * Panel; right thumb: the desk's next step. A game's own controls sit just
+ * above it. The Chaos Panel is a drawer (right-hand pane on iPad landscape, a
+ * full sheet on narrower screens) opened from the bar, not a permanent column.
+ */
+function HostShell({ view, client, online, status }: { view: HostView; client: ShowClient; online: boolean; status: ConnStatus }) {
+  const wide = useWide();
+  const [chaos, setChaos] = useState(false);
+  const [sheet, setSheet] = useState<null | 'rb' | 'hm'>(null);
+  const panel = (
+    <aside className={`host-side ${wide ? '' : 'host-side-sheet'}`} data-testid={wide ? 'host-side' : 'host-chaos-sheet'}>
+      <div className="chaos-flow-head">
+        <b>⚡ Chaos Panel</b>
+        <button className="btn btn-small" data-testid="host-chaos-close" onClick={() => setChaos(false)}>Close</button>
+      </div>
+      <ChaosPanel view={view} client={client} />
+    </aside>
+  );
   return (
-    <div className="host">
+    <div className={`host ${chaos && wide ? 'host-chaos-open' : ''}`}>
       <ConnectionBanner status={status} compact />
-      <HostHeader view={view} online={status === 'open'} extra={<PhoneChaos view={view} client={client} />} />
+      <HostHeader view={view} online={online} />
       {view.mode === 'rehearsal' && <RehearsalBanner view={view} client={client} />}
-      {/* Production desk: game controls left, Chaos Panel right (iPad landscape); the panel becomes a sheet on phones. */}
       <div className="host-desk">
         <div className="host-game">
           <HostBody view={view} client={client} />
         </div>
-        <aside className="host-side" data-testid="host-side">
-          <ChaosPanel view={view} client={client} />
-        </aside>
+        {chaos && (wide ? panel : createPortal(panel, document.body))}
       </div>
+      {sheet &&
+        createPortal(
+          <div className="host-thumb-sheet" data-testid={sheet === 'rb' ? 'host-rb-sheet' : 'host-hm-sheet'}>
+            {sheet === 'rb' ? <RuleBreakFlowOpen view={view} client={client} onDone={() => setSheet(null)} /> : <HeadmasterFlow view={view} client={client} startOpen onDone={() => setSheet(null)} />}
+          </div>,
+          document.body,
+        )}
+      <ThumbBar view={view} client={client} chaos={chaos} onChaos={() => setChaos(!chaos)} sheet={sheet} onSheet={(x) => setSheet(sheet === x ? null : x)} />
     </div>
   );
 }
 
-/** Phone fallback: RULE BREAK! always one tap away in a floating bar; the rest of the Chaos Panel in a sheet. */
-function PhoneChaos({ view, client }: { view: HostView; client: ShowClient }) {
-  const [open, setOpen] = useState(false);
-  const [rb, setRb] = useState(false);
+function ThumbBar({ view, client, chaos, onChaos, sheet, onSheet }: { view: HostView; client: ShowClient; chaos: boolean; onChaos: () => void; sheet: null | 'rb' | 'hm'; onSheet: (x: 'rb' | 'hm') => void }) {
+  const act = useAction(client);
+  const d = view.production;
+  const p = d.primary;
   return (
-    <div className="host-phone-chaos">
-      {!open && !rb && (
-        <div className="host-fab-row">
-          <button className="host-fab host-fab-rb" data-testid="host-fab-rule-break" disabled={!view.social.rules.length} onClick={() => setRb(true)}>🚨</button>
-          <button className="host-fab" data-testid="host-fab-chaos" onClick={() => setOpen(true)}>⚡</button>
-        </div>
-      )}
-      {/* Sheets are portalled to <body> so they sit above the sticky header and action bar. */}
-      {rb &&
-        createPortal(
-          <div className="host-sheet host-sheet-small">
-            <RuleBreakFlowOpen view={view} client={client} onDone={() => setRb(false)} />
-          </div>,
-          document.body,
+    <nav className="host-thumbbar" data-testid="host-thumbbar">
+      <div className="thumb-left">
+        <button className="thumb-btn thumb-rb" data-testid="host-fab-rule-break" aria-pressed={sheet === 'rb'} disabled={!view.social.rules.length} onClick={() => onSheet('rb')}>🚨<span>Rule break</span></button>
+        <button className="thumb-btn thumb-hm" data-testid="host-fab-headmaster" aria-pressed={sheet === 'hm'} onClick={() => onSheet('hm')}>🔔<span>Headmaster</span></button>
+        <button className="thumb-btn thumb-chaos" data-testid="host-fab-chaos" aria-pressed={chaos} onClick={onChaos}>⚡<span>Chaos</span></button>
+      </div>
+      <div className="thumb-right">
+        {p && (
+          <button
+            className={`btn btn-primary desk-primary thumb-primary ${p.testid === 'host-start-my-intro' ? 'desk-primary-hero' : ''}`}
+            data-testid={p.testid}
+            disabled={act.busy}
+            aria-busy={act.busy}
+            onClick={() => act.run(p.action)}
+          >
+            {act.busy && p.testid === 'host-start-my-intro' ? 'Starting… ⏳' : p.label}
+          </button>
         )}
-      {open &&
-        createPortal(
-          <div className="host-sheet" data-testid="host-chaos-sheet">
-            <div className="chaos-flow-head"><b>⚡ Chaos Panel</b><button className="btn btn-small" onClick={() => setOpen(false)}>Close</button></div>
-            <ChaosPanel view={view} client={client} />
-          </div>,
-          document.body,
-        )}
-    </div>
+        {act.err && <div className="error-text thumb-err" role="alert">{act.err}</div>}
+      </div>
+    </nav>
   );
 }
 
@@ -75,7 +113,7 @@ function RuleBreakFlowOpen({ view, client, onDone }: { view: HostView; client: S
   return <RuleBreakFlow view={view} client={client} onDone={onDone} startOpen />;
 }
 
-function HostHeader({ view, online, extra }: { view: HostView; online: boolean; extra?: ReactNode }) {
+function HostHeader({ view, online }: { view: HostView; online: boolean }) {
   return (
     <header className="host-header">
       <div className="host-header-title">
@@ -85,7 +123,6 @@ function HostHeader({ view, online, extra }: { view: HostView; online: boolean; 
       <span className="tag" data-testid="host-mode-tag" style={{ background: !online ? 'var(--tomato)' : view.mode === 'rehearsal' ? 'var(--sunflower)' : 'var(--mint)' }}>
         {!online ? 'Offline' : view.mode === 'rehearsal' ? '🎭 Rehearsal' : 'Live'} · {view.sessionId}
       </span>
-      {extra}
     </header>
   );
 }
@@ -97,6 +134,7 @@ function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
     return (
       <>
         <DeskStrip view={view} client={client} compact />
+        <RuleProposals view={view} client={client} />
         {mod ? (
           <mod.Host view={view} client={client} undo={<UndoBar view={view} client={client} />}>
             <MoreDrawer view={view} client={client} />
@@ -110,6 +148,7 @@ function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
   return (
     <main className="host-main">
       <DeskStrip view={view} client={client} />
+      <RuleProposals view={view} client={client} />
       <DeskStatus view={view} client={client} />
       {view.phase === 'lobby' && <DeskLobby view={view} client={client} />}
       {view.phase === 'roundEnd' && <DeskRound view={view} />}

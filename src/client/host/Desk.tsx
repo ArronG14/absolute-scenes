@@ -45,19 +45,9 @@ export function DeskStrip({ view, client, compact = false }: { view: HostView; c
           <ul>{d.talkingPoints.map((t) => <li key={t}>{t}</li>)}</ul>
         </details>
       )}
-      {(d.primary || d.secondary.length > 0) && (
+      {d.secondary.length > 0 && (
         <div className="desk-actions">
-          {d.primary && (
-            <button
-              className={`btn btn-primary btn-xl desk-primary ${d.primary.testid === 'host-start-my-intro' ? 'desk-primary-hero' : ''}`}
-              data-testid={d.primary.testid}
-              disabled={act.busy}
-              aria-busy={act.busy}
-              onClick={() => act.run(d.primary!.action)}
-            >
-              {act.busy && d.primary.testid === 'host-start-my-intro' ? 'Starting… ⏳' : d.primary.label}
-            </button>
-          )}
+          {/* The primary action lives in the thumb bar (bottom right). */}
           {d.secondary.map((b) => (
             <button key={b.testid} className="btn btn-small" data-testid={b.testid} disabled={act.busy} onClick={() => act.run(b.action)}>
               {b.label}

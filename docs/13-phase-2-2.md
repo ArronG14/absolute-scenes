@@ -57,3 +57,16 @@ Code: `src/engine/sims.ts` (seeding + per-game responses), `show.simSeat` / `sho
 6. iPhone: scan the TV QR (same Wi-Fi), pick your seat, build the profile, Lock it in. The TV shows ALL CONTESTANTS REGISTERED.
 7. Either play the full opening (desk: **Start the show** → roll the trailer — simulated seats hand over by themselves, you tap your own button, then **Start my introduction**), or tap **⏭ Skip opening**.
 8. Run the show from the desk as normal. Use **Jump to round… → Go** to try any game, **↺ Reset** to start again with the same seats, **Back to live show** when done. (To clear the rehearsal completely: drawer → New show session, while still in rehearsal.)
+
+## Producer changes during the first rehearsal (8 Dec 2026)
+
+These override the locked Phase 2 wording where they differ (producer's instruction):
+
+- [x] **Introductions stay a surprise:** registration no longer shows the introduction-card explainer; phones are never sent representation / theme / Biggest Ick (overrides the Phase 2.1 "registration transparency" requirement).
+- [x] **Held TV moments:** whenever a held overlay is on the TV (proclamation, Shot Time, VAR verdict, leaderboard, news, message), the desk's main button is **Continue ▶ (clear the TV)**.
+- [x] **House Rule approval on the desk:** proposals appear on the main desk on every screen size; while a submitted rule waits after a round, the desk asks for approve/edit/reject instead of offering Continue.
+- [x] **Thumb-reach host layout (iPad Mini held in both hands):** fixed bottom bar — left: 🚨 Rule break, 🔔 Headmaster, ⚡ Chaos (drawer); right: the desk's next step; game controls sit just above. No permanent side column, no small header icons.
+- [x] **Rule break / Headmaster interrupt a running game** (overrides "safe moments only" for these two): the call-out shows immediately, the game is frozen while it plays (no ticks, no game actions), then every game timestamp shifts by the frozen time so clocks carry on unchanged. Not during 6A/6B music (their clips keep playing) — those still wait for the safe moment.
+- [x] **Forfeits are a shot** (overrides "optional / non-alcoholic"): phones show a compact **🥃 Forfeits active: N** with the shots owed and the immunity button; the host's Chaos drawer has **🥃 Shots owed** with **✓ Shot taken**. Shot Time and copy updated ("Everybody drinks").
+- [x] **First Diplomatic Immunity:** a one-time explainer pops up on the earner's phone.
+- [x] **Immunity doubled to twelve opportunities:** added Game 1 T/F Q2, Game 2 headlines 2 and 9, Game 5 connection 3, Game 6A track 8, Game 6B song 3.

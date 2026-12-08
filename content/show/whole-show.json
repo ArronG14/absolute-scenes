@@ -72,7 +72,7 @@
     "musicSrc": null
   },
   "immunity": {
-    "_note": "Phase 2 §4.4: six secretly designated opportunities (placement delegated to development, 7 Dec 2026 — producer may move them). 'each' = every contestant who answers that question correctly earns one (buzzer questions have a single correct answerer). Rehearsal holds clearly labelled TEST designations.",
+    "_note": "Phase 2 §4.4 / producer 8 Dec 2026: twelve secretly designated opportunities (doubled from six). 'each' = every contestant who answers that question correctly earns one (buzzer questions have a single correct answerer). Rehearsal holds clearly labelled TEST designations.",
     "live": [
       {
         "id": "di-1",
@@ -109,6 +109,42 @@
         "match": "finish-that-lyric:ftl-08",
         "mode": "each",
         "label": "Game 6B · Song 8"
+      },
+      {
+        "id": "di-7",
+        "match": "big-fat-quiz:tf-2",
+        "mode": "each",
+        "label": "Game 1 · True or false Q2"
+      },
+      {
+        "id": "di-8",
+        "match": "bullshit-or-britain:bob-02",
+        "mode": "each",
+        "label": "Game 2 · Headline 2"
+      },
+      {
+        "id": "di-9",
+        "match": "bullshit-or-britain:bob-09",
+        "mode": "each",
+        "label": "Game 2 · Headline 9"
+      },
+      {
+        "id": "di-10",
+        "match": "the-connection:conn-03",
+        "mode": "each",
+        "label": "Game 5 · Connection 3"
+      },
+      {
+        "id": "di-11",
+        "match": "name-that-tune:ntt-08",
+        "mode": "each",
+        "label": "Game 6A · Track 8"
+      },
+      {
+        "id": "di-12",
+        "match": "finish-that-lyric:ftl-03",
+        "mode": "each",
+        "label": "Game 6B · Song 3"
       }
     ],
     "rehearsal": [

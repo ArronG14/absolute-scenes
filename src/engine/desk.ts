@@ -193,11 +193,17 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
         primary = btn(`${nm(r.ruleMaker)} writes a House Rule ▶`, { type: 'show.roundRule' }, 'host-round-rule');
       } else {
         cueText = r.ruleMaker ? cue('roundRule', { name: nm(r.ruleMaker) }) : cue('roundRevealed');
-        primary = btn('Continue ▶', { type: 'show.endRound' }, 'host-round-continue');
+        const priv = soc.privileges.find((x) => x.gameIndex === s.gameIndex && ['open', 'submitted', 'revise'].includes(x.status));
+        if (priv?.status === 'submitted') {
+          // A rule is waiting: approving it (below, on the desk) is the next step, not skipping on.
+          cueText = `${priv.holderName}'s House Rule has arrived — approve & announce, edit, ask for a rewrite or reject it below.`;
+          upNext = 'The proclamation on the TV';
+          primary = null;
+        } else primary = btn(priv ? `Continue — ${priv.holderName} can write it later ▶` : 'Continue ▶', { type: 'show.endRound' }, 'host-round-continue');
       }
-      if (primary.action.type !== 'show.endRound') secondary.push(btn('Skip to the next game ▶', { type: 'show.endRound' }, 'host-round-continue'));
+      if (primary?.action.type !== 'show.endRound') secondary.push(btn('Skip to the next game ▶', { type: 'show.endRound' }, 'host-round-continue'));
       secondary.push(btn('↺ Replay celebration', { type: 'show.replayRound' }, 'host-round-replay'));
-      upNext = (SHOW_CONFIG.leaderboardAfter as readonly string[]).includes(entry?.id ?? '') ? 'Scheduled leaderboard reveal' : 'Next game';
+      if (primary) upNext = (SHOW_CONFIG.leaderboardAfter as readonly string[]).includes(entry?.id ?? '') ? 'Scheduled leaderboard reveal' : 'Next game';
       break;
     }
     case 'transition':

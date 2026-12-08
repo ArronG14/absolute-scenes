@@ -69,7 +69,10 @@ export function enqueue(soc: SocialState, kind: OverlayKind, data: Record<string
  * one only when it is safe (never on top of a live question, clock or music).
  * Returns true if anything changed.
  */
-export function advanceOverlays(soc: SocialState, now: number, safe: boolean): boolean {
+/** Call-outs that may interrupt a running game (its clocks are frozen while they play). */
+export const PRIORITY_OVERLAYS = new Set(['ruleBreak', 'headmaster']);
+
+export function advanceOverlays(soc: SocialState, now: number, safe: boolean, canInterrupt = false): boolean {
   let changed = false;
   for (let guard = 0; guard < 20; guard++) {
     const front = soc.overlays[0];
@@ -83,7 +86,7 @@ export function advanceOverlays(soc: SocialState, now: number, safe: boolean): b
       break;
     }
     // Pause/intermission overlays are only ever created when it is already safe.
-    if (!safe && front.kind !== 'pause' && front.kind !== 'intermission') break;
+    if (!safe && front.kind !== 'pause' && front.kind !== 'intermission' && !(canInterrupt && PRIORITY_OVERLAYS.has(front.kind))) break;
     front.shownAt = now;
     front.endsAt = front.autoMs !== null ? now + front.autoMs : null;
     if (front.kind === 'leaderboard') soc.leaderboardReveals += 1;

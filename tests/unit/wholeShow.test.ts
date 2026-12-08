@@ -285,6 +285,33 @@ describe('RULE BREAK!, the Headmaster and Diplomatic Immunity', () => {
     expect(t.tvSoc().overlay).toBeNull(); // auto-restores the previous screen
   });
 
+  it('Phase 2.2: a rule break interrupts a running game — clocks freeze while it plays, then carry on unchanged', () => {
+    const t = opened(0, { startNow: 1_796_000_000_000 }); // Game 1, real-epoch clock
+    const g = () => t.h.hostGame();
+    while (g().stage.kind !== 'typed') {
+      if (g().stepType === 'question') {
+        t.h.game({ type: 'startQuestion', qid: g().question.id });
+        t.h.game({ type: 'revealAnswer', qid: g().question.id });
+      }
+      t.h.next();
+    }
+    t.h.next();
+    const qid = g().question.id;
+    t.h.game({ type: 'startQuestion', qid });
+    t.h.advance(5000);
+    const deadline = g().run.deadline;
+    t.social({ type: 'ruleBreak', offenderId: t.b, ruleId: t.soc().rules[0].id, requestId: 'fz' });
+    expect(t.tvSoc().overlay).toMatchObject({ kind: 'ruleBreak' }); // straight on screen, not queued
+    expect(t.soc().freeze).toBeTruthy();
+    expect(() => t.h.player(t.a, { type: 'lock', qid, text: 'x' })).toThrow(/Hold on/);
+    expect(() => t.h.game({ type: 'endSubmissions', qid })).toThrow(/One moment/);
+    t.h.advance(30_000); // longer than the 25 s left: the timer must NOT expire while frozen
+    expect(g().run.status).not.toBe('closed');
+    expect(t.soc().freeze).toBeFalsy(); // the call-out ended after ~4 s
+    expect(g().run.deadline).toBeGreaterThan(deadline + 4000); // shifted by the frozen time
+    t.h.player(t.a, { type: 'lock', qid, text: 'Spain' });
+  });
+
   it('Headmaster losses are a separate statistic', () => {
     const t = opened(FTL);
     t.social({ type: 'headmaster', loserId: t.d, requestId: 'h1' });
@@ -326,9 +353,9 @@ describe('RULE BREAK!, the Headmaster and Diplomatic Immunity', () => {
     expect(t.soc().immunity[t.a]).toMatchObject({ earned: 1, balance: 0 });
   });
 
-  it('live show: six designated opportunities (Phase 2 §4.4); every correct answerer of a designated question earns one', () => {
+  it('live show: twelve designated opportunities (Phase 2 §4.4, doubled 8 Dec); every correct answerer of a designated question earns one', () => {
     const t = opened(FTL);
-    expect(wholeShow.immunity.live).toHaveLength(6);
+    expect(wholeShow.immunity.live).toHaveLength(12);
     t.h.state.ledger.push({ key: 'big-fat-quiz:fff-1', contestantId: t.a, points: 10, gameId: 'x', reason: '', at: 0 });
     expect(t.soc().immunity[t.a].earned).toBe(0); // not designated
     t.h.state.ledger.push({ key: `big-fat-quiz:typed-3:${t.a}`, contestantId: t.a, points: 10, gameId: 'x', reason: '', at: 0 });

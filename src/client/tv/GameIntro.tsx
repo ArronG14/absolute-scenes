@@ -179,7 +179,7 @@ export function TvHouseRulesIntro({ view }: { view: TvView }) {
         {[
           ['Win a round', 'The round winner proposes one House Rule. The host approves it.'],
           ['Three at a time', `Up to ${view.social.maxRules} rules are in force. When full, the winner repeals one.`],
-          ['Break one?', 'RULE BREAK! You’re called out on the telly. Forfeits are optional. Points never change.'],
+          ['Break one?', 'RULE BREAK! You’re called out on the telly and you take a shot. Points never change.'],
         ].map(([h, b], i) => (
           <motion.div key={h} initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1, rotate: i % 2 ? 1 : -1 }} transition={{ ...spring.soft, delay: 0.4 + i * 0.3 }} style={{ flex: 1, background: CREAM, color: INK, border: `7px solid ${INK}`, boxShadow: `14px 14px 0 #f7cd68`, padding: '20px 26px 26px' }}>
             <div className="display" style={{ fontSize: 52, textTransform: 'uppercase' }}>{h}</div>

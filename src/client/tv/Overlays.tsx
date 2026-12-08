@@ -331,7 +331,7 @@ function ShotTime() {
       </motion.div>
       <div style={{ position: 'absolute', left: 0, right: 0, top: 560 }}>
         <Big size={240} colour={YELLOW} testid="ov-shot-time">Shot time!</Big>
-        <div className="serif" style={{ fontSize: 52, color: '#fff', textAlign: 'center', marginTop: 20 }}>Cheers! Entirely optional — water and soft drinks count.</div>
+        <div className="serif" style={{ fontSize: 52, color: '#fff', textAlign: 'center', marginTop: 20 }}>Cheers! Everybody drinks.</div>
       </div>
     </div>
   );

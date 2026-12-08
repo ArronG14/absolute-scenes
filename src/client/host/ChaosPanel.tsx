@@ -78,9 +78,13 @@ export function RuleBreakFlow({ view, client, onDone, startOpen = false }: { vie
   );
 }
 
-function HeadmasterFlow({ view, client }: { view: HostView; client: ShowClient }) {
+export function HeadmasterFlow({ view, client, startOpen = false, onDone }: { view: HostView; client: ShowClient; startOpen?: boolean; onDone?: () => void }) {
   const { social } = useSocial(client);
-  const [open, setOpen] = useState(false);
+  const [open, setOpenRaw] = useState(startOpen);
+  const setOpen = (v: boolean) => {
+    setOpenRaw(v);
+    if (!v) onDone?.();
+  };
   if (!open) return <button className="chaos-btn chaos-headmaster" data-testid="host-headmaster" onClick={() => setOpen(true)}>🔔 HEADMASTER</button>;
   return (
     <div className="chaos-flow" data-testid="host-headmaster-flow">
@@ -129,6 +133,32 @@ function RecentIncidents({ view, client }: { view: HostView; client: ShowClient 
         ),
       )}
     </div>
+  );
+}
+
+/** Everyone's outstanding forfeits as shots owed; tick one off when it's been drunk. */
+function ShotsOwed({ view, client }: { view: HostView; client: ShowClient }) {
+  const s = view.social;
+  const { social, busy } = useSocial(client);
+  const owed = [
+    ...s.incidents.filter((i) => !i.voided && !i.waived && (i.forfeit ?? 'outstanding') === 'outstanding').map((i) => ({ who: i.offenderId, name: i.offenderName, kind: 'rule' as const, id: i.id, at: i.at })),
+    ...s.headmaster.filter((h) => !h.voided && !h.waived && (h.forfeit ?? 'outstanding') === 'outstanding').map((h) => ({ who: h.loserId, name: h.loserName, kind: 'headmaster' as const, id: h.id, at: h.at })),
+  ].sort((a, b) => a.at - b.at);
+  if (!owed.length) return null;
+  const people = [...new Set(owed.map((o) => o.who))];
+  return (
+    <section className="chaos-section" data-testid="host-shots-owed">
+      <div className="label">🥃 Shots owed</div>
+      {people.map((id) => {
+        const mine = owed.filter((o) => o.who === id);
+        return (
+          <div key={id} className="chaos-recent-row" data-testid={`host-owed-${mine[0].name}`}>
+            <span><b>{mine[0].name}</b> · {mine.length} shot{mine.length > 1 ? 's' : ''}</span>
+            <button className="btn btn-small" data-testid="host-shot-taken" disabled={busy} onClick={() => social({ type: 'clearForfeit', kind: mine[0].kind, id: mine[0].id })}>✓ Shot taken</button>
+          </div>
+        );
+      })}
+    </section>
   );
 }
 
@@ -294,6 +324,18 @@ function RulesManager({ view, client }: { view: HostView; client: ShowClient }) 
           <button className="btn btn-small btn-ghost" data-testid="host-repeal" disabled={busy} onClick={() => social({ type: 'repealRule', ruleId: r.id })}>Repeal</button>
         </div>
       ))}
+      {pending.length > 0 && <div style={{ fontSize: 13, fontWeight: 700 }}>📜 {pending.length} rule proposal{pending.length > 1 ? 's' : ''} waiting — on the main desk.</div>}
+    </section>
+  );
+}
+
+/** House Rule proposals on the main desk (every screen size): approve / edit / reject / ask to revise, or decline. */
+export function RuleProposals({ view, client }: { view: HostView; client: ShowClient }) {
+  const pending = view.social.privileges.filter((p) => p.status === 'open' || p.status === 'submitted' || p.status === 'revise');
+  if (!pending.length) return null;
+  return (
+    <section className="card stack desk-proposals" data-testid="host-rule-proposals" style={{ margin: '8px 12px 0' }}>
+      <div className="label">📜 House Rule {pending.some((p) => p.status === 'submitted') ? '— approve, edit or reject' : 'privilege'}</div>
       {pending.map((p) => <Proposal key={`${p.id}-${p.status}`} p={p} view={view} client={client} />)}
     </section>
   );
@@ -380,6 +422,7 @@ export function ChaosPanel({ view, client, compact = false }: { view: HostView; 
       {!compact && <RuleBreakFlow view={view} client={client} />}
       <HeadmasterFlow view={view} client={client} />
       <Takeovers view={view} client={client} />
+      <ShotsOwed view={view} client={client} />
       <RecentIncidents view={view} client={client} />
       <RulesManager view={view} client={client} />
       <PointsAdjust view={view} client={client} />

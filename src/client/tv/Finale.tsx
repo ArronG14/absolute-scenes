@@ -391,7 +391,7 @@ export function TvCredits({ view }: { view: TvView }) {
           <Credit role="The Headmaster" names={[`${view.production.hostName}’s hand, on his head`]} />
           <Credit role="Laws of the land" names={['Passed, broken and repealed by everyone present']} />
           <Credit role="Music & sound" names={['Composed and synthesised in-house, at considerable expense to nobody']} small />
-          <Credit role="Legal" names={['No intellectual reputations were preserved in the making of this programme.', 'All drinking was optional. Water counted. Mostly.']} small />
+          <Credit role="Legal" names={['No intellectual reputations were preserved in the making of this programme.', 'Every forfeit was a shot. Diplomatic Immunity was the only way out.']} small />
           <div className="display" style={{ ...goldText(220), textTransform: 'uppercase', marginTop: 260 }}>{brand.signOff}</div>
         </div>
       </motion.div>

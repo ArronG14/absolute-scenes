@@ -816,24 +816,41 @@
 }
 /* Phone: floating buttons + sheet. */
 .host-phone-chaos {
-  flex: none;
+  position: sticky;
+  top: 56px;
+  z-index: 8;
+  padding: 6px 10px;
+  background: var(--ink);
+  border-bottom: var(--line) solid var(--ink);
 }
 .host-fab-row {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 .host-fab {
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  border: 4px solid var(--ink);
+  flex: 1 1 0;
+  min-height: 48px;
+  border-radius: 12px;
+  border: 3px solid var(--ink);
   background: var(--sunflower);
-  box-shadow: 3px 3px 0 var(--ink);
-  font-size: 24px;
+  box-shadow: 3px 3px 0 #000;
+  font: inherit;
+  font-weight: 800;
+  font-size: 17px;
+  line-height: 1.1;
+  padding: 4px 8px;
   touch-action: manipulation;
 }
+.host-fab small {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.8;
+}
 .host-fab-rb {
+  flex: 0 0 34%;
   background: var(--incorrect);
+  color: #fff;
 }
 .host-fab:disabled {
   opacity: 0.4;
@@ -974,7 +991,9 @@
 }
 .desk-acts {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
 }
 .desk-act {
   display: flex;
@@ -1067,4 +1086,185 @@
 }
 .chaos-recent-row {
   flex-wrap: wrap;
+}
+
+/* Phase 2.2: below iPad-landscape width the Chaos strip is the sticky bar; the rehearsal bar scrolls. */
+@media (max-width: 899px) {
+  .rehearsal-banner {
+    position: static;
+  }
+}
+
+/* ===================================================================== */
+/* Phase 2.2: thumb-reach host layout (iPad Mini held in both hands).     */
+/* Everything pressable sits in the bottom bar; the Chaos Panel is a      */
+/* drawer opened from it. These rules deliberately override the older    */
+/* permanent side-column layout above.                                    */
+/* ===================================================================== */
+:root {
+  --thumbbar-h: 84px;
+}
+.host {
+  padding-bottom: calc(var(--thumbbar-h) + env(safe-area-inset-bottom));
+}
+.host-thumbbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: var(--thumbbar-h);
+  padding: 8px max(env(safe-area-inset-right), 10px) max(env(safe-area-inset-bottom), 8px) max(env(safe-area-inset-left), 10px);
+  background: var(--ink);
+  border-top: var(--line) solid var(--ink);
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.25);
+}
+.thumb-left {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+.thumb-right {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-end;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.thumb-btn {
+  width: 92px;
+  min-height: 66px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 3px solid var(--cream);
+  border-radius: 14px;
+  background: var(--sunflower);
+  color: var(--ink);
+  font: inherit;
+  font-size: 26px;
+  line-height: 1;
+  touch-action: manipulation;
+}
+.thumb-btn span {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.thumb-rb {
+  background: var(--incorrect);
+  color: #fff;
+}
+.thumb-hm {
+  background: #2f4fd8;
+  color: #fff;
+}
+.thumb-btn[aria-pressed='true'] {
+  outline: 4px solid var(--cream);
+  outline-offset: -8px;
+}
+.thumb-btn:disabled {
+  opacity: 0.4;
+}
+.thumb-primary {
+  width: 100%;
+  max-width: 560px;
+  min-height: 66px;
+  font-size: 22px;
+  line-height: 1.1;
+  white-space: normal;
+}
+.thumb-primary.desk-primary-hero {
+  font-size: 26px;
+}
+.thumb-err {
+  color: var(--cream);
+  font-size: 13px;
+  max-width: 560px;
+}
+/* A game's own sticky controls sit directly above the thumb bar. */
+.host-actions {
+  bottom: calc(var(--thumbbar-h) + env(safe-area-inset-bottom));
+}
+/* Bottom sheets for Rule break / Headmaster: right above the left thumb. */
+.host-thumb-sheet {
+  position: fixed;
+  left: 0;
+  bottom: calc(var(--thumbbar-h) + env(safe-area-inset-bottom));
+  z-index: 70;
+  width: min(560px, 100%);
+  max-height: 70dvh;
+  overflow: auto;
+  padding: 12px;
+  background: #efe4cc;
+  border: var(--line) solid var(--ink);
+  border-left: 0;
+  border-bottom: 0;
+  border-radius: 0 16px 0 0;
+  box-shadow: 6px -6px 0 rgba(0, 0, 0, 0.25);
+  color: var(--ink);
+}
+/* Chaos Panel: hidden until opened. */
+.host-side {
+  display: none;
+}
+.host-side-sheet {
+  display: block;
+  position: fixed;
+  inset: 0 0 calc(var(--thumbbar-h) + env(safe-area-inset-bottom)) 0;
+  z-index: 55;
+  overflow: auto;
+  padding: max(env(safe-area-inset-top), 12px) 12px 16px;
+  background: #efe4cc;
+  color: var(--ink);
+}
+@media (min-width: 900px) {
+  .host-desk {
+    padding-right: 0;
+  }
+  .host-chaos-open .host-desk {
+    padding-right: 420px;
+  }
+  .host-side {
+    display: block;
+    position: fixed;
+    top: 64px;
+    right: 0;
+    bottom: calc(var(--thumbbar-h) + env(safe-area-inset-bottom));
+    width: 420px;
+    overflow-y: auto;
+    padding: 12px;
+    background: #efe4cc;
+    border-left: var(--line) solid var(--ink);
+  }
+  .host-game {
+    border-right: 0;
+    min-height: 0;
+  }
+}
+/* Less noise on the desk: the cue is one compact line of guidance. */
+.desk-cue {
+  font-size: 15px;
+}
+
+/* Anything scrolled into view (focus, links, automation) stops above the thumb bar and a game's controls. */
+html:has(.host) {
+  scroll-padding-bottom: calc(var(--thumbbar-h) + 150px);
+  scroll-padding-top: 130px;
+}
+
+/* Never wider than the screen (a sideways-scrolling host shrinks and mis-taps). */
+.host {
+  overflow-x: clip;
+}
+.thumb-right {
+  overflow: hidden;
 }

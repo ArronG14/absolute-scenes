@@ -99,7 +99,7 @@ export function PrivilegeCard({ view, client }: { view: PlayerView; client: Show
   return (
     <div className="privilege-card privilege-form" data-testid="privilege-card" data-status={p.status}>
       <div className="display" style={{ fontSize: 28, textTransform: 'uppercase' }}>✍️ Write a House Rule</div>
-      <div style={{ fontSize: 14, fontWeight: 700 }}>You won {p.gameTitle}. Keep it fun and social — no points, timers or answers. Drinking is always optional.</div>
+      <div style={{ fontSize: 14, fontWeight: 700 }}>You won {p.gameTitle}. Keep it fun and social — no points, timers or answers.</div>
       {p.status === 'revise' && <div className="error-text" data-testid="privilege-revise">The host asked for a rewrite{p.note ? `: “${p.note}”` : '.'}</div>}
       <input className="field" placeholder="Rule name (e.g. NO NAMES)" maxLength={view.social.limits.ruleTitle} value={title} onChange={(e) => setTitle(e.target.value)} data-testid="privilege-title" />
       <textarea className="field" rows={3} placeholder="The rule…" maxLength={view.social.limits.ruleText} value={text} onChange={(e) => setText(e.target.value)} data-testid="privilege-text" style={{ minHeight: 90 }} />
@@ -171,7 +171,7 @@ export function PhoneMoment({ view }: { view: PlayerView }) {
   );
 }
 
-/** Own outstanding optional forfeits; redeem Diplomatic Immunity here (server checks once-only and the balance). */
+/** Own outstanding forfeits (a shot each) as a compact count; redeem Diplomatic Immunity here (server checks once-only and the balance). */
 export function ForfeitCard({ view, client }: { view: PlayerView; client: ShowClient }) {
   const act = useAction(client);
   const f = view.social?.forfeits ?? [];
@@ -179,15 +179,56 @@ export function ForfeitCard({ view, client }: { view: PlayerView; client: ShowCl
   if (!f.length) return null;
   const latest = f[f.length - 1];
   return (
-    <div className="privilege-card" data-testid="forfeit-card" style={{ background: '#fff0ee' }}>
-      <div className="display" style={{ fontSize: 22, textTransform: 'uppercase' }}>{latest.kind === 'rule' ? '🚨 Optional forfeit' : '🔔 Detention forfeit'} · {latest.title}</div>
-      <div style={{ fontSize: 14, fontWeight: 700 }}>Forfeits are optional — water or a soft drink always counts.</div>
+    <div className="forfeit-chip" data-testid="forfeit-card">
+      <div className="forfeit-chip-row">
+        <span className="display" style={{ fontSize: 20, textTransform: 'uppercase' }}>🥃 Forfeits active: <b data-testid="forfeit-count">{f.length}</b></span>
+        <span style={{ fontSize: 13, fontWeight: 700, opacity: 0.8 }}>Latest: {latest.kind === 'rule' ? latest.title : 'Headmaster'}</span>
+      </div>
+      <div style={{ fontSize: 14, fontWeight: 700 }}>{f.length === 1 ? 'One shot' : `${f.length} shots`} to take — whenever you’re ready, before the night’s out.</div>
       {bal > 0 && (
-        <button className="btn btn-block" data-testid="redeem-immunity" disabled={act.busy} style={{ background: '#14214a', color: '#f7cd68' }} onClick={() => act.run({ type: 'social', action: { type: 'redeemImmunity', kind: latest.kind, id: latest.id } })}>
-          🛡 Use Diplomatic Immunity ({bal} left)
+        <button className="btn btn-block" data-testid="redeem-immunity" disabled={act.busy} style={{ background: '#14214a', color: '#f7cd68', minHeight: 44 }} onClick={() => act.run({ type: 'social', action: { type: 'redeemImmunity', kind: latest.kind, id: latest.id } })}>
+          🛡 Use Diplomatic Immunity — skip one shot ({bal} left)
         </button>
       )}
       {act.err && <div className="error-text">{act.err}</div>}
+    </div>
+  );
+}
+
+/** First shield ever: explain what Diplomatic Immunity is and how to use it (once per contestant per session). */
+export function ImmunityExplainer({ view }: { view: PlayerView }) {
+  const bal = view.social?.immunity ?? 0;
+  const key = `qb.immunityHelp.${view.mode}.${view.sessionId}.${view.me.id}`;
+  const [seen, setSeen] = useState(() => {
+    try {
+      return localStorage.getItem(key) === '1';
+    } catch {
+      return false;
+    }
+  });
+  if (seen || bal < 1) return null;
+  const done = () => {
+    try {
+      localStorage.setItem(key, '1');
+    } catch {
+      /* private mode: it just shows again next time */
+    }
+    setSeen(true);
+  };
+  return (
+    <div className="immunity-help-backdrop" data-testid="immunity-explainer" role="dialog" aria-modal="true">
+      <motion.div className="immunity-help" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }}>
+        <div style={{ fontSize: 64, lineHeight: 1 }} aria-hidden>🛡</div>
+        <div className="display" style={{ fontSize: 34, lineHeight: 0.95, textTransform: 'uppercase', color: '#f7cd68' }}>Diplomatic Immunity!</div>
+        <p style={{ fontSize: 18, fontWeight: 700, margin: '12px 0 6px' }}>You’ve earned a shield.</p>
+        <ul style={{ textAlign: 'left', fontSize: 16, fontWeight: 600, lineHeight: 1.4, margin: '0 0 14px', paddingLeft: 20 }}>
+          <li>Caught breaking a House Rule, or last at the Headmaster? That’s a shot.</li>
+          <li>Instead, tap <b>🛡 Use Diplomatic Immunity</b> on your forfeit and that shot is cancelled.</li>
+          <li>One shield = one shot skipped. They stack, they’re yours only, and they’re gone at the end of the night.</li>
+          <li>Your shields show as 🛡 at the top of your screen.</li>
+        </ul>
+        <button className="btn btn-primary btn-block btn-xl" data-testid="immunity-explainer-ok" onClick={done}>Got it</button>
+      </motion.div>
     </div>
   );
 }

@@ -62,6 +62,7 @@ test('Phase 2: the whole production, end to end', async ({ browser }) => {
   await pad.getByLabel('Host PIN').fill(E2E_PIN);
   await pad.getByRole('button', { name: 'Open host panel' }).click();
   await expect(pad.getByTestId('host-desk')).toBeVisible();
+  await pad.getByTestId('host-fab-chaos').click(); // the Chaos Panel drawer stays open on the iPad for this walkthrough
 
   // ---- Registration done: lobby → ALL CONTESTANTS REGISTERED, QR hidden; profiles secret from the host.
   await expect(tv.getByTestId('tv-all-registered')).toBeVisible();

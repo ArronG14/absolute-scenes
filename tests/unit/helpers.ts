@@ -57,6 +57,8 @@ export interface HarnessOptions {
   whole?: WholeShowConfig;
   /** Deterministic draws for tied rounds (default 0 → first tied winner). */
   random?: () => number;
+  /** Start time (default 1_000_000; use a real epoch for code that only shifts real timestamps). */
+  startNow?: number;
 }
 
 export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: HarnessOptions = {}) {
@@ -73,7 +75,7 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
     finishThatLyric: ftlContent,
   }, { getPrivateGuestBank: opts.privateGuestBank });
   let n = 0;
-  let now = 1_000_000;
+  let now = opts.startNow ?? 1_000_000;
   const env = (): EngineEnv => ({
     now,
     modules,

@@ -202,6 +202,8 @@ export interface SocialState {
   /** TV overlay queue; the first one is on screen once shownAt is set. */
   overlays: Overlay[];
   paused: { at: number; kind: 'pause' | 'intermission' } | null;
+  /** Phase 2.2: a priority call-out (rule break / detention) interrupted a running game; its clocks are held since `at`. */
+  freeze?: { at: number } | null;
   leaderboardReveals: number;
   sfx: { seq: number; cue: string; at: number } | null;
   audio: AudioMix;

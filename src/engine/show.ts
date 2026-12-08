@@ -38,6 +38,7 @@ import {
   immunityBalances,
   personOf,
   shownOverlay,
+  PRIORITY_OVERLAYS,
   socialHostAction,
   socialPlayerAction,
   type SocialEnv,
@@ -143,6 +144,7 @@ function activeModule(s: ShowState, env: EngineEnv) {
 
 /** Safe to interrupt the TV / pause: nothing live (question, clock or music) in the running game. */
 export function isSafe(s: ShowState, env: EngineEnv): boolean {
+  if (s.social?.freeze) return false;
   if (s.phase !== 'game' || s.social?.paused) return true;
   const mod = activeModule(s, env);
   return !mod?.live?.(s.game, env.now);
@@ -190,7 +192,7 @@ function afterChange(s: ShowState, env: EngineEnv) {
   ensureSocial(s);
   ensureProduction(s, env.now);
   announceImmunity(s, env.whole, !!env.rehearsal, env.now);
-  advanceOverlays(s.social!, env.now, isSafe(s, env));
+  stepOverlays(s, env);
 }
 
 const currentRound = (s: ShowState) => (s.phase === 'roundEnd' ? (s.social?.rounds.find((r) => r.gameIndex === s.gameIndex) ?? null) : null);
@@ -763,6 +765,7 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
     case 'game': {
       if (s.phase !== 'game') reject('No game is running');
       if (soc.paused) reject('The game is paused — resume first');
+      if (soc.freeze) reject('One moment — the TV is calling out a rule break');
       const mod = activeModule(s, env);
       if (!mod) reject('Game not implemented');
       const before = structuredClone(s.game);
@@ -832,6 +835,7 @@ export function playerAction(
   }
   if (s.phase !== 'game') reject('Nothing to answer right now');
   if (s.social?.paused) reject('The game is paused');
+  if (s.social?.freeze) reject('Hold on — rule break on the telly!');
   const mod = activeModule(s, env);
   if (!mod) reject('Game not implemented');
   const result = mod.player(s.game, contestantId, action, gameContext(s, env));
@@ -839,15 +843,53 @@ export function playerAction(
   return { state: commit(s), silent: !!result?.silent, privateTo: result?.privateToActor ? contestantId : undefined };
 }
 
+/**
+ * Phase 2.2: a rule break or Headmaster call-out may interrupt a running game
+ * (not the music games, whose clips are playing on the TV). While it plays,
+ * the game is frozen (no ticks, no game actions); afterwards every absolute
+ * timestamp in the game state moves forward by the frozen time, so timers,
+ * reveals and freezes carry on exactly where they stopped.
+ */
+const NO_INTERRUPT_GAMES = new Set(['name-that-tune', 'finish-that-lyric']);
+const canInterrupt = (s: ShowState) => s.phase === 'game' && !s.social?.paused && !NO_INTERRUPT_GAMES.has(LINEUP[s.gameIndex]?.id ?? '');
+
+function shiftTimes(x: unknown, from: number, delta: number): unknown {
+  if (typeof x === 'number') return x > 1e12 && x >= from - 12 * 3600_000 && x <= from + 12 * 3600_000 ? x + delta : x;
+  if (Array.isArray(x)) return x.map((v) => shiftTimes(v, from, delta));
+  if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, shiftTimes(v, from, delta)]));
+  return x;
+}
+
+function stepOverlays(s: ShowState, env: EngineEnv): boolean {
+  const soc = s.social;
+  if (!soc) return false;
+  let changed = soc.overlays.length ? advanceOverlays(soc, env.now, isSafe(s, env), canInterrupt(s)) : false;
+  const shown = shownOverlay(soc);
+  const live = s.phase === 'game' && !!activeModule(s, env)?.live?.(s.game, env.now);
+  if (!soc.freeze && shown && PRIORITY_OVERLAYS.has(shown.kind) && live) {
+    soc.freeze = { at: env.now };
+    changed = true;
+  } else if (soc.freeze && !(shown && PRIORITY_OVERLAYS.has(shown.kind))) {
+    const delta = env.now - soc.freeze.at;
+    s.game = shiftTimes(s.game, soc.freeze.at, delta);
+    if (s.undo) s.undo.game = shiftTimes(s.undo.game, soc.freeze.at, delta);
+    soc.freeze = null;
+    changed = true;
+    // Anything else waiting can now follow at the next safe moment.
+    if (soc.overlays.length) advanceOverlays(soc, env.now, isSafe(s, env), canInterrupt(s));
+  }
+  return changed;
+}
+
 /** Mutates `s` in place for due timers; returns s if anything changed, else null. */
 function tickInPlace(s: ShowState, env: EngineEnv): ShowState | null {
   let changed = false;
-  if (s.phase === 'game' && !s.social?.paused) {
+  if (s.phase === 'game' && !s.social?.paused && !s.social?.freeze) {
     const mod = activeModule(s, env);
     if (mod && mod.tick(s.game, gameContext(s, env))) changed = true;
   }
-  // Overlays: expire finished ones; show queued ones once the TV is safe to interrupt.
-  if (s.social?.overlays.length && advanceOverlays(s.social, env.now, isSafe(s, env))) changed = true;
+  // Overlays: expire finished ones; show queued ones once the TV is safe (or a call-out may interrupt).
+  if (stepOverlays(s, env)) changed = true;
   return changed ? s : null;
 }
 

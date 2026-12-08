@@ -126,6 +126,7 @@ test('Game 04: guesses held before the answer, rolling reveal, precision tiers, 
   await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Connection');
   await expect(tv.getByTestId('transition-placeholder')).toHaveCount(0); // Game 05 is implemented
-  await expect(host.locator('.desk-primary')).toContainText('The Connection');
+  await expect(host.locator('.desk-primary')).toContainText('Wheel of Chaos'); // Phase 3: the wheel comes before every round
+  await expect(host.getByTestId('host-wheel-skip')).toContainText('The Connection');
   await show.close();
 });

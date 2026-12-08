@@ -20,6 +20,7 @@ import {
   type WholeShowConfig,
 } from '../shared/social';
 import { reject } from './errors';
+import { accuse, confirmOffence, ensureChaos, onIncidentWaived, placeBounty, react, reportableRules, settleExecutive, spin, usePower, verdict, voidOffenceConsequences, withdrawBounty } from './chaos';
 
 export interface SocialEnv {
   now: number;
@@ -37,7 +38,7 @@ export function ensureSocial(s: ShowState): SocialState {
   return s.social;
 }
 
-const newId = (soc: SocialState, prefix: string) => `${prefix}${++soc.seq}`;
+export const newId = (soc: SocialState, prefix: string) => `${prefix}${++soc.seq}`;
 
 export function personOf(s: ShowState, id: string, cfg: WholeShowConfig): { name: string; colour: string; portrait: string | null } {
   if (id === HOST_ID) return { name: cfg.hostName, colour: 'ink', portrait: cfg.media?.hostPortrait ? `/media/${cfg.media.hostPortrait}` : null };
@@ -73,7 +74,7 @@ export function enqueue(soc: SocialState, kind: OverlayKind, data: Record<string
  * Returns true if anything changed.
  */
 /** Call-outs that may interrupt a running game (its clocks are frozen while they play). */
-export const PRIORITY_OVERLAYS = new Set(['ruleBreak', 'headmaster']);
+export const PRIORITY_OVERLAYS = new Set(['ruleBreak', 'headmaster', 'accusation']);
 
 export function advanceOverlays(soc: SocialState, now: number, safe: boolean, canInterrupt = false): boolean {
   let changed = false;
@@ -134,7 +135,8 @@ export function immunityBalances(s: ShowState, cfg: WholeShowConfig, rehearsal: 
   const grants = immunityGrants(s, cfg, rehearsal);
   return Object.fromEntries(
     s.contestants.map((c) => {
-      const earned = grants.filter((g) => g.contestantId === c.id).length;
+      // Question-based shields + Diplomatic Immunity won on the Wheel of Chaos (Phase 3).
+      const earned = grants.filter((g) => g.contestantId === c.id).length + (soc.chaos?.tokens.filter((t) => t.kind === 'immunity' && t.ownerId === c.id).length ?? 0);
       const redeemed = soc.redemptions.filter((r) => r.contestantId === c.id).length;
       return [c.id, { earned, redeemed, balance: Math.max(0, earned - redeemed) }];
     }),
@@ -285,15 +287,15 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
       // Three taps: RULE BREAK → offender → rule. This is the third tap: record now, alarm when safe.
       const offenderId = String(action.offenderId ?? '');
       if (offenderId !== HOST_ID && !s.contestants.some((c) => c.id === offenderId)) reject('Unknown offender');
-      const rule = soc.rules.find((r) => r.id === action.ruleId);
+      // Active House Rules, plus Silence, Peasant while the offender is silenced (Phase 3).
+      const rule = reportableRules(soc, offenderId).find((r) => r.id === action.ruleId);
       if (!rule) reject('That rule is no longer active');
       const recent = soc.incidents.find((i) => !i.voided && i.offenderId === offenderId && i.ruleId === rule.id && now - i.at < 2500);
       if (recent) reject('Already recorded');
       const who = personOf(s, offenderId, cfg);
-      const id = newId(soc, 'i');
-      soc.incidents.push({ id, offenderId, offenderName: who.name, ruleId: rule.id, ruleTitle: rule.title, ruleText: rule.text, at: now, gameIndex: s.gameIndex, phase: s.phase, voided: false, waived: false, forfeit: 'outstanding' });
+      const inc = confirmOffence(s, soc, cfg, now, { offenderId, ruleId: rule.id, ruleTitle: rule.title, ruleText: rule.text, source: 'host' });
       // Never a running count on screen (offence totals stay secret until the awards).
-      enqueue(soc, 'ruleBreak', { incidentId: id, offenderId, name: who.name, colour: who.colour, portrait: who.portrait, ruleTitle: rule.title, ruleText: rule.text }, now);
+      enqueue(soc, 'ruleBreak', { incidentId: inc.id, offenderId, name: who.name, colour: who.colour, portrait: who.portrait, ruleTitle: rule.title, ruleText: rule.text, units: inc.units ?? 1 }, now);
       return;
     }
     case 'voidIncident': {
@@ -303,6 +305,7 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
       if (i.waived) reject('Immunity was used on this one — it stays on the record');
       i.voided = true;
       soc.overlays = soc.overlays.filter((o) => !(o.kind === 'ruleBreak' && o.data.incidentId === i.id));
+      voidOffenceConsequences(s, soc, i);
       return;
     }
     case 'headmaster': {
@@ -329,12 +332,28 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
       redeem(s, action.lossId ? 'headmaster' : 'rule', String(action.lossId ?? action.incidentId ?? ''), null, env);
       return;
     case 'clearForfeit': {
+      if (action.kind === 'extra') {
+        const x = ensureChaos(soc).extras.find((e) => e.id === action.id);
+        if (!x || x.status !== 'outstanding') reject('That forfeit is already resolved');
+        x.status = 'cleared';
+        return;
+      }
       // The optional forfeit was done or declined: nothing left to redeem against. The offence stays recorded.
       const f = forfeitTarget(soc, action.kind === 'headmaster' ? 'headmaster' : 'rule', String(action.id ?? ''));
       if (f.forfeit !== 'outstanding' && f.forfeit !== undefined) reject('That forfeit is already resolved');
       f.forfeit = 'cleared';
       return;
     }
+    // ---- Phase 3: verdicts and the Headmaster's Bounty
+    case 'verdict':
+      verdict(s, soc, action, cfg, now);
+      return;
+    case 'placeBounty':
+      placeBounty(s, soc, action, cfg, now);
+      return;
+    case 'withdrawBounty':
+      withdrawBounty(soc, now);
+      return;
     case 'submitForGuest': {
       // The Game 07 guest (Arron) proposes through the host panel.
       const p = requirePrivilege(soc, action.privilegeId);
@@ -353,6 +372,7 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
       p.status = 'approved';
       p.resolvedAt = now;
       p.ruleId = rule.id;
+      settleExecutive(soc, p.id, true, now);
       return;
     }
     case 'reviseRule': {
@@ -367,6 +387,7 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
       if (p.status !== 'submitted' && p.status !== 'revise' && p.status !== 'open') reject('This privilege is closed');
       p.status = 'rejected';
       p.resolvedAt = now;
+      settleExecutive(soc, p.id, false, now);
       return;
     }
     case 'declineRule': {
@@ -374,6 +395,7 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
       if (p.status === 'approved' || p.status === 'rejected' || p.status === 'declined') reject('This privilege is closed');
       p.status = 'declined';
       p.resolvedAt = now;
+      settleExecutive(soc, p.id, false, now);
       return;
     }
     case 'repealRule': {
@@ -515,22 +537,56 @@ function redeem(s: ShowState, kind: 'rule' | 'headmaster', id: string, by: strin
   if (owner === HOST_ID) reject('Only contestants hold Diplomatic Immunity');
   if (by && by !== owner) reject('That forfeit is not yours');
   if (f.waived || soc.redemptions.some((r) => r.incidentId === f.id)) reject('Immunity already used for this one');
-  if (f.forfeit === 'cleared') reject('That forfeit is already resolved');
+  if (f.forfeit === 'cleared' || f.forfeit === 'transferred') reject('That forfeit is already resolved');
   const bal = immunityBalances(s, env.config, env.rehearsal)[owner]?.balance ?? 0;
   if (bal < 1) reject('No Diplomatic Immunity to use');
   f.waived = true;
   f.forfeit = 'waived';
   soc.redemptions.push({ id: newId(soc, 'x'), contestantId: owner, incidentId: f.id, kind, at: env.now });
+  if (kind === 'rule') onIncidentWaived(soc, f.id);
   const who = personOf(s, owner, env.config);
   enqueue(soc, 'immunityWaived', { contestantId: owner, name: who.name, colour: who.colour, portrait: who.portrait, ruleTitle: 'ruleTitle' in f ? f.ruleTitle : 'The Headmaster', left: bal - 1 }, env.now);
+}
+
+/** Immunity on a shared/redirected forfeit you hold (Phase 3): consumes one shield, once. */
+function redeemExtra(s: ShowState, id: string, by: string, env: SocialEnv) {
+  const soc = ensureSocial(s);
+  const x = ensureChaos(soc).extras.find((e) => e.id === id);
+  if (!x || x.holderId !== by) reject('That forfeit is not yours');
+  if (x.status !== 'outstanding') reject('That forfeit is already resolved');
+  const bal = immunityBalances(s, env.config, env.rehearsal)[by]?.balance ?? 0;
+  if (bal < 1) reject('No Diplomatic Immunity to use');
+  x.status = 'waived';
+  soc.redemptions.push({ id: newId(soc, 'x'), contestantId: by, incidentId: x.id, kind: 'extra', at: env.now });
+  const who = personOf(s, by, env.config);
+  enqueue(soc, 'immunityWaived', { contestantId: by, name: who.name, colour: who.colour, portrait: who.portrait, ruleTitle: 'A shared forfeit', left: bal - 1 }, env.now);
 }
 
 /** Contestant actions on the social layer (House Rule proposals, redeeming immunity). */
 export function socialPlayerAction(s: ShowState, cid: string, action: { type: string; [k: string]: unknown }, env: SocialEnv) {
   const soc = ensureSocial(s);
   if (action.type === 'redeemImmunity') {
-    redeem(s, action.kind === 'headmaster' ? 'headmaster' : 'rule', String(action.id ?? ''), cid, env);
+    if (action.kind === 'extra') redeemExtra(s, String(action.id ?? ''), cid, env);
+    else redeem(s, action.kind === 'headmaster' ? 'headmaster' : 'rule', String(action.id ?? ''), cid, env);
     return;
+  }
+  // ---- Phase 3: reports, bounty claims, powers, the wheel
+  switch (action.type) {
+    case 'accuse':
+      accuse(s, soc, cid, action, 'accusation', env.config, env.now);
+      return;
+    case 'claimBounty':
+      accuse(s, soc, cid, action, 'bounty', env.config, env.now);
+      return;
+    case 'usePower':
+      usePower(s, soc, cid, action, env.config, env.now);
+      return;
+    case 'react':
+      react(s, soc, cid, action, env.config, env.now);
+      return;
+    case 'spin':
+      spin(s, soc, cid, env.random, env.now);
+      return;
   }
   const p = requirePrivilege(soc, action.privilegeId);
   if (p.holderKind !== 'contestant' || p.holderId !== cid) reject('This is not your House Rule to write');
@@ -543,6 +599,7 @@ export function socialPlayerAction(s: ShowState, cid: string, action: { type: st
       if (p.status === 'approved' || p.status === 'rejected' || p.status === 'declined') reject('This privilege is closed');
       p.status = 'declined';
       p.resolvedAt = env.now;
+      settleExecutive(soc, p.id, false, env.now);
       return;
   }
   reject('Unknown action');

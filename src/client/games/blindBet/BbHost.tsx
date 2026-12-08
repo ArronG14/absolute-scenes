@@ -111,7 +111,7 @@ export function BbHost({ view, client, children, undo }: Props) {
 }
 
 type Shell = (body: ReactNode, actions: ReactNode, opts?: { reference?: boolean }) => ReactNode;
-type SubProps = { g: BbHostView; act: Act; client: ShowClient; name: (pid: string | null | undefined) => string; dot: (pid: string) => ReactNode; shell: Shell; game: (a: { type: string; [k: string]: unknown }) => Promise<void> };
+type SubProps = { g: BbHostView; act: Act; client: ShowClient; name: (pid: string | null | undefined) => string; dot: (pid: string) => ReactNode; shell: Shell; game: (a: { type: string; [k: string]: unknown }) => Promise<unknown> };
 
 function CategoryHead({ g }: { g: BbHostView }) {
   return (

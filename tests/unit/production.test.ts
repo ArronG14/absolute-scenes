@@ -130,7 +130,11 @@ describe('Opening ceremony and acts', () => {
     t.h.host(primary().action);
     t.h.tv({ type: 'tv.introCue', instance: t.h.instance, cue: 'applauseDone' });
     expect(primary().action).toEqual({ type: 'show.continueShow' });
-    for (let i = 0; i < 30 && t.h.state.phase !== 'game'; i++) t.h.host(primary().action);
+    for (let i = 0; i < 30 && t.h.state.phase !== 'game'; i++) {
+      // Phase 3: the Wheel of Chaos before Game 1 — everyone spins on their phone, then the host seals it.
+      if (t.h.state.phase === 'wheel' && t.h.state.social!.chaos!.wheel!.stage === 'spinning') for (const id of [t.a, t.b, t.d]) t.phone(id, { type: 'spin' });
+      t.h.host(primary().action);
+    }
     expect(t.h.state).toMatchObject({ phase: 'game', gameIndex: 0 });
     expect(t.h.state.social!.rules.map((r) => r.title)).toEqual(['LEFT HAND ONLY']);
   });
@@ -282,11 +286,12 @@ describe('Awards from genuine statistics (Phase 2 §7)', () => {
     expect(by('worst-student').winners.map((w) => w.id)).toEqual(['keira']);
     expect(by('sniper').winners.map((w) => w.id)).toEqual(['keisha']); // 1/1 beats 1/2; Keira has no graded answers
     expect(by('mastermind').winners).toEqual([expect.objectContaining({ id: 'guest' })]); // host included
-    expect(by('high-roller')).toMatchObject({ winners: [expect.objectContaining({ id: 'keisha' })], stat: 'Bet 12 points on one category' });
-    expect(by('financial-ruin')).toMatchObject({ winners: [expect.objectContaining({ id: 'keira' })], stat: 'Lost 13 points on wagers' });
+    // Phase 3: High Roller and Financial Ruin are no longer ceremony awards.
+    expect(list.map((x) => x.id)).not.toContain('high-roller');
+    expect(list.map((x) => x.id)).not.toContain('financial-ruin');
     // Keisha outright last in Game 1, Keira in the Specialist Round (guest excluded); Game 2 was a tie for last.
     expect(by('wooden-spoon').winners.map((w) => w.id)).toEqual(['keisha', 'keira']);
-    expect(skipped.map((x) => x.id)).toEqual(['above-the-law']);
+    expect(skipped.map((x) => x.id)).toEqual(['above-the-law', 'biggest-snitch', 'serial-accuser']);
   });
 
   it('finale: retrospective → TV trailer report → podium hidden until each reveal; ties resolved only by reordering', () => {
@@ -465,8 +470,8 @@ describe('Desk: a held moment on the TV is the main button (never looks frozen)'
     t.h.host({ type: 'show.announceFirstRule' });
     const d = t.host().production;
     expect(d.primary).toMatchObject({ testid: 'host-overlay-continue', action: { type: 'social', action: { type: 'dismissOverlay' } } });
-    expect(d.secondary[0]).toMatchObject({ testid: 'host-ready-after' });
+    expect(d.secondary[0]).toMatchObject({ testid: 'host-wheel-after' });
     t.h.host(d.primary.action);
-    expect(t.host().production.primary).toMatchObject({ testid: 'host-ready' });
+    expect(t.host().production.primary).toMatchObject({ testid: 'host-wheel' });
   });
 });

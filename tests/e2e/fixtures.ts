@@ -248,6 +248,7 @@ export async function introduceNext(show: Show) {
     const label = (await btn.textContent()) ?? '';
     if (/Show the demo/.test(label)) break;
     if (/leaderboard/i.test(label)) await host.getByTestId('host-leaderboard-skip').click();
+    else if (/Wheel of Chaos/.test(label)) await host.getByTestId('host-wheel-skip').click(); // Phase 3 wheel: skipped in game tests
     else await btn.click();
     await expect(btn).not.toHaveText(label, { timeout: 5000 });
   }

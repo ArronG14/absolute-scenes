@@ -1,4 +1,5 @@
 import type { PersonCard, ShowMediaConfig } from './production';
+import type { ChaosState } from './chaos';
 
 /**
  * Whole-show layer (docs/10-whole-show.md): round winners, House Rules,
@@ -11,8 +12,10 @@ export interface WholeShowConfig {
   hostName: string;
   /** Full name for the host entrance / credits. */
   hostFullName: string;
-  /** Locked: three concurrently active House Rules. */
+  /** Ordinary House Rules active at once (Phase 3: two; the Headmaster is separate). */
   maxRules: number;
+  /** Phase 3: largest reward the host may put on a bounty (whole points). Optional; default 200. */
+  bountyMax?: number;
   firstRule: { title: string; text: string };
   /** Owner media slots (files under /media): trailers, announcer voices, optional host portrait. */
   media: ShowMediaConfig;
@@ -94,8 +97,14 @@ export interface Incident {
   voided: boolean;
   /** Diplomatic Immunity used: the forfeit is waived; the offence still counts. */
   waived: boolean;
-  /** Optional real-world forfeit: outstanding until waived (immunity) or cleared by the host. */
-  forfeit?: 'outstanding' | 'waived' | 'cleared';
+  /** Optional real-world forfeit: outstanding until waived (immunity) or cleared by the host; 'transferred' = redirected by a power. */
+  forfeit?: 'outstanding' | 'waived' | 'cleared' | 'transferred';
+  /** Phase 3: who confirmed it (host directly, or a guilty verdict on a contestant's report / bounty claim). */
+  source?: 'host' | 'accusation' | 'bounty';
+  reporterId?: string | null;
+  caseId?: string | null;
+  /** Forfeit size (2 = doubled by Above the Law). */
+  units?: number;
 }
 
 export interface HeadmasterLoss {
@@ -114,7 +123,7 @@ export interface ImmunityRedemption {
   contestantId: string;
   /** The rule-break incident or Headmaster loss whose forfeit was waived. */
   incidentId: string;
-  kind?: 'rule' | 'headmaster';
+  kind?: 'rule' | 'headmaster' | 'extra';
   at: number;
 }
 
@@ -174,7 +183,13 @@ export type OverlayKind =
   | 'intermission'
   | 'pause'
   | 'technical'
-  | 'pointsAdjust';
+  | 'pointsAdjust'
+  // Phase 3 (the Chaos Expansion)
+  | 'accusation'
+  | 'bounty'
+  | 'bountyTutorial'
+  | 'powerTutorial'
+  | 'powerActivated';
 
 export interface Overlay {
   id: string;
@@ -212,6 +227,8 @@ export interface SocialState {
   /** Recently used request ids (duplicate-tap protection). */
   requestIds: string[];
   seq: number;
+  /** Phase 3: accusations, bounty, Wheel of Chaos, powers. Absent in older saves. */
+  chaos?: ChaosState;
 }
 
 /** TV audio mix (host-controlled). `stopSeq` bumps to stop everything now. */

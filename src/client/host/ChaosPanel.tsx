@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { colourById } from '../../shared/palette';
 import { HOST_ID, SOUNDBOARD } from '../../shared/social';
+import { POWERS } from '../../shared/chaos';
 import type { HostView, Incident, RulePrivilege } from '../../shared/types';
 import type { ShowClient } from '../net/client';
 import { useAction } from './shared';
@@ -65,7 +66,7 @@ export function RuleBreakFlow({ view, client, onDone, startOpen = false }: { vie
       )}
       {step === 'rule' && (
         <div className="chaos-rules">
-          {s.rules.map((r, i) => (
+          {[...s.rules, ...((s.chaos?.effects ?? []).some((e) => e.kind === 'silence' && e.endedAt === null && e.ids.includes(who ?? '')) ? [{ id: 'silence', title: 'SILENCE, PEASANT', text: 'Silenced (power): no unnecessary talking.' }] : [])].map((r, i) => (
             <button key={r.id} className="chaos-rule" data-testid={`host-rb-rule-${i + 1}`} onClick={() => { void social({ type: 'ruleBreak', offenderId: who, ruleId: r.id, requestId: rid() }); close(); }}>
               <b>{r.title}</b>
               <span>{r.text}</span>
@@ -140,9 +141,11 @@ function RecentIncidents({ view, client }: { view: HostView; client: ShowClient 
 function ShotsOwed({ view, client }: { view: HostView; client: ShowClient }) {
   const s = view.social;
   const { social, busy } = useSocial(client);
+  const nameOf = (id: string) => view.contestants.find((c) => c.id === id)?.name ?? (id === HOST_ID ? s.hostName : id);
   const owed = [
-    ...s.incidents.filter((i) => !i.voided && !i.waived && (i.forfeit ?? 'outstanding') === 'outstanding').map((i) => ({ who: i.offenderId, name: i.offenderName, kind: 'rule' as const, id: i.id, at: i.at })),
-    ...s.headmaster.filter((h) => !h.voided && !h.waived && (h.forfeit ?? 'outstanding') === 'outstanding').map((h) => ({ who: h.loserId, name: h.loserName, kind: 'headmaster' as const, id: h.id, at: h.at })),
+    ...s.incidents.filter((i) => !i.voided && !i.waived && (i.forfeit ?? 'outstanding') === 'outstanding').map((i) => ({ who: i.offenderId, name: i.offenderName, kind: 'rule' as const, id: i.id, at: i.at, units: i.units ?? 1 })),
+    ...s.headmaster.filter((h) => !h.voided && !h.waived && (h.forfeit ?? 'outstanding') === 'outstanding').map((h) => ({ who: h.loserId, name: h.loserName, kind: 'headmaster' as const, id: h.id, at: h.at, units: 1 })),
+    ...(s.chaos?.extras ?? []).filter((x) => x.status === 'outstanding').map((x) => ({ who: x.holderId, name: nameOf(x.holderId), kind: 'extra' as const, id: x.id, at: x.at, units: x.units })),
   ].sort((a, b) => a.at - b.at);
   if (!owed.length) return null;
   const people = [...new Set(owed.map((o) => o.who))];
@@ -153,11 +156,100 @@ function ShotsOwed({ view, client }: { view: HostView; client: ShowClient }) {
         const mine = owed.filter((o) => o.who === id);
         return (
           <div key={id} className="chaos-recent-row" data-testid={`host-owed-${mine[0].name}`}>
-            <span><b>{mine[0].name}</b> · {mine.length} shot{mine.length > 1 ? 's' : ''}</span>
+            <span><b>{mine[0].name}</b> · {mine.reduce((n, o) => n + o.units, 0)} shot{mine.reduce((n, o) => n + o.units, 0) > 1 ? 's' : ''}{mine[0].units > 1 ? ' (next one doubled)' : ''}</span>
             <button className="btn btn-small" data-testid="host-shot-taken" disabled={busy} onClick={() => social({ type: 'clearForfeit', kind: mine[0].kind, id: mine[0].id })}>✓ Shot taken</button>
           </div>
         );
       })}
+    </section>
+  );
+}
+
+/** Phase 3: the Headmaster's Bounty — one at a time; reward is championship points. */
+function BountyControl({ view, client }: { view: HostView; client: ShowClient }) {
+  const c = view.social.chaos;
+  const { social, busy, err } = useSocial(client);
+  const [who, setWho] = useState('');
+  const [reward, setReward] = useState(20);
+  const active = c?.bounty ?? null;
+  return (
+    <section className="chaos-section" data-testid="host-bounty">
+      <div className="label">🎯 Headmaster’s Bounty</div>
+      {active ? (
+        <div className="chaos-recent-row">
+          <span>Active on <b>{view.contestants.find((x) => x.id === active.targetId)?.name}</b> · {active.reward} pts</span>
+          <button className="btn btn-small btn-ghost" data-testid="host-bounty-withdraw" disabled={busy} onClick={() => social({ type: 'withdrawBounty' })}>Withdraw</button>
+        </div>
+      ) : (
+        <>
+          <div className="chaos-row">
+            {view.contestants.map((x) => (
+              <button key={x.id} className="btn btn-small" aria-pressed={who === x.id} data-testid={`host-bounty-who-${x.name}`} style={who === x.id ? { background: colourById(x.colour).hex, color: colourById(x.colour).ink } : undefined} onClick={() => setWho(x.id)}>{x.name}</button>
+            ))}
+          </div>
+          <div className="chaos-row">
+            {[10, 20, 30, 50].map((n) => (
+              <button key={n} className="btn btn-small" aria-pressed={reward === n} data-testid={`host-bounty-reward-${n}`} style={reward === n ? { background: 'var(--sunflower)' } : undefined} onClick={() => setReward(n)}>{n}</button>
+            ))}
+            <input className="field chaos-input" inputMode="numeric" style={{ maxWidth: 90 }} value={reward} onChange={(e) => setReward(Math.min(view.social.bountyMax, Number(e.target.value.replace(/[^0-9]/g, '')) || 0))} aria-label={`Custom reward (max ${view.social.bountyMax})`} />
+          </div>
+          <button className="btn btn-primary btn-block" data-testid="host-bounty-place" disabled={busy || !who || reward < 1} onClick={async () => { await social({ type: 'placeBounty', targetId: who, reward }); setWho(''); }}>
+            Place bounty{who ? ` on ${view.contestants.find((x) => x.id === who)?.name}` : ''} · {reward} pts
+          </button>
+          <div style={{ fontSize: 12, opacity: 0.75 }}>Claim right: +{reward}. Claim wrong: −{Math.ceil(reward / 2)} (Bounty Blunder).</div>
+        </>
+      )}
+      {err && <div className="error-text">{err}</div>}
+    </section>
+  );
+}
+
+/** Phase 3 (host only): who holds which powers, what's armed and running. Never shown to contestants. */
+function PowersOverview({ view }: { view: HostView }) {
+  const c = view.social.chaos;
+  if (!c || (!c.tokens.length && !c.effects.length)) return null;
+  const name = (id: string | null) => view.contestants.find((x) => x.id === id)?.name ?? '—';
+  return (
+    <section className="chaos-section" data-testid="host-powers">
+      <div className="label">🎁 Powers (private)</div>
+      {view.contestants.map((x) => {
+        const mine = c.tokens.filter((t) => t.ownerId === x.id && t.usedAt === null);
+        if (!mine.length) return null;
+        return (
+          <div key={x.id} style={{ fontSize: 14 }}>
+            <b>{x.name}</b>: {mine.map((t) => `${POWERS[t.kind].emoji} ${POWERS[t.kind].name}${t.targetId ? ` → ${name(t.targetId)} (armed)` : ''}${t.privilegeId ? ' (writing a rule)' : ''}`).join(' · ')}
+          </div>
+        );
+      })}
+      {c.effects.filter((e) => e.endedAt === null).map((e) => (
+        <div key={e.id} style={{ fontSize: 14 }}>{e.kind === 'partners' ? '⛓ Partners' : '🤫 Silenced'}: {e.ids.map(name).join(' + ')} · {Math.ceil(e.remainingMs / 60000)} min left</div>
+      ))}
+    </section>
+  );
+}
+
+/** Phase 3: contestants' reports waiting for the Headmaster's verdict — on the main desk, every screen size. */
+export function CaseVerdicts({ view, client }: { view: HostView; client: ShowClient }) {
+  const cases = (view.social.chaos?.cases ?? []).filter((k) => k.status === 'pending');
+  const { social, busy, err } = useSocial(client);
+  if (!cases.length) return null;
+  const name = (id: string) => view.contestants.find((x) => x.id === id)?.name ?? id;
+  return (
+    <section className="card stack desk-verdicts" data-testid="host-verdicts" style={{ margin: '8px 12px 0', border: '4px solid var(--tomato)' }}>
+      {cases.map((k) => (
+        <div key={k.id} className="stack" data-testid={`host-case-${k.id}`}>
+          <div className="label" style={{ color: 'var(--tomato)' }}>🚨 {k.kind === 'bounty' ? `Bounty claim (${k.reward} pts)` : 'Rule break reported'}</div>
+          <div style={{ fontSize: 20, fontWeight: 800 }}>
+            {name(k.reporterId)} says <span style={{ textDecoration: 'underline' }}>{name(k.accusedId)}</span> broke “{k.ruleTitle}”
+          </div>
+          <div className="chaos-row">
+            <button className="btn btn-xl" data-testid="host-verdict-guilty" disabled={busy} style={{ flex: 1, background: 'var(--tomato)', color: '#fff', minHeight: 64 }} onClick={() => social({ type: 'verdict', caseId: k.id, guilty: true })}>🔨 Guilty</button>
+            <button className="btn btn-xl" data-testid="host-verdict-not-guilty" disabled={busy} style={{ flex: 1, minHeight: 64 }} onClick={() => social({ type: 'verdict', caseId: k.id, guilty: false })}>Not guilty</button>
+          </div>
+          <div style={{ fontSize: 13, opacity: 0.8 }}>{k.kind === 'bounty' ? `Guilty: +${k.reward} to ${name(k.reporterId)}. Not guilty: −${Math.ceil(k.reward / 2)}.` : `Guilty: offence + forfeit, ${name(k.reporterId)} Certified Grass. Not guilty: −5 to ${name(k.reporterId)}.`}</div>
+        </div>
+      ))}
+      {err && <div className="error-text">{err}</div>}
     </section>
   );
 }
@@ -423,10 +515,12 @@ export function ChaosPanel({ view, client, compact = false }: { view: HostView; 
       <HeadmasterFlow view={view} client={client} />
       <Takeovers view={view} client={client} />
       <ShotsOwed view={view} client={client} />
+      <BountyControl view={view} client={client} />
       <RecentIncidents view={view} client={client} />
       <RulesManager view={view} client={client} />
       <PointsAdjust view={view} client={client} />
       <Soundboard view={view} client={client} />
+      <PowersOverview view={view} />
       <Stats view={view} />
     </div>
   );

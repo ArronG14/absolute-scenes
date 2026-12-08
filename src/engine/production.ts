@@ -7,6 +7,7 @@
  */
 import { SHOW_CONFIG, actOf } from '../config/show';
 import { HOST_ID, type WholeShowConfig } from '../shared/social';
+import { accusationStats } from './chaos';
 import {
   emptyProduction,
   type AwardResult,
@@ -196,12 +197,7 @@ export function computeAwards(s: ShowState, cfg: WholeShowConfig): { list: Award
       topBy(people, (p) => spec.scores.find((x) => x.id === p.id)?.score ?? 0), (v) => `${v} points on their specialist subject`, 'Nobody scored in the Specialist Round');
   }
 
-  const bb = s.ledger.filter((e) => e.gameId === BB);
-  add('high-roller', 'The High Roller', 'For having considerably more confidence than financial sense.', 'dice',
-    topBy(contestants, (p) => Math.max(0, ...bb.filter((e) => e.contestantId === p.id).map((e) => Math.abs(e.points)))), (v) => `Bet ${plural(v, 'point')} on one category`, 'No wagers were settled in The Blind Bet');
-
-  add('financial-ruin', 'Financial Ruin', 'For outstanding contributions to their own downfall.', 'piggy',
-    topBy(contestants, (p) => bb.filter((e) => e.contestantId === p.id && e.points < 0).reduce((a, e) => a - e.points, 0)), (v) => `Lost ${plural(v, 'point')} on wagers`, 'Nobody lost a wager');
+  // Phase 3: The High Roller and Financial Ruin left the ceremony (their wager stats stay in the Night in Numbers).
 
   // The Wooden Spoon: outright last among the three contestants in a round (ties for last don't count; the guest is excluded).
   const lasts: Record<string, number> = {};
@@ -214,6 +210,13 @@ export function computeAwards(s: ShowState, cfg: WholeShowConfig): { list: Award
   }
   add('wooden-spoon', 'The Wooden Spoon', 'For consistently making everyone else look intelligent.', 'spoon',
     topBy(contestants, (p) => lasts[p.id] ?? 0), (v) => `Outright last in ${plural(v, 'round')}`, 'Nobody finished outright last in a round');
+
+  // Phase 3: contestant reports (bounty claims included). Contestants only — never the host or host-originated offences.
+  const reports = accusationStats(s);
+  add('biggest-snitch', 'The Biggest Snitch', 'For services to the Crown, and absolutely no loyalty whatsoever.', 'siren',
+    topBy(contestants, (p) => reports[p.id]?.grass ?? 0), (v) => `${plural(v, 'successful report')} (Certified Grass)`, 'Nobody successfully reported anyone');
+  add('serial-accuser', 'The Serial Accuser', 'For seeing crimes that simply did not happen.', 'gavel',
+    topBy(contestants, (p) => reports[p.id]?.failed ?? 0), (v) => `${plural(v, 'failed accusation')} (Contempt of Quiz)`, 'Nobody made a false accusation');
 
   return { list, skipped };
 }

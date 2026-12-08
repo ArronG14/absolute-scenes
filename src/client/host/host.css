@@ -1175,6 +1175,7 @@
   opacity: 0.4;
 }
 .thumb-primary {
+  flex: none; /* .desk-primary's 260px flex-basis would become a 260px height in this column */
   width: 100%;
   max-width: 560px;
   min-height: 66px;
@@ -1272,4 +1273,31 @@ html:has(.host) {
 /* Room to scroll the last item (e.g. Scores, devices & recovery) clear of a game's controls and the thumb bar. */
 .host {
   padding-bottom: calc(var(--thumbbar-h) + 170px + env(safe-area-inset-bottom));
+}
+
+/* Phone-size host (iPhone fallback, 320–520 px): slimmer thumb buttons so the
+   desk's next-step button keeps a usable width beside them. */
+@media (max-width: 520px) {
+  .host-thumbbar {
+    gap: 6px;
+    padding-left: max(env(safe-area-inset-left), 6px);
+    padding-right: max(env(safe-area-inset-right), 6px);
+  }
+  .thumb-left {
+    gap: 5px;
+  }
+  .thumb-btn {
+    width: 54px;
+    font-size: 20px;
+  }
+  .thumb-btn span {
+    font-size: 8.5px;
+    letter-spacing: 0;
+  }
+  .thumb-primary,
+  .thumb-primary.desk-primary-hero {
+    font-size: 16px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
 }

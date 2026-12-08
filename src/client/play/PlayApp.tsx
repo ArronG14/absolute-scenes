@@ -11,6 +11,7 @@ import './play.css';
 import { ForfeitCard, ImmunityExplainer, Intermission, PhoneMoment, PrivilegeCard, RoundEndPhone, RulesButton, RulesSheet, Shield } from './SocialPhone';
 import { PickIdentity, ProfileForm, Registered } from './Register';
 import { CeremonyPhone } from './CeremonyPhone';
+import { ChaosStrip, WheelPhone } from './ChaosPhone';
 import { Portrait } from '../components/Portrait';
 
 export function PlayApp() {
@@ -86,6 +87,9 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
     case 'transition':
       content = <Waiting big="Breather" small="The next game is on its way." />;
       break;
+    case 'wheel':
+      content = <WheelPhone view={view} client={client} />;
+      break;
   }
   return (
     <div className="play" data-testid="player-shell" style={{ ['--me' as string]: col.hex, ['--me-ink' as string]: col.ink } as CSSProperties}>
@@ -98,6 +102,7 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
       </header>
       {/* The sheet floats over the game; the game screen stays mounted (no lost lock-ins or buzzes). */}
       {rulesOpen && <RulesSheet view={view} onClose={() => setRulesOpen(false)} />}
+      <ChaosStrip view={view} client={client} />
       {view.social?.paused && view.phase === 'game' && !view.social.intermission && <div className="paused-strip" data-testid="player-paused">⏸ Paused — hang tight</div>}
       <PhoneMoment view={view} />
       <ImmunityExplainer view={view} />

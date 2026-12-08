@@ -58,6 +58,7 @@ import {
 } from './production';
 import { deskFor, type ProductionCopy } from './desk';
 import { ceremonyHost, ceremonyPlayer, ceremonyTvCue, startIntro } from './ceremony';
+import { bountyMax, bountyView, effectViews, ensureChaos, finishWheel, hasUnused, openSpins, playerChaos, startWheel, stepEffects } from './chaos';
 import { seedSims, simSeats } from './sims';
 
 export interface EngineEnv {
@@ -193,6 +194,8 @@ function afterChange(s: ShowState, env: EngineEnv) {
   ensureProduction(s, env.now);
   announceImmunity(s, env.whole, !!env.rehearsal, env.now);
   stepOverlays(s, env);
+  // Timed powers stop/start counting the moment a pause/intermission begins or ends.
+  stepEffects(s.social!, env.now);
 }
 
 const currentRound = (s: ShowState) => (s.phase === 'roundEnd' ? (s.social?.rounds.find((r) => r.gameIndex === s.gameIndex) ?? null) : null);
@@ -420,7 +423,48 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       break;
 
     // ---- Acts and game introductions (Phase 2 §3)
+    // ---- Phase 3: the Wheel of Chaos (before every playable round)
+    case 'show.wheel': {
+      const fromRules = s.phase === 'houseRulesIntro';
+      if (fromRules && !soc.firstRuleAt) reject('Announce the first House Rule first');
+      if (!fromRules && s.phase !== 'transition' && s.phase !== 'headmaster' && s.phase !== 'actTitle') reject('The wheel comes between rounds');
+      const entry = lineupNow[s.gameIndex];
+      if (!entry || !entry.implemented) reject('No playable round next');
+      if (p.leaderboardDue) {
+        p.leaderboardDone.push(p.leaderboardDue);
+        p.leaderboardDue = null;
+      }
+      startWheel(s, soc, fromRules ? 'ready' : 'introduce', now);
+      setPhase(s, 'wheel', now);
+      break;
+    }
+    case 'test.givePower': {
+      // Automated tests only (QB_TEST_TIMINGS): hand a contestant a specific power to exercise its UI.
+      if (!env.testMode) reject('Not available');
+      const c = ensureChaos(soc);
+      if (!s.contestants.some((x) => x.id === action.contestantId)) reject('Unknown contestant');
+      c.tokens.push({ id: `t${++soc.seq}`, ownerId: action.contestantId, kind: action.kind, gotAt: now, gameIndex: s.gameIndex, usedAt: null, targetId: null, privilegeId: null });
+      break;
+    }
+    case 'show.wheelOpen':
+      if (s.phase !== 'wheel') reject('The wheel isn’t on');
+      openSpins(soc, now);
+      break;
+    case 'show.wheelFinish':
+      if (s.phase !== 'wheel') reject('The wheel isn’t on');
+      finishWheel(s, soc, env.random ?? Math.random, now);
+      break;
+
     case 'show.introduceGame':
+      if (s.phase === 'wheel') {
+        const w = soc.chaos?.wheel;
+        if (!w || w.stage !== 'done') reject('Finish the wheel first');
+        if (w.then === 'ready') {
+          setPhase(s, 'gameIntro', now);
+          p.gameIntro = { ...p.gameIntro, stage: 'ready', at: now };
+        } else introduce(s, env);
+        break;
+      }
       if (!['headmaster', 'actTitle', 'transition'].includes(s.phase)) reject('Not between games');
       // Introducing a game skips any scheduled leaderboard reveal still pending.
       if (p.leaderboardDue) {
@@ -866,10 +910,15 @@ function stepOverlays(s: ShowState, env: EngineEnv): boolean {
   let changed = soc.overlays.length ? advanceOverlays(soc, env.now, isSafe(s, env), canInterrupt(s)) : false;
   const shown = shownOverlay(soc);
   const live = s.phase === 'game' && !!activeModule(s, env)?.live?.(s.game, env.now);
-  if (!soc.freeze && shown && PRIORITY_OVERLAYS.has(shown.kind) && live) {
+  if (soc.freeze && s.phase !== 'game') {
+    // The frozen game was abandoned (rehearsal jump/reset, finished): nothing left to hold.
+    soc.freeze = null;
+    changed = true;
+  }
+  if (!soc.freeze && shown && PRIORITY_OVERLAYS.has(shown.kind) && live && canInterrupt(s)) {
     soc.freeze = { at: env.now };
     changed = true;
-  } else if (soc.freeze && !(shown && PRIORITY_OVERLAYS.has(shown.kind))) {
+  } else if (soc.freeze && !(shown && PRIORITY_OVERLAYS.has(shown.kind) && canInterrupt(s))) {
     const delta = env.now - soc.freeze.at;
     s.game = shiftTimes(s.game, soc.freeze.at, delta);
     if (s.undo) s.undo.game = shiftTimes(s.undo.game, soc.freeze.at, delta);
@@ -890,6 +939,8 @@ function tickInPlace(s: ShowState, env: EngineEnv): ShowState | null {
   }
   // Overlays: expire finished ones; show queued ones once the TV is safe (or a call-out may interrupt).
   if (stepOverlays(s, env)) changed = true;
+  // Phase 3 timed powers count down during active play only.
+  if (s.social && stepEffects(s.social, env.now)) changed = true;
   return changed ? s : null;
 }
 
@@ -914,12 +965,18 @@ function publicContestant(s: ShowState, c: Contestant, extras: ViewExtras, self 
   };
 }
 
-const MOMENT_KINDS = new Set(['ruleBreak', 'headmaster', 'immunityUnlocked', 'immunityWaived', 'pointsAdjust']);
+const MOMENT_KINDS = new Set(['ruleBreak', 'headmaster', 'immunityUnlocked', 'immunityWaived', 'pointsAdjust', 'accusation']);
 
 /** The TV's current moment mirrored on a phone (Phase 2 §4.1/4.2/4.4/9.1). Points notices reach only their target. */
 function phoneMoment(o: Overlay | null, me: string): PhoneMoment | null {
   if (!o || !o.shownAt || !MOMENT_KINDS.has(o.kind)) return null;
   const d = o.data as Record<string, unknown>;
+  if (o.kind === 'accusation') {
+    // Phase 3: a report on screen — everyone sees who reported whom; the verdict once given.
+    const acc = d.accused as { id: string; name: string; colour: string; portrait: string | null };
+    const rep = d.reporter as { name: string };
+    return { id: o.id, kind: o.kind, at: o.shownAt, targetId: acc.id, name: acc.name, colour: acc.colour, portrait: acc.portrait, title: String(d.ruleTitle ?? ''), text: `${rep.name} reported ${acc.name}${d.kind === 'bounty' ? ' (bounty claim)' : ''}`, amount: typeof d.amount === 'number' ? d.amount : null, verdict: (d.verdict as string | null) ?? null, reporterId: (d.reporter as { id: string }).id };
+  }
   const target = (d.offenderId ?? d.loserId ?? d.contestantId ?? null) as string | null;
   if ((o.kind === 'pointsAdjust' || o.kind === 'immunityUnlocked') && target !== me) return null;
   return {
@@ -1043,6 +1100,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
           ...soc,
           hostName: env.whole.hostName,
           maxRules: env.whole.maxRules,
+          bountyMax: bountyMax(env.whole),
           immunity: immunityBalances(state, env.whole, !!env.rehearsal),
           designations: env.rehearsal ? env.whole.immunity.rehearsal : env.whole.immunity.live,
           safe: isSafe(state, env),
@@ -1091,6 +1149,11 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
           audio: soc.audio,
           hostName: env.whole.hostName,
           trailerAt: soc.trailerAt,
+          chaos: {
+            bounty: bountyView(state, soc, env.whole),
+            effects: effectViews(state, soc, env.whole, env.now),
+            wheel: state.phase === 'wheel' && soc.chaos?.wheel ? { gameIndex: soc.chaos.wheel.gameIndex, stage: soc.chaos.wheel.stage, at: soc.chaos.wheel.at, first: soc.chaos.wheel.first, spun: Object.keys(soc.chaos.wheel.spins) } : null,
+          },
         },
         production: {
           phaseAt: prod.phaseAt,
@@ -1130,12 +1193,19 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
       const holding = round?.stage === 'holding';
       const myScore = holding ? null : (round?.scores.find((x) => x.id === me.id)?.score ?? null);
       const intermission = soc.overlays.find((o) => o.kind === 'intermission' && o.shownAt);
+      const snitch = hasUnused(soc, me.id, 'snitches');
+      const framed = hasUnused(soc, me.id, 'framed');
       const forfeits = [
-        ...soc.incidents.filter((i) => !i.voided && i.offenderId === me.id && (i.forfeit ?? (i.waived ? 'waived' : 'outstanding')) === 'outstanding').map((i) => ({ id: i.id, kind: 'rule' as const, title: i.ruleTitle, at: i.at })),
-        ...soc.headmaster.filter((h) => !h.voided && h.loserId === me.id && (h.forfeit ?? 'outstanding') === 'outstanding').map((h) => ({ id: h.id, kind: 'headmaster' as const, title: 'The Headmaster', at: h.at })),
+        ...soc.incidents
+          .filter((i) => !i.voided && i.offenderId === me.id && (i.forfeit ?? (i.waived ? 'waived' : 'outstanding')) === 'outstanding')
+          .map((i) => ({ id: i.id, kind: 'rule' as const, title: i.ruleTitle, at: i.at, units: i.units ?? 1, reason: null, canSnitch: snitch && !!i.reporterId && i.source !== 'host', canFrame: framed })),
+        ...soc.headmaster.filter((h) => !h.voided && h.loserId === me.id && (h.forfeit ?? 'outstanding') === 'outstanding').map((h) => ({ id: h.id, kind: 'headmaster' as const, title: 'The Headmaster', at: h.at, units: 1, reason: null, canSnitch: false, canFrame: false })),
+        ...(soc.chaos?.extras ?? [])
+          .filter((x) => x.holderId === me.id && x.status === 'outstanding')
+          .map((x) => ({ id: x.id, kind: 'extra' as const, title: soc.incidents.find((i) => i.id === x.incidentId)?.ruleTitle ?? 'A forfeit', at: x.at, units: x.units, reason: x.reason, canSnitch: false, canFrame: false, incidentId: x.incidentId })),
       ]
         // Only once the TV has called it out (a queued alarm must not tip anyone off early).
-        .filter((f) => !soc.overlays.some((o) => o.shownAt === null && (o.data.incidentId === f.id || o.data.lossId === f.id)));
+        .filter((f) => !soc.overlays.some((o) => o.shownAt === null && (o.data.incidentId === f.id || o.data.lossId === f.id || ('incidentId' in f && o.data.incidentId === f.incidentId))));
       return {
         ...base,
         role: 'player',
@@ -1164,6 +1234,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
           limits: { ruleTitle: env.whole.limits.ruleTitle, ruleText: env.whole.limits.ruleText },
           forfeits,
           moment: phoneMoment(shown, me.id),
+          chaos: playerChaos(state, soc, me.id, env.whole, env.now),
         },
         game: gameView(viewer),
       };

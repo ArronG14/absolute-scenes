@@ -1,3 +1,5 @@
+import type { BountyView, EffectView } from './chaos';
+import type { PlayerChaosView } from '../engine/chaos';
 /** Core show-level types shared by server and clients. */
 import type { HouseRule, ImmunityDesignation, Incident, Overlay, RoundResult, RulePrivilege, SocialState } from './social';
 import type { AwardResult, AwardWinner, CeremonyStep, FinaleStep, GameIntroState, IntroCueSheet, MediaRefView, PersonCard, PodiumEntry, ProductionState, RetroStat, ShowMediaStatus } from './production';
@@ -12,6 +14,7 @@ export type ShowPhase =
   | 'actTitle' // Act I / II / III title card
   | 'gameIntro' // per-game title sequence → animated demo → ready hold
   | 'houseRulesIntro' // Game 1 only: House Rules explained, first rule announced
+  | 'wheel' // Phase 3: the Wheel of Chaos before each playable round (phones spin, results private)
   | 'game' // a game module is running
   | 'roundEnd' // ROUND COMPLETE hold → round-winner reveal → House Rule privilege
   | 'transition' // between games: "next up"
@@ -177,6 +180,8 @@ export interface HostView extends BaseView {
 export interface HostSocialView extends SocialState {
   hostName: string;
   maxRules: number;
+  /** Phase 3: largest bounty reward the host may set. */
+  bountyMax: number;
   immunity: Record<string, { earned: number; redeemed: number; balance: number }>;
   designations: ImmunityDesignation[];
   safe: boolean;
@@ -218,6 +223,8 @@ export interface TvSocialView {
   hostName: string;
   /** When the host rolled the opening trailer. */
   trailerAt: number | null;
+  /** Phase 3: the active bounty and timed powers (corner banners), and the wheel scene. */
+  chaos: { bounty: BountyView | null; effects: EffectView[]; wheel: { gameIndex: number; stage: 'intro' | 'spinning' | 'done'; at: number; first: boolean; spun: string[] } | null };
 }
 
 /** TV production data for the current phase only (profiles only once revealed; podium masked until each reveal). */
@@ -299,6 +306,22 @@ export interface PhoneMoment {
   title: string;
   text: string;
   amount: number | null;
+  /** Phase 3 accusations: the verdict once given, and who reported. */
+  verdict?: string | null;
+  reporterId?: string;
+}
+
+/** Phase 3: a forfeit owed by this phone's contestant (own, shared or redirected), with the reactions available. */
+export interface PhoneForfeit {
+  id: string;
+  kind: 'rule' | 'headmaster' | 'extra';
+  title: string;
+  at: number;
+  units: number;
+  reason: 'partner' | 'snitch' | 'framed' | null;
+  canSnitch: boolean;
+  canFrame: boolean;
+  incidentId?: string;
 }
 
 /** Phone: active rules, own immunity count and own House Rule privilege only. */
@@ -312,7 +335,9 @@ export interface PlayerSocialView {
   round: { title: string; holding: boolean; winners: { id: string; name: string; colour: string; score: number }[]; ruleMaker: string | null; allZero: boolean; myScore: number | null } | null;
   limits: { ruleTitle: number; ruleText: number };
   /** Own outstanding optional forfeits (redeemable with Diplomatic Immunity). */
-  forfeits: { id: string; kind: 'rule' | 'headmaster'; title: string; at: number }[];
+  forfeits: PhoneForfeit[];
+  /** Phase 3: bounty, timed effects, own powers, own report, the wheel. */
+  chaos: PlayerChaosView;
   /** The TV's current moment mirrored here; points notices only reach their target (amount + reason, never a total). */
   moment: PhoneMoment | null;
 }

@@ -157,6 +157,21 @@ export function PhoneMoment({ view }: { view: PlayerView }) {
       text = 'Forfeit waived.';
       bg = '#14214a';
       break;
+    case 'accusation': {
+      const reporter = m.reporterId === view.me.id;
+      if (!m.verdict) {
+        title = mine ? '🚨 You’ve been reported!' : reporter ? '🚨 Report sent' : `🚨 ${m.name} reported`;
+        text = `${m.title} — awaiting the Headmaster’s verdict`;
+      } else if (m.verdict === 'guilty') {
+        title = mine ? '🔨 GUILTY — BUSTED!' : reporter ? '🔨 Guilty! Certified Grass 🌱' : `🔨 ${m.name}: guilty`;
+        text = m.title;
+      } else {
+        title = mine ? '🔨 Not guilty — you’re free' : reporter ? `🔨 Not guilty — ${m.amount ?? -5} points` : `🔨 ${m.name}: not guilty`;
+        text = reporter ? 'Contempt of Quiz.' : m.title;
+        bg = '#3a3f4a';
+      }
+      break;
+    }
     case 'pointsAdjust':
       title = `${(m.amount ?? 0) >= 0 ? '+' : '−'}${Math.abs(m.amount ?? 0)} POINTS`;
       text = m.text;
@@ -174,21 +189,44 @@ export function PhoneMoment({ view }: { view: PlayerView }) {
 /** Own outstanding forfeits (a shot each) as a compact count; redeem Diplomatic Immunity here (server checks once-only and the balance). */
 export function ForfeitCard({ view, client }: { view: PlayerView; client: ShowClient }) {
   const act = useAction(client);
+  const [framing, setFraming] = useState(false);
   const f = view.social?.forfeits ?? [];
   const bal = view.social?.immunity ?? 0;
   if (!f.length) return null;
+  const shots = f.reduce((n, x) => n + (x.units ?? 1), 0);
   const latest = f[f.length - 1];
+  // Reactions apply to your own most recent rule-break forfeit (one reaction per forfeit).
+  const own = [...f].reverse().find((x) => x.kind === 'rule');
+  const people = view.social?.chaos?.accusable ?? [];
+  const why = (x: (typeof f)[number]) => (x.reason === 'partner' ? 'partner in crime' : x.reason === 'snitch' ? 'snitches get stitches' : x.reason === 'framed' ? 'framed!' : x.kind === 'headmaster' ? 'Headmaster' : x.title);
   return (
     <div className="forfeit-chip" data-testid="forfeit-card">
       <div className="forfeit-chip-row">
         <span className="display" style={{ fontSize: 20, textTransform: 'uppercase' }}>🥃 Forfeits active: <b data-testid="forfeit-count">{f.length}</b></span>
-        <span style={{ fontSize: 13, fontWeight: 700, opacity: 0.8 }}>Latest: {latest.kind === 'rule' ? latest.title : 'Headmaster'}</span>
+        <span style={{ fontSize: 13, fontWeight: 700, opacity: 0.8 }}>Latest: {why(latest)}{(latest.units ?? 1) > 1 ? ' (×2)' : ''}</span>
       </div>
-      <div style={{ fontSize: 14, fontWeight: 700 }}>{f.length === 1 ? 'One shot' : `${f.length} shots`} to take — whenever you’re ready, before the night’s out.</div>
+      <div style={{ fontSize: 14, fontWeight: 700 }} data-testid="forfeit-shots">{shots === 1 ? 'One shot' : `${shots} shots`} to take — whenever you’re ready, before the night’s out.</div>
       {bal > 0 && (
         <button className="btn btn-block" data-testid="redeem-immunity" disabled={act.busy} style={{ background: '#14214a', color: '#f7cd68', minHeight: 44 }} onClick={() => act.run({ type: 'social', action: { type: 'redeemImmunity', kind: latest.kind, id: latest.id } })}>
-          🛡 Use Diplomatic Immunity — skip one shot ({bal} left)
+          🛡 Use Diplomatic Immunity — skip one ({bal} left)
         </button>
+      )}
+      {own?.canSnitch && (
+        <button className="btn btn-block" data-testid="react-snitches" disabled={act.busy} style={{ background: '#2f8a4e', color: '#fff', minHeight: 44 }} onClick={() => act.run({ type: 'social', action: { type: 'react', power: 'snitches', incidentId: own.id } })}>
+          🐀 Snitches Get Stitches — send it back to the snitch
+        </button>
+      )}
+      {own?.canFrame && !framing && (
+        <button className="btn btn-block" data-testid="react-framed" disabled={act.busy} style={{ background: '#c2410c', color: '#fff', minHeight: 44 }} onClick={() => setFraming(true)}>
+          🖼 I’ve Been Framed! — pick who takes it
+        </button>
+      )}
+      {own?.canFrame && framing && (
+        <div className="chaos-grid-phone">
+          {people.map((x) => (
+            <button key={x.id} className="chaos-person-phone" data-testid={`react-framed-${x.id}`} disabled={act.busy} style={{ background: colourById(x.colour).hex, color: colourById(x.colour).ink }} onClick={async () => { await act.run({ type: 'social', action: { type: 'react', power: 'framed', incidentId: own.id, targetId: x.id } }); setFraming(false); }}>{x.name}</button>
+          ))}
+        </div>
       )}
       {act.err && <div className="error-text">{act.err}</div>}
     </div>

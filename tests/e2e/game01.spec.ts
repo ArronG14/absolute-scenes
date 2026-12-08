@@ -273,7 +273,8 @@ test('Game 01: all 20 questions, four stages, host-controlled, correct points', 
   await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('Bullshit or Britain');
   await expect(tv.getByTestId('transition-placeholder')).toHaveCount(0); // Game 02 is implemented
-  await expect(host.locator('.desk-primary')).toContainText('Bullshit or Britain');
+  await expect(host.locator('.desk-primary')).toContainText('Wheel of Chaos'); // Phase 3: the wheel comes before every round
+  await expect(host.getByTestId('host-wheel-skip')).toContainText('Bullshit or Britain');
   await show.shot(tv, '13-tv-transition');
 
   // Privacy: contestants never received another contestant's answer text or the

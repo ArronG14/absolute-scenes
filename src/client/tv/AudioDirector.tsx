@@ -50,6 +50,8 @@ export function chooseBed(view: TvView, now: number): BedChoice | null {
       const t = sec(now, p.phaseAt);
       return t < 7.5 ? { key: `act-${p.phaseAt}`, name: 'actTitle', offset: t } : { key: 'introBed', name: 'introBed', gain: 0.6 };
     }
+    case 'wheel':
+      return { key: 'wheel', name: view.social.chaos?.wheel?.stage === 'spinning' ? 'suspenseLoop' : 'demoBed', gain: 0.7 };
     case 'gameIntro':
     case 'houseRulesIntro':
       return { key: 'demoBed', name: 'demoBed', gain: 0.75 };

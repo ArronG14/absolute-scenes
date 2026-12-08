@@ -35,6 +35,12 @@ export type ShowAction =
   | { type: 'show.jumpToGame'; gameIndex: number; resetScores?: boolean }
   | { type: 'show.enterRehearsal' }
   | { type: 'show.skipGame' }
+  /** Phase 3: the Wheel of Chaos (start, open the spins, finish/seal). */
+  | { type: 'show.wheel' }
+  | { type: 'show.wheelOpen' }
+  | { type: 'show.wheelFinish' }
+  /** Automated tests only (QB_TEST_TIMINGS): give a contestant a power. */
+  | { type: 'test.givePower'; contestantId: string; kind: import('./chaos').PowerKind }
   /** Phase 2.2 (rehearsal only): make a roster seat simulated or real (lobby). */
   | { type: 'show.simSeat'; contestantId: string; sim: boolean }
   /** Phase 2.2 (rehearsal only): back to the lobby with everyone still seated; scores, rules and stats cleared. */

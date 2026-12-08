@@ -218,7 +218,7 @@ describe('House Rules', () => {
     expect(t.soc().rules).toHaveLength(1);
   });
 
-  it('max three rules: a fourth winner chooses which to replace (incl. the host rule); REPEALED; log kept; host can repeal any', () => {
+  it('max TWO rules (Phase 3): a third winner chooses which to replace (incl. the host rule); REPEALED; log kept; host can repeal any', () => {
     const t = opened(FTL);
     const soc = t.h.state.social!;
     const first = soc.rules[0].id;
@@ -231,16 +231,18 @@ describe('House Rules', () => {
       t.social({ type: 'approveRule', privilegeId: `p-${title}` });
     };
     give(t.a, 'Two');
-    give(t.b, 'Three');
-    expect(ruleIds(t)).toHaveLength(3);
+    expect(ruleIds(t)).toHaveLength(2);
+    expect(() => give(t.b, 'Three')).toThrow(/choose the rule to replace/);
+    t.h.state.social!.privileges = t.h.state.social!.privileges.filter((p) => p.id !== 'p-Three');
+    give(t.b, 'Three', first);
     expect(() => give(t.d, 'Four')).toThrow(/choose the rule to replace/);
     t.h.state.social!.privileges = t.h.state.social!.privileges.filter((p) => p.id !== 'p-Four');
-    give(t.d, 'Four', first);
-    expect(t.soc().rules.map((r: { title: string }) => r.title)).toEqual(['Two', 'Three', 'Four']);
-    expect(t.soc().ruleLog.filter((l: { type: string }) => l.type === 'replaced')).toEqual([expect.objectContaining({ title: 'LEFT HAND ONLY' })]);
-    expect(t.soc().overlays.find((o: { kind: string; data: { title: string } }) => o.kind === 'ruleAnnounce' && o.data.title === 'Four').data.repealed).toMatchObject({ title: 'LEFT HAND ONLY' });
+    give(t.d, 'Four', t.soc().rules.find((r: { title: string }) => r.title === 'Three').id);
+    expect(t.soc().rules.map((r: { title: string }) => r.title)).toEqual(['Two', 'Four']);
+    expect(t.soc().ruleLog.filter((l: { type: string }) => l.type === 'replaced')).toEqual([expect.objectContaining({ title: 'LEFT HAND ONLY' }), expect.objectContaining({ title: 'Three' })]);
+    expect(t.soc().overlays.find((o: { kind: string; data: { title: string } }) => o.kind === 'ruleAnnounce' && o.data.title === 'Three').data.repealed).toMatchObject({ title: 'LEFT HAND ONLY' });
     t.social({ type: 'repealRule', ruleId: t.soc().rules[0].id });
-    expect(t.soc().rules).toHaveLength(2);
+    expect(t.soc().rules).toHaveLength(1);
     expect(t.soc().ruleLog.at(-1)).toMatchObject({ type: 'repealed', title: 'Two' });
   });
 

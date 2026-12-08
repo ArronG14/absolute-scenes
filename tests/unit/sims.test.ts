@@ -137,6 +137,17 @@ describe('Quick rehearsal: simulated seats', () => {
     expect(choiceLocked).toBe(30);
   });
 
+  it('Phase 3: simulated seats spin the Wheel of Chaos by themselves (and never report anyone)', () => {
+    const { h, step, run } = rehearsal();
+    step();
+    h.state = { ...h.state, phase: 'transition', gameIndex: 1, production: { ...h.state.production!, introsDone: true } };
+    h.host({ type: 'show.wheel' });
+    h.host({ type: 'show.wheelOpen' });
+    run(6000);
+    expect(Object.keys(h.state.social!.chaos!.wheel!.spins).sort()).toEqual(['alise', 'keira', 'keisha']);
+    expect(h.state.social!.chaos!.cases).toEqual([]);
+  });
+
   it('Blind Bet: simulated bids lock as the host raises, so bidding always closes', () => {
     const { h, step } = rehearsal();
     step();

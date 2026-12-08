@@ -2,7 +2,7 @@
 
 Authoritative technical handover for a fresh Claude Code session. It explains **how the system works, where everything lives and what is actually implemented**. Gameplay rules, scoring tables and question banks live in the individual specs (`docs/games/NN-*.md`) and content files (`content/games/*.json`) — read those only for the game you're working on.
 
-Verified against the code on 8 Dec 2026 after **Phase 2.1 (final broadcast, branding & personalisation)** and **Phase 2.2 (quick rehearsal)** — committed and pushed to `origin/main` at `ec9c7f4` (Phase 2 baseline: local tag `phase2-baseline` → `019e846`). **Next: the full physical run-through.** Authority: `docs/12-phase-2-1.md` (2.1, supersedes the Phase 2 opening/branding) and `docs/11-phase-2.md` (everything else in Phase 2). If this document and the code disagree, **the code wins** — then fix this document.
+Verified against the code on 8 Dec 2026 after **Phase 2.1 (final broadcast, branding & personalisation)** and **Phase 2.2 (quick rehearsal)** — committed and pushed to `origin/main` at `ec9c7f4` (Phase 2 baseline: local tag `phase2-baseline` → `019e846`). **Phase 3 (The Chaos Expansion — `docs/14-phase-3.md`) is committed locally (tag `phase3-baseline`; previous checkpoint `phase2.2-baseline` = `1f80ae5`), NOT pushed.** Next phase: Game 09 — Back Chat, a revised live lineup with 06B disabled by default, and the ten real 06A recordings (brief pending). **Next: the full physical run-through.** Authority: `docs/12-phase-2-1.md` (2.1, supersedes the Phase 2 opening/branding) and `docs/11-phase-2.md` (everything else in Phase 2). If this document and the code disagree, **the code wins** — then fix this document.
 
 ---
 
@@ -224,6 +224,8 @@ Suspected / fragile:
 
 **Done (code, pushed 8 Dec):** Phase 2.1 (`docs/12-phase-2-1.md`), Phase 2.2 quick rehearsal and the producer's rehearsal-round changes (`docs/13-phase-2-2.md`, last section): surprise intros, thumb-reach host layout (bottom thumb bar + Chaos drawer), House Rule proposals on the desk, Continue for held TV moments, rule break/Headmaster interrupt-and-freeze of running games (not 6A/6B music), forfeits as shots (phone count + host Shots owed), first-immunity explainer, 12 immunity designations.
 
+**Done (committed locally, tag `phase3-baseline`, not pushed):** Phase 3, The Chaos Expansion (`docs/14-phase-3.md`): contestant reports + host Guilty/Not guilty, the Headmaster's Bounty, the Wheel of Chaos before every playable round, seven powers, corner banners, first-discovery tutorials, 2-rule cap, revised awards.
+
 **In progress:** the producer's physical rehearsals (laptop TV, iPad Mini host, his iPhone + two simulated seats). Expect more small UX fixes from him; commit/push only when he asks.
 
 **Not done:** finale trailer file; host portrait/logo artwork (optional); confirm Keira's adjusted cue times by ear; listen to all audio on the TV speakers; 6A/6B real recordings, 6B lyrics/timings; content audits (Games 2–5, 7); private Arsenal bank import; Game 08 reference banks.
@@ -245,8 +247,16 @@ Suspected / fragile:
 - Phones/host get the active person's display name only after `revealedAt`/live (`playerCeremony`); the TV gets the card at intro start (needed for the instant reveal). Add a frame check if you change either.
 - `whole.profiles` and Game 01's answers are personal/answer-key data in tracked files: check repo visibility before any push.
 
+### Pitfalls (Phase 3)
+- All Phase 3 state is `social.chaos` (`src/engine/chaos.ts`). Every confirmed rule break must go through `confirmOffence` (Above the Law, Partners) and every void/undo through `voidOffenceConsequences` — never push incidents directly.
+- Points from reports/bounties are `production.adjustments` only (championship); never ledger.
+- Inventories are private: `playerChaos` is the only place token data reaches a phone; TV gets `bounty`, `effects`, `wheel` (no results). Tutorials are anonymous. Add a frame check if you change any of these.
+- `accusation` is a priority overlay (freezes a running game) but never gets the desk's Continue — the verdict card decides it.
+- New phases between rounds must keep the wheel step: `desk.ts` offers it in `transition` (and after LEFT HAND ONLY for Game 1); e2e `introduceNext` skips it with `host-wheel-skip`.
+- `test.givePower` exists for automated tests only (refused unless `QB_TEST_TIMINGS`).
+
 ### Open producer decisions (don't decide them yourself)
-All-zero-round interpretation; real pause of running clocks; Keira's adjusted cue times; anything about Game 9.
+All-zero-round interpretation; real pause of running clocks; Keira's adjusted cue times; anything about Game 9. (Decided: Phase 3 forfeits stay a shot; Above the Law = 2 shots — `docs/14-phase-3.md` Decisions.)
 
 ## 10. Important decisions and pitfalls (don't reverse)
 
@@ -262,6 +272,8 @@ All-zero-round interpretation; real pause of running clocks; Keira's adjusted cu
 - Commit or push only when the producer asks; remind them the repo is public before pushing.
 
 ## 11. Recommended next-session reading order
+
+For **chaos work** (reports, bounty, wheel, powers): `docs/14-phase-3.md`, then `src/shared/chaos.ts`, `src/engine/chaos.ts`, `tests/unit/chaos.test.ts`, `tests/e2e/phase3.spec.ts`.
 
 For **show-layer work** (read `docs/12-phase-2-1.md` first for anything in the opening ceremony or branding):
 1. `CLAUDE.md`

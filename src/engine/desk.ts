@@ -28,6 +28,8 @@ const OVERLAY_NAMES: Record<string, string> = {
   houseRules: 'the House Rules board',
   tvMessage: 'your TV message',
   technical: 'Technical difficulties',
+  bountyTutorial: 'the bounty explainer',
+  powerTutorial: 'a new power’s explainer',
 };
 
 const fill = (t: string | undefined, vars: Record<string, string>) => (t ?? '').replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
@@ -46,6 +48,7 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
   const secondary: Btn[] = [];
   const btn = (label: string, action: ShowAction, testid = 'host-primary'): Btn => ({ label, action, testid });
 
+  const wheelDone = (i: number) => !!soc.chaos?.wheelsDone.includes(i);
   const nextGameLabel = () => {
     if (!entry) return 'The awards ceremony';
     if (!entry.implemented) return `${gName} (parked)`;
@@ -163,10 +166,35 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
       nowShowing = 'House Rules explained';
       cueText = soc.firstRuleAt ? cue('houseRulesAnnounced') : cue('houseRules');
       upNext = soc.firstRuleAt ? 'Ready to play Game 1' : 'LEFT HAND ONLY';
+      if (soc.firstRuleAt && !wheelDone(s.gameIndex)) {
+        upNext = 'The Wheel of Chaos, then Game 1';
+        primary = btn('🎡 The Wheel of Chaos ▶', { type: 'show.wheel' }, 'host-wheel');
+        secondary.push(btn('Skip the wheel → ready', { type: 'show.introStage', stage: 'ready' }, 'host-ready'));
+        break;
+      }
       primary = soc.firstRuleAt
         ? btn('Ready to play ▶', { type: 'show.introStage', stage: 'ready' }, 'host-ready')
         : btn(`Announce ${env.whole.firstRule.title} ▶`, { type: 'show.announceFirstRule' }, 'host-first-rule');
       break;
+    case 'wheel': {
+      const w = soc.chaos?.wheel;
+      const spun = w ? Object.keys(w.spins).length : 0;
+      const n = s.contestants.length;
+      nowShowing = `🎡 The Wheel of Chaos${w?.stage === 'spinning' ? ` · ${spun} of ${n} spun` : w?.stage === 'done' ? ' · sealed' : ''}`;
+      upNext = w?.then === 'ready' ? 'Game 1 — ready to play' : nextGameLabel();
+      if (!w || w.stage === 'intro') {
+        cueText = w?.first ? 'The first wheel explains itself on the TV. Talk them through it, then open the spins: everyone spins on their own phone.' : 'One free spin each before the round. Open the spins.';
+        primary = btn('Open the spins ▶', { type: 'show.wheelOpen' }, 'host-wheel-open');
+      } else if (w.stage === 'spinning') {
+        cueText = 'Everyone spins on their phone. Prizes are secret until used.';
+        if (spun >= n) primary = btn('Seal the wheel ▶', { type: 'show.wheelFinish' }, 'host-wheel-finish');
+        else secondary.push(btn('Spin for anyone missing & seal', { type: 'show.wheelFinish' }, 'host-wheel-finish'));
+      } else {
+        cueText = 'Sealed. Any brand-new powers get explained on the TV (Continue after each). Then on with the show.';
+        primary = btn(`${w.then === 'ready' ? 'Game 1 — ready to play' : nextGameLabel()} ▶`, { type: 'show.introduceGame' }, 'host-wheel-next');
+      }
+      break;
+    }
     case 'game':
       nowShowing = `${gName}${soc.paused ? ` · ${soc.paused.kind === 'intermission' ? 'INTERMISSION' : 'PAUSED'}` : ''}`;
       cueText = gameComplete ? cue('roundHolding') : cue('game');
@@ -227,7 +255,11 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
       } else {
         cueText = cue('transition');
         upNext = nextGameLabel();
-        primary = btn(`${nextGameLabel()} ▶`, { type: 'show.introduceGame' });
+        if (!wheelDone(s.gameIndex)) {
+          upNext = `The Wheel of Chaos, then ${nextGameLabel()}`;
+          primary = btn('🎡 The Wheel of Chaos ▶', { type: 'show.wheel' }, 'host-wheel');
+          secondary.push(btn(`Skip the wheel → ${nextGameLabel()}`, { type: 'show.introduceGame' }, 'host-wheel-skip'));
+        } else primary = btn(`${nextGameLabel()} ▶`, { type: 'show.introduceGame' });
       }
       break;
     case 'awards': {
@@ -279,7 +311,16 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
   // A held moment on the TV (proclamation, Shot Time, VAR verdict, leaderboard, news…) waits for the host:
   // make clearing it the desk's main button, so the show never looks frozen. The phase's own next step
   // stays available underneath as a secondary.
-  const held = soc.overlays.find((o) => o.shownAt !== null && o.autoMs === null && o.kind !== 'pause' && o.kind !== 'intermission' && !(o.kind === 'var' && !o.data.decision));
+  const held = soc.overlays.find((o) => o.shownAt !== null && o.autoMs === null && o.kind !== 'pause' && o.kind !== 'intermission' && o.kind !== 'accusation' && !(o.kind === 'var' && !o.data.decision));
+  // Phase 3: a contestant's report waits for the Headmaster's verdict (Guilty / Not guilty on the desk).
+  const pendingCase = soc.chaos?.cases.find((k) => k.status === 'pending');
+  if (pendingCase && !held) {
+    const nm = (id: string) => s.contestants.find((c) => c.id === id)?.name ?? id;
+    if (primary) secondary.unshift({ ...primary, testid: `${primary.testid}-after` });
+    nowShowing = `🚨 ${nm(pendingCase.reporterId)} reported ${nm(pendingCase.accusedId)} · ${nowShowing}`;
+    cueText = `Your verdict: did ${nm(pendingCase.accusedId)} break “${pendingCase.ruleTitle}”? Guilty or Not guilty below.`;
+    primary = null;
+  }
   if (held) {
     if (primary) secondary.unshift({ ...primary, testid: `${primary.testid}-after` });
     nowShowing = `On the TV: ${OVERLAY_NAMES[held.kind] ?? 'a held moment'} · ${nowShowing}`;

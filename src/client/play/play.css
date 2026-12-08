@@ -854,3 +854,70 @@
   border-radius: 20px;
   box-shadow: 8px 8px 0 #000;
 }
+
+/* Phase 3: chaos strip, sheets, powers, wheel */
+.chaos-strip {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px;
+  background: #2a2420;
+}
+.chaos-strip-btn {
+  flex: 1 1 0;
+  min-height: 40px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 800;
+  font-size: 15px;
+  background: var(--cream);
+  color: var(--ink);
+  touch-action: manipulation;
+}
+.chaos-strip-report { background: #ffd9d3; }
+.chaos-strip-claim { background: #f1dfb4; }
+.chaos-strip-powers { background: #e7dcff; }
+.chaos-strip-btn[aria-pressed='true'] { outline: 3px solid var(--sunflower); }
+.chaos-case {
+  margin: 6px 10px 0;
+  padding: 8px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: #fff4dc;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 15px;
+}
+.chaos-sheet {
+  /* in flow under the strip, so Report / Claim / Powers stay tappable while a sheet is open */
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  margin: 6px 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chaos-grid-phone { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.chaos-person-phone {
+  min-height: 56px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 900;
+  font-size: 18px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.power-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 4px solid var(--ink);
+  border-left-width: 12px;
+  border-radius: 12px;
+  background: #fff;
+}
+.power-row-head { display: flex; align-items: center; gap: 8px; font-size: 18px; }
+.power-armed { font-weight: 800; font-size: 14px; color: #5a3b7a; }

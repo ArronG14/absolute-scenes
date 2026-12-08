@@ -175,15 +175,16 @@ export function TvHouseRulesIntro({ view }: { view: TvView }) {
         <Big size={170} colour="#f7cd68">House Rules</Big>
         <div className="serif" style={{ fontSize: 56, marginTop: 10, color: CREAM, textAlign: 'center' }}>Win a round. Make the law.</div>
       </div>
-      <div style={{ position: 'absolute', left: 110, right: 110, top: 380, display: 'flex', gap: 40 }}>
+      <div style={{ position: 'absolute', left: 70, right: 70, top: 340, display: 'flex', gap: 28 }}>
         {[
           ['Win a round', 'The round winner proposes one House Rule. The host approves it.'],
-          ['Three at a time', `Up to ${view.social.maxRules} rules are in force. When full, the winner repeals one.`],
+          [`${view.social.maxRules === 2 ? 'Two' : view.social.maxRules} at a time`, `Up to ${view.social.maxRules} rules are in force, plus the Headmaster. When full, the winner repeals one.`],
           ['Break one?', 'RULE BREAK! You’re called out on the telly and you take a shot. Points never change.'],
+          ['🚨 Snitch!', 'See someone break a rule? Report them from your phone. Guilty: Certified Grass. Wrong: −5, Contempt of Quiz.'],
         ].map(([h, b], i) => (
           <motion.div key={h} initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1, rotate: i % 2 ? 1 : -1 }} transition={{ ...spring.soft, delay: 0.4 + i * 0.3 }} style={{ flex: 1, background: CREAM, color: INK, border: `7px solid ${INK}`, boxShadow: `14px 14px 0 #f7cd68`, padding: '20px 26px 26px' }}>
-            <div className="display" style={{ fontSize: 52, textTransform: 'uppercase' }}>{h}</div>
-            <div style={{ fontSize: 32, fontWeight: 650, lineHeight: 1.25, marginTop: 10 }}>{b}</div>
+            <div className="display" style={{ fontSize: 46, textTransform: 'uppercase' }}>{h}</div>
+            <div style={{ fontSize: 29, fontWeight: 650, lineHeight: 1.25, marginTop: 10 }}>{b}</div>
           </motion.div>
         ))}
       </div>

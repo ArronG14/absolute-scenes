@@ -1,0 +1,156 @@
+/**
+ * Phase 3 — The Chaos Expansion (docs/14-phase-3.md, Phase 2 spec §15):
+ * contestant accusations with host verdicts, the Headmaster's Bounty, the
+ * Wheel of Chaos and seven collectible powers. Lives in
+ * ShowState.social.chaos. Championship points only ever move through
+ * production.adjustments (never the game ledger, round scores or winners).
+ */
+
+export type PowerKind = 'immunity' | 'partners' | 'aboveLaw' | 'snitches' | 'executive' | 'silence' | 'framed';
+
+export const POWER_KINDS: PowerKind[] = ['immunity', 'partners', 'aboveLaw', 'snitches', 'executive', 'silence', 'framed'];
+
+export interface PowerInfo {
+  kind: PowerKind;
+  name: string;
+  emoji: string;
+  /** Accent colour (TV + phone). */
+  colour: string;
+  /** One line: what it does. */
+  what: string;
+  /** When/how you use it. */
+  how: string;
+  /** Needs a target contestant when activated. */
+  target: boolean;
+  /** Used in reaction to your own forfeit (from the forfeit card), not activated from the inventory. */
+  reactive: boolean;
+  /** Timed effect length (active play), if any. */
+  durationMs?: number;
+}
+
+export const EFFECT_MS = 180_000;
+
+export const POWERS: Record<PowerKind, PowerInfo> = {
+  immunity: { kind: 'immunity', name: 'Diplomatic Immunity', emoji: '🛡', colour: '#14214a', what: 'Cancel one of your forfeits — the offence still counts.', how: 'When you owe a forfeit, tap 🛡 Use Diplomatic Immunity on it.', target: false, reactive: true },
+  partners: { kind: 'partners', name: 'Partners in Crime', emoji: '⛓', colour: '#6b2bb8', what: 'Chain yourself to a rival for three minutes: whenever either of you is caught breaking a rule, you BOTH take the forfeit.', how: 'Use it from your powers, pick your partner. Only the real offender gets the offence on their record.', target: true, reactive: false, durationMs: EFFECT_MS },
+  aboveLaw: { kind: 'aboveLaw', name: 'Above the Law', emoji: '⚖', colour: '#b8860b', what: 'Secretly mark a rival: the next time they’re caught breaking a rule, their forfeit is DOUBLED.', how: 'Use it from your powers, pick your target. Nobody knows until it triggers.', target: true, reactive: false },
+  snitches: { kind: 'snitches', name: 'Snitches Get Stitches', emoji: '🐀', colour: '#2f8a4e', what: 'When someone successfully reports you, send your forfeit straight back to the snitch.', how: 'After a guilty verdict on someone else’s report, tap 🐀 on your forfeit. You keep the offence; they take the forfeit.', target: false, reactive: true },
+  executive: { kind: 'executive', name: 'Executive Order', emoji: '📜', colour: '#7a1f3d', what: 'Make a new House Rule without winning a round.', how: 'Use it from your powers, write your rule; the host approves it. If both slots are full, you choose which rule it replaces.', target: false, reactive: false },
+  silence: { kind: 'silence', name: 'Silence, Peasant', emoji: '🤫', colour: '#1f4fd8', what: 'Silence a rival for three minutes: any unnecessary talking is a reportable offence.', how: 'Use it from your powers, pick your target. Answering questions and essential or safety talk are always allowed.', target: true, reactive: false, durationMs: EFFECT_MS },
+  framed: { kind: 'framed', name: 'I’ve Been Framed!', emoji: '🖼', colour: '#c2410c', what: 'Found guilty? Pick someone else to take your forfeit.', how: 'After a guilty rule break, tap 🖼 on your forfeit and choose who takes it. You keep the offence on your record.', target: false, reactive: true },
+};
+
+/** A contestant's report of a rule break (ordinary accusation or bounty claim). */
+export interface Case {
+  id: string;
+  kind: 'accusation' | 'bounty';
+  reporterId: string;
+  accusedId: string;
+  ruleId: string;
+  ruleTitle: string;
+  ruleText: string;
+  at: number;
+  status: 'pending' | 'guilty' | 'notGuilty' | 'voided';
+  verdictAt: number | null;
+  /** Bounty claims: the bounty and its reward at the time of the claim. */
+  bountyId: string | null;
+  reward: number;
+  /** Championship adjustment created by the verdict (bounty reward / penalty), for undo. */
+  adjustmentId: string | null;
+  /** The offence recorded by a guilty verdict. */
+  incidentId: string | null;
+}
+
+export interface Bounty {
+  id: string;
+  targetId: string;
+  reward: number;
+  at: number;
+  status: 'active' | 'claimed' | 'withdrawn';
+  endedAt: number | null;
+}
+
+export interface PowerToken {
+  id: string;
+  ownerId: string;
+  kind: PowerKind;
+  gotAt: number;
+  gameIndex: number;
+  /** Consumed (activated, triggered or approved). */
+  usedAt: number | null;
+  /** Above the Law: the secret target while pending. Partners/Silence: the target chosen. */
+  targetId: string | null;
+  /** Executive Order: the House Rule privilege it opened. */
+  privilegeId?: string | null;
+}
+
+/** A running timed power (Partners in Crime, Silence, Peasant): counts down during active play only. */
+export interface ChaosEffect {
+  id: string;
+  kind: 'partners' | 'silence';
+  ownerId: string;
+  /** Partners: the two linked contestants. Silence: the silenced target only. */
+  ids: string[];
+  startedAt: number;
+  remainingMs: number;
+  /** Counting since (null while paused). */
+  runningSince: number | null;
+  endedAt: number | null;
+}
+
+/** A forfeit owed by someone other than the offender (shared, redirected). Never an offence. */
+export interface ExtraForfeit {
+  id: string;
+  holderId: string;
+  incidentId: string;
+  reason: 'partner' | 'snitch' | 'framed';
+  units: number;
+  status: 'outstanding' | 'cleared' | 'waived';
+  at: number;
+}
+
+export interface WheelState {
+  gameIndex: number;
+  stage: 'intro' | 'spinning' | 'done';
+  at: number;
+  /** contestantId → token won (private: only the owner and the host see the kind). */
+  spins: Record<string, { tokenId: string; at: number }>;
+  /** The first wheel of the night explains itself. */
+  first: boolean;
+  /** Where to go afterwards: Game 1 returns to its ready card; otherwise introduce the next game. */
+  then: 'ready' | 'introduce';
+}
+
+export interface ChaosState {
+  cases: Case[];
+  bounty: Bounty | null;
+  bounties: Bounty[];
+  tokens: PowerToken[];
+  effects: ChaosEffect[];
+  extras: ExtraForfeit[];
+  /** Explained to the room already (power kinds, 'bounty', 'wheel'). */
+  discovered: string[];
+  wheel: WheelState | null;
+  /** Game indexes whose wheel has been spun. */
+  wheelsDone: number[];
+}
+
+export const emptyChaos = (): ChaosState => ({ cases: [], bounty: null, bounties: [], tokens: [], effects: [], extras: [], discovered: [], wheel: null, wheelsDone: [] });
+
+/** Public view of a timed effect (TV banners, phones). */
+export interface EffectView {
+  id: string;
+  kind: 'partners' | 'silence';
+  people: { id: string; name: string; colour: string; portrait: string | null }[];
+  remainingMs: number;
+  runningSince: number | null;
+  endedAt: number | null;
+}
+
+export interface BountyView {
+  targetId: string;
+  name: string;
+  colour: string;
+  portrait: string | null;
+  reward: number;
+}

@@ -10,7 +10,7 @@ import { CLIENT_GAMES } from '../games/registry';
 import { useShowClient, type ConnStatus, type ShowClient } from '../net/client';
 import './host.css';
 import { useAction } from './shared';
-import { ChaosPanel, HeadmasterFlow, RuleBreakFlow, RuleProposals } from './ChaosPanel';
+import { CaseVerdicts, ChaosPanel, HeadmasterFlow, RuleBreakFlow, RuleProposals } from './ChaosPanel';
 import { createPortal } from 'react-dom';
 import { padCode } from '../components/RulesScreen';
 import { DeskAwards, DeskLobby, DeskMedia, DeskRound, DeskStandings, DeskStatus, DeskStrip } from './Desk';
@@ -134,6 +134,7 @@ function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
     return (
       <>
         <DeskStrip view={view} client={client} compact />
+        <CaseVerdicts view={view} client={client} />
         <RuleProposals view={view} client={client} />
         {mod ? (
           <mod.Host view={view} client={client} undo={<UndoBar view={view} client={client} />}>
@@ -148,6 +149,7 @@ function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
   return (
     <main className="host-main">
       <DeskStrip view={view} client={client} />
+      <CaseVerdicts view={view} client={client} />
       <RuleProposals view={view} client={client} />
       <DeskStatus view={view} client={client} />
       {view.phase === 'lobby' && <DeskLobby view={view} client={client} />}

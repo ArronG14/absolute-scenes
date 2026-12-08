@@ -135,6 +135,8 @@ Inspect existing code and Phase 1 first; implement shared show orchestration/pro
 
 ---
 
+> **Later sections (13–15) of this specification** — the Phase 2.1 status, Phase 2.2 quick rehearsal and **Section 15, Phase 3 — The Chaos Expansion** — are preserved in `docs/13-phase-2-2.md` and `docs/14-phase-3.md`. Section 15 supersedes conflicting earlier social mechanics, rule capacity (now 2 ordinary rules) and the award lineup.
+
 # Implementation status — Phase 2 (living section, maintained by development)
 
 > Everything above this line is the producer's locked specification, preserved verbatim (supplied 7 Dec 2026).
@@ -182,7 +184,7 @@ Code map: engine `src/engine/show.ts` (phases, registration, views), `src/engine
 ## §6 Leaderboards
 - [x] Scheduled after Game 03 and Game 06B (host prompted; skip; extra reveals from the Chaos Panel). One press runs the ~12 s race from the real chronological history (since the previous shown reveal), bars and counters with negatives, overtakes, camera push, gold particles, sequential lock-ins, crown for the leader, ties shown as "1=". Holds until the host continues; Skip animation; never on phones.
 ## §7 Awards
-- [x] All eight from genuine data; joint winners; skipped with no activity (host sees why); host eligible for Public Enemy and The Mastermind; Sniper = correct/attempted over graded answers in Games 1, 2, 5, 6A, 6B, 7 (blank/unanswered/passes excluded; 3 and 4 and 8 not comparable); High Roller/Financial Ruin from settled Blind Bet stakes; Wooden Spoon = outright last among the three contestants (guest excluded). Black/gold staging, 3D trophies, drumroll/applause; host reveals each.
+- [x] All eight from genuine data; joint winners; skipped with no activity (host sees why); host eligible for Public Enemy and The Mastermind; Sniper = correct/attempted over graded answers in Games 1, 2, 5, 6A, 6B, 7 (blank/unanswered/passes excluded; 3 and 4 and 8 not comparable); High Roller/Financial Ruin from settled Blind Bet stakes (**superseded by Phase 3**: those two are no longer ceremony awards — replaced by The Biggest Snitch and The Serial Accuser, see `docs/14-phase-3.md`; the stats are kept); Wooden Spoon = outright last among the three contestants (guest excluded). Black/gold staging, 3D trophies, drumroll/applause; host reveals each.
 ## §8 Grand finale
 - [x] Retrospective of real aggregate stats (zero stats skipped) → AND IT ALL COMES DOWN TO THIS → CLACK, instant black, 2 s silence, bass impact → owner finale trailer (or native fallback) → TV reports the end → concealed podium → Reveal third → Reveal champion (runner-up confirmed alongside) → OVERALL GRAND MOTHERFUCKING WINNER (gold-framed portrait from the dark, metallic type, 3D trophy/star/crown, fireworks, cannons, light beams, crescendo, applause) → final standings → closing credits. Ties: joint placings shown gracefully; host can order exactly-tied contestants (no points change).
 ## §9 Running order, discretionary points, safeguards

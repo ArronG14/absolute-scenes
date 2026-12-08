@@ -6,13 +6,15 @@ import type { ShowClient } from '../net/client';
 export function useAction(client: ShowClient) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const run = async (action: ShowAction) => {
-    if (busy) return;
+  /** Resolves true when the server accepted the action. */
+  const run = async (action: ShowAction): Promise<boolean> => {
+    if (busy) return false;
     setBusy(true);
     setErr(null);
     const r = await client.act(action);
     setBusy(false);
     if (!r.ok) setErr(r.reason);
+    return r.ok;
   };
   return { run, busy, err, clear: () => setErr(null) };
 }

@@ -19,6 +19,7 @@ import { isRecent, spring } from '../design/motion';
 import { inkOutline } from '../design/outline';
 import { play, type Cue } from '../design/sound';
 import { useServerNow, type ShowClient } from '../net/client';
+import { Accusation, BountyPoster, BountyTutorial, PowerActivated, PowerTutorial } from './Chaos';
 import { Big, CREAM, GOLD, INK, MINT, NAVY, NamePlate, PINK, PURPLE, RED, Stamp, Stripes, Sunburst, YELLOW, full } from './kit';
 
 export const colourOf = (id: unknown) => colourOfId(String(id ?? ''));
@@ -38,6 +39,10 @@ const STINGS: Partial<Record<Overlay['kind'], string>> = {
   houseRules: 'gavel',
   technical: 'techBeep',
   intermission: 'whooshDown',
+  accusation: 'siren',
+  bounty: 'drumRoll',
+  bountyTutorial: 'gameTitle',
+  powerActivated: 'immunityUnlock',
 };
 
 export function TvSocialLayer({ view, client }: { view: TvView; client: ShowClient }) {
@@ -132,6 +137,22 @@ function OverlayScreen({ o, view, client }: { o: Overlay; view: TvView; client: 
       break;
     case 'pointsAdjust':
       body = <PointsAdjust d={d} />;
+      break;
+    // Phase 3 — the Chaos Expansion
+    case 'accusation':
+      body = <Accusation d={d} />;
+      break;
+    case 'bounty':
+      body = <BountyPoster d={d} />;
+      break;
+    case 'bountyTutorial':
+      body = <BountyTutorial d={d} />;
+      break;
+    case 'powerTutorial':
+      body = <PowerTutorial d={d} />;
+      break;
+    case 'powerActivated':
+      body = <PowerActivated d={d} />;
       break;
   }
   return (

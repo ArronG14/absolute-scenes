@@ -194,6 +194,7 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   await show.shot(tv, 'ws-16-new-rule');
   await expect(A.page.getByTestId('rules-button')).toHaveText('RULES (2)');
   await expect(maker.page.getByTestId('privilege-card')).toHaveAttribute('data-status', 'approved');
+  await hostBtn(host, 'host-overlay-continue').click(); // the proclamation holds until the host clears the TV
   await hostBtn(host, 'host-round-continue').click();
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Specialist Round');
   await show.close();
@@ -229,6 +230,7 @@ test('phone host: RULE BREAK! still three taps from the header; all-zero round h
   await expect(host.getByTestId('host-chaos-sheet')).toBeVisible();
   await show.shot(host, `ws-21-phone-chaos-${browser.browserType().name()}`);
   await host.getByRole('button', { name: 'Close' }).click();
+  await expect(tv.getByTestId('ov-offender')).toHaveCount(0, { timeout: 10_000 }); // the call-out clears itself
   await jumpToGame(show, FTL);
   await playFtl(show, []);
   await host.getByTestId('host-finish-game').click();

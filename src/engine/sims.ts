@@ -21,7 +21,7 @@ import { buildView, type EngineEnv } from './show';
 
 export interface SimAction {
   contestantId: string;
-  channel: 'game' | 'ceremony';
+  channel: 'game' | 'ceremony' | 'social';
   action: { type: string; [k: string]: unknown };
 }
 
@@ -108,6 +108,15 @@ export function simActions(s: ShowState, env: EngineEnv): SimAction[] {
   if (s.phase === 'contestantIntros' && cer?.step === 'live' && cer.liveAt && now - cer.liveAt > 3000) {
     const who = s.contestants[cer.index];
     if (who?.sim) out.push({ contestantId: who.id, channel: 'ceremony', action: { type: 'handover', instance: cer.instance } });
+  }
+  // Phase 3: the Wheel of Chaos — each simulated seat spins a moment after the spins open (never reports anyone).
+  const w = s.social?.chaos?.wheel;
+  if (s.phase === 'wheel' && w?.stage === 'spinning') {
+    for (const c of sims) {
+      if (w.spins[c.id]) continue;
+      const p = plan(`${s.sessionId}:${c.id}:wheel:${w.gameIndex}`, now, rnd, { min: 1500, max: 4500 });
+      if (due(p, now)) out.push({ contestantId: c.id, channel: 'social', action: { type: 'spin' } });
+    }
   }
   if (s.phase !== 'game' || s.social?.paused) return out;
   const gameId = SHOW_CONFIG.lineup[s.gameIndex]?.id;

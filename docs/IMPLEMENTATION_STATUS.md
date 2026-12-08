@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 8 December 2026, evening — Phase 2.1 + 2.2 + the producer's rehearsal-round changes, all pushed to `main` (see `docs/13-phase-2-2.md` last section). **In progress: physical rehearsals.** Show date: **Saturday 12 December 2026**.
+Last updated: 8 December 2026, night — Phase 2.1 + 2.2 + the producer's rehearsal-round changes pushed to `main`; **Phase 3 (The Chaos Expansion, `docs/14-phase-3.md`) accepted on automated evidence, committed locally (tag `phase3-baseline`), not pushed.** **In progress: physical rehearsals.** Show date: **Saturday 12 December 2026**.
 
 Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` implemented and verified by automated tests · `[M]` manually verified by the producer · `[?]` outstanding decision/dependency · `[D]` deferred.
 **Automated ≠ physical.** `[x]` means verified in automated browsers (Chromium; WebKit for phone controls) on one machine. Real phones/TV have only been used by the producer for a manual run of Game 01.
@@ -38,6 +38,7 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 - [x] Show name: **The Big Fam Quiz of the Year 2026** (`src/config/brand.ts`).
 - [x] Host discretionary points (championship only), scheduled leaderboards, awards, final podium (Phase 2)
 - [D] Smart lighting
+- [x] Phase 3 — The Chaos Expansion (automated only; checklist and producer decisions in `docs/14-phase-3.md`): reports + verdicts, bounty, Wheel of Chaos, seven powers, banners, tutorials, 2-rule cap, eight awards. Forfeits stay a shot (producer decision, 8 Dec, overriding Section 15's optional forfeits).
 
 ## Games
 
@@ -55,6 +56,8 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 | 9 | Game 9 (to be announced) | — | [D] Separate future package (personalised finale); slot kept and skipped. Don't implement or revive the old Final Gamble. |
 
 ## Verification log
+
+- 2026-12-08 night (Phase 3 — The Chaos Expansion, local only) — typecheck clean; **253 unit tests** (17 in `chaos.test.ts`); production build OK; **full Playwright run 45/45 passed** (Chromium + WebKit, 29.7 min) incl. new `phase3.spec.ts` on both engines. Fixed on the way: the iPad thumb bar's main button was ~280 px tall (flex-basis in a column) and squeezed to nothing on 320 px phone hosts (narrow-screen sizes added) — this also caused the earlier 320 px hangs in the 6A/6B and Game 08 tests; a rule-break freeze could outlive a rehearsal jump (freeze now dropped when the game is gone, and never applied in 6A/6B); phone chaos sheets covered the strip and the powers sheet stayed open after use; the wheel's "?" hub spun with the wheel; the verdict caption split names; TV corner banners made compact; older tests updated for the wheel step and the held new-rule proclamation; a stale test server from an interrupted run was found on :3203 and killed. Screenshots `test-screens/p3-*` reviewed. **Not run on the physical kit.**
 
 - 2026-12-08 evening (rehearsal round 2) — typecheck clean; **234 unit tests**. First full Playwright run after the thumb-bar layout failed widely: (1) the phone host overflowed by 13 px (act-progress row) so taps missed — fixed; (2) the new first-immunity explainer covered test phones' controls — fixtures now dismiss it. Game 01 re-run passes; a full re-run was started — see the next entry, or re-run `npm run test:e2e`.
 

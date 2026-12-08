@@ -148,21 +148,17 @@ test('Phase 2.1: contestant-led opening ceremony, three phones, no host action u
     const { ctx: padCtx, pad } = await ipadHost(browser);
     show.contexts.push(padCtx);
 
-    // ---- Registration transparency: explainer (card ingredients incl. theme + Biggest Ick) and self-review.
+    // ---- Self-review of submitted details; the introduction card stays a surprise (no card details on any phone).
     await A.page.getByTestId('profile-review').click();
-    await expect(A.page.getByTestId('my-details')).toContainText('Expensive Chaos');
-    await expect(A.page.getByTestId('my-details')).toContainText('The Reading Rastas');
+    await expect(A.page.getByTestId('my-details')).toContainText('Lisey');
     await shot(A.page, '01-phone-review-details');
     await A.page.getByTestId('profile-edit').click();
-    await expect(A.page.getByTestId('card-explainer')).toContainText('Your photo');
-    await expect(A.page.getByTestId('card-theme')).toHaveText('Expensive Chaos');
-    await expect(A.page.getByTestId('card-ick')).toContainText('Weaponised incompetence');
-    await shot(A.page, '00-phone-card-explainer');
-    // Nobody else's card ingredients ever reach this phone.
-    expect(A.frames.join('')).not.toContain('Organised Mess');
-    expect(B.frames.join('')).not.toContain('Expensive Chaos');
+    await expect(A.page.getByTestId('card-explainer')).toHaveCount(0);
+    for (const p of players) {
+      expect(p.frames.join('')).not.toContain('Expensive Chaos');
+      expect(p.frames.join('')).not.toContain('Organised Mess');
+    }
     await A.page.getByTestId('profile-preview-btn').click();
-    await expect(A.page.getByTestId('profile-preview')).toContainText('surprise');
     await A.page.getByTestId('profile-submit').click();
     await expect(A.page.getByTestId('player-registered')).toBeVisible();
 

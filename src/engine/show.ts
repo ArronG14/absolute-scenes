@@ -1098,7 +1098,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
         ...base,
         role: 'player',
         me: publicContestant(state, me, extras, true),
-        profile: { actualName: me.actualName, name: me.name, colour: me.colour, quote: me.quote, portrait: me.portrait, submitted: !!me.profileAt, card: personCard(env.whole, me.id) },
+        profile: { actualName: me.actualName, name: me.name, colour: me.colour, quote: me.quote, portrait: me.portrait, submitted: !!me.profileAt, card: null }, // introductions stay a surprise (producer, 8 Dec)
         ceremony: playerCeremony(state, me.id),
         takenColours: state.contestants.filter((c) => c.id !== me.id && c.colour).map((c) => c.colour),
         social: {

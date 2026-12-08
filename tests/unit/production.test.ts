@@ -410,8 +410,9 @@ describe('Phase 2.1 contestant-led opening ceremony', () => {
   it('TV card details: theme, representation and Biggest Ick from config; phones never get another person’s card', () => {
     const t = started();
     expect(t.tv().production.ceremony.person).toMatchObject({ name: 'Lisey', representing: 'The Reading Rastas', theme: 'Expensive Chaos', icks: [expect.stringContaining('Weaponised incompetence')] });
-    // Each phone sees only its own card ingredients (for the registration explainer).
-    expect(t.pv(t.a).profile.card).toMatchObject({ theme: 'Expensive Chaos' });
+    // Introductions are a surprise: no phone ever gets card details, not even its own.
+    expect(t.pv(t.a).profile.card).toBeNull();
+    expect(JSON.stringify(t.pv(t.a))).not.toContain('Expensive Chaos');
     expect(JSON.stringify(t.pv(t.b))).not.toContain('Expensive Chaos');
     expect(JSON.stringify(t.pv(t.b))).not.toContain('Weaponised');
     expect(JSON.stringify(t.host())).not.toContain('Lisey');
@@ -451,5 +452,21 @@ describe('Phase 2.1 contestant-led opening ceremony', () => {
     expect(t.pv(t.a).ceremony).toMatchObject({ mine: true, step: 'live', instance: 1 });
     handover(t, t.a);
     expect(t.h.state.production!.ceremony!.index).toBe(1);
+  });
+});
+
+describe('Desk: a held moment on the TV is the main button (never looks frozen)', () => {
+  it('after LEFT HAND ONLY the primary action clears the proclamation; the next step stays underneath', () => {
+    const t = registered();
+    t.h.openShow();
+    t.h.host({ type: 'show.introduceGame' });
+    t.h.host({ type: 'show.introduceGame' });
+    t.h.host({ type: 'show.houseRules' });
+    t.h.host({ type: 'show.announceFirstRule' });
+    const d = t.host().production;
+    expect(d.primary).toMatchObject({ testid: 'host-overlay-continue', action: { type: 'social', action: { type: 'dismissOverlay' } } });
+    expect(d.secondary[0]).toMatchObject({ testid: 'host-ready-after' });
+    t.h.host(d.primary.action);
+    expect(t.host().production.primary).toMatchObject({ testid: 'host-ready' });
   });
 });

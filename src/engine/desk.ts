@@ -18,6 +18,18 @@ export interface ProductionCopy {
 
 type Btn = { label: string; action: ShowAction; testid: string };
 
+const OVERLAY_NAMES: Record<string, string> = {
+  ruleAnnounce: 'the House Rule proclamation',
+  ruleRepealed: 'the repeal',
+  shotTime: 'Shot Time',
+  var: 'the VAR check',
+  breakingNews: 'Breaking News',
+  leaderboard: 'the leaderboard',
+  houseRules: 'the House Rules board',
+  tvMessage: 'your TV message',
+  technical: 'Technical difficulties',
+};
+
 const fill = (t: string | undefined, vars: Record<string, string>) => (t ?? '').replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
 
 export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe: boolean, gameComplete = false) {
@@ -256,6 +268,17 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
       cueText = cue('credits');
       upNext = '—';
       break;
+  }
+
+  // A held moment on the TV (proclamation, Shot Time, VAR verdict, leaderboard, news…) waits for the host:
+  // make clearing it the desk's main button, so the show never looks frozen. The phase's own next step
+  // stays available underneath as a secondary.
+  const held = soc.overlays.find((o) => o.shownAt !== null && o.autoMs === null && o.kind !== 'pause' && o.kind !== 'intermission' && !(o.kind === 'var' && !o.data.decision));
+  if (held) {
+    if (primary) secondary.unshift({ ...primary, testid: `${primary.testid}-after` });
+    nowShowing = `On the TV: ${OVERLAY_NAMES[held.kind] ?? 'a held moment'} · ${nowShowing}`;
+    cueText = 'The TV is holding this moment until you continue.';
+    primary = btn('Continue ▶ (clear the TV)', { type: 'social', action: { type: 'dismissOverlay', overlayId: held.id } }, 'host-overlay-continue');
   }
 
   const games = copy.games[entry?.id ?? ''];

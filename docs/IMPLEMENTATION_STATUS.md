@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 8 December 2026 (**Phase 2.1** — final broadcast, branding & personalisation: see `docs/12-phase-2-1.md`; plus Phase 2.2 quick rehearsal, `docs/13-phase-2-2.md`; pushed at `ec9c7f4`). Phase 2: `docs/11-phase-2.md` (pushed at `019e846`, local tag `phase2-baseline`). **Next: the full physical run-through.** Show date: **Saturday 12 December 2026**.
+Last updated: 8 December 2026, evening — Phase 2.1 + 2.2 + the producer's rehearsal-round changes, all pushed to `main` (see `docs/13-phase-2-2.md` last section). **In progress: physical rehearsals.** Show date: **Saturday 12 December 2026**.
 
 Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` implemented and verified by automated tests · `[M]` manually verified by the producer · `[?]` outstanding decision/dependency · `[D]` deferred.
 **Automated ≠ physical.** `[x]` means verified in automated browsers (Chromium; WebKit for phone controls) on one machine. Real phones/TV have only been used by the producer for a manual run of Game 01.
@@ -55,6 +55,8 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 | 9 | Game 9 (to be announced) | — | [D] Separate future package (personalised finale); slot kept and skipped. Don't implement or revive the old Final Gamble. |
 
 ## Verification log
+
+- 2026-12-08 evening (rehearsal round 2) — typecheck clean; **234 unit tests**. First full Playwright run after the thumb-bar layout failed widely: (1) the phone host overflowed by 13 px (act-progress row) so taps missed — fixed; (2) the new first-immunity explainer covered test phones' controls — fixtures now dismiss it. Game 01 re-run passes; a full re-run was started — see the next entry, or re-run `npm run test:e2e`.
 
 - 2026-12-08 (Phase 2.2 quick rehearsal) — typecheck clean; **232 unit tests** (5 new in `sims.test.ts`). Full Playwright run: 38/43 passed; the 5 failures were older rehearsal tests (and the new spec) assuming an empty rehearsal lobby — fixed with an `allSeatsReal` fixture and a fresh rehearsal session in `phase22.spec.ts`; those four spec files then re-run **14/14** (Chromium + WebKit). No single clean full run after the fix. Not yet used on the physical devices.
 

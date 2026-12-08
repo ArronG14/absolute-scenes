@@ -85,6 +85,10 @@ export async function openShow(
     const page = await ctx.newPage();
     const frames: string[] = [];
     page.on('websocket', (ws) => ws.on('framereceived', (f) => frames.push(String(f.payload))));
+    // The first Diplomatic Immunity shows a one-time explainer: tap "Got it" whenever it appears.
+    await page.addLocatorHandler(page.getByTestId('immunity-explainer'), async () => {
+      await page.getByTestId('immunity-explainer-ok').click();
+    });
     await page.goto(joinPath);
     await register(page, ROSTER[players.length], n.name, n.colour, opts.quotes?.[players.length], opts.photos?.[players.length]);
     players.push({ ...n, page, ctx, frames });

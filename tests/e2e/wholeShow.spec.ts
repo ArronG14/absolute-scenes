@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { finishRound, hostBtn, jumpToGame, openShow, startGame01, type Player, type Show } from './fixtures';
+import { finishRound, hostBtn, jumpToGame, openShow, startGame01, type Player, type Show, register, ROSTER, hostAct } from './fixtures';
 
 /**
  * Whole-show layer (docs/10-whole-show.md) across five browser sessions:
@@ -89,7 +89,10 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   await expect(tv.getByTestId('ov-var-reviewing')).toBeVisible();
   await show.shot(tv, 'ws-05-var');
   await hostBtn(host, 'host-var-overturned').click();
-  await expect(tv.getByTestId('ov-var-decision')).toHaveText('Overturned!');
+  await expect(tv.getByTestId('ov-var-decision')).toContainText('overturned');
+  await tv.waitForTimeout(1500);
+  await expect(overlay(tv)).toHaveAttribute('data-kind', 'var'); // the verdict holds until the host resumes
+  await hostBtn(host, 'host-overlay-dismiss').click();
   await expect(overlay(tv)).toHaveCount(0, { timeout: 8000 });
   await host.getByTestId('host-message-text').fill('Keira has been spotted with a second drink');
   await hostBtn(host, 'host-breaking-news').click();
@@ -107,10 +110,11 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   await tv.waitForTimeout(4500);
   await show.shot(tv, 'ws-08-leaderboard');
   await hostBtn(host, 'host-overlay-dismiss').click();
-  await expect(host.getByTestId('host-leaderboard')).toContainText('used 1');
+  await expect(host.getByTestId('host-leaderboard')).toContainText('shown 1');
   await hostBtn(host, 'host-shot-time').click();
   await expect(tv.getByTestId('ov-shot-time')).toBeVisible();
   await show.shot(tv, 'ws-09-shot-time');
+  await hostBtn(host, 'host-overlay-dismiss').click(); // holds until the host resumes
   await expect(overlay(tv)).toHaveCount(0, { timeout: 8000 });
   await hostBtn(host, 'host-sfx-airHorn').click();
   await hostBtn(host, 'host-pause').click();
@@ -153,6 +157,8 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   // ---- Round winners: tie (Alise-seat and Keisha-seat score 5 each) → spin → privilege → House Rule.
   await playFtlFrom(show, 2, [2]);
   await host.getByTestId('host-finish-game').click();
+  await expect(tv.getByTestId('tv-round-complete')).toBeVisible(); // the results hold first
+  await host.getByTestId('host-reveal-round').click();
   await expect(tv.getByTestId('tv-round-end')).toHaveAttribute('data-winners', `${A.name},${B.name}`);
   await tv.waitForTimeout(1500);
   await show.shot(tv, 'ws-12-round-tie');
@@ -161,7 +167,7 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   await expect(tv.getByTestId('tv-round-wheel')).toHaveAttribute('data-done', 'true', { timeout: 8000 });
   await show.shot(tv, 'ws-13-wheel');
   await hostBtn(host, 'host-round-rule').click();
-  const makerName = (await tv.getByTestId('tv-round-rule-maker').textContent())!.match(/✍️ (.*) is writing/)![1];
+  const makerName = (await tv.getByTestId('tv-round-rule-maker').textContent())!.match(/(?:🪶|✍️)\s*(.*) is writing/)![1];
   const maker = players.find((p) => p.name === makerName)!;
   const other = players.find((p) => p !== maker && p !== D)!;
   await expect(maker.page.getByTestId('privilege-card')).toHaveAttribute('data-status', 'open');
@@ -176,7 +182,10 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   // Private until approved.
   for (const f of [tvFrames, other.frames, D.frames]) expect(f.join('')).not.toContain('NO FIRST NAMES');
   await host.getByTestId('host-proposal-text').fill('Nobody may say anyone’s first name (surnames are fine)');
-  await hostBtn(host, 'host-approve-rule').click();
+  // This host context is an emulated *phone* resized to iPad width; mobile emulation skews click coordinates
+  // inside the fixed Chaos Panel (in-page hit-testing confirms the button is on top). Dispatch the click instead.
+  await hostBtn(host, 'host-approve-rule').scrollIntoViewIfNeeded();
+  await hostBtn(host, 'host-approve-rule').dispatchEvent('click');
   await expect(tv.getByTestId('ov-new-rule')).toBeVisible();
   await tv.waitForTimeout(1200);
   await show.shot(tv, 'ws-16-new-rule');
@@ -220,7 +229,8 @@ test('phone host: RULE BREAK! still three taps from the header; all-zero round h
   await jumpToGame(show, FTL);
   await playFtl(show, []);
   await host.getByTestId('host-finish-game').click();
-  await expect(tv.getByTestId('tv-round-zero')).toBeVisible();
+  await host.getByTestId('host-reveal-round').click();
+  await expect(tv.getByTestId('tv-round-zero')).toBeVisible({ timeout: 8000 });
   await expect(host.getByTestId('host-round-rule')).toHaveCount(0);
   for (const p of players) await expect(p.page.getByTestId('privilege-card')).toHaveCount(0);
   await finishRoundContinue(host);
@@ -246,19 +256,17 @@ test('rehearsal: TEST immunity designation → POWER UNLOCKED → shield on the 
   if (!(await newSession.isVisible())) await host.getByRole('button', { name: /Scores, devices/ }).click();
   await newSession.click();
   await host.getByRole('button', { name: 'Yes, start a new session' }).click();
-  await expect(host.getByTestId('host-seats')).toContainText('Seat 1 — waiting');
+  await expect(host.getByTestId('host-seat-alise')).toContainText('not joined');
   const names = ['Practice A', 'Practice B', 'Practice D'];
-  for (const [i, p] of players.entries()) {
-    await p.page.getByTestId('join-name').fill(names[i]);
-    await p.page.getByTestId(`colour-${['plum', 'teal', 'sunflower'][i]}`).click();
-    await p.page.getByTestId('join-submit').click();
-  }
+  for (const [i, p] of players.entries()) await register(p.page, ROSTER[i], names[i], ['plum', 'teal', 'sunflower'][i]);
   const A: Player = players[0];
   if (await btn.isVisible()) await btn.click();
   await host.getByTestId('host-jump-1').click();
   await host.getByTestId('host-jump-confirm').click();
   await hostBtn(host, 'host-house-rules').click();
   await hostBtn(host, 'host-first-rule').click();
+  await hostAct(show, 'dismissFront'); // the proclamation holds until the host continues
+  await hostBtn(host, 'host-ready').click();
   await hostBtn(host, 'host-start-game').click();
   await hostBtn(host, 'host-next').click();
   await hostBtn(host, 'host-start-question').click();
@@ -277,7 +285,7 @@ test('rehearsal: TEST immunity designation → POWER UNLOCKED → shield on the 
   await host.getByTestId('host-fab-chaos').click();
   const sheet = host.getByTestId('host-chaos-sheet');
   await sheet.getByTestId('host-use-immunity').click();
-  await expect(tv.getByTestId('ov-immunity')).toContainText('Diplomatic Immunity', { timeout: 15_000 });
+  await expect(tv.getByTestId('ov-immunity')).toContainText('Immunity invoked', { timeout: 15_000 });
   await expect(A.page.getByTestId('immunity-badge')).toHaveCount(0);
   await expect(sheet.getByTestId(`stat-immunity-${names[0]}`)).toHaveText('🛡 0/1');
   await expect(sheet.getByTestId('host-private-stats')).toContainText('🚨 1');

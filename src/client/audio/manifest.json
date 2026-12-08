@@ -1,0 +1,408 @@
+{
+  "lobbyLoop": {
+    "file": "lobbyLoop.m4a",
+    "kind": "music",
+    "loop": true,
+    "seconds": 17.14,
+    "gain": 0.8
+  },
+  "introBed": {
+    "file": "introBed.m4a",
+    "kind": "music",
+    "loop": true,
+    "seconds": 20,
+    "gain": 0.7
+  },
+  "demoBed": {
+    "file": "demoBed.m4a",
+    "kind": "music",
+    "loop": true,
+    "seconds": 18.46,
+    "gain": 0.55
+  },
+  "suspenseLoop": {
+    "file": "suspenseLoop.m4a",
+    "kind": "music",
+    "loop": true,
+    "seconds": 8,
+    "gain": 0.75
+  },
+  "podiumSuspense": {
+    "file": "podiumSuspense.m4a",
+    "kind": "music",
+    "loop": true,
+    "seconds": 8,
+    "gain": 0.8
+  },
+  "intermissionLoop": {
+    "file": "intermissionLoop.m4a",
+    "kind": "music",
+    "loop": true,
+    "seconds": 23.41,
+    "gain": 0.7
+  },
+  "awardsLoop": {
+    "file": "awardsLoop.m4a",
+    "kind": "music",
+    "loop": true,
+    "seconds": 27.43,
+    "gain": 0.7
+  },
+  "creditsMusic": {
+    "file": "creditsMusic.m4a",
+    "kind": "music",
+    "loop": true,
+    "seconds": 30.97,
+    "gain": 0.75
+  },
+  "varLoop": {
+    "file": "varLoop.m4a",
+    "kind": "music",
+    "loop": true,
+    "seconds": 8,
+    "gain": 0.7
+  },
+  "newsLoop": {
+    "file": "newsLoop.m4a",
+    "kind": "music",
+    "loop": true,
+    "seconds": 16,
+    "gain": 0.6
+  },
+  "entrance": {
+    "file": "entrance.m4a",
+    "kind": "music",
+    "loop": false,
+    "seconds": 14,
+    "gain": 1
+  },
+  "introSting": {
+    "file": "introSting.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 5,
+    "gain": 0.9
+  },
+  "actTitle": {
+    "file": "actTitle.m4a",
+    "kind": "music",
+    "loop": false,
+    "seconds": 8,
+    "gain": 1
+  },
+  "gameTitle": {
+    "file": "gameTitle.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 4.5,
+    "gain": 1
+  },
+  "victory": {
+    "file": "victory.m4a",
+    "kind": "music",
+    "loop": false,
+    "seconds": 10,
+    "gain": 1
+  },
+  "leaderboardRace": {
+    "file": "leaderboardRace.m4a",
+    "kind": "music",
+    "loop": false,
+    "seconds": 16.92,
+    "gain": 1
+  },
+  "retroMusic": {
+    "file": "retroMusic.m4a",
+    "kind": "music",
+    "loop": false,
+    "seconds": 84,
+    "gain": 1
+  },
+  "championCrescendo": {
+    "file": "championCrescendo.m4a",
+    "kind": "music",
+    "loop": false,
+    "seconds": 16,
+    "gain": 1
+  },
+  "siren": {
+    "file": "siren.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 2.5,
+    "gain": 1
+  },
+  "schoolBell": {
+    "file": "schoolBell.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 3.2,
+    "gain": 1
+  },
+  "stamp": {
+    "file": "stamp.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 1.2,
+    "gain": 1
+  },
+  "royalFanfare": {
+    "file": "royalFanfare.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 5,
+    "gain": 1
+  },
+  "gavel": {
+    "file": "gavel.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 1,
+    "gain": 1
+  },
+  "immunityUnlock": {
+    "file": "immunityUnlock.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 3.5,
+    "gain": 1
+  },
+  "immunityRedeem": {
+    "file": "immunityRedeem.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 3.5,
+    "gain": 1
+  },
+  "varSting": {
+    "file": "varSting.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 2,
+    "gain": 1
+  },
+  "verdictOverturned": {
+    "file": "verdictOverturned.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 2.2,
+    "gain": 1
+  },
+  "verdictStands": {
+    "file": "verdictStands.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 2.2,
+    "gain": 1
+  },
+  "shotTime": {
+    "file": "shotTime.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 4,
+    "gain": 1
+  },
+  "newsSting": {
+    "file": "newsSting.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 4,
+    "gain": 1
+  },
+  "correct": {
+    "file": "correct.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 1,
+    "gain": 1
+  },
+  "incorrect": {
+    "file": "incorrect.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 0.9,
+    "gain": 1
+  },
+  "pointsUp": {
+    "file": "pointsUp.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 1.8,
+    "gain": 1
+  },
+  "pointsDown": {
+    "file": "pointsDown.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 1.8,
+    "gain": 1
+  },
+  "fireworks": {
+    "file": "fireworks.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 11,
+    "gain": 1
+  },
+  "crickets": {
+    "file": "crickets.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 3.5,
+    "gain": 1
+  },
+  "booing": {
+    "file": "booing.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 3.2,
+    "gain": 1
+  },
+  "sadTrombone": {
+    "file": "sadTrombone.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 3,
+    "gain": 1
+  },
+  "gasp": {
+    "file": "gasp.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 1.4,
+    "gain": 1
+  },
+  "airHorn": {
+    "file": "airHorn.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 2.4,
+    "gain": 1
+  },
+  "awkwardSilence": {
+    "file": "awkwardSilence.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 2.5,
+    "gain": 1
+  },
+  "suspense": {
+    "file": "suspense.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 3,
+    "gain": 1
+  },
+  "drumRoll": {
+    "file": "drumRoll.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 4.5,
+    "gain": 1
+  },
+  "applause": {
+    "file": "applause.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 6.5,
+    "gain": 1
+  },
+  "applauseHuge": {
+    "file": "applauseHuge.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 12.5,
+    "gain": 1
+  },
+  "whooshUp": {
+    "file": "whooshUp.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 1.1,
+    "gain": 1
+  },
+  "whooshDown": {
+    "file": "whooshDown.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 1.1,
+    "gain": 1
+  },
+  "bassImpact": {
+    "file": "bassImpact.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 3,
+    "gain": 1
+  },
+  "clack": {
+    "file": "clack.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 0.5,
+    "gain": 1
+  },
+  "thirdReveal": {
+    "file": "thirdReveal.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 3,
+    "gain": 1
+  },
+  "trophyReveal": {
+    "file": "trophyReveal.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 4,
+    "gain": 1
+  },
+  "confettiPop": {
+    "file": "confettiPop.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 1.2,
+    "gain": 1
+  },
+  "lockIn": {
+    "file": "lockIn.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 0.9,
+    "gain": 1
+  },
+  "tick": {
+    "file": "tick.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 0.15,
+    "gain": 1
+  },
+  "registered": {
+    "file": "registered.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 1.6,
+    "gain": 1
+  },
+  "techBeep": {
+    "file": "techBeep.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 2.2,
+    "gain": 1
+  },
+  "slam": {
+    "file": "slam.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 1.5,
+    "gain": 1
+  },
+  "drumrollShort": {
+    "file": "drumrollShort.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 2.5,
+    "gain": 1
+  }
+}

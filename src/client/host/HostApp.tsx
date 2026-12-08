@@ -9,10 +9,11 @@ import { useWakeLock } from '../components/useWakeLock';
 import { CLIENT_GAMES } from '../games/registry';
 import { useShowClient, type ShowClient } from '../net/client';
 import './host.css';
-import { ActionBar, useAction } from './shared';
+import { useAction } from './shared';
 import { ChaosPanel, RuleBreakFlow } from './ChaosPanel';
 import { createPortal } from 'react-dom';
 import { padCode } from '../components/RulesScreen';
+import { DeskAwards, DeskLobby, DeskMedia, DeskRound, DeskStandings, DeskStatus, DeskStrip } from './Desk';
 
 export function HostApp() {
   const { client, status, role, view, error } = useShowClient('host', 'qb.token.host');
@@ -75,148 +76,47 @@ function RuleBreakFlowOpen({ view, client, onDone }: { view: HostView; client: S
 }
 
 function HostHeader({ view, online, extra }: { view: HostView; online: boolean; extra?: ReactNode }) {
-  const entry = view.lineup[view.gameIndex];
-  const phaseLabel: Record<string, string> = {
-    lobby: 'Lobby',
-    trailer: 'Trailer',
-    welcome: 'Welcome',
-    gameIntro: `Game ${entry?.code ?? view.gameIndex + 1} intro`,
-    houseRulesIntro: 'House Rules',
-    game: `Game ${entry?.code ?? view.gameIndex + 1}`,
-    roundEnd: `Game ${entry?.code ?? view.gameIndex + 1} · round over`,
-    transition: 'Between games',
-  };
   return (
     <header className="host-header">
       <div className="host-header-title">
         <div className="label" style={{ color: 'var(--cream)', opacity: 0.7 }}>{brand.showName}</div>
-        <div className="display" style={{ fontSize: 24 }}>
-          {phaseLabel[view.phase]}
-          {view.phase === 'game' && entry ? ` · ${entry.title}` : ''}
-        </div>
+        <div className="display" style={{ fontSize: 22 }} data-testid="host-header-now">{view.production.nowShowing}</div>
       </div>
       <span className="tag" data-testid="host-mode-tag" style={{ background: !online ? 'var(--tomato)' : view.mode === 'rehearsal' ? 'var(--sunflower)' : 'var(--mint)' }}>
         {!online ? 'Offline' : view.mode === 'rehearsal' ? '🎭 Rehearsal' : 'Live'} · {view.sessionId}
       </span>
-    {extra}
-      </header>
+      {extra}
+    </header>
   );
 }
 
 function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
-  const act = useAction(client);
   const entry = view.lineup[view.gameIndex];
-  let main: ReactNode = null;
-  let actions: ReactNode = null;
-
-  switch (view.phase) {
-    case 'lobby': {
-      const ready = view.contestants.length >= view.contestantCount;
-      main = <Lobby view={view} client={client} />;
-      actions = (
-        <button className="btn btn-primary btn-block btn-xl" disabled={!ready || act.busy} onClick={() => act.run({ type: 'show.startTrailer' })}>
-          {ready ? 'Play main trailer ▶' : `Waiting for ${view.contestantCount - view.contestants.length} more…`}
-        </button>
-      );
-      break;
-    }
-    case 'trailer':
-      main = <Info title="Opening trailer" body={view.social.trailerAt ? 'Trailer started on the TV.' : 'Tap Play trailer when the room is ready (a placeholder shows if no trailer file is configured).'} />;
-      actions = (
-        <>
-          <button className="btn btn-block" data-testid="host-play-trailer" disabled={act.busy} onClick={() => act.run({ type: 'show.playTrailer' })}>▶ Play trailer</button>
-          <button className="btn btn-primary btn-block btn-xl" data-testid="host-welcome" disabled={act.busy} onClick={() => act.run({ type: 'show.welcome' })}>Welcome & the Headmaster ▶</button>
-        </>
-      );
-      break;
-    case 'welcome':
-      main = <Info title="Welcome & the Headmaster" body="Welcome everyone and explain the Headmaster (it runs all night; use 🫳 HEADMASTER in the Chaos Panel)." />;
-      actions = (
-        <button className="btn btn-primary btn-block btn-xl" data-testid="host-introduce-1" disabled={act.busy} onClick={() => act.run({ type: 'show.introduceGame' })}>
-          Introduce Game {entry?.code ?? view.gameIndex + 1} ▶
-        </button>
-      );
-      break;
-    case 'houseRulesIntro': {
-      const first = !view.social.firstRuleAt;
-      main = <Info title="House Rules" body={first ? `Explain the House Rules, then announce the first one: ${view.social.hostName}'s LEFT HAND ONLY.` : 'The first House Rule is in force. Start Game 1 when ready.'} />;
-      actions = first ? (
-        <button className="btn btn-primary btn-block btn-xl" data-testid="host-first-rule" disabled={act.busy} onClick={() => act.run({ type: 'show.announceFirstRule' })}>Announce first rule ▶</button>
-      ) : (
-        <button className="btn btn-go btn-block btn-xl" data-testid="host-start-game" disabled={act.busy} onClick={() => act.run({ type: 'show.startGame' })}>Start game ▶</button>
-      );
-      break;
-    }
-    case 'roundEnd':
-      return <RoundEnd view={view} client={client} />;
-    case 'gameIntro':
-      main = (
-        <Info
-          title={entry?.title ?? ''}
-          body={
-            entry && CLIENT_GAMES[entry.id]?.rulesScreen
-              ? 'The rules screen is on the TV. Explain the game at your own pace — nothing starts until you tap Start game.'
-              : "Rules / intro placeholder is on the TV. Start the game when you've explained it."
-          }
-        />
-      );
-      // Game 1: the House Rules explainer and the first rule come before play (opening order).
-      actions =
-        view.gameIndex === 0 && !view.social.firstRuleAt ? (
-          <>
-            <button className="btn btn-primary btn-block btn-xl" data-testid="host-house-rules" disabled={act.busy} onClick={() => act.run({ type: 'show.houseRules' })}>House Rules ▶</button>
-            <button className="btn btn-small btn-block btn-ghost" data-testid="host-start-game" disabled={act.busy} onClick={() => act.run({ type: 'show.startGame' })}>Skip — start game without House Rules</button>
-          </>
-        ) : (
-          <button className="btn btn-go btn-block btn-xl" data-testid="host-start-game" disabled={act.busy} onClick={() => act.run({ type: 'show.startGame' })}>
-            Start game ▶
-          </button>
-        );
-      break;
-    case 'game': {
-      const mod = entry && CLIENT_GAMES[entry.id];
-      return (
-        mod ? (
+  if (view.phase === 'game') {
+    const mod = entry && CLIENT_GAMES[entry.id];
+    return (
+      <>
+        <DeskStrip view={view} client={client} compact />
+        {mod ? (
           <mod.Host view={view} client={client} undo={<UndoBar view={view} client={client} />}>
             <MoreDrawer view={view} client={client} />
           </mod.Host>
         ) : (
           <Info title="Unknown game" body="" />
-        )
-      );
-    }
-    case 'transition': {
-      const next = view.lineup[view.gameIndex];
-      main = (
-        <Info
-          title={next ? `Next: ${next.title}` : 'Show complete'}
-          body={next && !next.implemented ? 'This game has not been built yet — the TV is showing a transition placeholder.' : ''}
-        />
-      );
-      const later = view.lineup.slice(view.gameIndex + 1).find((g) => g.implemented);
-      actions =
-        next && next.implemented ? (
-          <button className="btn btn-primary btn-block btn-xl" disabled={act.busy} onClick={() => act.run({ type: 'show.introduceGame' })}>
-            Introduce {next.title} ▶
-          </button>
-        ) : next && later ? (
-          // A game that isn't built (e.g. Game 9) is skipped explicitly by the host — never automatically.
-          <button className="btn btn-primary btn-block btn-xl" data-testid="host-skip-game" disabled={act.busy} onClick={() => act.run({ type: 'show.skipGame' })}>
-            Skip {next.title} (parked) ▶
-          </button>
-        ) : null;
-      break;
-    }
+        )}
+      </>
+    );
   }
-
   return (
-    <>
-      <main className="host-main">
-        {main}
-        <MoreDrawer view={view} client={client} />
-      </main>
-      <ActionBar error={act.err}>{actions}</ActionBar>
-    </>
+    <main className="host-main">
+      <DeskStrip view={view} client={client} />
+      <DeskStatus view={view} client={client} />
+      {view.phase === 'lobby' && <DeskLobby view={view} client={client} />}
+      {view.phase === 'roundEnd' && <DeskRound view={view} />}
+      {view.phase === 'awards' && <DeskAwards view={view} />}
+      {(view.phase === 'awards' || view.phase === 'finale' || (view.phase === 'transition' && !entry)) && <DeskStandings view={view} client={client} />}
+      <MoreDrawer view={view} client={client} />
+    </main>
   );
 }
 
@@ -330,7 +230,7 @@ function RehearsalJump({ view, client }: { view: HostView; client: ShowClient })
   const [reset, setReset] = useState(false);
   const act = useAction(client);
   const games = view.lineup.filter((g) => g.implemented);
-  const chosen = target === null ? null : view.lineup[target];
+  const chosen = target === null ? null : target === view.lineup.length ? { index: target, code: '—', title: 'the awards & grand finale', id: 'end', implemented: true } : view.lineup[target];
   return (
     <div className="card stack" data-testid="host-rehearsal">
       <div className="label">Rehearsal: jump to a game</div>
@@ -343,6 +243,9 @@ function RehearsalJump({ view, client }: { view: HostView; client: ShowClient })
                 {padCode(g.code)} · {g.title}
               </button>
             ))}
+            <button className="btn btn-small" data-testid="host-jump-end" onClick={() => { setTarget(view.lineup.length); setReset(false); }}>
+              🏆 Awards &amp; finale
+            </button>
           </div>
         </>
       ) : (
@@ -379,36 +282,6 @@ function Info({ title, body }: { title: string; body: string }) {
     <section className="card stack">
       <h2 className="display" style={{ fontSize: 34, margin: 0 }}>{title}</h2>
       {body && <p style={{ margin: 0 }}>{body}</p>}
-    </section>
-  );
-}
-
-function Lobby({ view, client }: { view: HostView; client: ShowClient }) {
-  const act = useAction(client);
-  const seats = Array.from({ length: view.contestantCount }, (_, i) => view.contestants[i] ?? null);
-  return (
-    <section className="stack">
-      <div className="card">
-        <div className="label">Join code</div>
-        <div className="display" style={{ fontSize: 44, letterSpacing: '0.08em' }} data-testid="host-session-code">{view.sessionId}</div>
-        <p style={{ margin: '6px 0 0', fontSize: 15 }}>Contestants scan the QR on the TV. The show never starts on its own.</p>
-      </div>
-      <div className="stack" data-testid="host-seats">
-        {seats.map((c, i) =>
-          c ? (
-            <div key={c.id} className="seat" style={{ background: colourById(c.colour).hex, color: colourById(c.colour).ink }}>
-              <span className="display" style={{ fontSize: 28 }}>{c.name}</span>
-              <span className="tag">{c.connected ? '● connected' : '○ offline'}</span>
-              <button className="btn btn-small" disabled={act.busy} onClick={() => act.run({ type: 'show.removeContestant', contestantId: c.id })}>
-                Remove
-              </button>
-            </div>
-          ) : (
-            <div key={i} className="seat seat-empty">Seat {i + 1} — waiting…</div>
-          ),
-        )}
-      </div>
-      {act.err && <div className="error-text">{act.err}</div>}
     </section>
   );
 }
@@ -467,6 +340,7 @@ function MoreDrawer({ view, client }: { view: HostView; client: ShowClient }) {
               ))}
             </div>
           )}
+          <DeskMedia view={view} />
           <PrivateBankCard view={view} client={client} />
           <RehearsalModeCard view={view} client={client} />
           {view.mode === 'rehearsal' && <RehearsalJump view={view} client={client} />}
@@ -491,35 +365,3 @@ function MoreDrawer({ view, client }: { view: HostView; client: ShowClient }) {
   );
 }
 
-/** Round winners (round points only), the tie draw and the House Rule privilege. Host-paced. */
-function RoundEnd({ view, client }: { view: HostView; client: ShowClient }) {
-  const act = useAction(client);
-  const r = view.social.round;
-  if (!r) return null;
-  const tie = r.winners.length > 1;
-  const name = (id: string | null) => r.scores.find((x) => x.id === id)?.name ?? '—';
-  const p = view.social.privileges.find((x) => x.id === r.privilegeId);
-  let action: ReactNode;
-  if (tie && !r.drawAt) action = <button className="btn btn-primary btn-block btn-xl" data-testid="host-round-draw" disabled={act.busy} onClick={() => act.run({ type: 'show.roundDraw' })}>Spin for the House Rule ▶</button>;
-  else if (r.ruleMaker && r.stage !== 'rule') action = <button className="btn btn-primary btn-block btn-xl" data-testid="host-round-rule" disabled={act.busy} onClick={() => act.run({ type: 'show.roundRule' })}>{name(r.ruleMaker)} writes a House Rule ▶</button>;
-  else action = null;
-  return (
-    <>
-      <main className="host-main">
-        <section className="card stack" data-testid="host-round">
-          <h2 className="display" style={{ margin: 0, fontSize: 28 }}>{r.title} — {r.allZero ? 'nobody scored' : `winner${tie ? 's' : ''}: ${r.winners.map(name).join(' & ')}`}</h2>
-          {r.scores.map((x) => (
-            <div key={x.id} className="host-status"><span className="name">{x.name}{x.guest ? ' (guest)' : ''}</span><span className="answer">{x.score} this round</span></div>
-          ))}
-          {r.ruleMaker && <div style={{ fontWeight: 700 }}>House Rule privilege: {name(r.ruleMaker)}{tie ? (r.drawAt ? ' (won the spin)' : ' — spin to reveal') : ''}{p ? ` · ${p.status}` : ''}</div>}
-          {r.allZero && <div>No House Rule this round.</div>}
-          <div style={{ fontSize: 13 }}>Approve proposals in the Chaos Panel. Moving on with a rule still unwritten just defers it.</div>
-        </section>
-      </main>
-      <ActionBar error={act.err}>
-        {action}
-        <button className={`btn btn-block ${action ? '' : 'btn-primary btn-xl'}`} data-testid="host-round-continue" disabled={act.busy} onClick={() => act.run({ type: 'show.endRound' })}>Continue to the next game ▶</button>
-      </ActionBar>
-    </>
-  );
-}

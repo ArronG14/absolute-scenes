@@ -25,7 +25,7 @@ export function SpecHost({ view, client, children, undo }: Props) {
   if (g.leaderboard) {
     return (
       <Shell err={act.err} undo={undo} more={children} actions={
-        <button className="btn btn-primary btn-block btn-xl" data-testid="host-finish-game" disabled={act.busy} onClick={() => act.run({ type: 'show.finishGame' })}>Finish game ▶</button>
+        <button className="btn btn-primary btn-block btn-xl" data-testid="host-finish-game" disabled={act.busy} onClick={() => act.run({ type: 'show.finishGame' })}>ROUND COMPLETE ▶</button>
       }>
         <section className="card stack">
           <h2 className="display" style={{ margin: 0, fontSize: 30 }}>Specialist leaderboard is on the TV</h2>

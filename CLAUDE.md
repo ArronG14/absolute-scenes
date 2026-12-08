@@ -1,9 +1,9 @@
 # Questionable Behaviour — project context for Claude Code
 
-A bespoke real-time gameshow app for a **private, in-person live show on Saturday 12 December 2026**: 3 contestants (Alise, Keisha, Keira), host Arron, ten lineup entries (Games 1–5, 6A, 6B, 7, 8, 9), 2–3 hours. Three synchronised interfaces: TV (laptop → HDMI), host (iPad Mini landscape; iPhone fallback), contestant phones. Fixed deadline: favour reliable, working gameplay over abstraction.
+A bespoke real-time gameshow app for a **private, in-person live show on Saturday 12 December 2026**: 3 contestants (preset roster: Alise, Keisha, Keira — stable ids `alise`/`keisha`/`keira`), host Arron, ten lineup entries (Games 1–5, 6A, 6B, 7, 8, 9) in three acts, 2–3 hours. Working title "The 2026 Game Show" (name parked). Three synchronised interfaces: TV (laptop → HDMI), host (iPad Mini landscape; iPhone fallback), contestant phones. Fixed deadline: favour reliable, working gameplay over abstraction.
 
 ## Start here (new sessions)
-0. **Next work is Phase 2 (TV production: branding, rules cards for Games 1–5/7, transitions, contestant intros, leaderboard moments, awards + podium, audio mix).** Its starting point, scope, hooks, open decisions and pitfalls are in `docs/CLAUDE_CODE_HANDOVER.md` §9; the authority is `docs/10-whole-show.md`. Wait for the producer's Phase 2 creative brief before locking creative details or award rules.
+0. **Phase 2 (broadcast production) is implemented** — authority and status: `docs/11-phase-2.md`. What's left is physical rehearsal, the six owner media files (`media/show/README.md`) and content (Game 01 bank, 6A/6B recordings). Game 9 and Specialist spectator betting stay parked.
 1. Read `docs/CLAUDE_CODE_HANDOVER.md` first — how the system works, where things live, what's implemented.
 2. The repository is the source of truth: if docs conflict with code, trust the code and fix the docs.
 3. Read only the game specs (`docs/games/NN-*.md`) relevant to your task.
@@ -21,6 +21,7 @@ A bespoke real-time gameshow app for a **private, in-person live show on Saturda
 - `npm start` — production build + server on port 3000 (what the show uses). `npm run show` starts the server without rebuilding.
 - `npm run netcheck` — pre-show network check.
 - `npm run typecheck` · `npm test` (Vitest) · `npm run test:e2e` (Playwright: chromium + webkit projects) · `npm run test:all`. Screenshots → `test-screens/`.
+- `npm run audio:build` — regenerate the original show audio library (`public/audio/show/`).
 - Env: `PORT`, `HOST_PIN`, `PUBLIC_HOST` (override LAN IP in QR), `QB_DATA_DIR`, `QB_TEST_TIMINGS=1`, `QB_NO_CAFFEINATE=1`.
 
 ## Architecture in one breath
@@ -43,8 +44,14 @@ Self-hosted Node `ws` server (agreed deviation from Supabase) holds authoritativ
 - Keep agreed requirements, proposed defaults and deferred decisions distinct. Flag discrepancies; never silently change agreed mechanics.
 - Update `docs/IMPLEMENTATION_STATUS.md` and this file when things change.
 
-## Current state (7 Dec 2026, commit 3efc60b, pushed)
-Games 1–5, 6A, 6B, 7 and 8 implemented, plus the **Phase 1 whole-show layer** (`docs/10-whole-show.md`: opening order, round winners, House Rules, three-tap RULE BREAK!, Headmaster, Diplomatic Immunity, Chaos Panel/TV takeovers, safe-boundary pause, iPad production desk) and the approved scoring amendments (Game 2 +5; Game 5 10/7/5/3/2; Game 7 5 per correct + milestones + perfect +10). All automated tests pass (counts in `docs/IMPLEMENTATION_STATUS.md`). Only Game 1 has been played on real devices; nothing has been tried on the iPad Mini, TV speakers or venue Wi-Fi. **6A/6B audio and 6B songs/lyrics are placeholders**; immunity reward placements are not approved (live list empty). Game 9 is a separate future package — don't implement it or revive the old Final Gamble. The repo is **public**: commit only when asked; before any push check `gh repo view --json visibility` and remind the producer; never push `data/private/`, real recordings or personal info; never write the host PIN into docs. Game 4 uses the producer-approved canonical bank; never recompute date answers from the system clock. Content for 2–5 is approved but **not source-verified**; Game 1 still has placeholder questions.
+## Current state (8 Dec 2026, Phase 2 — uncommitted on top of 4282826)
+Games 1–5, 6A, 6B, 7, 8, the Phase 1 whole-show layer and **Phase 2**: preset-roster registration with private profiles (photo/quote/nickname, secret even from the host until each intro), opening ceremony (trailer → automatic host entrance → intros → Headmaster → acts), per-game title sequence + host-stepped native demo + ready card, ROUND COMPLETE hold → reveal (games keep their recaps), nine signature moments, discretionary points (championship only), scheduled leaderboard races (after 3 and 6B), eight awards from real stats, the grand finale and credits, a 58-cue original audio library with a TV audio manager, the iPad production desk. 223 unit tests; e2e incl. `phase2.spec.ts`. **Nothing Phase 2 has been tried on the iPad Mini, iPhones, TV, Wi-Fi or speakers; the generated audio has not been listened to.** Six owner media files are still to come (graceful fallbacks). Immunity: six provisional live placements (revalidate Game 01 after its bank). Game 9 is a separate future package — don't implement it or revive the old Final Gamble. The repo is **public**: commit only when asked; before any push check `gh repo view --json visibility` and remind the producer; never push `data/private/`, `data/portraits/`, `media/show/*` media, real recordings or personal info; never write the host PIN into docs. Game 4 uses the producer-approved canonical bank; never recompute date answers from the system clock. Content for 2–5 is approved but **not source-verified**; Game 1 still has placeholder questions.
+
+## Phase 2 conventions
+- Contestant ids are roster ids; never key anything by display name. Profiles never appear in any view before that contestant's intro (`introsDone` / `introduced`).
+- Championship totals = ledger + `production.adjustments`; round results, awards and immunity use the ledger/stats only. Stats come from `ctx.track(key, cid, kind)` in game engines (idempotent, undo-safe).
+- The host desk's primary action comes from `src/engine/desk.ts`; add new phases there too. TV music beds: `chooseBed` in `src/client/tv/AudioDirector.tsx`; stings: `useShowCue`. Owner media slots: `content/show/whole-show.json` → `media`.
+- Every new moment: server-timestamped, recent-only animation, safe-moment queue, no exit fades.
 
 ## Batch 02 conventions
 - Each game: content JSON in `content/games/`, engine in `src/engine/games/<name>/`, client in `src/client/games/<name>/` (Tv/Host/Play/Intro), registered in both registries and loaded in `server/content.ts` + `tests/unit/helpers.ts`.
@@ -69,6 +76,6 @@ Games 1–5, 6A, 6B, 7 and 8 implemented, plus the **Phase 1 whole-show layer** 
 - Never write real song lyrics into the repo, tests or fixtures; lyric fields stay placeholders until the producer supplies them for the private content file.
 
 ## Game 08 conventions
-- Every game must eventually open with a native animated rules screen: reuse `src/client/components/RulesScreen.tsx` as the game's `Intro` and set `rulesScreen: true` in the client registry. Only Game 08 has one so far.
+- Every game opens with title → demo → ready (Phase 2). Demos live in `src/client/games/demos/demos.tsx` (+ step counts in `src/config/demos.ts`); games with `rulesScreen: true` (6A, 6B, 8) use their `Intro` as the ready card.
 - Private player actions return `privateToActor` (broadcast to host + that phone only); non-host views carry `rev: 0`. Use this for anything other players must not learn happened.
 - Game 08 bids only move in +1 steps, so the bid number is its revision; locks accept the displayed number (current, or one step back within `lockGraceMs`). Reference banks are optional host aids and currently NOT COMPILED — don't generate or mark them verified.

@@ -1,61 +1,53 @@
+/**
+ * Whole-show TV takeovers (Phase 2 §4 signature moments + §6 leaderboards).
+ * One overlay at a time on top of whatever scene is running; the server only
+ * puts one on screen at a safe moment and removes it afterwards, so the
+ * scene underneath (never unmounted) is exactly as it was. Short moments
+ * (~4 s) auto-return; long ones hold until the host resumes.
+ */
 import { motion } from 'motion/react';
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { brand } from '../../config/brand';
+import type { LeaderboardFrame, LeaderboardRow } from '../../shared/production';
 import type { Overlay } from '../../shared/social';
-import { colourById } from '../../shared/palette';
 import type { HouseRule, TvView } from '../../shared/types';
+import { playCue } from '../audio/showAudio';
+import { Glossy3D } from '../components/Glossy3D';
+import { Particles } from '../components/Particles';
+import { Portrait, colourOfId } from '../components/Portrait';
 import { isRecent, spring } from '../design/motion';
 import { inkOutline } from '../design/outline';
-import { play, setSfxVolume, type Cue } from '../design/sound';
-import { mediaUrl, setMusicVolume } from '../media/clips';
+import { play, type Cue } from '../design/sound';
+import { useServerNow, type ShowClient } from '../net/client';
+import { Big, CREAM, GOLD, INK, MINT, NAVY, NamePlate, PINK, PURPLE, RED, Stamp, Stripes, Sunburst, YELLOW, full } from './kit';
 
-/**
- * Whole-show TV layer (docs/10-whole-show.md §8): one global overlay at a time
- * on top of whatever scene is running. The server only puts an overlay on
- * screen at a safe moment and removes it afterwards, so the scene underneath
- * (never unmounted) is exactly as it was. Also plays soundboard cues, applies
- * the host's music/SFX volumes and loops the intermission music.
- */
-const INK = '#1a1714';
-const CREAM = '#f5ecd7';
-const RED = '#e23b2e';
-const YELLOW = '#f5b700';
-const full: CSSProperties = { position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 90 };
+export const colourOf = (id: unknown) => colourOfId(String(id ?? ''));
 
-export const colourOf = (id: unknown) => (id === 'ink' ? { hex: INK, ink: CREAM } : colourById(String(id)));
-
-const CUES: Partial<Record<Overlay['kind'], Cue>> = {
+/** Stings when an overlay appears (or a VAR verdict lands). */
+const STINGS: Partial<Record<Overlay['kind'], string>> = {
   ruleBreak: 'siren',
-  headmaster: 'headmaster',
-  ruleAnnounce: 'gavel',
-  ruleRepealed: 'repeal',
-  immunityUnlocked: 'powerUp',
-  immunityWaived: 'waived',
+  headmaster: 'schoolBell',
+  ruleAnnounce: 'royalFanfare',
+  ruleRepealed: 'stamp',
+  immunityUnlocked: 'immunityUnlock',
+  immunityWaived: 'immunityRedeem',
   shotTime: 'shotTime',
-  var: 'varCheck',
-  breakingNews: 'news',
-  tvMessage: 'message',
+  var: 'varSting',
+  breakingNews: 'newsSting',
+  tvMessage: 'whooshUp',
   houseRules: 'gavel',
-  leaderboard: 'drumRoll',
+  technical: 'techBeep',
+  intermission: 'whooshDown',
 };
 
-export function TvSocialLayer({ view }: { view: TvView }) {
+export function TvSocialLayer({ view, client }: { view: TvView; client: ShowClient }) {
   const s = view.social;
   const o = s?.overlay ?? null;
   useOverlayCue(o, view.serverNow);
   useSoundboard(s?.sfx ?? null, view.serverNow);
-  useEffect(() => {
-    if (!s) return;
-    setSfxVolume(s.audio.sfx);
-    setMusicVolume(s.audio.music);
-  }, [s?.audio.sfx, s?.audio.music]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!s) return null;
-  return (
-    <>
-      {/* No exit fade: a finished takeover vanishes at once (fading exits ghost over the next screen). */}
-      {o && <OverlayScreen key={o.id} o={o} view={view} />}
-      {o?.kind === 'intermission' && s.intermissionMusic && <LoopMusic src={s.intermissionMusic} volume={s.audio.music} />}
-    </>
-  );
+  // No exit fade: a finished takeover vanishes at once (fading exits ghost over the next screen).
+  return o ? <OverlayScreen key={o.id} o={o} view={view} client={client} /> : null;
 }
 
 function useOverlayCue(o: Overlay | null, serverNow: number) {
@@ -66,8 +58,16 @@ function useOverlayCue(o: Overlay | null, serverNow: number) {
     played.current = key;
     const at = (o.data.decidedAt as number | null) ?? o.shownAt;
     if (!isRecent(at, serverNow, 3000)) return;
-    const cue = o.kind === 'var' && o.data.decision ? 'decision' : CUES[o.kind];
-    if (cue) play(cue);
+    if (o.kind === 'var' && o.data.decision) {
+      playCue(o.data.decision === 'overturned' ? 'verdictOverturned' : 'verdictStands', { duck: true });
+      return;
+    }
+    if (o.kind === 'pointsAdjust') {
+      playCue((o.data.amount as number) >= 0 ? 'pointsUp' : 'pointsDown', { duck: true });
+      return;
+    }
+    const sting = STINGS[o.kind];
+    if (sting) playCue(sting, { duck: true });
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
@@ -80,39 +80,28 @@ function useSoundboard(sfx: { seq: number; cue: string; at: number } | null, ser
   }, [sfx?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** Intermission music: a simple looping element (separate from game clips), at the music volume. */
-function LoopMusic({ src, volume }: { src: string; volume: number }) {
-  const ref = useRef<HTMLAudioElement>(null);
-  useEffect(() => {
-    if (ref.current) ref.current.volume = volume * 0.6;
-  }, [volume]);
-  useEffect(() => {
-    void ref.current?.play().catch(() => undefined);
-  }, []);
-  return <audio ref={ref} src={mediaUrl(src)} loop data-testid="intermission-music" />;
-}
-
-function OverlayScreen({ o, view }: { o: Overlay; view: TvView }) {
+function OverlayScreen({ o, view, client }: { o: Overlay; view: TvView; client: ShowClient }) {
   const d = o.data as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const fresh = isRecent(o.shownAt, view.serverNow, 6000);
   let body: ReactNode = null;
   switch (o.kind) {
     case 'ruleBreak':
-      body = <RuleBreak name={d.name} colour={d.colour} title={d.ruleTitle} text={d.ruleText} />;
+      body = <RuleBreak d={d} />;
       break;
     case 'headmaster':
-      body = <Headmaster name={d.name} colour={d.colour} count={d.count} />;
+      body = <Detention d={d} />;
       break;
     case 'ruleAnnounce':
-      body = <RuleAnnounce d={d} shownAt={o.shownAt} serverNow={view.serverNow} />;
+      body = <Proclamation d={d} shownAt={o.shownAt} view={view} client={client} />;
       break;
     case 'ruleRepealed':
       body = <Repealed title={d.title} text={d.text} />;
       break;
     case 'immunityUnlocked':
-      body = <Immunity heading="Power unlocked!" sub="Diplomatic Immunity" name={d.name} colour={d.colour} />;
+      body = <Immunity d={d} unlock />;
       break;
     case 'immunityWaived':
-      body = <Immunity heading="Diplomatic Immunity" sub="Forfeit waived" name={d.name} colour={d.colour} note={`The offence (${d.ruleTitle}) stays on the record.`} />;
+      body = <Immunity d={d} unlock={false} />;
       break;
     case 'shotTime':
       body = <ShotTime />;
@@ -121,7 +110,7 @@ function OverlayScreen({ o, view }: { o: Overlay; view: TvView }) {
       body = <Var decision={d.decision} />;
       break;
     case 'breakingNews':
-      body = <News text={d.text} />;
+      body = <News text={d.text} person={d.person} />;
       break;
     case 'tvMessage':
       body = <Message text={d.text} />;
@@ -130,10 +119,10 @@ function OverlayScreen({ o, view }: { o: Overlay; view: TvView }) {
       body = <RulesBoard rules={view.social.rules} max={view.social.maxRules} />;
       break;
     case 'leaderboard':
-      body = <Leaderboard rows={d.rows} reveal={d.reveal} shownAt={o.shownAt} serverNow={view.serverNow} />;
+      body = <LeaderboardRace d={d} shownAt={o.shownAt!} fresh={fresh} client={client} />;
       break;
     case 'intermission':
-      body = <Intermission />;
+      body = <Intermission reason={d.reason ?? null} />;
       break;
     case 'pause':
       body = <Paused />;
@@ -141,96 +130,117 @@ function OverlayScreen({ o, view }: { o: Overlay; view: TvView }) {
     case 'technical':
       body = <Technical />;
       break;
+    case 'pointsAdjust':
+      body = <PointsAdjust d={d} />;
+      break;
   }
   return (
-    <motion.div data-testid="tv-overlay" data-kind={o.kind} style={full} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.12 }}>
+    <motion.div data-testid="tv-overlay" data-kind={o.kind} style={{ ...full, zIndex: 90 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.12 }}>
       {body}
     </motion.div>
   );
 }
 
-// ---------------------------------------------------------------- pieces
+// ---------------------------------------------------------------- 4.1 RULE BREAK!
 
-const Big = ({ children, size = 200, colour = '#fff', rotate = -3, testid }: { children: ReactNode; size?: number; colour?: string; rotate?: number; testid?: string }) => (
-  <motion.div data-testid={testid} initial={{ scale: 3, rotate: rotate * 4, opacity: 0 }} animate={{ scale: 1, rotate, opacity: 1 }} transition={spring.slam} className="display" style={{ fontSize: size, lineHeight: 0.88, textTransform: 'uppercase', color: colour, textShadow: inkOutline(Math.max(4, size / 26), INK, size / 13, 24), textAlign: 'center' }}>
-    {children}
-  </motion.div>
-);
-
-function NameSlab({ name, colour, size = 120, testid }: { name: string; colour: string; size?: number; testid?: string }) {
-  const c = colourOf(colour);
-  return (
-    <motion.span data-testid={testid} initial={{ y: 120, opacity: 0 }} animate={{ y: 0, opacity: 1, rotate: 2 }} transition={{ ...spring.pop, delay: 0.25 }} className="display" style={{ display: 'inline-block', background: c.hex, color: c.ink, border: `8px solid ${INK}`, boxShadow: `16px 16px 0 ${INK}`, padding: '4px 44px 14px', fontSize: size, textTransform: 'uppercase', lineHeight: 1 }}>
-      {name}
-    </motion.span>
-  );
-}
-
-function RuleCard({ title, text, children, tilt = -1.5 }: { title: string; text: string; children?: ReactNode; tilt?: number }) {
-  return (
-    <div style={{ position: 'relative', background: CREAM, color: INK, border: `8px solid ${INK}`, boxShadow: `18px 18px 0 ${INK}`, padding: '22px 44px 30px', maxWidth: 1500, transform: `rotate(${tilt}deg)`, textAlign: 'center' }}>
-      <div className="display" style={{ fontSize: title.length > 22 ? 84 : 110, lineHeight: 0.95, textTransform: 'uppercase' }}>{title}</div>
-      <div className="serif" style={{ fontSize: 46, lineHeight: 1.2, marginTop: 14 }}>{text}</div>
-      {children}
-    </div>
-  );
-}
-
-const Stripes = ({ a, b, opacity = 1 }: { a: string; b: string; opacity?: number }) => (
-  <div aria-hidden style={{ position: 'absolute', inset: 0, opacity, background: `repeating-linear-gradient(-45deg, ${a} 0 70px, ${b} 70px 140px)` }} />
-);
-
-function RuleBreak({ name, colour, title, text }: { name: string; colour: string; title: string; text: string }) {
+function RuleBreak({ d }: { d: Record<string, any> }) { // eslint-disable-line @typescript-eslint/no-explicit-any
   return (
     <div style={{ ...full, background: RED }}>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 90, borderBottom: `8px solid ${INK}`, overflow: 'hidden' }}><Stripes a={YELLOW} b={INK} /></div>
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 90, borderTop: `8px solid ${INK}`, overflow: 'hidden' }}><Stripes a={YELLOW} b={INK} /></div>
-      {[260, 1660].map((x, i) => (
-        <motion.div key={x} aria-hidden animate={{ scale: [1, 1.12, 1], opacity: [1, 0.75, 1] }} transition={{ duration: 1, repeat: Infinity, delay: i * 0.5 }} style={{ position: 'absolute', left: x - 110, top: 170, width: 220, height: 220, borderRadius: '50%', background: i ? '#2f4fd8' : YELLOW, border: `10px solid ${INK}` }} />
-      ))}
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 150, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 34 }}>
-        <Big size={230} testid="ov-rule-break">Rule break!</Big>
-        <NameSlab name={name} colour={colour} testid="ov-offender" />
-        <motion.div initial={{ y: 100, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ ...spring.soft, delay: 0.5 }}>
-          <RuleCard title={title} text={text} />
+      <motion.div animate={{ opacity: [0, 0.35, 0] }} transition={{ duration: 1, repeat: Infinity }} style={{ ...full, background: 'radial-gradient(circle, #ff8a7a, transparent 70%)' }} />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 80, borderBottom: `8px solid ${INK}`, overflow: 'hidden' }}><Stripes a={YELLOW} b={INK} animate /></div>
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 80, borderTop: `8px solid ${INK}`, overflow: 'hidden' }}><Stripes a={YELLOW} b={INK} animate /></div>
+      <div style={{ position: 'absolute', left: 30, top: 90 }}><Glossy3D kind="siren" size={360} spin={0.4} /></div>
+      <div style={{ position: 'absolute', right: 30, top: 90 }}><Glossy3D kind="siren" size={360} spin={-0.4} /></div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 110 }}>
+        <motion.div animate={{ scale: [1, 1.04, 1] }} transition={{ duration: 1, repeat: Infinity }}>
+          <Big size={210} testid="ov-rule-break">Rule break!</Big>
+        </motion.div>
+      </div>
+      <div style={{ position: 'absolute', left: 260, right: 160, top: 400, display: 'flex', alignItems: 'center', gap: 70 }}>
+        <motion.div initial={{ rotate: -14, scale: 0 }} animate={{ rotate: -4, scale: 1 }} transition={{ ...spring.pop, delay: 0.3 }} style={{ textAlign: 'center' }}>
+          <Portrait src={d.portrait} name={d.name} colour={d.colour} size={340} shape="mugshot" />
+          <div style={{ marginTop: -14, position: 'relative' }}>
+            <NamePlate name={d.name} colour={d.colour} size={70} delay={0.4} testid="ov-offender" />
+          </div>
+        </motion.div>
+        <motion.div initial={{ x: 300, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ ...spring.soft, delay: 0.6 }} style={{ flex: 1, background: CREAM, color: INK, border: `8px solid ${INK}`, boxShadow: `18px 18px 0 ${INK}`, padding: '20px 36px 28px', transform: 'rotate(1.5deg)' }}>
+          <div className="label" style={{ fontSize: 26, color: RED }}>Broken law</div>
+          <div className="display" style={{ fontSize: d.ruleTitle.length > 22 ? 70 : 90, lineHeight: 0.95, textTransform: 'uppercase' }}>{d.ruleTitle}</div>
+          <div className="serif" style={{ fontSize: 40, lineHeight: 1.2, marginTop: 10 }}>{d.ruleText}</div>
         </motion.div>
       </div>
     </div>
   );
 }
 
-function Headmaster({ name, colour, count }: { name: string; colour: string; count: number }) {
+// ---------------------------------------------------------------- 4.2 the Headmaster: DETENTION!
+
+function Detention({ d }: { d: Record<string, any> }) { // eslint-disable-line @typescript-eslint/no-explicit-any
   return (
-    <div style={{ ...full, background: '#2f4fd8' }}>
-      <motion.div aria-hidden initial={{ y: -300 }} animate={{ y: 0 }} transition={spring.slam} style={{ position: 'absolute', right: 160, top: 120, fontSize: 260 }}>🫳</motion.div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 290, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 50 }}>
-        <Big size={220} colour={YELLOW} testid="ov-headmaster">Headmaster!</Big>
-        <NameSlab name={name} colour={colour} />
-        <div className="display" style={{ fontSize: 80, color: '#fff', textShadow: inkOutline(4, INK, 8), textTransform: 'uppercase' }}>was last to notice · {count === 1 ? 'first offence' : `${count} times now`}</div>
+    <div style={{ ...full, background: '#6b4423' }}>
+      <div style={{ position: 'absolute', left: 60, top: 50, right: 60, bottom: 50, background: '#1f4d3a', border: '22px solid #8a5a2b', boxShadow: `inset 0 0 120px rgba(0,0,0,0.5)` }}>
+        <motion.div initial={{ rotate: -30 }} animate={{ rotate: [-25, 25, -25] }} transition={{ duration: 0.35, repeat: 5 }} style={{ position: 'absolute', right: 40, top: 30, transformOrigin: '50% 10%' }}>
+          <Glossy3D kind="bell" size={300} spin={0} wobble={0} />
+        </motion.div>
+        <motion.div initial={{ clipPath: 'inset(0 100% 0 0)' }} animate={{ clipPath: 'inset(0 0% 0 0)' }} transition={{ duration: 0.7, ease: 'linear' }} data-testid="ov-headmaster" style={{ position: 'absolute', left: 100, top: 40, fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 210, color: '#f3f1e7', textShadow: '0 0 3px rgba(255,255,255,0.5)' }}>
+          Detention!
+        </motion.div>
+        <div style={{ position: 'absolute', left: 140, top: 340, display: 'flex', alignItems: 'center', gap: 70 }}>
+          <motion.div initial={{ scale: 0 }} animate={{ scale: 1, rotate: -3 }} transition={{ ...spring.pop, delay: 0.4 }}>
+            <Portrait src={d.portrait} name={d.name} colour={d.colour} size={360} shape="square" />
+          </motion.div>
+          <div>
+            <NamePlate name={d.name} colour={d.colour} size={110} delay={0.6} />
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 }} style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 60, color: '#f3f1e7', marginTop: 30 }}>
+              was last to copy the Headmaster.
+            </motion.div>
+          </div>
+        </div>
+        <div style={{ position: 'absolute', right: 120, bottom: 60 }}>
+          <Stamp size={190} colour={RED} rotate={-12} delay={1.3}>Guilty</Stamp>
+        </div>
       </div>
     </div>
   );
 }
 
-function RuleAnnounce({ d, shownAt, serverNow }: { d: Record<string, any>; shownAt: number | null; serverNow: number }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+// ---------------------------------------------------------------- 4.3 House Rule: royal proclamation
+
+function Proclamation({ d, shownAt, view, client }: { d: Record<string, any>; shownAt: number | null; view: TvView; client: ShowClient }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const now = useServerNow(client, 200);
   const repealed = d.repealed as { title: string; text: string } | null;
-  // With a replacement: the old rule gets REPEALED first, then the new law slams in.
-  const stamp = repealed && isRecent(shownAt, serverNow, 2400);
-  if (stamp) return <Repealed title={repealed.title} text={repealed.text} />;
+  // With a replacement: the old rule is struck and REPEALED first, then the new law is ENACTED.
+  const stage1 = repealed && isRecent(shownAt, view.serverNow, 3200) && now - (shownAt ?? 0) < 3000;
+  const stampedOnce = useRef(false);
+  useEffect(() => {
+    if (!stage1 && repealed && !stampedOnce.current && isRecent(shownAt, view.serverNow, 5000)) {
+      stampedOnce.current = true;
+      playCue('royalFanfare', { duck: true });
+    }
+  }, [stage1]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (stage1) return <Repealed title={repealed!.title} text={repealed!.text} />;
   const author = colourOf(d.authorColour);
   return (
-    <div style={{ ...full, background: YELLOW }}>
-      <Stripes a="transparent" b="rgba(26,23,20,0.06)" />
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 90, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 34 }}>
-        <Big size={150} colour="#fff" testid="ov-new-rule">New House Rule!</Big>
-        <motion.div initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring.pop, delay: 0.35 }}>
-          <RuleCard title={d.title} text={d.text} />
-        </motion.div>
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 }} className="display" style={{ fontSize: 56, textTransform: 'uppercase', color: INK }}>
-          By order of <span style={{ background: author.hex, color: author.ink, border: `5px solid ${INK}`, padding: '0 16px 4px' }}>{d.authorName}</span>
-          <span className="serif" style={{ textTransform: 'none' }}> · {d.originTitle === 'The host' ? 'the host' : `winner of ${d.originTitle}`}</span>
-        </motion.div>
+    <div style={{ ...full, background: PURPLE }}>
+      <Sunburst colour="rgba(247,205,104,0.13)" speed={50} />
+      <Particles preset="gold" intensity={0.8} />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 0, display: 'flex', justifyContent: 'center' }}>
+        <Glossy3D kind="crown" size={330} spin={0.5} tilt={0.3} />
       </div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 285 }}>
+        <Big size={130} colour={GOLD} testid="ov-new-rule">{repealed ? 'Enacted!' : 'New House Rule'}</Big>
+      </div>
+      <motion.div initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ ...spring.soft, delay: 0.35 }} style={{ position: 'absolute', left: 260, right: 260, top: 450, background: '#f3e6c4', color: INK, border: `8px solid ${INK}`, borderRadius: 18, boxShadow: `18px 18px 0 ${INK}`, padding: '28px 60px 34px', textAlign: 'center', transformOrigin: 'top' }}>
+        <div className="display" style={{ fontSize: d.title.length > 22 ? 80 : 104, lineHeight: 0.95, textTransform: 'uppercase' }}>{d.title}</div>
+        <div className="serif" style={{ fontSize: 46, lineHeight: 1.2, marginTop: 14 }}>{d.text}</div>
+      </motion.div>
+      <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9 }} style={{ position: 'absolute', left: 0, right: 0, bottom: 60, textAlign: 'center' }}>
+        <span className="display" style={{ fontSize: 50, textTransform: 'uppercase', color: CREAM }}>
+          By order of <span style={{ background: author.hex, color: author.ink, border: `5px solid ${INK}`, padding: '0 16px 4px' }}>{d.authorName}</span>
+          <span style={{ color: GOLD }}> · effective immediately</span>
+        </span>
+      </motion.div>
+      <div style={{ position: 'absolute', left: 120, bottom: 120 }}><Glossy3D kind="gavel" size={200} spin={0} wobble={0.4} /></div>
     </div>
   );
 }
@@ -238,89 +248,122 @@ function RuleAnnounce({ d, shownAt, serverNow }: { d: Record<string, any>; shown
 function Repealed({ title, text }: { title: string; text: string }) {
   return (
     <div style={{ ...full, background: INK }}>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 230, display: 'flex', justifyContent: 'center' }}>
-        <div style={{ opacity: 0.85 }}>
-          <RuleCard title={title} text={text} tilt={2} />
+      <div style={{ position: 'absolute', left: 260, right: 260, top: 280, background: CREAM, border: `8px solid ${INK}`, boxShadow: `18px 18px 0 #444`, padding: '22px 44px 30px', textAlign: 'center', transform: 'rotate(2deg)', opacity: 0.85 }}>
+        <div className="display" style={{ fontSize: 96, lineHeight: 0.95, textTransform: 'uppercase' }}>{title}</div>
+        <div className="serif" style={{ fontSize: 42, lineHeight: 1.2, marginTop: 10 }}>{text}</div>
+        <motion.div initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 0.25, duration: 0.35 }} style={{ position: 'absolute', left: -30, right: -30, top: '48%', height: 16, background: RED, transformOrigin: 'left' }} />
+      </div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 380, textAlign: 'center' }}>
+        <Stamp size={240} colour={RED} rotate={-14} delay={0.55} testid="ov-repealed">Repealed!</Stamp>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- 4.4 Diplomatic Immunity
+
+function Immunity({ d, unlock }: { d: Record<string, any>; unlock: boolean }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  return (
+    <div style={{ ...full, background: NAVY }}>
+      <motion.div animate={{ opacity: [0.4, 0.8, 0.4] }} transition={{ duration: 2, repeat: Infinity }} style={{ ...full, background: 'radial-gradient(circle at 28% 50%, rgba(247,205,104,0.4), transparent 45%)' }} />
+      <Particles preset="gold" intensity={1.3} />
+      <div style={{ position: 'absolute', left: 60, top: 140 }}><Glossy3D kind="shield" size={720} spin={1.1} tilt={0} /></div>
+      <div style={{ position: 'absolute', left: 820, right: 80, top: 190, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 26 }}>
+        <Big size={unlock ? 150 : 130} colour={GOLD} testid="ov-immunity" style={{ textAlign: 'left' }}>{unlock ? 'Power unlocked!' : 'Immunity invoked!'}</Big>
+        <div className="display" style={{ fontSize: 76, textTransform: 'uppercase', color: CREAM }}>{unlock ? 'Diplomatic Immunity' : 'Forfeit waived'}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 30, marginTop: 20 }}>
+          <Portrait src={d.portrait} name={d.name} colour={d.colour} size={200} />
+          <NamePlate name={d.name} colour={d.colour} size={90} />
         </div>
-      </div>
-      <motion.div data-testid="ov-repealed" initial={{ scale: 4, rotate: -40, opacity: 0 }} animate={{ scale: 1, rotate: -14, opacity: 1 }} transition={{ ...spring.slam, delay: 0.3 }} className="display" style={{ position: 'absolute', left: 0, right: 0, top: 360, textAlign: 'center', fontSize: 260, color: RED, textShadow: inkOutline(8, INK, 0, 24), textTransform: 'uppercase' }}>
-        Repealed!
-      </motion.div>
-    </div>
-  );
-}
-
-function Shield({ size = 300 }: { size?: number }) {
-  return (
-    <svg width={size} height={size * 1.15} viewBox="0 0 100 115" aria-hidden>
-      <path d="M50 4 L92 18 L88 62 Q80 96 50 111 Q20 96 12 62 L8 18 Z" fill={YELLOW} stroke={INK} strokeWidth="6" />
-      <path d="M50 22 L74 30 L71 60 Q66 82 50 92 Q34 82 29 60 L26 30 Z" fill="#2f4fd8" stroke={INK} strokeWidth="4" />
-      <text x="50" y="68" textAnchor="middle" fontSize="30" fontWeight="900" fill="#fff">DI</text>
-    </svg>
-  );
-}
-
-function Immunity({ heading, sub, name, colour, note }: { heading: string; sub: string; name: string; colour: string; note?: string }) {
-  return (
-    <div style={{ ...full, background: '#36c28a' }}>
-      <motion.div aria-hidden initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={spring.slam} style={{ position: 'absolute', left: 140, top: 250 }}>
-        <Shield size={360} />
-      </motion.div>
-      <div style={{ position: 'absolute', left: 600, right: 100, top: 200, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 30 }}>
-        <Big size={150} testid="ov-immunity">{heading}</Big>
-        <div className="display" style={{ fontSize: 90, textTransform: 'uppercase', color: INK }}>{sub}</div>
-        <NameSlab name={name} colour={colour} size={100} />
-        {note && <div className="serif" style={{ fontSize: 44, color: INK }}>{note}</div>}
+        {!unlock && <div className="serif" style={{ fontSize: 40, color: CREAM, opacity: 0.85 }}>The offence ({d.ruleTitle}) stays on the record.</div>}
       </div>
     </div>
   );
 }
 
-function ShotTime() {
-  return (
-    <div style={{ ...full, background: '#ff4f8b' }}>
-      <Stripes a="transparent" b="rgba(255,255,255,0.12)" />
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 230, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 40 }}>
-        <motion.div aria-hidden animate={{ rotate: [-10, 10, -10] }} transition={{ duration: 1.2, repeat: Infinity }} style={{ fontSize: 200 }}>🥂</motion.div>
-        <Big size={240} colour={YELLOW} testid="ov-shot-time">Shot time!</Big>
-        <div className="serif" style={{ fontSize: 56, color: '#fff' }}>Cheers! Totally optional — water and soft drinks count.</div>
-      </div>
-    </div>
-  );
-}
+// ---------------------------------------------------------------- 4.5 VAR
 
 function Var({ decision }: { decision: 'stands' | 'overturned' | null }) {
   return (
-    <div style={{ ...full, background: '#121630', color: CREAM }}>
-      <div aria-hidden style={{ position: 'absolute', inset: 60, border: `6px solid ${CREAM}`, opacity: 0.4 }} />
-      {!decision && (
-        <motion.div aria-hidden animate={{ y: [0, 900, 0] }} transition={{ duration: 3, repeat: Infinity, ease: 'linear' }} style={{ position: 'absolute', left: 60, right: 60, top: 60, height: 10, background: '#36c28a', opacity: 0.8 }} />
-      )}
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 220, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 50 }}>
-        <div className="display" style={{ fontSize: 120, letterSpacing: '0.08em', color: '#36c28a' }}>VAR CHECK</div>
-        {decision ? (
-          <Big size={200} colour={decision === 'stands' ? '#36c28a' : RED} testid="ov-var-decision">{decision === 'stands' ? 'Decision stands' : 'Overturned!'}</Big>
-        ) : (
-          <motion.div data-testid="ov-var-reviewing" animate={{ opacity: [0.4, 1, 0.4] }} transition={{ duration: 1.4, repeat: Infinity }} className="display" style={{ fontSize: 110, textTransform: 'uppercase' }}>
-            Reviewing…
-          </motion.div>
-        )}
+    <div style={{ ...full, background: '#050b1e' }}>
+      <div style={{ position: 'absolute', left: 160, top: 90, right: 160, bottom: 130, background: 'linear-gradient(180deg, #0f2f7a, #071a48)', border: `14px solid #222`, borderRadius: 24, boxShadow: `0 0 0 6px #000, 0 0 80px rgba(80,140,255,0.35)`, overflow: 'hidden' }}>
+        <div aria-hidden style={{ ...full, background: 'repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0 2px, transparent 2px 6px)' }} />
+        {!decision && <motion.div aria-hidden animate={{ y: [0, 760, 0] }} transition={{ duration: 3, repeat: Infinity, ease: 'linear' }} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 8, background: '#7fd1ff', boxShadow: '0 0 30px #7fd1ff' }} />}
+        <div style={{ position: 'absolute', left: 50, top: 30, display: 'flex', alignItems: 'center', gap: 20 }}>
+          <motion.span animate={{ opacity: [1, 0.2, 1] }} transition={{ duration: 1, repeat: Infinity }} style={{ width: 30, height: 30, borderRadius: '50%', background: '#ff3b3b' }} />
+          <span className="display" style={{ fontSize: 50, color: '#cfe6ff', letterSpacing: '0.12em' }}>VAR · REVIEW</span>
+        </div>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: 200, textAlign: 'center' }}>
+          {decision ? (
+            <motion.div initial={{ scale: 2.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.slam} data-testid="ov-var-decision" className="display" style={{ display: 'inline-block', fontSize: 150, lineHeight: 0.95, padding: '20px 60px 34px', textTransform: 'uppercase', color: '#fff', background: decision === 'stands' ? RED : MINT, border: `10px solid ${INK}`, boxShadow: `16px 16px 0 ${INK}` }}>
+              Decision
+              <br />
+              {decision === 'stands' ? 'stands' : 'overturned'}
+            </motion.div>
+          ) : (
+            <>
+              <div className="display" style={{ fontSize: 150, color: '#fff', letterSpacing: '0.05em', textShadow: '0 0 30px rgba(127,209,255,0.7)' }}>CHECK</div>
+              <motion.div data-testid="ov-var-reviewing" animate={{ opacity: [0.35, 1, 0.35] }} transition={{ duration: 1.2, repeat: Infinity }} className="display" style={{ fontSize: 110, color: '#7fd1ff', textTransform: 'uppercase' }}>
+                In progress…
+              </motion.div>
+            </>
+          )}
+        </div>
+      </div>
+      <div className="serif" style={{ position: 'absolute', left: 0, right: 0, bottom: 40, textAlign: 'center', fontSize: 40, color: '#8fa6d6' }}>The referee’s decision is final(ish).</div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- 4.6 SHOT TIME
+
+function ShotTime() {
+  return (
+    <div style={{ ...full, background: PINK }}>
+      <Sunburst colour="rgba(255,255,255,0.2)" speed={14} />
+      <Particles preset="confetti" intensity={1.6} />
+      <Particles preset="cannons" />
+      <motion.div animate={{ rotate: [12, 2, 12], x: [0, 40, 0] }} transition={{ duration: 0.9, repeat: Infinity }} style={{ position: 'absolute', left: 330, top: 120 }}>
+        <Glossy3D kind="shotglass" size={420} spin={0.3} />
+      </motion.div>
+      <motion.div animate={{ rotate: [-12, -2, -12], x: [0, -40, 0] }} transition={{ duration: 0.9, repeat: Infinity }} style={{ position: 'absolute', right: 330, top: 120 }}>
+        <Glossy3D kind="shotglass" size={420} spin={-0.3} />
+      </motion.div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 560 }}>
+        <Big size={240} colour={YELLOW} testid="ov-shot-time">Shot time!</Big>
+        <div className="serif" style={{ fontSize: 52, color: '#fff', textAlign: 'center', marginTop: 20 }}>Cheers! Entirely optional — water and soft drinks count.</div>
       </div>
     </div>
   );
 }
 
-function News({ text }: { text: string }) {
+// ---------------------------------------------------------------- 4.7 BREAKING NEWS
+
+function News({ text, person }: { text: string; person?: { name: string; colour: string; portrait: string | null } }) {
   return (
-    <div style={{ ...full, background: '#1d2340' }}>
-      <motion.div initial={{ x: -1920 }} animate={{ x: 0 }} transition={spring.slam} style={{ position: 'absolute', left: 0, right: 0, top: 260, background: RED, borderTop: `8px solid ${INK}`, borderBottom: `8px solid ${INK}`, padding: '10px 100px 18px' }}>
+    <div style={{ ...full, background: 'linear-gradient(180deg, #0b1530, #14214a)' }}>
+      <div style={{ position: 'absolute', right: 40, top: 60 }}><Glossy3D kind="globe" size={560} spin={0.35} tilt={0.3} /></div>
+      <div style={{ position: 'absolute', left: 90, top: 80, display: 'flex', alignItems: 'center', gap: 20 }}>
+        <motion.span animate={{ opacity: [1, 0.4, 1] }} transition={{ duration: 1, repeat: Infinity }} className="display" style={{ background: RED, color: '#fff', padding: '4px 24px 10px', fontSize: 60, border: `5px solid #fff` }}>● LIVE</motion.span>
+        <span className="display" style={{ fontSize: 46, color: '#cfd8ee', letterSpacing: '0.1em', textTransform: 'uppercase' }}>{brand.showName} News</span>
+      </div>
+      <motion.div initial={{ x: -1920 }} animate={{ x: 0 }} transition={spring.slam} style={{ position: 'absolute', left: 0, right: 600, top: 260, background: RED, borderTop: `8px solid #fff`, borderBottom: `8px solid #fff`, padding: '10px 90px 16px' }}>
         <span className="display" style={{ fontSize: 120, color: '#fff', textTransform: 'uppercase' }}>Breaking news</span>
       </motion.div>
-      <motion.div data-testid="ov-news-text" initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }} className="display" style={{ position: 'absolute', left: 100, right: 100, top: 470, fontSize: text.length > 80 ? 70 : 96, lineHeight: 1.05, color: '#fff', textTransform: 'uppercase' }}>
-        {text}
-      </motion.div>
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 90, background: YELLOW, borderTop: `8px solid ${INK}`, overflow: 'hidden', display: 'flex', alignItems: 'center' }}>
-        <motion.div animate={{ x: ['0%', '-50%'] }} transition={{ duration: 18, repeat: Infinity, ease: 'linear' }} className="display" style={{ whiteSpace: 'nowrap', fontSize: 50, color: INK }}>
+      <div style={{ position: 'absolute', left: 90, right: person ? 520 : 90, top: 480, display: 'flex', gap: 40, alignItems: 'flex-start' }}>
+        <motion.div data-testid="ov-news-text" initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }} className="display" style={{ fontSize: text.length > 80 ? 66 : 92, lineHeight: 1.04, color: '#fff', textTransform: 'uppercase', overflowWrap: 'anywhere' }}>
+          {text}
+        </motion.div>
+      </div>
+      {person && (
+        <motion.div initial={{ scale: 0 }} animate={{ scale: 1, rotate: 2 }} transition={{ ...spring.pop, delay: 0.7 }} style={{ position: 'absolute', right: 120, top: 560, textAlign: 'center' }} data-testid="ov-news-person">
+          <Portrait src={person.portrait} name={person.name} colour={person.colour} size={300} shape="square" />
+          <div className="display" style={{ marginTop: 14, fontSize: 40, color: '#fff', background: INK, padding: '4px 16px 8px' }}>PICTURED: {person.name.toUpperCase()}</div>
+        </motion.div>
+      )}
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 96, background: YELLOW, borderTop: `8px solid ${INK}`, overflow: 'hidden', display: 'flex', alignItems: 'center' }}>
+        <div className="display" style={{ flex: 'none', height: '100%', background: INK, color: YELLOW, fontSize: 46, padding: '14px 30px', zIndex: 2 }}>NEWS</div>
+        <motion.div animate={{ x: ['0%', '-50%'] }} transition={{ duration: 20, repeat: Infinity, ease: 'linear' }} className="display" style={{ whiteSpace: 'nowrap', fontSize: 50, color: INK, paddingLeft: 30 }}>
           {Array.from({ length: 6 }, () => `${text}  ✦  `).join('')}
         </motion.div>
       </div>
@@ -330,8 +373,8 @@ function News({ text }: { text: string }) {
 
 function Message({ text }: { text: string }) {
   return (
-    <div style={{ ...full, background: 'rgba(26,23,20,0.55)', display: 'grid', placeItems: 'center' }}>
-      <motion.div data-testid="ov-message" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1, rotate: -1 }} transition={spring.pop} className="display" style={{ background: CREAM, color: INK, border: `8px solid ${INK}`, boxShadow: `18px 18px 0 ${INK}`, padding: '30px 60px 40px', fontSize: text.length > 60 ? 80 : 110, lineHeight: 1, maxWidth: 1500, textAlign: 'center', textTransform: 'uppercase' }}>
+    <div style={{ ...full, background: 'rgba(26,23,20,0.6)', display: 'grid', placeItems: 'center' }}>
+      <motion.div data-testid="ov-message" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1, rotate: -1 }} transition={spring.pop} className="display" style={{ background: CREAM, color: INK, border: `8px solid ${INK}`, boxShadow: `18px 18px 0 ${INK}`, padding: '30px 60px 40px', fontSize: text.length > 60 ? 80 : 110, lineHeight: 1, maxWidth: 1500, textAlign: 'center', textTransform: 'uppercase', overflowWrap: 'anywhere' }}>
         {text}
       </motion.div>
     </div>
@@ -340,58 +383,44 @@ function Message({ text }: { text: string }) {
 
 export function RulesBoard({ rules, max }: { rules: HouseRule[]; max: number }) {
   return (
-    <div style={{ ...full, background: YELLOW }} data-testid="ov-house-rules">
-      <div className="display" style={{ position: 'absolute', left: 0, right: 0, top: 60, textAlign: 'center', fontSize: 130, color: '#fff', textShadow: inkOutline(6, INK, 12, 24), textTransform: 'uppercase' }}>The House Rules</div>
-      <div style={{ position: 'absolute', left: 110, right: 110, top: 250, display: 'flex', flexDirection: 'column', gap: 26 }}>
-        {rules.length === 0 && <div className="display" style={{ fontSize: 80, textAlign: 'center', color: INK }}>No House Rules in force (yet…)</div>}
+    <div style={{ ...full, background: PURPLE }} data-testid="ov-house-rules">
+      <Sunburst colour="rgba(247,205,104,0.08)" speed={80} />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 50 }}><Big size={130} colour={GOLD}>The House Rules</Big></div>
+      <div style={{ position: 'absolute', left: 110, right: 110, top: 240, display: 'flex', flexDirection: 'column', gap: 24 }}>
+        {rules.length === 0 && <div className="display" style={{ fontSize: 80, textAlign: 'center', color: CREAM }}>No House Rules in force (yet…)</div>}
         {rules.map((r, i) => (
-          <motion.div key={r.id} initial={{ x: -300, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ ...spring.soft, delay: i * 0.2 }} style={{ background: CREAM, border: `7px solid ${INK}`, boxShadow: `12px 12px 0 ${INK}`, padding: '14px 30px 18px', display: 'flex', gap: 26, alignItems: 'center' }}>
-            <span className="display" style={{ fontSize: 90, width: 70, color: '#2f4fd8' }}>{i + 1}</span>
+          <motion.div key={r.id} initial={{ x: -300, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ ...spring.soft, delay: i * 0.2 }} style={{ background: '#f3e6c4', border: `7px solid ${INK}`, boxShadow: `12px 12px 0 ${INK}`, padding: '14px 30px 18px', display: 'flex', gap: 26, alignItems: 'center' }}>
+            <span className="display" style={{ fontSize: 90, width: 70, color: PURPLE }}>{i + 1}</span>
             <div style={{ flex: 1 }}>
-              <div className="display" style={{ fontSize: 60, textTransform: 'uppercase', lineHeight: 1 }}>{r.title}</div>
-              <div style={{ fontSize: 32, fontWeight: 650, marginTop: 6 }}>{r.text}</div>
+              <div className="display" style={{ fontSize: 58, textTransform: 'uppercase', lineHeight: 1 }}>{r.title}</div>
+              <div style={{ fontSize: 31, fontWeight: 650, marginTop: 6 }}>{r.text}</div>
             </div>
             <span style={{ fontSize: 26, fontWeight: 800, width: 260, textAlign: 'right' }}>by {r.authorName}</span>
           </motion.div>
         ))}
-        <div style={{ fontSize: 28, fontWeight: 700, textAlign: 'center', color: INK }}>{rules.length} of {max} slots · they apply to everyone, the host included</div>
+        <div style={{ fontSize: 28, fontWeight: 700, textAlign: 'center', color: CREAM }}>{rules.length} of {max} slots · plus the Headmaster, always · they apply to everyone, the host included</div>
       </div>
     </div>
   );
 }
 
-function Leaderboard({ rows, reveal, shownAt, serverNow }: { rows: { id: string; name: string; colour: string; score: number; rank: number }[]; reveal: number; shownAt: number | null; serverNow: number }) {
-  const fresh = isRecent(shownAt, serverNow, 6000);
-  const order = [...rows].reverse(); // third → second → first
-  return (
-    <div style={{ ...full, background: '#1d2340' }} data-testid="ov-leaderboard">
-      <div className="display" style={{ position: 'absolute', left: 100, top: 70, fontSize: 120, color: YELLOW, textShadow: inkOutline(5, INK, 10, 24), textTransform: 'uppercase' }}>The standings</div>
-      <div style={{ position: 'absolute', right: 100, top: 100, fontSize: 36, fontWeight: 800, color: CREAM }}>Reveal #{reveal}</div>
-      <div style={{ position: 'absolute', left: 100, right: 100, top: 300, display: 'flex', flexDirection: 'column', gap: 30 }}>
-        {order.map((r, k) => {
-          const c = colourOf(r.colour);
-          return (
-            <motion.div key={r.id} data-testid={`ov-standing-${r.name}`} data-rank={r.rank} initial={fresh ? { x: -1500 } : false} animate={{ x: 0 }} transition={{ ...spring.soft, delay: fresh ? 0.6 + k * 1.3 : 0 }} style={{ order: rows.indexOf(r), display: 'flex', alignItems: 'center', gap: 34, background: c.hex, color: c.ink, border: `8px solid ${INK}`, boxShadow: `14px 14px 0 ${INK}`, padding: '10px 40px' }}>
-              <span className="display" style={{ fontSize: 110, width: 120 }}>{r.rank}</span>
-              <span className="display" style={{ flex: 1, fontSize: 100, textTransform: 'uppercase' }}>{r.name}</span>
-              <span className="display" style={{ fontSize: 110 }}>{r.score}</span>
-            </motion.div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
+// ---------------------------------------------------------------- 4.9 INTERMISSION
 
-function Intermission() {
+function Intermission({ reason }: { reason: string | null }) {
   return (
     <div style={{ ...full, background: '#2f4fd8' }} data-testid="ov-intermission">
-      {[...Array(8)].map((_, i) => (
-        <motion.div key={i} aria-hidden animate={{ y: [0, -30, 0], rotate: [0, 10, 0] }} transition={{ duration: 2 + i * 0.3, repeat: Infinity }} style={{ position: 'absolute', left: 100 + i * 230, top: i % 2 ? 760 : 120, width: 120, height: 120, borderRadius: i % 3 ? '50%' : 0, background: [YELLOW, '#ff4f8b', '#36c28a', CREAM][i % 4], border: `7px solid ${INK}` }} />
+      <Sunburst colour="rgba(255,255,255,0.06)" speed={120} />
+      {[...Array(9)].map((_, i) => (
+        <motion.div key={i} aria-hidden animate={{ y: [0, -40, 0], rotate: [0, 14, 0] }} transition={{ duration: 3 + i * 0.4, repeat: Infinity }} style={{ position: 'absolute', left: 60 + i * 210, top: i % 2 ? 820 : 90, width: 120, height: 120, borderRadius: i % 3 ? '50%' : 10, background: [YELLOW, PINK, MINT, CREAM][i % 4], border: `7px solid ${INK}` }} />
       ))}
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 360, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 30 }}>
-        <Big size={220} colour={YELLOW}>Intermission</Big>
-        <div className="serif" style={{ fontSize: 60, color: '#fff' }}>Top up, stretch, back in a moment…</div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 300 }}>
+        <Big size={190} colour={YELLOW}>We’ll be right back</Big>
+        <Big size={80} colour={CREAM} from="rise" delay={0.4}>The competition isn’t over</Big>
+        {reason && (
+          <motion.div key={reason} initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1, rotate: -1 }} transition={spring.pop} data-testid="ov-intermission-reason" style={{ margin: '50px auto 0', maxWidth: 1300, background: CREAM, border: `7px solid ${INK}`, boxShadow: `14px 14px 0 ${INK}`, padding: '16px 40px 22px', textAlign: 'center' }} className="serif">
+            <span style={{ fontSize: 52, overflowWrap: 'anywhere' }}>{reason}</span>
+          </motion.div>
+        )}
       </div>
     </div>
   );
@@ -406,7 +435,7 @@ function Paused() {
 }
 
 function Technical() {
-  const bars = ['#f5ecd7', YELLOW, '#36c28a', '#2f4fd8', '#ff4f8b', RED, '#7e2f7a'];
+  const bars = ['#f5ecd7', YELLOW, MINT, '#2f4fd8', PINK, RED, '#7e2f7a'];
   return (
     <div style={{ ...full, background: INK }} data-testid="ov-technical">
       <div style={{ position: 'absolute', inset: 0, display: 'flex' }}>
@@ -414,10 +443,135 @@ function Technical() {
           <div key={b} style={{ flex: 1, background: b, borderRight: `6px solid ${INK}` }} />
         ))}
       </div>
-      <div style={{ position: 'absolute', left: 160, right: 160, top: 330, background: CREAM, border: `10px solid ${INK}`, boxShadow: `20px 20px 0 ${INK}`, padding: '30px 50px 40px', textAlign: 'center' }}>
+      <motion.div animate={{ rotate: [-1, 1, -1] }} transition={{ duration: 3, repeat: Infinity }} style={{ position: 'absolute', left: 160, right: 160, top: 330, background: CREAM, border: `10px solid ${INK}`, boxShadow: `20px 20px 0 ${INK}`, padding: '30px 50px 40px', textAlign: 'center' }}>
         <div className="display" style={{ fontSize: 130, lineHeight: 0.95, textTransform: 'uppercase' }}>Technical difficulties</div>
         <div className="serif" style={{ fontSize: 56, marginTop: 14 }}>Please stand by. Someone has probably sat on a cable.</div>
+      </motion.div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- 9.1 host's discretion
+
+function PointsAdjust({ d }: { d: Record<string, any> }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const amount = d.amount as number;
+  const up = amount >= 0;
+  return (
+    <div style={{ ...full, background: up ? '#127a4a' : '#8e1020' }} data-testid="ov-points" data-amount={amount}>
+      <Sunburst colour={up ? 'rgba(247,205,104,0.18)' : 'rgba(0,0,0,0.18)'} speed={up ? 20 : 60} />
+      {up && <Particles preset="gold" intensity={1.4} />}
+      {up && <Particles preset="cannons" colors={['#f7cd68', '#fff1b8', '#36c28a', '#ffffff']} />}
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 70 }}>
+        <Big size={110} colour={up ? GOLD : '#ffd4d4'}>By order of the host</Big>
       </div>
+      <div style={{ position: 'absolute', left: 180, right: 180, top: 300, display: 'flex', alignItems: 'center', gap: 80 }}>
+        <motion.div initial={{ scale: 0 }} animate={{ scale: 1, rotate: up ? -3 : 3 }} transition={spring.pop}>
+          <Portrait src={d.portrait} name={d.name} colour={d.colour} size={380} />
+        </motion.div>
+        <div style={{ flex: 1 }}>
+          <NamePlate name={d.name} colour={d.colour} size={100} />
+          <motion.div initial={{ y: up ? 120 : -120, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ ...spring.slam, delay: 0.4 }} className="display" style={{ fontSize: 300, lineHeight: 1, color: up ? GOLD : '#ffb3ad', textShadow: inkOutline(10, INK, 20, 28), marginTop: 20 }}>
+            {up ? '+' : '−'}
+            {Math.abs(amount)}
+          </motion.div>
+          <div className="serif" style={{ display: 'inline-block', marginTop: 10, fontSize: 50, color: INK, background: CREAM, border: `6px solid ${INK}`, boxShadow: `10px 10px 0 ${INK}`, padding: '8px 30px 14px', transform: 'rotate(-1deg)' }}>“{d.reason}”</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- §6 leaderboard race
+
+const LB = { intro: 1700, race: 9000, lockGap: 600 };
+
+function LeaderboardRace({ d, shownAt, fresh, client }: { d: Record<string, any>; shownAt: number; fresh: boolean; client: ShowClient }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const now = useServerNow(client, 33);
+  const rows = d.rows as LeaderboardRow[];
+  const frames = (d.frames as LeaderboardFrame[]) ?? [];
+  const start = (d.start as Record<string, number>) ?? {};
+  const people = (d.people as Record<string, { name: string; colour: string; portrait: string | null }>) ?? Object.fromEntries(rows.map((r) => [r.id, r]));
+  const t = fresh && !d.skipped ? now - shownAt : Infinity;
+  const ids = rows.map((r) => r.id);
+  // Totals at time t: interpolate through the real history frames.
+  const all = [start, ...frames.map((f) => f.totals)];
+  let cur: Record<string, number>;
+  let label = frames.length ? 'And we’re off…' : 'Where it stands';
+  if (t <= LB.intro) cur = start;
+  else if (t >= LB.intro + LB.race || all.length < 2) {
+    cur = Object.fromEntries(rows.map((r) => [r.id, r.score]));
+    label = 'The standings';
+  } else {
+    const x = ((t - LB.intro) / LB.race) * (all.length - 1);
+    const i = Math.floor(x);
+    const f = x - i;
+    cur = Object.fromEntries(ids.map((id) => [id, (all[i][id] ?? 0) + ((all[i + 1]?.[id] ?? all[i][id] ?? 0) - (all[i][id] ?? 0)) * f]));
+    label = frames[Math.min(frames.length - 1, i)]?.label ?? label;
+  }
+  const values = all.flatMap((a) => ids.map((id) => a[id] ?? 0)).concat(rows.map((r) => r.score));
+  const min = Math.min(0, ...values);
+  const max = Math.max(1, ...values);
+  const W = 880;
+  const zeroX = ((0 - min) / (max - min)) * W;
+  const order = [...ids].sort((a, b) => (cur[b] ?? 0) - (cur[a] ?? 0));
+  const locked = t >= LB.intro + LB.race;
+  const lockT = locked ? t - (LB.intro + LB.race) : -1;
+  const lastLocks = useRef(-1);
+  useEffect(() => {
+    if (!locked || !fresh) return;
+    const k = Math.min(rows.length, Math.floor(lockT / LB.lockGap) + 1);
+    if (k > lastLocks.current) {
+      lastLocks.current = k;
+      playCue('lockIn');
+    }
+  }, [locked, Math.floor(lockT / LB.lockGap)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const zoom = !locked && t > LB.intro ? 1.06 : 1;
+  const rankOf = (id: string) => rows.find((r) => r.id === id)?.rank ?? 0;
+  const tied = (id: string) => rows.filter((r) => r.rank === rankOf(id)).length > 1;
+  return (
+    <div style={{ ...full, background: '#0d1330' }} data-testid="ov-leaderboard">
+      <Sunburst colour="rgba(247,205,104,0.06)" speed={30} />
+      {locked && <Particles preset="gold" intensity={0.9} />}
+      <motion.div animate={{ scale: zoom }} transition={{ duration: 2.5, ease: 'easeInOut' }} style={{ ...full, transformOrigin: '62% 58%' }}>
+        <div style={{ position: 'absolute', left: 100, top: 60 }}>
+          <Big size={120} colour={YELLOW} style={{ textAlign: 'left' }}>The standings</Big>
+        </div>
+        <div style={{ position: 'absolute', right: 100, top: 80, textAlign: 'right' }}>
+          <div className="display" style={{ fontSize: 36, color: CREAM }}>Reveal #{d.reveal}</div>
+          <div className="serif" data-testid="ov-lb-label" style={{ fontSize: 40, color: GOLD }}>{label}</div>
+        </div>
+        <div style={{ position: 'absolute', left: 520 + zeroX, top: 260, bottom: 120, width: 4, background: 'rgba(255,255,255,0.35)' }} />
+        {order.map((id, pos) => {
+          const p = people[id];
+          const c = colourOf(p?.colour);
+          const v = cur[id] ?? 0;
+          const w = Math.max(6, (Math.abs(v) / (max - min)) * W);
+          const lockedRow = locked && rows.length - 1 - pos <= Math.floor(lockT / LB.lockGap);
+          const final = rows.find((r) => r.id === id);
+          return (
+            <motion.div key={id} data-testid={`ov-standing-${p?.name}`} data-rank={final?.rank} layout transition={{ type: 'spring', stiffness: 160, damping: 22 }} style={{ position: 'absolute', left: 120, right: 100, top: 280 + pos * 230, height: 190 }}>
+              <div className="display" style={{ position: 'absolute', left: 0, top: 30, width: 140, fontSize: 120, color: CREAM, textShadow: inkOutline(4, INK, 8) }}>
+                {locked ? `${final?.rank}${tied(id) ? '=' : ''}` : pos + 1}
+              </div>
+              <div style={{ position: 'absolute', left: 150, top: 10 }}>
+                <Portrait src={p?.portrait} name={p?.name ?? ''} colour={p?.colour ?? ''} size={170} border={7} />
+                {locked && final?.rank === 1 && (
+                  <motion.div initial={{ y: -200, rotate: -30 }} animate={{ y: 0, rotate: -14 }} transition={spring.slam} style={{ position: 'absolute', left: -20, top: -100 }}>
+                    <Glossy3D kind="crown" size={180} spin={0.8} tilt={0.4} />
+                  </motion.div>
+                )}
+              </div>
+              <div style={{ position: 'absolute', left: 400 + (v < 0 ? zeroX - w : zeroX), top: 30, width: w, height: 130, background: v < 0 ? '#e23b2e' : c.hex, border: `6px solid ${INK}`, boxShadow: lockedRow ? `0 0 40px ${GOLD}` : `10px 10px 0 ${INK}` }} />
+              <div className="display" style={{ position: 'absolute', left: 400 + zeroX + (v < 0 ? 20 : w + 20), top: 22, fontSize: 64, color: '#fff', textShadow: inkOutline(3, INK, 6), whiteSpace: 'nowrap' }}>
+                {p?.name.toUpperCase()} <span style={{ color: GOLD }}>{Math.round(v)}</span>
+              </div>
+              {lockedRow && (
+                <motion.div initial={{ scale: 2, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.slam} style={{ position: 'absolute', right: 0, top: 40, fontSize: 70 }}>🔒</motion.div>
+              )}
+            </motion.div>
+          );
+        })}
+      </motion.div>
     </div>
   );
 }

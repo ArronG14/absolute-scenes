@@ -1,15 +1,16 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { brand } from '../../config/brand';
-import { SHOW_CONFIG } from '../../config/show';
-import { CONTESTANT_COLOURS, colourById } from '../../shared/palette';
-import type { GuestView, PlayerView } from '../../shared/types';
+import { colourById } from '../../shared/palette';
+import type { PlayerView } from '../../shared/types';
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { useWakeLock } from '../components/useWakeLock';
 import { CLIENT_GAMES } from '../games/registry';
 import { useShowClient, type ShowClient } from '../net/client';
 import './play.css';
-import { PrivilegeCard, RoundEndPhone, RulesButton, RulesSheet, Shield } from './SocialPhone';
+import { ForfeitCard, Intermission, PhoneMoment, PrivilegeCard, RoundEndPhone, RulesButton, RulesSheet, Shield } from './SocialPhone';
+import { PickIdentity, ProfileForm, Registered } from './Register';
+import { Portrait } from '../components/Portrait';
 
 export function PlayApp() {
   const { client, status, view, error } = useShowClient('play', 'qb.token.player');
@@ -27,118 +28,8 @@ export function PlayApp() {
   return (
     <>
       <ConnectionBanner status={status} compact />
-      <Join view={view} client={client} error={error} />
+      <PickIdentity view={view} client={client} error={error} />
     </>
-  );
-}
-
-function urlSession(): string | null {
-  return new URLSearchParams(location.search).get('s');
-}
-
-function Join({ view, client, error }: { view: GuestView; client: ShowClient; error: string | null }) {
-  const [name, setName] = useState('');
-  const [colour, setColour] = useState<string | null>(null);
-  // Phones opened from the live QR still carry the live code in their URL; rehearsal uses its own session.
-  const sessionId = view.mode === 'rehearsal' ? view.sessionId : (urlSession() ?? view.sessionId);
-  const released = view.contestants.filter((c) => c.seatReleased);
-  const takenNow = colour && view.takenColours.includes(colour);
-
-  if (!view.joinOpen) {
-    return (
-      <div className="page halftone play-guest">
-        <div className="card stack">
-          <div className="label">{brand.showName}</div>
-          {released.length ? (
-            <>
-              <h1 className="display" style={{ fontSize: 40, margin: 0 }}>Rejoin the show</h1>
-              <p style={{ margin: 0 }}>Tap your name to carry on from this phone.</p>
-              {released.map((c) => (
-                <button
-                  key={c.id}
-                  className="btn btn-block btn-xl"
-                  style={{ background: colourById(c.colour).hex, color: colourById(c.colour).ink }}
-                  onClick={() => client.claim(sessionId, c.id)}
-                >
-                  I'm {c.name}
-                </button>
-              ))}
-            </>
-          ) : (
-            <>
-              <h1 className="display" style={{ fontSize: 40, margin: 0 }}>{view.phase === 'lobby' ? 'All seats taken' : 'Show in progress'}</h1>
-              <p style={{ margin: 0 }}>
-                {view.phase === 'lobby'
-                  ? `All ${view.contestantCount} contestant places are filled.`
-                  : 'If this is your seat, ask the host to release it so you can rejoin from this phone.'}
-              </p>
-            </>
-          )}
-          {error && <div className="error-text">{error}</div>}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="page halftone play-guest">
-      {view.mode === 'rehearsal' && <div className="rehearsal-chip" data-testid="play-rehearsal">🎭 Rehearsal — practice only. Any live-show seat is kept safe.</div>}
-      <form
-        className="stack"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (name.trim() && colour) client.join(sessionId, name, colour);
-        }}
-      >
-        <div>
-          <div className="display" style={{ fontSize: 38, lineHeight: 0.9, textTransform: 'uppercase' }}>{brand.showName}</div>
-          <div className="serif" style={{ fontSize: 22 }}>{brand.edition}</div>
-        </div>
-        <label className="stack" style={{ display: 'block' }}>
-          <span className="label">Your name</span>
-          <input
-            className="field"
-            data-testid="join-name"
-            value={name}
-            maxLength={SHOW_CONFIG.maxNameLength}
-            autoComplete="nickname"
-            autoCapitalize="words"
-            enterKeyHint="next"
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Sam"
-          />
-        </label>
-        <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="label" style={{ marginBottom: 8 }}>Pick your colour</legend>
-          <div className="swatches">
-            {CONTESTANT_COLOURS.map((c) => {
-              const taken = view.takenColours.includes(c.id);
-              return (
-                <button
-                  type="button"
-                  key={c.id}
-                  data-testid={`colour-${c.id}`}
-                  className="swatch"
-                  aria-pressed={colour === c.id}
-                  aria-label={`${c.name}${taken ? ' (taken)' : ''}`}
-                  disabled={taken}
-                  style={{ background: c.hex, color: c.ink } as CSSProperties}
-                  onClick={() => setColour(c.id)}
-                >
-                  {taken ? '✗' : colour === c.id ? '✓' : ''}
-                  <span className="swatch-name">{c.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-        {takenNow && <div className="error-text">Someone just took that colour — pick another.</div>}
-        {error && <div className="error-text" data-testid="join-error">{error}</div>}
-        <button className="btn btn-primary btn-block btn-xl" data-testid="join-submit" type="submit" disabled={!name.trim() || !colour || !!takenNow}>
-          I'm in!
-        </button>
-      </form>
-    </div>
   );
 }
 
@@ -146,16 +37,34 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
   const col = colourById(view.me.colour);
   const [rulesOpen, setRulesOpen] = useState(false);
   const entry = view.lineup[view.gameIndex];
+  // Registration: the profile form takes the whole phone until submitted.
+  if (view.phase === 'lobby' && !view.profile.submitted) return <ProfileForm view={view} client={client} />;
   let content: ReactNode;
   switch (view.phase) {
     case 'lobby':
-      content = <Waiting big="You're in!" small="Waiting for the host to start the show." />;
+      content = <Registered view={view} client={client} />;
       break;
     case 'trailer':
+    case 'hostEntrance':
       content = <Waiting big="Eyes on the telly" small="The show is about to begin…" />;
       break;
-    case 'welcome':
-      content = <Waiting big="Welcome!" small="Watch out for the Headmaster…" />;
+    case 'contestantIntros':
+      content = <Waiting big="Intros!" small="Smile — you might be next on the telly." />;
+      break;
+    case 'headmaster':
+      content = <Waiting big="The Headmaster" small="Watch the host’s hands. All night." />;
+      break;
+    case 'actTitle':
+      content = <Waiting big="Here we go" small="A new act is starting." />;
+      break;
+    case 'awards':
+      content = <Waiting big="The awards" small="Rehearse your acceptance speech. Just in case." />;
+      break;
+    case 'finale':
+      content = <Waiting big="The finale" small="Eyes on the telly. It all comes down to this." />;
+      break;
+    case 'credits':
+      content = <Waiting big="That’s the show!" small="Thanks for playing." />;
       break;
     case 'houseRulesIntro':
       content = <Waiting big="House Rules" small="Tap RULES at the top any time to check them." />;
@@ -164,7 +73,7 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
       content = <RoundEndPhone view={view} />;
       break;
     case 'gameIntro':
-      content = <Waiting big={`Game ${entry?.code ?? view.gameIndex + 1}`} small={entry?.title ?? ''} />;
+      content = <Waiting big={`Game ${entry?.code ?? view.gameIndex + 1}`} small={`${entry?.title ?? ''} — watch the telly to see how it works.`} />;
       break;
     case 'game': {
       const mod = entry && CLIENT_GAMES[entry.id];
@@ -178,17 +87,20 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
   return (
     <div className="play" data-testid="player-shell" style={{ ['--me' as string]: col.hex, ['--me-ink' as string]: col.ink } as CSSProperties}>
       <header className="play-header">
+        <Portrait src={view.me.portrait} name={view.me.name} colour={view.me.colour} size={34} border={3} shadow={false} />
         <span className="play-name" data-testid="player-name">{view.me.name}</span>
         <Shield count={view.social?.immunity ?? 0} />
         <RulesButton view={view} onOpen={() => setRulesOpen(!rulesOpen)} />
-        <span className="tag">{view.mode === 'rehearsal' ? '🎭 Rehearsal' : brand.showName}</span>
+        {view.mode === 'rehearsal' && <span className="tag">🎭 Rehearsal</span>}
       </header>
       {/* The sheet floats over the game; the game screen stays mounted (no lost lock-ins or buzzes). */}
       {rulesOpen && <RulesSheet view={view} onClose={() => setRulesOpen(false)} />}
-      {view.social?.paused && view.phase === 'game' && <div className="paused-strip" data-testid="player-paused">⏸ Paused — hang tight</div>}
+      {view.social?.paused && view.phase === 'game' && !view.social.intermission && <div className="paused-strip" data-testid="player-paused">⏸ Paused — hang tight</div>}
+      <PhoneMoment view={view} />
       <div className="play-body">
+        <ForfeitCard view={view} client={client} />
         <PrivilegeCard view={view} client={client} />
-        {content}
+        {view.social?.intermission ? <Intermission reason={view.social.intermission.reason} /> : content}
       </div>
     </div>
   );

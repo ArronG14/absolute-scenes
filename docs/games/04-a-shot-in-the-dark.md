@@ -142,3 +142,8 @@ Development has **not** opened the cited sources or independently checked the fa
 - [?] Q9 ONS 585,396 against the cited bulletin.
 - [?] Q10 4:01 runtime against the cited Qobuz listing.
 - [x] Q2, Q3, Q5, Q8, Q10 arithmetic (above). Inputs (Arron 6 ft, Kailan's birth time, relationship start date, Nyla 25 kg) are producer-supplied.
+
+### Phase 2 (8 Dec 2026)
+- [x] Opens with a title sequence → host-stepped native animated demo (dummy content, approved points) → ready card (`src/client/games/demos/demos.tsx`; see `docs/11-phase-2.md`). After the game's own recap the host presses **ROUND COMPLETE** → results hold → reveal.
+- [x] Genuine statistics recorded via `ctx.track` where applicable (graded answers, passes, accepted buzzes, steals) for the awards and retrospective; undone with the host action that created them.
+- [~] Not yet seen on the physical TV/iPad/phones.

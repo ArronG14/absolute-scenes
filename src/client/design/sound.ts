@@ -3,6 +3,8 @@
  * dependencies; final sound design is deferred. To swap in real files later,
  * put them in /public/sfx/<cue>.mp3 and list the cue in FILE_CUES.
  */
+import { isCueLoaded, masterOut, playCue } from '../audio/showAudio';
+
 export type Cue =
   | 'buzz' | 'correct' | 'incorrect' | 'tick' | 'lock' | 'reveal' | 'whoosh' | 'timeup'
   // Game 02
@@ -25,7 +27,34 @@ export type Cue =
   // Soundboard
   | 'crickets' | 'applause' | 'booing' | 'sadTrombone' | 'gasp' | 'drumRoll' | 'airHorn' | 'suspense' | 'awkwardSilence';
 
-const FILE_CUES: Partial<Record<Cue, string>> = {};
+/**
+ * Cues that use the generated show library (public/audio/show) once it is
+ * decoded; anything else (or anything not loaded yet) falls back to the
+ * Web Audio synthesis below.
+ */
+const SHOW_CUES: Partial<Record<Cue, string>> = {
+  correct: 'correct',
+  incorrect: 'incorrect',
+  siren: 'siren',
+  headmaster: 'schoolBell',
+  gavel: 'gavel',
+  repeal: 'stamp',
+  powerUp: 'immunityUnlock',
+  waived: 'immunityRedeem',
+  shotTime: 'shotTime',
+  varCheck: 'varSting',
+  news: 'newsSting',
+  crickets: 'crickets',
+  applause: 'applause',
+  booing: 'booing',
+  sadTrombone: 'sadTrombone',
+  gasp: 'gasp',
+  drumRoll: 'drumRoll',
+  airHorn: 'airHorn',
+  suspense: 'suspense',
+  awkwardSilence: 'awkwardSilence',
+  fanfare: 'trophyReveal',
+};
 
 let ctx: AudioContext | null = null;
 let muted = false;
@@ -38,7 +67,8 @@ function sfxOut(): AudioNode {
   if (!sfxGain) {
     sfxGain = a.createGain();
     sfxGain.gain.value = sfxVolume;
-    sfxGain.connect(a.destination);
+    // Through the show master (host master volume / mute), see src/client/audio/showAudio.ts.
+    sfxGain.connect(masterOut() ?? a.destination);
   }
   return sfxGain;
 }
@@ -113,11 +143,8 @@ export function play(cue: Cue) {
   if (muted) return;
   const a = audio();
   if (!a || a.state !== 'running') return;
-  const file = FILE_CUES[cue];
-  if (file) {
-    void new Audio(file).play().catch(() => undefined);
-    return;
-  }
+  const show = SHOW_CUES[cue];
+  if (show && isCueLoaded(show) && playCue(show)) return;
   switch (cue) {
     case 'buzz':
       tone(220, 0, 0.45, 'square', 0.18);

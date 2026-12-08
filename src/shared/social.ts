@@ -1,3 +1,5 @@
+import type { ShowMediaConfig } from './production';
+
 /**
  * Whole-show layer (docs/10-whole-show.md): round winners, House Rules,
  * rule breaks, the Headmaster, Diplomatic Immunity and TV overlays.
@@ -7,16 +9,18 @@
 /** Approved whole-show configuration (content/show/whole-show.json). */
 export interface WholeShowConfig {
   hostName: string;
+  /** Full name for the host entrance / credits. */
+  hostFullName: string;
   /** Locked: three concurrently active House Rules. */
   maxRules: number;
   firstRule: { title: string; text: string };
-  /** The host's prerecorded opening trailer (file under /media), or null → placeholder screen. */
-  trailer: { src: string | null };
-  /** Optional intermission music (file under /media), looped on the TV. */
+  /** Owner media slots (files under /media): trailers, announcer voices, optional host portrait. */
+  media: ShowMediaConfig;
+  /** Optional custom intermission music (file under /media); null = the built-in loop. */
   intermission: { musicSrc: string | null };
   /** Diplomatic Immunity reward designations. Live is empty until the producer approves placements. */
   immunity: { live: ImmunityDesignation[]; rehearsal: ImmunityDesignation[] };
-  limits: { ruleTitle: number; ruleText: number; message: number };
+  limits: { ruleTitle: number; ruleText: number; message: number; adjustReason: number; intermissionReason: number };
 }
 
 /**
@@ -88,6 +92,8 @@ export interface Incident {
   voided: boolean;
   /** Diplomatic Immunity used: the forfeit is waived; the offence still counts. */
   waived: boolean;
+  /** Optional real-world forfeit: outstanding until waived (immunity) or cleared by the host. */
+  forfeit?: 'outstanding' | 'waived' | 'cleared';
 }
 
 export interface HeadmasterLoss {
@@ -97,13 +103,23 @@ export interface HeadmasterLoss {
   at: number;
   gameIndex: number;
   voided: boolean;
+  waived?: boolean;
+  forfeit?: 'outstanding' | 'waived' | 'cleared';
 }
 
 export interface ImmunityRedemption {
   id: string;
   contestantId: string;
+  /** The rule-break incident or Headmaster loss whose forfeit was waived. */
   incidentId: string;
+  kind?: 'rule' | 'headmaster';
   at: number;
+}
+
+export interface VarReview {
+  id: string;
+  at: number;
+  outcome: 'stands' | 'overturned' | 'cancelled' | null;
 }
 
 export interface ImmunityGrant {
@@ -132,8 +148,10 @@ export interface RoundResult {
   allZero: boolean;
   /** Who earned the House Rule privilege (random among tied winners, persisted). */
   ruleMaker: string | null;
-  stage: 'celebrate' | 'draw' | 'rule';
+  stage: 'holding' | 'celebrate' | 'draw' | 'rule';
   drawAt: number | null;
+  /** When the host pressed Reveal Round Winner. */
+  revealAt?: number | null;
   at: number;
   privilegeId: string | null;
 }
@@ -153,7 +171,8 @@ export type OverlayKind =
   | 'leaderboard'
   | 'intermission'
   | 'pause'
-  | 'technical';
+  | 'technical'
+  | 'pointsAdjust';
 
 export interface Overlay {
   id: string;
@@ -183,12 +202,24 @@ export interface SocialState {
   paused: { at: number; kind: 'pause' | 'intermission' } | null;
   leaderboardReveals: number;
   sfx: { seq: number; cue: string; at: number } | null;
-  audio: { music: number; sfx: number };
+  audio: AudioMix;
+  varLog?: VarReview[];
   trailerAt: number | null;
   /** Recently used request ids (duplicate-tap protection). */
   requestIds: string[];
   seq: number;
 }
+
+/** TV audio mix (host-controlled). `stopSeq` bumps to stop everything now. */
+export interface AudioMix {
+  master: number;
+  music: number;
+  sfx: number;
+  muted: boolean;
+  stopSeq: number;
+}
+
+export const DEFAULT_MIX: AudioMix = { master: 0.9, music: 0.8, sfx: 0.9, muted: false, stopSeq: 0 };
 
 export function emptySocial(): SocialState {
   return {
@@ -205,14 +236,15 @@ export function emptySocial(): SocialState {
     paused: null,
     leaderboardReveals: 0,
     sfx: null,
-    audio: { music: 1, sfx: 0.8 },
+    audio: { ...DEFAULT_MIX },
+    varLog: [],
     trailerAt: null,
     requestIds: [],
     seq: 0,
   };
 }
 
-/** Soundboard cues (placeholders synthesised until final assets are chosen). */
+/** Soundboard cues (generated show audio, public/audio/show). */
 export const SOUNDBOARD = ['crickets', 'applause', 'booing', 'sadTrombone', 'gasp', 'drumRoll', 'airHorn', 'suspense', 'awkwardSilence'] as const;
 export type SoundboardCue = (typeof SOUNDBOARD)[number];
 

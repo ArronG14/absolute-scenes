@@ -324,6 +324,7 @@ export function createSpecialistRound(content: SpecContent, getPrivateGuestBank:
           const p = st.participants.find((x) => x.id === t.pid)!;
           const late = expired(t, now); // atomic: decided here, when the judgement is processed
           t.history.push({ qid: q.id, index: t.index, result, at: now, afterExpiry: late });
+          ctx.track(`${t.pid}:${q.id}`, t.pid, result);
           // The guest never enters the show ledger. Exactly-once ledger keys: per correct question, per milestone reached, and the perfect-round bonus.
           if (result === 'correct' && !p.guest) {
             ctx.award(`${SPEC_ID}:${t.pid}:${q.id}`, t.pid, s.pointsPerCorrect, `Specialist Round — ${p.subject}`);

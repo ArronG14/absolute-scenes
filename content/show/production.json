@@ -1,0 +1,117 @@
+{
+  "_note": "Host-only production copy (Phase 2 §3): Your Cue lines and per-game talking points. Never sent to the TV or phones. Edit freely.",
+  "cues": {
+    "lobby": "Get everyone to scan the QR and build their profile (name, colour, photo, opening quote). Profiles stay secret — even from you — until their intro.",
+    "lobbyReady": "Everyone's registered. Lights down, drinks in hand — play the opening trailer when the room is ready.",
+    "trailer": "Opening trailer is rolling. Get to your entrance spot — the host entrance fires automatically when it ends.",
+    "hostEntrance": "That's you! Walk on in the vest and the Christmas tie. Soak up the applause, then welcome everyone.",
+    "contestantIntro": "Introduce {name}. Read their opening quote aloud if you fancy, enjoy the banter, then move on.",
+    "contestantIntrosDone": "All three introduced. Explain the Headmaster next.",
+    "headmaster": "Explain the Headmaster: you silently put a hand on your head, they copy, last one gets detention. It runs all night.",
+    "actTitle": "{act}: {subtitle}. Let it breathe, then bring on the first game of the act.",
+    "gameTitle": "Title sequence for {game}. Build it up, then show the how-to-play demo.",
+    "gameDemo": "Talk them through the demo. Step it on at your own pace; replay anything they don't get. Nothing scores yet.",
+    "gameReady": "Questions? When everyone's ready, start the game.",
+    "houseRules": "Explain House Rules: win a round, make the law. Nobody's won yet — so you set the first one.",
+    "houseRulesAnnounced": "LEFT HAND ONLY is now law. Then it's time to play.",
+    "game": "Game on. Your private answers and controls are below.",
+    "roundHolding": "Well, that's the end of the round… let's take a look at the scores.",
+    "roundRevealed": "Celebrate the winner. Then they get their House Rule privilege.",
+    "roundRule": "{name} is writing a House Rule on their phone. Approve it in the Chaos Panel when it arrives — or move on and it waits.",
+    "leaderboardDue": "Scheduled leaderboard reveal. One press runs the whole thing — or skip it.",
+    "transition": "Breather. Top up drinks, then introduce the next game.",
+    "parked": "{game} is parked (its spec isn't ready). Skip it to carry on.",
+    "awardsReady": "All games done. Time for the awards — eight trophies, all of them insulting.",
+    "awardIntro": "Introduce {award}. Read the citation, milk the drumroll, then reveal.",
+    "awardRevealed": "Acceptance speech time. Then the next award.",
+    "finaleReady": "The Grand Finale. One press and the TV takes over: retrospective, blackout, the finale trailer, then the podium.",
+    "finaleRunning": "The TV is running the retrospective and the finale trailer. Stand still and look dramatic.",
+    "podium": "Three contenders, faces hidden. Reveal third place when you're ready.",
+    "third": "Third place is out. Two left standing. Milk it — then reveal the champion.",
+    "champion": "THE CHAMPION. Let the celebration run, then show the final standings.",
+    "standings": "Final standings. When you're done, roll the credits.",
+    "credits": "That's the show. Thank everyone. Goodnight!"
+  },
+  "games": {
+    "big-fat-quiz": {
+      "tagline": "Twenty questions about the year that was.",
+      "talkingPoints": [
+        "Four stages, five questions each: Fastest Finger, Typed Answers, Multiple Choice, True or False.",
+        "Fastest Finger: first to buzz answers out loud. Wrong locks you out; I can open a steal.",
+        "Typed / Multiple Choice / True or False: everyone answers on their phone before the clock runs out.",
+        "10 points for every correct answer. No penalties for wrong ones."
+      ]
+    },
+    "bullshit-or-britain": {
+      "tagline": "Real British headline, or complete bullshit?",
+      "talkingPoints": [
+        "A headline appears word by word.",
+        "Vote BULLSHIT or BRITAIN on your phone, then lock it in before the clock runs out.",
+        "5 points for every correct call. Ten headlines."
+      ]
+    },
+    "out-of-order": {
+      "tagline": "Five events. One timeline. Get them in order.",
+      "talkingPoints": [
+        "Five events from 2026. Drag them into the order they happened — earliest at the top.",
+        "1 point for every card in exactly the right spot.",
+        "Three right earns a bonus point (4 total). All five right is a perfect timeline: 10 points.",
+        "Five sets, 60 seconds each."
+      ]
+    },
+    "shot-in-the-dark": {
+      "tagline": "Nobody knows. Everybody guesses.",
+      "talkingPoints": [
+        "A numbers question nobody can possibly know. Type your best guess.",
+        "Closest guess scores 3, second closest 1.",
+        "Precision bonus on top: within 5% +1, within 3% +3, within 1% +10 — bang on +20."
+      ]
+    },
+    "the-connection": {
+      "tagline": "Three clues. One link. Buzz when you see it.",
+      "talkingPoints": [
+        "Clues are revealed one at a time. Buzz when you see what links them.",
+        "10 points on clue 1, 7 on clue 2, 5 on clue 3. Then hints: 3, then 2.",
+        "Wrong answer? You're frozen until the next clue (10 seconds on the last clue or hints)."
+      ]
+    },
+    "name-that-tune": {
+      "tagline": "One second. Name that tune.",
+      "talkingPoints": [
+        "A clip plays for 1 second, then 2, 3 and 5. Buzz the moment you know it.",
+        "Song title is worth 10 / 7 / 5 / 2 depending on when you buzzed. After a clue it's 1.",
+        "Get the title right and you can add the main artist (+2) and each featured artist (+2).",
+        "Wrong guess costs nothing — the buzzers reopen."
+      ]
+    },
+    "finish-that-lyric": {
+      "tagline": "The music stops. You carry on.",
+      "talkingPoints": [
+        "Each of you has your own songs. The music cuts out — sing or say the next line.",
+        "Get it right: 5 points.",
+        "Get it wrong and the floor opens: the others can buzz to steal. One final chance if a steal fails."
+      ]
+    },
+    "specialist-round": {
+      "tagline": "Two minutes. Your subject. No hiding.",
+      "talkingPoints": [
+        "Two minutes on your specialist subject, rapid fire. Pass if you're stuck.",
+        "5 points per correct answer, plus milestone bonuses at 10, 15, 20, 25 and 30 correct.",
+        "No wrong answers and no passes: a perfect-round bonus of 10.",
+        "I'm playing Arsenal as a guest — bragging rights only, my score never counts."
+      ]
+    },
+    "blind-bet": {
+      "tagline": "How many can you really name?",
+      "talkingPoints": [
+        "A category is revealed. The bid climbs one at a time — lock in your number in secret.",
+        "Highest bid names that many answers out loud, 3 seconds each.",
+        "Make it: win your bid. Miss it: lose your bid. Ties go to sudden death."
+      ]
+    },
+    "final-gamble": {
+      "tagline": "Coming soon.",
+      "talkingPoints": ["Game 9 is parked until its spec is approved. Skip it."]
+    }
+  }
+}

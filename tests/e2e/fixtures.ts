@@ -20,6 +20,8 @@ export interface Show {
   host: Page;
   players: Player[];
   contexts: BrowserContext[];
+  /** The live join URL the TV's QR encoded (the QR hides once everyone has registered). */
+  joinUrl: string;
   shot(page: Page, name: string): Promise<void>;
   close(): Promise<void>;
 }
@@ -38,7 +40,7 @@ export async function openShow(
     { name: 'Bartholomew Long', colour: 'cobalt' },
     { name: 'Dee', colour: 'mint' },
   ],
-  opts: { baseURL?: string } = {},
+  opts: { baseURL?: string; photos?: (string | undefined)[]; quotes?: string[] } = {},
 ): Promise<Show> {
   fs.mkdirSync(SCREEN_DIR, { recursive: true });
   const base = opts.baseURL ? { baseURL: opts.baseURL } : {};
@@ -61,7 +63,7 @@ export async function openShow(
   await host.getByRole('button', { name: /Scores, devices/ }).click();
   await host.getByRole('button', { name: 'New show session…' }).click();
   await host.getByRole('button', { name: 'Yes, start a new session' }).click();
-  await expect(host.getByTestId('host-seats')).toContainText('Seat 1 — waiting');
+  await expect(host.getByTestId('host-seat-alise')).toContainText('not joined');
   const hide = host.getByRole('button', { name: /^Hide/ });
   if (await hide.isVisible()) await hide.click();
 
@@ -84,10 +86,7 @@ export async function openShow(
     const frames: string[] = [];
     page.on('websocket', (ws) => ws.on('framereceived', (f) => frames.push(String(f.payload))));
     await page.goto(joinPath);
-    await page.getByTestId('join-name').fill(n.name);
-    await page.getByTestId(`colour-${n.colour}`).click();
-    await page.getByTestId('join-submit').click();
-    await expect(page.getByTestId('player-name')).toHaveText(n.name);
+    await register(page, ROSTER[players.length], n.name, n.colour, opts.quotes?.[players.length], opts.photos?.[players.length]);
     players.push({ ...n, page, ctx, frames });
   }
 
@@ -97,6 +96,7 @@ export async function openShow(
     host,
     players,
     contexts,
+    joinUrl,
     async shot(page, name) {
       await page.screenshot({ path: `${SCREEN_DIR}/${name}.png` });
     },
@@ -106,31 +106,125 @@ export async function openShow(
   };
 }
 
+export const ROSTER = ['alise', 'keisha', 'keira'];
+
+/** Phase 2 registration on a phone: pick the roster identity, then the private profile (no photo by default). */
+export async function register(page: Page, rosterId: string, name: string, colour: string, quote = `${name} is here to win.`, photo?: string) {
+  await page.getByTestId(`pick-${rosterId}`).click();
+  await page.getByTestId('profile-name').fill(name);
+  await page.getByTestId(`colour-${colour}`).click();
+  if (photo) {
+    await page.getByTestId('profile-photo').setInputFiles(photo);
+    await expect(page.getByTestId('profile-photo-label')).toContainText('Change photo', { timeout: 15_000 });
+  }
+  await page.getByTestId('profile-quote').fill(quote);
+  await page.getByTestId('profile-preview-btn').click();
+  await page.getByTestId('profile-submit').click();
+  await expect(page.getByTestId('player-name')).toHaveText(name);
+}
+
 export const hostBtn = (host: Page, id: string) => host.getByTestId(id);
+
+/** The desk's one big primary button. */
+export async function primary(host: Page, expectLabel?: RegExp) {
+  const b = host.locator('.desk-primary');
+  if (expectLabel) await expect(b).toHaveText(expectLabel);
+  await b.click();
+}
+
+/** Sends one show action as the host over a raw socket ('dismissFront' dismisses the overlay on the TV). */
+export async function hostAct(show: Show, action: Record<string, unknown> | 'dismissFront') {
+  const token = await show.host.evaluate(() => localStorage.getItem('qb.token.host'));
+  return show.host.evaluate(
+    async ({ token, action }) => {
+      const ws = new WebSocket(`ws://${location.host}/ws`);
+      await new Promise((r) => (ws.onopen = r));
+      const view = await new Promise<any>((resolve) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+        ws.onmessage = (e) => {
+          const m = JSON.parse(e.data);
+          if (m.t === 'state' && m.view.role === 'host') resolve(m.view);
+        };
+        ws.send(JSON.stringify({ t: 'hello', token, page: 'test' }));
+      });
+      const a =
+        action === 'dismissFront'
+          ? { type: 'social', action: { type: 'dismissOverlay', overlayId: view.social.overlays[0]?.id } }
+          : JSON.parse(JSON.stringify(action).replace('"$firstRule"', JSON.stringify(view.social.rules[0]?.id ?? '')).replace('"$front"', JSON.stringify(view.social.overlays[0]?.id ?? '')));
+      const reply = new Promise<string>((resolve) => {
+        ws.onmessage = (e) => {
+          const m = JSON.parse(e.data);
+          if (m.t === 'ack' && m.id === 'x') resolve('ok');
+          if (m.t === 'nack' && m.id === 'x') resolve(m.reason);
+        };
+      });
+      ws.send(JSON.stringify({ t: 'act', id: 'x', action: a }));
+      const r = await Promise.race([reply, new Promise<string>((res) => setTimeout(() => res('timeout'), 3000))]);
+      ws.close();
+      return r;
+    },
+    { token, action },
+  ).then((r) => {
+    if (r !== 'ok') throw new Error(`hostAct ${JSON.stringify(action)} → ${r}`);
+  });
+}
 
 /** Runs the show from the lobby to Game 01's first stage intro. */
 export async function startGame01(show: Show) {
   const { host, tv } = show;
   await hostBtn(host, 'host-seats').waitFor();
-  // Approved opening order: trailer → welcome + Headmaster → Game 1 rules → House Rules → first rule → Game 1.
-  await host.getByRole('button', { name: /Play main trailer/ }).click();
-  await expect(tv.getByTestId('trailer-placeholder')).toBeVisible();
-  await hostBtn(host, 'host-welcome').click();
+  // Phase 2 opening: trailer → host entrance → three intros → Headmaster → Act I → Game 1 title/demo → House Rules → LEFT HAND ONLY → ready → Game 1.
+  await primary(host, /Start the show/);
+  await expect(tv.getByTestId('trailer-standby')).toBeVisible();
+  await hostBtn(host, 'host-entrance-skip').click();
+  await expect(tv.getByTestId('tv-host-entrance')).toBeVisible();
+  await primary(host, /Introduce the contestants/);
+  await expect(tv.getByTestId('tv-contestant-intro')).toBeVisible();
+  await primary(host, /Introduce Keisha/);
+  await primary(host, /Introduce Keira/);
+  await primary(host, /Headmaster/);
   await expect(tv.getByTestId('tv-welcome')).toBeVisible();
-  await hostBtn(host, 'host-introduce-1').click();
-  await expect(tv.getByTestId('game-intro-title')).toHaveText('The Big Fat Quiz of 2026');
-  await hostBtn(host, 'host-house-rules').click();
+  await primary(host, /Act One/);
+  await expect(tv.getByTestId('tv-act-title')).toBeVisible();
+  await primary(host, /Game 1/);
+  await expect(tv.getByTestId('game-intro-title')).toHaveAttribute('aria-label', 'The Big Fat Quiz of 2026');
+  await hostBtn(host, 'host-show-demo').click();
+  await expect(tv.getByTestId('tv-demo')).toBeVisible();
+  await hostBtn(host, 'host-demo-skip').click();
   await expect(tv.getByTestId('tv-house-rules-intro')).toBeVisible();
   await hostBtn(host, 'host-first-rule').click();
   await expect(tv.getByTestId('tv-first-rule')).toContainText('LEFT HAND ONLY');
+  await hostAct(show, 'dismissFront'); // the proclamation holds until the host continues
+  await hostBtn(host, 'host-ready').click();
+  await expect(tv.getByTestId('tv-game-ready')).toBeVisible();
   await hostBtn(host, 'host-start-game').click();
   await expect(tv.getByTestId('stage-intro')).toBeVisible();
 }
 
-/** Ends a game: Finish → the round-winner celebration → Continue to the next game. */
+/** From between games: (skip a due leaderboard) → act title if any → title sequence → demo → ready to play. */
+export async function introduceNext(show: Show) {
+  const { host, tv } = show;
+  const btn = host.locator('.desk-primary');
+  // Click through (skip a due leaderboard, act title) until the desk offers "Show the demo" (= title sequence on TV).
+  for (let i = 0; i < 4; i++) {
+    await expect(btn).toBeEnabled();
+    const label = (await btn.textContent()) ?? '';
+    if (/Show the demo/.test(label)) break;
+    if (/leaderboard/i.test(label)) await host.getByTestId('host-leaderboard-skip').click();
+    else await btn.click();
+    await expect(btn).not.toHaveText(label, { timeout: 5000 });
+  }
+  await expect(tv.getByTestId('tv-game-title')).toBeVisible();
+  await host.getByTestId('host-show-demo').click();
+  await expect(tv.getByTestId('tv-demo')).toBeVisible();
+  await host.getByTestId('host-demo-skip').click();
+  await expect(tv.getByTestId('tv-game-ready')).toBeVisible();
+}
+
+/** Ends a game: ROUND COMPLETE → Reveal round winner → Continue to the next game. */
 export async function finishRound(host: Page) {
   await host.getByTestId('host-finish-game').click();
   await expect(host.getByTestId('host-round')).toBeVisible();
+  await host.getByTestId('host-reveal-round').click();
   await host.getByTestId('host-round-continue').click();
 }
 
@@ -140,8 +234,16 @@ export async function next(show: Show) {
 
 export async function hostScore(host: Page, name: string): Promise<number> {
   const drawer = host.getByRole('button', { name: /Scores, devices/ });
-  if (await drawer.isVisible()) await drawer.click();
-  const v = Number(await host.getByTestId(`score-${name}`).textContent());
+  const hide = host.getByRole('button', { name: /^Hide/ });
+  await expect(drawer.or(hide).first()).toBeVisible();
+  const cell = host.getByTestId(`score-${name}`);
+  // A state update can remount the game panel (closing the drawer) just as it opens: retry.
+  for (let i = 0; i < 4 && !(await cell.isVisible()); i++) {
+    if (await drawer.isVisible()) await drawer.click();
+    await cell.waitFor({ state: 'visible', timeout: 2500 }).catch(() => undefined);
+  }
+  await expect(cell).toBeVisible();
+  const v = Number(await cell.textContent());
   await host.getByRole('button', { name: /Hide/ }).click();
   return v;
 }
@@ -160,6 +262,6 @@ export async function jumpToGame(show: Show, gameIndex: number, start = true) {
     },
     { token, gameIndex },
   );
-  await expect(show.tv.getByTestId('game-intro-title')).toBeVisible();
-  if (start) await show.host.getByRole('button', { name: /Start game/ }).click();
+  await expect(show.tv.getByTestId('tv-game-ready')).toBeVisible();
+  if (start) await show.host.getByTestId('host-start-game').click();
 }

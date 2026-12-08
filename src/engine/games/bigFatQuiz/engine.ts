@@ -250,6 +250,9 @@ export function createBigFatQuiz(content: BfqContent): GameModule<BfqState> {
             const correct = action.correct === true;
             run.attempts.push({ contestantId: winner, correct, at: now });
             run.judgedAt = now;
+            // Stats (Phase 2 §10): one graded answer per attempt; a correct answer after a wrong one is a steal.
+            ctx.track(`${run.qid}:attempt${run.attempts.length}`, winner, correct ? 'correct' : 'incorrect');
+            if (correct && run.attempts.some((a) => !a.correct)) ctx.track(`${run.qid}:steal`, winner, 'steal');
             if (correct) {
               run.status = 'correct';
               run.reveal = completeReveal(run.reveal);
@@ -314,6 +317,8 @@ export function createBigFatQuiz(content: BfqContent): GameModule<BfqState> {
               if (sub.grade && ctx.award(`${BFQ_ID}:${run.qid}:${cid}`, cid, points, `Typed ${run.qid}`)) {
                 run.awarded[cid] = points;
               }
+              // Blank answers are unattempted (excluded from accuracy).
+              if (sub.text) ctx.track(`${run.qid}:${cid}`, cid, sub.grade ? 'correct' : 'incorrect');
             }
             return { undoLabel: 'Revealed typed answers' };
           }
@@ -331,6 +336,7 @@ export function createBigFatQuiz(content: BfqContent): GameModule<BfqState> {
           if (sub.correct && ctx.award(`${BFQ_ID}:${run.qid}:${cid}`, cid, points, `${run.kind} ${run.qid}`)) {
             run.awarded[cid] = points;
           }
+          if (sub.selection !== null) ctx.track(`${run.qid}:${cid}`, cid, sub.correct ? 'correct' : 'incorrect');
         }
         return;
       }
@@ -349,6 +355,7 @@ export function createBigFatQuiz(content: BfqContent): GameModule<BfqState> {
         run.reveal = freezeReveal(run.reveal, now);
         run.status = 'buzzed';
         run.buzzedAt = now;
+        ctx.track(`${run.qid}:buzz${run.attempts.length}`, cid, 'buzz');
         return;
       }
 

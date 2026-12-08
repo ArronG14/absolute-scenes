@@ -56,10 +56,10 @@ test('Game 03: five sets, drag/buttons reorder, timeout, automatic chronological
   const pts = { [A.name]: 0, [B.name]: 0, [D.name]: 0 };
 
   await jumpToGame(show, 2, false);
-  await expect(tv.getByTestId('game-intro')).toBeVisible();
+  await expect(tv.getByTestId('tv-game-ready')).toBeVisible();
   await tv.waitForTimeout(900);
   await show.shot(tv, 'g03-01-intro');
-  await host.getByRole('button', { name: /Start game/ }).click();
+  await host.getByTestId('host-start-game').click();
   await expect(tv.getByTestId('ooo-ready')).toBeVisible();
   await show.shot(tv, 'g03-02-ready');
 

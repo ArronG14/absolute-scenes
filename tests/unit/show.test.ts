@@ -16,7 +16,7 @@ describe('Lobby and joining', () => {
     h.join('Bob', 'cobalt');
     expect(() => h.host({ type: 'show.startTrailer' })).toThrow(/Waiting/);
     h.join('Dee', 'mint');
-    expect(() => h.join('Eve', 'plum')).toThrow(/taken/);
+    expect(() => h.join('Eve', 'plum')).toThrow(/Pick your name/); // only three roster identities
     expect(h.view({ role: 'guest' }).joinOpen).toBe(false);
   });
 
@@ -24,10 +24,10 @@ describe('Lobby and joining', () => {
     const h = harness();
     const { join } = await import('../../src/engine/show');
     expect(() =>
-      join(h.state, { sessionId: 'OLD', name: 'X', colour: 'plum' }, { now: 0, modules: {}, token: () => 't', code: () => 'c', whole: wholeShow }),
+      join(h.state, { sessionId: 'OLD', rosterId: 'alise' }, { now: 0, modules: {}, token: () => 't', code: () => 'c', whole: wholeShow }),
     ).toThrow(/old session/);
     h.startGame();
-    expect(() => h.join('Late', 'plum')).toThrow(/started/);
+    expect(() => h.join('Late', 'plum')).toThrow(/started|Pick your name/);
   });
 
   it('trims and caps names', () => {
@@ -56,7 +56,7 @@ describe('Lobby and joining', () => {
     }
   });
 
-  it('host-controlled show flow: trailer → intro → game, each step only once', () => {
+  it('host-controlled show flow: trailer → entrance → intros → Headmaster → Act I → game, each step only once', () => {
     const h = harness();
     h.join('A', 'tomato');
     h.join('B', 'cobalt');
@@ -64,7 +64,18 @@ describe('Lobby and joining', () => {
     expect(() => h.host({ type: 'show.startGame' })).toThrow();
     h.host({ type: 'show.startTrailer' });
     expect(() => h.host({ type: 'show.startTrailer' })).toThrow();
+    expect(() => h.host({ type: 'show.introduceGame' })).toThrow();
+    h.host({ type: 'show.hostEntrance' });
+    h.host({ type: 'show.contestantIntros' });
+    expect(() => h.host({ type: 'show.headmaster' })).toThrow(/Introduce everyone/);
+    h.host({ type: 'show.nextIntro' });
+    h.host({ type: 'show.nextIntro' });
+    expect(() => h.host({ type: 'show.nextIntro' })).toThrow(/Headmaster/);
+    h.host({ type: 'show.headmaster' });
     h.host({ type: 'show.introduceGame' });
+    expect(h.state.phase).toBe('actTitle');
+    h.host({ type: 'show.introduceGame' });
+    expect(h.state.phase).toBe('gameIntro');
     h.host({ type: 'show.startGame' });
     expect(h.state.phase).toBe('game');
     expect(() => h.host({ type: 'show.finishGame' })).toThrow(/not finished/);

@@ -846,3 +846,194 @@
   flex: 1 1 180px;
   min-width: 0;
 }
+
+/* ---------------------------------------------------------------- Phase 2 production desk */
+.desk {
+  background: var(--ink);
+  color: var(--cream);
+  border-radius: 14px;
+  padding: 12px 14px 14px;
+  margin: 10px 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.25);
+}
+.desk-compact {
+  padding: 8px 12px 10px;
+  gap: 6px;
+}
+.desk-row {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.desk-now b {
+  font-size: 20px;
+  display: block;
+  line-height: 1.1;
+}
+.desk-next {
+  margin-left: auto;
+  text-align: right;
+  font-size: 14px;
+  opacity: 0.85;
+  max-width: 50%;
+}
+.desk-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--sunflower);
+}
+.desk-cue {
+  background: rgba(255, 255, 255, 0.08);
+  border-left: 5px solid var(--sunflower);
+  padding: 8px 10px;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.3;
+  border-radius: 6px;
+}
+.desk-cue .desk-label {
+  display: inline;
+  margin-right: 6px;
+}
+.desk-compact .desk-cue {
+  font-size: 14px;
+  padding: 6px 8px;
+}
+.desk-points summary {
+  cursor: pointer;
+  font-weight: 800;
+  color: var(--sunflower);
+}
+.desk-points ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.desk-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+.desk-primary {
+  flex: 1 1 260px;
+  min-height: 64px;
+  font-size: 22px;
+}
+.desk-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  margin: 8px 12px 0;
+  padding: 8px 10px;
+  border: var(--line) solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper);
+  font-size: 14px;
+  font-weight: 700;
+}
+.desk-acts {
+  display: flex;
+  gap: 10px;
+}
+.desk-act {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.desk-act-name {
+  font-weight: 900;
+  margin-right: 2px;
+}
+.desk-game {
+  min-width: 28px;
+  padding: 2px 4px;
+  text-align: center;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  font-size: 12px;
+  background: var(--cream);
+}
+.desk-game.done {
+  background: var(--mint);
+}
+.desk-game.current {
+  background: var(--sunflower);
+  outline: 2px solid var(--ink);
+}
+.desk-game.parked {
+  opacity: 0.4;
+  border-style: dashed;
+}
+.desk-timers {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.desk-conn {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.conn-dot {
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  padding: 1px 10px;
+  font-size: 12px;
+}
+.conn-dot.ok::before {
+  content: '● ';
+  color: var(--correct);
+}
+.conn-dot.bad::before {
+  content: '○ ';
+  color: var(--incorrect);
+}
+.host-main > .card,
+.host-main > section.card {
+  margin-top: 10px;
+}
+/* Small phones (iPhone SE height): keep the game controls on screen — the compact desk shows only Now Showing. */
+@media (max-height: 640px) {
+  .desk-compact .desk-cue,
+  .desk-compact .desk-next {
+    display: none;
+  }
+}
+
+/* iPad desk (Phase 2): the Chaos Panel is a fixed right-hand pane with its own scroll (always on screen,
+   never moved by page scrolling); the game column scrolls the page as normal. */
+@media (min-width: 900px) {
+  .host-desk {
+    display: block;
+    padding-right: 420px;
+  }
+  .host-side {
+    position: fixed;
+    top: 64px;
+    right: 0;
+    bottom: 0;
+    width: 420px;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    border-left: var(--line) solid var(--ink);
+    z-index: 5;
+  }
+  .host-game {
+    border-right: 0;
+  }
+}
+.chaos-recent-row {
+  flex-wrap: wrap;
+}

@@ -181,3 +181,8 @@ All eleven questions are main-round questions, not reserves. Preserve the exact 
 ## Whole-show scoring amendment (7 Dec 2026)
 > Approved in `docs/10-whole-show.md` §11, superseding the point values above where they conflict. Mechanics otherwise unchanged.
 - [x] Clue 1 +10, clue 2 +7, clue 3 +5, hint 1 +3, hint 2 +2 (`settings.pointsByStage` = [10, 7, 5, 3, 2]); the value captured at the accepted buzz, freezes, eligibility and thaws are unchanged. Tests updated.
+
+### Phase 2 (8 Dec 2026)
+- [x] Opens with a title sequence → host-stepped native animated demo (dummy content, approved points) → ready card (`src/client/games/demos/demos.tsx`; see `docs/11-phase-2.md`). After the game's own recap the host presses **ROUND COMPLETE** → results hold → reveal.
+- [x] Genuine statistics recorded via `ctx.track` where applicable (graded answers, passes, accepted buzzes, steals) for the awards and retrospective; undone with the host action that created them.
+- [~] Not yet seen on the physical TV/iPad/phones.

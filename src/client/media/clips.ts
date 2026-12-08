@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { audioContext } from '../design/sound';
+import { masterOut } from '../audio/showAudio';
 import type { ShowClient } from '../net/client';
 
 /**
@@ -31,7 +32,7 @@ function musicOut(ctx: AudioContext): AudioNode {
   if (!musicGain) {
     musicGain = ctx.createGain();
     musicGain.gain.value = musicVolume;
-    musicGain.connect(ctx.destination);
+    musicGain.connect(masterOut() ?? ctx.destination);
   }
   return musicGain;
 }

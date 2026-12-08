@@ -1,0 +1,255 @@
+/**
+ * The host's production desk (Phase 2 §3): what's on the TV, the host's cue,
+ * what's next, and the ONE primary action for this moment (plus a few
+ * secondary ones). Computed on the server from state so the iPad never has to
+ * know the running order.
+ */
+import { SHOW_CONFIG, actOf } from '../config/show';
+import { DEMO_STEPS } from '../config/demos';
+import type { ShowAction } from '../shared/protocol';
+import type { LineupView, ShowState } from '../shared/types';
+import type { EngineEnv } from './show';
+
+export interface ProductionCopy {
+  cues: Record<string, string>;
+  games: Record<string, { tagline: string; talkingPoints: string[] }>;
+}
+
+type Btn = { label: string; action: ShowAction; testid: string };
+
+const fill = (t: string | undefined, vars: Record<string, string>) => (t ?? '').replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+
+export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe: boolean, gameComplete = false) {
+  const p = s.production!;
+  const soc = s.social!;
+  const copy = env.copy ?? { cues: {}, games: {} };
+  const cue = (k: string, vars: Record<string, string> = {}) => fill(copy.cues[k], vars);
+  const entry = lineup[s.gameIndex];
+  const gName = entry ? `Game ${entry.code} · ${entry.title}` : '';
+  let nowShowing = '';
+  let cueText = '';
+  let upNext = '';
+  let primary: Btn | null = null;
+  const secondary: Btn[] = [];
+  const btn = (label: string, action: ShowAction, testid = 'host-primary'): Btn => ({ label, action, testid });
+
+  const nextGameLabel = () => {
+    if (!entry) return 'The awards ceremony';
+    if (!entry.implemented) return `${gName} (parked)`;
+    const act = actOf(entry.id);
+    return act && !p.actsShown.includes(act.id) ? `${act.title}: ${act.subtitle}` : gName;
+  };
+
+  switch (s.phase) {
+    case 'lobby': {
+      const reg = s.contestants.filter((c) => c.profileAt).length;
+      const all = reg === SHOW_CONFIG.roster.length;
+      nowShowing = all ? 'ALL CONTESTANTS REGISTERED' : `Registration · ${reg} of ${SHOW_CONFIG.roster.length} ready`;
+      cueText = all ? cue('lobbyReady') : cue('lobby');
+      upNext = 'The opening trailer';
+      if (all) primary = btn('Start the show ▶', { type: 'show.startTrailer' });
+      break;
+    }
+    case 'trailer':
+      nowShowing = soc.trailerAt ? 'Opening trailer (rolling)' : 'Opening trailer (ready)';
+      cueText = cue('trailer');
+      upNext = 'Host entrance (fires automatically when the trailer ends)';
+      if (!soc.trailerAt) primary = btn('▶ Roll the opening trailer', { type: 'show.playTrailer' }, 'host-play-trailer');
+      secondary.push(btn('Skip to host entrance', { type: 'show.hostEntrance' }, 'host-entrance-skip'));
+      break;
+    case 'hostEntrance':
+      nowShowing = `Host entrance · ${env.whole.hostFullName ?? env.whole.hostName}`;
+      cueText = cue('hostEntrance');
+      upNext = 'Contestant introductions';
+      primary = btn('Introduce the contestants ▶', { type: 'show.contestantIntros' });
+      break;
+    case 'contestantIntros': {
+      const c = s.contestants[p.introIndex];
+      const next = s.contestants[p.introIndex + 1];
+      nowShowing = `Introducing ${c?.name ?? ''}`;
+      cueText = cue('contestantIntro', { name: c?.name ?? '' });
+      upNext = next ? `Introduce ${next.actualName}` : 'The Headmaster';
+      primary = next ? btn(`Introduce ${next.actualName} ▶`, { type: 'show.nextIntro' }) : btn('The Headmaster ▶', { type: 'show.headmaster' });
+      secondary.push(btn('↺ Replay this intro', { type: 'show.replayIntro' }, 'host-replay-intro'));
+      break;
+    }
+    case 'headmaster':
+      nowShowing = 'The Headmaster';
+      cueText = cue('headmaster');
+      upNext = nextGameLabel();
+      primary = btn(`${nextGameLabel()} ▶`, { type: 'show.introduceGame' });
+      break;
+    case 'actTitle': {
+      const act = SHOW_CONFIG.acts.find((a) => a.id === p.actId);
+      nowShowing = act ? `${act.title}: ${act.subtitle}` : 'Act title';
+      cueText = cue('actTitle', { act: act?.title ?? '', subtitle: act?.subtitle ?? '' });
+      upNext = gName;
+      primary = btn(`${gName} ▶`, { type: 'show.introduceGame' });
+      break;
+    }
+    case 'gameIntro': {
+      const gi = p.gameIntro;
+      const steps = DEMO_STEPS[entry?.id ?? ''] ?? 1;
+      const houseRulesNext = s.gameIndex === 0 && !soc.firstRuleAt;
+      if (gi.stage === 'title') {
+        nowShowing = `${gName} · title sequence`;
+        cueText = cue('gameTitle', { game: entry?.title ?? '' });
+        upNext = 'How-to-play demo';
+        primary = btn('Show the demo ▶', { type: 'show.introStage', stage: 'demo' }, 'host-show-demo');
+      } else if (gi.stage === 'demo') {
+        nowShowing = `${gName} · demo step ${gi.demoStep + 1} of ${steps}`;
+        cueText = cue('gameDemo');
+        const last = gi.demoStep + 1 >= steps;
+        upNext = last ? (houseRulesNext ? 'House Rules' : 'Ready to play') : `Demo step ${gi.demoStep + 2}`;
+        primary = !last
+          ? btn('Next demo step ▶', { type: 'show.demoStep', step: gi.demoStep + 1 }, 'host-demo-next')
+          : houseRulesNext
+            ? btn('House Rules ▶', { type: 'show.houseRules' }, 'host-house-rules')
+            : btn('Ready to play ▶', { type: 'show.introStage', stage: 'ready' }, 'host-ready');
+        secondary.push(btn('↺ Replay step', { type: 'show.demoStep', step: gi.demoStep }, 'host-demo-replay'));
+        if (gi.demoStep > 0) secondary.push(btn('◀ Previous step', { type: 'show.demoStep', step: gi.demoStep - 1 }, 'host-demo-prev'));
+        if (!last) secondary.push(houseRulesNext ? btn('Skip demo → House Rules', { type: 'show.houseRules' }, 'host-demo-skip') : btn('Skip demo → ready', { type: 'show.introStage', stage: 'ready' }, 'host-demo-skip'));
+      } else {
+        nowShowing = `${gName} · ready to play`;
+        cueText = cue('gameReady');
+        upNext = 'The game';
+        primary = houseRulesNext ? btn('House Rules ▶', { type: 'show.houseRules' }, 'host-house-rules') : btn('Start game ▶', { type: 'show.startGame' }, 'host-start-game');
+        secondary.push(btn('↺ Replay the demo', { type: 'show.introStage', stage: 'demo' }, 'host-demo-again'));
+      }
+      break;
+    }
+    case 'houseRulesIntro':
+      nowShowing = 'House Rules explained';
+      cueText = soc.firstRuleAt ? cue('houseRulesAnnounced') : cue('houseRules');
+      upNext = soc.firstRuleAt ? 'Ready to play Game 1' : 'LEFT HAND ONLY';
+      primary = soc.firstRuleAt
+        ? btn('Ready to play ▶', { type: 'show.introStage', stage: 'ready' }, 'host-ready')
+        : btn(`Announce ${env.whole.firstRule.title} ▶`, { type: 'show.announceFirstRule' }, 'host-first-rule');
+      break;
+    case 'game':
+      nowShowing = `${gName}${soc.paused ? ` · ${soc.paused.kind === 'intermission' ? 'INTERMISSION' : 'PAUSED'}` : ''}`;
+      cueText = gameComplete ? cue('roundHolding') : cue('game');
+      upNext = 'Round complete → the results';
+      // The game's own controls carry the ROUND COMPLETE button (testid host-finish-game).
+      if (gameComplete) upNext = 'Press ROUND COMPLETE below → the results';
+      break;
+    case 'roundEnd': {
+      const r = soc.rounds.find((x) => x.gameIndex === s.gameIndex);
+      const nm = (id: string | null) => r?.scores.find((x) => x.id === id)?.name ?? '';
+      nowShowing = r?.stage === 'holding' ? 'ROUND COMPLETE — the results are in' : `${entry?.title ?? ''} · round winner`;
+      if (!r || r.stage === 'holding') {
+        cueText = cue('roundHolding');
+        upNext = 'The round winner';
+        primary = btn('Reveal round winner ▶', { type: 'show.revealRound' }, 'host-reveal-round');
+        break;
+      }
+      const tie = r.winners.length > 1;
+      if (tie && !r.drawAt) {
+        cueText = cue('roundRevealed');
+        primary = btn('Spin for the House Rule ▶', { type: 'show.roundDraw' }, 'host-round-draw');
+      } else if (r.ruleMaker && r.stage !== 'rule') {
+        cueText = cue('roundRevealed');
+        primary = btn(`${nm(r.ruleMaker)} writes a House Rule ▶`, { type: 'show.roundRule' }, 'host-round-rule');
+      } else {
+        cueText = r.ruleMaker ? cue('roundRule', { name: nm(r.ruleMaker) }) : cue('roundRevealed');
+        primary = btn('Continue ▶', { type: 'show.endRound' }, 'host-round-continue');
+      }
+      if (primary.action.type !== 'show.endRound') secondary.push(btn('Skip to the next game ▶', { type: 'show.endRound' }, 'host-round-continue'));
+      secondary.push(btn('↺ Replay celebration', { type: 'show.replayRound' }, 'host-round-replay'));
+      upNext = (SHOW_CONFIG.leaderboardAfter as readonly string[]).includes(entry?.id ?? '') ? 'Scheduled leaderboard reveal' : 'Next game';
+      break;
+    }
+    case 'transition':
+      if (p.leaderboardDue) {
+        nowShowing = 'Between games';
+        cueText = cue('leaderboardDue');
+        upNext = nextGameLabel();
+        primary = btn('🏆 Reveal the leaderboard', { type: 'show.leaderboard' }, 'host-leaderboard-due');
+        secondary.push(btn('Skip this leaderboard', { type: 'show.skipLeaderboard' }, 'host-leaderboard-skip'));
+        break;
+      }
+      nowShowing = entry ? `Next up: ${gName}` : 'All games complete';
+      if (!entry) {
+        cueText = cue('awardsReady');
+        upNext = 'The awards ceremony';
+        primary = btn('Start the awards ▶', { type: 'show.startAwards' }, 'host-start-awards');
+      } else if (!entry.implemented) {
+        cueText = cue('parked', { game: gName });
+        upNext = lineup[s.gameIndex + 1] ? `Game ${lineup[s.gameIndex + 1].code}` : 'The awards ceremony';
+        primary = btn(`Skip ${gName} (parked) ▶`, { type: 'show.skipGame' }, 'host-skip-game');
+      } else {
+        cueText = cue('transition');
+        upNext = nextGameLabel();
+        primary = btn(`${nextGameLabel()} ▶`, { type: 'show.introduceGame' });
+      }
+      break;
+    case 'awards': {
+      const a = p.awards;
+      const cur = a?.list[a.index];
+      if (!a || !cur) {
+        nowShowing = 'Awards (none qualified)';
+        primary = btn('Start the Grand Finale ▶', { type: 'show.startFinale' }, 'host-start-finale');
+        upNext = 'The Grand Finale';
+        break;
+      }
+      nowShowing = `Award ${a.index + 1} of ${a.list.length}: ${cur.title}`;
+      if (!a.revealed) {
+        cueText = cue('awardIntro', { award: cur.title });
+        upNext = `Winner: ${cur.winners.map((w) => w.name).join(' & ')} (${cur.stat})`;
+        primary = btn(`Reveal: ${cur.title} ▶`, { type: 'show.revealAward' }, 'host-reveal-award');
+      } else if (a.index + 1 < a.list.length) {
+        cueText = cue('awardRevealed');
+        upNext = a.list[a.index + 1].title;
+        primary = btn('Next award ▶', { type: 'show.nextAward' }, 'host-next-award');
+      } else {
+        cueText = cue('finaleReady');
+        upNext = 'The Grand Finale';
+        primary = btn('Start the Grand Finale ▶', { type: 'show.startFinale' }, 'host-start-finale');
+      }
+      break;
+    }
+    case 'finale': {
+      const f = p.finale!;
+      const steps: Record<string, [string, string, Btn | null]> = {
+        retro: ['The night in numbers → blackout → finale trailer', cue('finaleRunning'), null],
+        podium: ['The podium (hidden)', cue('podium'), btn('Reveal third place ▶', { type: 'show.finaleStep', step: 'third' }, 'host-reveal-third')],
+        third: ['Third place revealed', cue('third'), btn('Reveal the champion ▶', { type: 'show.finaleStep', step: 'champion' }, 'host-reveal-champion')],
+        champion: ['THE CHAMPION', cue('champion'), btn('Final standings ▶', { type: 'show.finaleStep', step: 'standings' }, 'host-final-standings')],
+        standings: ['Final standings', cue('standings'), btn('Roll the credits ▶', { type: 'show.credits' }, 'host-credits')],
+      };
+      [nowShowing, cueText, primary] = steps[f.step];
+      upNext = f.step === 'standings' ? 'Closing credits' : f.step === 'retro' ? 'The podium (automatic after the trailer)' : 'Next reveal';
+      if (f.step === 'retro') secondary.push(btn('Skip to the podium', { type: 'show.finaleStep', step: 'podium' }, 'host-skip-to-podium'));
+      break;
+    }
+    case 'credits':
+      nowShowing = 'Closing credits';
+      cueText = cue('credits');
+      upNext = '—';
+      break;
+  }
+
+  const games = copy.games[entry?.id ?? ''];
+  const showTalking = ['actTitle', 'gameIntro', 'houseRulesIntro', 'game'].includes(s.phase);
+  const progress = SHOW_CONFIG.acts.map((a) => ({
+    id: a.id,
+    numeral: a.numeral,
+    title: a.title,
+    games: a.games.map((id) => {
+      const i = SHOW_CONFIG.lineup.findIndex((g) => g.id === id);
+      const done = (soc.rounds ?? []).some((r) => r.gameIndex === i) || i < s.gameIndex;
+      return { index: i, code: SHOW_CONFIG.lineup[i].code, title: SHOW_CONFIG.lineup[i].title, done, current: i === s.gameIndex && !['lobby', 'transition', 'awards', 'finale', 'credits'].includes(s.phase), implemented: lineup[i]?.implemented ?? false };
+    }),
+  }));
+  void safe;
+  return {
+    nowShowing,
+    cue: cueText,
+    upNext,
+    primary,
+    secondary,
+    talkingPoints: showTalking ? (games?.talkingPoints ?? []) : [],
+    progress,
+    roundsCompleted: soc.rounds.length,
+  };
+}

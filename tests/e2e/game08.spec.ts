@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { hostBtn, hostScore, jumpToGame, openShow, type Player, type Show, finishRound } from './fixtures';
+import { hostBtn, hostScore, jumpToGame, openShow, type Player, type Show, finishRound, register, ROSTER } from './fixtures';
 import { kill9, spawnServer, waitHealthy, cleanData } from './server';
 
 /**
@@ -59,7 +59,7 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   for (const i of [1, 2, 3]) await expect(tv.getByTestId(`rules-step-${i}`)).toBeVisible();
   await expect(tv.getByTestId('rules-step-2')).toContainText('3 seconds per answer');
   await expect(tv.getByTestId('rules-footnote')).toContainText('5 seconds an answer');
-  await expect(host.getByText(/rules screen is on the TV/)).toBeVisible();
+  await expect(host.getByTestId('host-cue')).toContainText('start the game');
   await tv.waitForTimeout(3500);
   await show.shot(tv, 'g08-01-rules');
   await expect(tv.getByTestId('rules-screen')).toBeVisible(); // no auto-start
@@ -268,7 +268,7 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   await show.shot(tv, 'g08-18-recap');
   for (const p of players) expect(await hostScore(host, p.name)).toBe(score[p.name]);
   await finishRound(host);
-  await expect(tv.getByTestId('next-game-title')).toHaveText('The Final Gamble');
+  await expect(tv.getByTestId('next-game-title')).toHaveText('Game 9 (to be announced)');
   await expect(tv.getByTestId('transition-placeholder')).toBeVisible();
   await show.close();
 });
@@ -423,12 +423,7 @@ test('Game 08 in rehearsal: jump straight in, play a bid, and the live show is u
   await host.getByTestId('host-enter-rehearsal-confirm').click();
   await expect(host.getByTestId('host-rehearsal-banner')).toBeVisible();
   const names = ['Practice A', 'Practice B', 'Practice D'];
-  for (const [i, p] of players.entries()) {
-    await p.page.getByTestId('join-name').fill(names[i]);
-    await p.page.getByTestId(`colour-${['plum', 'teal', 'sunflower'][i]}`).click();
-    await p.page.getByTestId('join-submit').click();
-    await expect(p.page.getByTestId('player-name')).toHaveText(names[i]);
-  }
+  for (const [i, p] of players.entries()) await register(p.page, ROSTER[i], names[i], ['plum', 'teal', 'sunflower'][i]);
   if (await btn.isVisible()) await btn.click();
   await host.getByTestId('host-jump-9').click();
   await host.getByTestId('host-jump-confirm').click();
@@ -447,12 +442,12 @@ test('Game 08 in rehearsal: jump straight in, play a bid, and the live show is u
   if (await btn.isVisible()) await btn.click();
   await host.getByRole('button', { name: 'New show session…' }).click();
   await host.getByRole('button', { name: 'Yes, start a new session' }).click();
-  await expect(host.getByTestId('host-seats')).toContainText('Seat 1 — waiting');
+  await expect(host.getByTestId('host-seat-alise')).toContainText('not joined');
   await hostBtn(host, 'host-exit-rehearsal').click();
-  await expect(tv.getByTestId('join-qr')).toBeVisible();
+  await expect(tv.getByTestId('tv-all-registered')).toBeVisible();
   for (const p of players) {
     await expect(p.page.getByTestId('player-name')).toHaveText(p.name);
-    expect(await hostScore(host, p.name)).toBe(0);
+    expect(await hostScore(host, ['Alise', 'Keisha', 'Keira'][players.indexOf(p)])).toBe(0); // live lobby: roster names (profiles secret)
   }
   await show.close();
 });

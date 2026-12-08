@@ -55,6 +55,10 @@ Shared DNA everywhere: Bricolage display type, DM Serif italic asides, ink outli
 | 08 The Blind Bet | purple `#29183E`, gold `#F7CD68`, cream `#F5ECD7`, green/red stakes | flat rotating sunburst, cream category card, oversized gold numbers (24-step `inkOutline` above 200 px), ±stake tiles, contestant-colour slabs | bid punch on +1; "Bids are in" → colour flash with name + amount; final-10 s pulse and horn; NAILED IT / BUST takeovers; sudden-death face-off cards with OUT stamps; native animated rules screen (`RulesScreen`) |
 | 07 The Specialist Round | dark ink `#121320`, cream, gold `#f5b900`, green/red/amber counters | flat spotlight cone in the contestant's colour, chair silhouette, enormous MM:SS, counter tiles | title card with the subject sign; counter punches; red pulse in the last 10 s; FINISH THE QUESTION bar; Clean Sweep colour takeover |
 
+| Phase 2 production | per moment: lobby cobalt + bulbs; act titles red curtains/gold; chalkboard green (Headmaster/detention); royal purple + gold (House Rules); navy + gold (immunity); blue monitor (VAR); pink party (Shot Time); news navy/red; awards black + metallic gold; finale black/gold with light beams | `src/client/tv/kit.tsx` (Big, Sunburst, Spotlights, Bulbs, Stamp, NamePlate, Stripes, Halftone), glossy 3D objects (`Glossy3D`), canvas particles (`Particles`), portraits (`Portrait`) | game title sequences + host-stepped demos (mock phones/taps), round reveal with cannons, leaderboard race, OTT champion |
+
+Phase 2 notes: gradients are allowed only for glossy/metallic objects and finale "gold" type (`goldText`), never as UI chrome. Every moment derives from server timestamps and only animates if recent (reconnects land on the final state). Finale cuts use no scene wipe.
+
 Rehearsal mode styling: mustard + diagonal stripes (host banner), a mustard tab on the TV ("REHEARSAL — PRACTICE ONLY"), and an ink chip on phones. Never shown in live mode.
 
 Rules learned in Batch 02:

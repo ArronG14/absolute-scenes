@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { hostBtn, hostScore, openShow } from './fixtures';
+import { hostBtn, hostScore, openShow, register, ROSTER, primary } from './fixtures';
 
 /**
  * Rehearsal mode isolation: a separate session (own join code, contestants,
@@ -16,7 +16,7 @@ test('rehearsal mode is isolated from the live show and locked once the show sta
   const { tv, host, players } = show;
   const [A, B, D] = players;
   const liveCode = await host.getByTestId('host-session-code').textContent();
-  const liveQr = await tv.getByTestId('join-qr').locator('svg').getAttribute('data-qr-value');
+  const liveQr = show.joinUrl;
 
   // Enter rehearsal from the live lobby (two-step confirmation).
   await openDrawer(host);
@@ -34,19 +34,14 @@ test('rehearsal mode is isolated from the live show and locked once the show sta
   await show.shot(A.page, 'rehearsal-02-phone-join');
   const names = ['Practice A', 'Practice B', 'Practice D'];
   const colours = ['plum', 'teal', 'sunflower'];
-  for (const [i, p] of players.entries()) {
-    await p.page.getByTestId('join-name').fill(names[i]);
-    await p.page.getByTestId(`colour-${colours[i]}`).click();
-    await p.page.getByTestId('join-submit').click();
-    await expect(p.page.getByTestId('player-name')).toHaveText(names[i]);
-  }
+  for (const [i, p] of players.entries()) await register(p.page, ROSTER[i], names[i], colours[i]);
 
   // Jump straight to Game 05 and score in rehearsal.
   await openDrawer(host);
   await host.getByTestId('host-jump-5').click();
   await host.getByTestId('host-jump-confirm').click();
-  await expect(tv.getByTestId('game-intro')).toBeVisible();
-  await host.getByRole('button', { name: /Start game/ }).click();
+  await expect(tv.getByTestId('tv-game-ready')).toBeVisible();
+  await host.getByTestId('host-start-game').click();
   await hostBtn(host, 'host-start-question').click();
   await expect(A.page.getByTestId('conn-phone')).toHaveAttribute('data-state', 'ready');
   await A.page.getByTestId('buzzer').dispatchEvent('pointerdown');
@@ -59,9 +54,10 @@ test('rehearsal mode is isolated from the live show and locked once the show sta
   await expect(host.getByTestId('host-rehearsal-banner')).toHaveCount(0);
   await expect(tv.getByTestId('tv-rehearsal-badge')).toHaveCount(0);
   await expect(host.getByTestId('host-session-code')).toHaveText(liveCode!);
-  await expect(tv.getByTestId('join-qr').locator('svg')).toHaveAttribute('data-qr-value', liveQr!);
+  await expect(tv.getByTestId('tv-all-registered')).toBeVisible(); // live lobby: everyone registered, QR hidden
   for (const p of players) await expect(p.page.getByTestId('player-name')).toHaveText(p.name);
-  for (const p of players) expect(await hostScore(host, p.name)).toBe(0);
+  // Back in the live lobby profiles are secret again (even from the host): rows show the roster names.
+  for (const n of ['Alise', 'Keisha', 'Keira']) expect(await hostScore(host, n)).toBe(0);
 
   // Re-entering rehearsal resumes it (its own scores and identities).
   await openDrawer(host);
@@ -77,8 +73,8 @@ test('rehearsal mode is isolated from the live show and locked once the show sta
   await expect(host.getByTestId('host-rehearsal')).toHaveCount(0);
 
   // Once the live show starts, rehearsal is locked (UI and server).
-  await host.getByRole('button', { name: /Play main trailer/ }).click();
-  await expect(tv.getByTestId('trailer-placeholder')).toBeVisible();
+  await primary(host, /Start the show/);
+  await expect(tv.getByTestId('trailer-standby')).toBeVisible();
   await openDrawer(host);
   await expect(host.getByTestId('host-rehearsal-locked')).toBeVisible();
   await expect(host.getByTestId('host-enter-rehearsal')).toHaveCount(0);

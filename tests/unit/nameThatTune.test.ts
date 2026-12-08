@@ -267,6 +267,7 @@ describe('Game 06A — progression, undo, privacy', () => {
     expect(tv().recap).toHaveLength(10);
     expect(totals(h.state)[a]).toBe(90);
     h.host({ type: 'show.finishGame' });
+    h.host({ type: 'show.revealRound' });
     expect(h.state.phase).toBe('roundEnd'); // round-winner celebration first
     h.host({ type: 'show.endRound' });
     expect(h.state).toMatchObject({ phase: 'transition', gameIndex: 6 });

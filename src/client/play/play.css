@@ -801,3 +801,15 @@
   gap: 6px;
   font-weight: 700;
 }
+
+/* Phase 2: TV moments mirrored on the phone — a strip under the header that never blocks controls. */
+.phone-moment {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  margin: 0;
+  padding: 10px 16px 12px;
+  color: #fff;
+  border-bottom: var(--line) solid var(--ink);
+  pointer-events: none;
+}

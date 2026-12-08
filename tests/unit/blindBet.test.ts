@@ -296,6 +296,7 @@ describe('Game 08 — main challenge', () => {
     expect(totals(h.state)[a]).toBe(0); // +2 ×5, −2 ×5
     expect(() => next()).toThrow(/over/);
     h.host({ type: 'show.finishGame' });
+    h.host({ type: 'show.revealRound' });
     expect(h.state.phase).toBe('roundEnd'); // round-winner celebration first
     h.host({ type: 'show.endRound' });
     expect(h.state.phase).toBe('transition');

@@ -1,12 +1,13 @@
 /**
- * Show-level engine: lobby/joining, show phases, the points ledger, and
- * routing of actions/ticks/views to the active game module.
+ * Show-level engine: registration (preset roster + private profiles), show
+ * phases (opening ceremony → acts → games → awards → finale → credits), the
+ * points ledger, and routing of actions/ticks/views to the active game module.
  *
  * Every mutating function takes the current state and returns a NEW state
  * (structuredClone + mutate). If a reducer throws ActionError, the caller
  * keeps the old state, so a rejected action can never half-apply.
  */
-import { SHOW_CONFIG } from '../config/show';
+import { SHOW_CONFIG, actOf } from '../config/show';
 import { CONTESTANT_COLOURS } from '../shared/palette';
 import type { ShowAction } from '../shared/protocol';
 import type {
@@ -16,24 +17,42 @@ import type {
   DeviceInfo,
   LineupView,
   MediaStatusItem,
+  PhoneMoment,
   ShowState,
 } from '../shared/types';
 import { reject } from './errors';
 import type { GameContext, GameRegistry, Viewer } from './games/types';
-import { emptySocial, type WholeShowConfig } from '../shared/social';
+import { HOST_ID, emptySocial, type Overlay, type WholeShowConfig } from '../shared/social';
+import { emptyProduction, type ShowMediaStatus } from '../shared/production';
 import {
   advanceOverlays,
   announceFirstRule,
   announceImmunity,
   computeRound,
+  enqueue,
   ensureSocial,
   grantPrivilege,
   immunityBalances,
+  personOf,
   shownOverlay,
   socialHostAction,
   socialPlayerAction,
   type SocialEnv,
 } from './social';
+import {
+  championshipTotals,
+  computeAwards,
+  computePodium,
+  computeRetro,
+  ensureProduction,
+  hostPortraitUrl,
+  leaderboardHistory,
+  leaderboardRows,
+  splitTotals,
+  tieSummary,
+  track,
+} from './production';
+import { deskFor, type ProductionCopy } from './desk';
 
 export interface EngineEnv {
   now: number;
@@ -42,13 +61,14 @@ export interface EngineEnv {
   token(): string;
   /** Short human-friendly session code generator. */
   code(): string;
-  contestantCount?: number;
   /** True while the isolated rehearsal state is active. */
   rehearsal?: boolean;
   /** QB_TEST_TIMINGS: allows test shortcuts (jump to game) on the live state. */
   testMode?: boolean;
   /** Whole-show configuration (content/show/whole-show.json). */
   whole: WholeShowConfig;
+  /** Host production copy (content/show/production.json). */
+  copy?: ProductionCopy;
   /** Randomness for tied-round draws (server: crypto). Defaults to Math.random. */
   random?: () => number;
 }
@@ -56,10 +76,14 @@ export interface EngineEnv {
 export interface ViewExtras {
   mode?: 'live' | 'rehearsal';
   media?: MediaStatusItem[];
+  /** Owner media slots (trailers, announcer voices) and whether each file is on the laptop. */
+  showMedia?: ShowMediaStatus[];
   privateGuestBank?: { loaded: boolean; count: number; importedAt: number | null };
   connected: Set<string>;
   devices: DeviceInfo[];
   lanAddresses: string[];
+  /** Live immunity designations that match no known question. */
+  immunityWarnings?: string[];
 }
 
 export function createShowState(env: EngineEnv): ShowState {
@@ -74,23 +98,21 @@ export function createShowState(env: EngineEnv): ShowState {
     game: null,
     rev: 0,
     social: emptySocial(),
+    production: emptyProduction(env.now),
   };
 }
 
-const capacity = (env: EngineEnv) => env.contestantCount ?? SHOW_CONFIG.contestantCount;
+const ROSTER = SHOW_CONFIG.roster;
+const LINEUP = SHOW_CONFIG.lineup;
+const capacity = () => ROSTER.length;
+const rosterIndex = (id: string) => ROSTER.findIndex((r) => r.id === id);
 
 function lineup(env: EngineEnv): LineupView[] {
-  return SHOW_CONFIG.lineup.map((g, index) => ({
-    index,
-    id: g.id,
-    title: g.title,
-    code: g.code,
-    implemented: !!env.modules[g.id],
-  }));
+  return LINEUP.map((g, index) => ({ index, id: g.id, title: g.title, code: g.code, implemented: !!env.modules[g.id] }));
 }
 
 function gameContext(s: ShowState, env: EngineEnv): GameContext {
-  const gameId = SHOW_CONFIG.lineup[s.gameIndex]?.id ?? 'unknown';
+  const gameId = LINEUP[s.gameIndex]?.id ?? 'unknown';
   return {
     now: env.now,
     gameId,
@@ -103,15 +125,18 @@ function gameContext(s: ShowState, env: EngineEnv): GameContext {
       s.ledger.push({ key, contestantId, points, gameId, reason, at: env.now });
       return true;
     },
+    track(key, contestantId, kind) {
+      return track(s, gameId, key, contestantId, kind, env.now);
+    },
   };
 }
 
 function activeModule(s: ShowState, env: EngineEnv) {
-  const id = SHOW_CONFIG.lineup[s.gameIndex]?.id;
+  const id = LINEUP[s.gameIndex]?.id;
   return id ? env.modules[id] : undefined;
 }
 
-/** Safe to interrupt the TV / pause: nothing live (question, clock, music) in the running game. */
+/** Safe to interrupt the TV / pause: nothing live (question, clock or music) in the running game. */
 export function isSafe(s: ShowState, env: EngineEnv): boolean {
   if (s.phase !== 'game' || s.social?.paused) return true;
   const mod = activeModule(s, env);
@@ -125,13 +150,40 @@ function socialEnv(s: ShowState, env: EngineEnv): SocialEnv {
     rehearsal: !!env.rehearsal,
     random: env.random ?? Math.random,
     safe: isSafe(s, env),
-    gameTitle: (i) => SHOW_CONFIG.lineup[i]?.title ?? '',
+    gameTitle: (i) => LINEUP[i]?.title ?? '',
   };
+}
+
+/** Phase change bookkeeping. */
+function setPhase(s: ShowState, phase: ShowState['phase'], now: number) {
+  s.phase = phase;
+  ensureProduction(s, now).phaseAt = now;
+}
+
+/**
+ * Phase 2 §4.8: once a game is complete its own recap stays on screen; the
+ * host's primary button becomes ROUND COMPLETE, which opens the results hold
+ * (nothing is revealed until they press Reveal Round Winner).
+ */
+function finishIfComplete(s: ShowState, env: EngineEnv): boolean {
+  if (s.phase !== 'game' || s.social?.paused) return false;
+  const mod = activeModule(s, env);
+  if (!mod || !mod.isComplete(s.game)) return false;
+  const soc = ensureSocial(s);
+  const entry = LINEUP[s.gameIndex];
+  const extras = (mod.roundExtras?.(s.game) ?? []).map((x) => ({ ...x, guest: true }));
+  const round = computeRound(s, { gameIndex: s.gameIndex, gameId: entry.id, title: entry.title, extras }, { now: env.now, random: env.random ?? Math.random });
+  soc.rounds = [...soc.rounds.filter((r) => r.gameIndex !== s.gameIndex), round];
+  setPhase(s, 'roundEnd', env.now);
+  s.game = null;
+  s.undo = null;
+  return true;
 }
 
 /** After any committed change: celebrate new immunities once, and move the TV overlay queue on. */
 function afterChange(s: ShowState, env: EngineEnv) {
   ensureSocial(s);
+  ensureProduction(s, env.now);
   announceImmunity(s, env.whole, !!env.rehearsal, env.now);
   advanceOverlays(s.social!, env.now, isSafe(s, env));
 }
@@ -146,54 +198,51 @@ function commit(s: ShowState, keepUndo = false): ShowState {
   return s;
 }
 
+/** Championship totals (game ledger + discretionary host adjustments). Host-only. */
 export function totals(s: ShowState): Record<string, number> {
-  const t: Record<string, number> = Object.fromEntries(s.contestants.map((c) => [c.id, 0]));
-  for (const e of s.ledger) t[e.contestantId] = (t[e.contestantId] ?? 0) + e.points;
-  return t;
+  return championshipTotals(s);
 }
 
-// ---------------- Joining ----------------
+const isRevealed = (s: ShowState, c: Contestant) => !!s.production?.introsDone || !!s.production?.introduced.includes(c.id);
 
-export function sanitiseName(raw: string): string {
-  return raw
+// ---------------- Registration (Phase 2 §1.1) ----------------
+
+export function sanitiseName(raw: string, max: number = SHOW_CONFIG.maxNameLength): string {
+  return String(raw ?? '')
     .replace(/[\u0000-\u001f\u007f]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, SHOW_CONFIG.maxNameLength);
+    .slice(0, max);
 }
 
-export function join(
-  state: ShowState,
-  input: { sessionId: string; name: string; colour: string },
-  env: EngineEnv,
-): { state: ShowState; contestant: Contestant } {
+/** Claims a preset roster identity. The profile (name, colour, photo, quote) follows on the phone. */
+export function join(state: ShowState, input: { sessionId: string; rosterId: string }, env: EngineEnv): { state: ShowState; contestant: Contestant } {
   if (input.sessionId !== state.sessionId) reject('This join link is for an old session. Scan the QR code again.');
   if (state.phase !== 'lobby') reject('The show has already started');
-  if (state.contestants.length >= capacity(env)) reject('All contestant places are taken');
-  const name = sanitiseName(input.name);
-  if (!name) reject('Enter your name');
-  if (state.contestants.some((c) => c.name.toLowerCase() === name.toLowerCase())) reject('That name is taken');
-  if (!CONTESTANT_COLOURS.some((c) => c.id === input.colour)) reject('Pick a colour');
-  if (state.contestants.some((c) => c.colour === input.colour)) reject('That colour has just been taken');
+  const r = ROSTER.find((x) => x.id === input.rosterId);
+  if (!r) reject('Pick your name');
+  const existing = state.contestants.find((c) => c.id === r.id);
+  if (existing) reject(existing.seatReleased ? 'Tap “It’s me” to reclaim your seat' : `${r.name} is already registered on another phone`);
   const s = structuredClone(state);
   const contestant: Contestant = {
-    id: `c_${env.token().slice(0, 10)}`,
-    name,
-    colour: input.colour,
+    id: r.id,
+    name: r.name,
+    actualName: r.name,
+    colour: '',
+    quote: '',
+    portrait: null,
+    profileAt: null,
     token: env.token(),
     joinedAt: env.now,
     seatReleased: false,
   };
   s.contestants.push(contestant);
+  s.contestants.sort((a, b) => rosterIndex(a.id) - rosterIndex(b.id));
   return { state: commit(s), contestant };
 }
 
 /** Lets a contestant whose seat the host released reconnect from a new device. */
-export function claimSeat(
-  state: ShowState,
-  input: { sessionId: string; contestantId: string },
-  env: EngineEnv,
-): { state: ShowState; contestant: Contestant } {
+export function claimSeat(state: ShowState, input: { sessionId: string; contestantId: string }, env: EngineEnv): { state: ShowState; contestant: Contestant } {
   if (input.sessionId !== state.sessionId) reject('This link is for an old session');
   const s = structuredClone(state);
   const c = s.contestants.find((x) => x.id === input.contestantId);
@@ -201,6 +250,36 @@ export function claimSeat(
   c.seatReleased = false;
   c.token = env.token(); // invalidates the old device
   return { state: commit(s), contestant: c };
+}
+
+/** A portrait path the server stored for this contestant (validated server-side to exist). */
+export const portraitPattern = (mode: string, cid: string) => new RegExp(`^/portraits/${mode}/${cid}-[a-z0-9]{6,32}\\.jpg$`);
+
+function profileAction(s: ShowState, cid: string, action: { type: string; [k: string]: unknown }, env: EngineEnv) {
+  const c = s.contestants.find((x) => x.id === cid);
+  if (!c) reject('Unknown contestant');
+  if (s.phase !== 'lobby') reject('Profiles are locked once the show starts');
+  if (action.type === 'edit') {
+    c.profileAt = null;
+    return;
+  }
+  if (action.type !== 'submit') reject('Unknown action');
+  // Technical limits only — no approval, no profanity filter (Phase 2 §1.1). Rendered as text everywhere.
+  const name = sanitiseName(String(action.name ?? ''));
+  if (!name) reject('Enter the name you want on the telly');
+  if (s.contestants.some((x) => x.id !== cid && x.profileAt && x.name.toLowerCase() === name.toLowerCase())) reject('Someone else is already using that name');
+  const colour = String(action.colour ?? '');
+  if (!CONTESTANT_COLOURS.some((x) => x.id === colour)) reject('Pick a colour');
+  if (s.contestants.some((x) => x.id !== cid && x.colour === colour)) reject('That colour has just been taken — pick another');
+  const quote = sanitiseName(String(action.quote ?? ''), SHOW_CONFIG.maxQuoteLength);
+  if (!quote) reject('Add an opening quote');
+  const portrait = action.portrait === null || action.portrait === undefined || action.portrait === '' ? null : String(action.portrait);
+  if (portrait && !portraitPattern(env.rehearsal ? 'rehearsal' : 'live', cid).test(portrait)) reject('That photo did not upload — try again');
+  c.name = name;
+  c.colour = colour;
+  c.quote = quote;
+  c.portrait = portrait;
+  c.profileAt = env.now;
 }
 
 // ---------------- Host actions ----------------
@@ -220,31 +299,148 @@ export function hostAction(state: ShowState, action: ShowAction, env: EngineEnv)
   return out;
 }
 
+/** The TV's narrow set of actions: owner videos finished (or failed) → move on with no host click. */
+export function tvAction(state: ShowState, action: ShowAction, env: EngineEnv): ActionOutcome {
+  if (action.type !== 'tv.mediaEnded') reject('Not allowed');
+  const s = structuredClone(state);
+  const soc = ensureSocial(s);
+  const p = ensureProduction(s, env.now);
+  if (action.slot === 'openingTrailer') {
+    if (s.phase !== 'trailer' || !soc.trailerAt || action.startedAt !== soc.trailerAt) reject('Stale');
+    setPhase(s, 'hostEntrance', env.now);
+    p.hostEntranceAt = env.now;
+  } else if (action.slot === 'finaleTrailer') {
+    if (s.phase !== 'finale' || !p.finale || p.finale.step !== 'retro' || action.startedAt !== p.finale.startedAt) reject('Stale');
+    p.finale.trailerEndedAt = env.now;
+    p.finale.step = 'podium';
+    p.finale.at = env.now;
+  } else reject('Unknown media');
+  afterChange(s, env);
+  return { state: commit(s), silent: false };
+}
+
+const nextImplemented = (env: EngineEnv, from: number) => lineup(env).slice(from).find((g) => g.implemented) ?? null;
+
+/** Introduce the game at gameIndex: act title first if this game opens an act not yet shown. */
+function introduce(s: ShowState, env: EngineEnv) {
+  const p = ensureProduction(s, env.now);
+  const entry = lineup(env)[s.gameIndex];
+  if (!entry) reject('There are no more games');
+  if (!entry.implemented) reject(`${entry.title} is parked — skip it`);
+  const act = actOf(entry.id);
+  if (act && s.phase !== 'actTitle' && !p.actsShown.includes(act.id)) {
+    p.actsShown.push(act.id);
+    p.actId = act.id;
+    setPhase(s, 'actTitle', env.now);
+    return;
+  }
+  setPhase(s, 'gameIntro', env.now);
+  p.gameIntro = { stage: 'title', at: env.now, demoStep: 0, demoAt: env.now };
+}
+
+function leaderboardOverlay(s: ShowState, env: EngineEnv, scheduled: boolean) {
+  const soc = ensureSocial(s);
+  const p = ensureProduction(s, env.now);
+  if (soc.overlays.some((o) => o.kind === 'leaderboard' && o.shownAt === null)) reject('Already waiting to go on screen');
+  if (soc.overlays.some((o) => o.kind === 'leaderboard')) reject('The leaderboard is already on screen');
+  const from = p.checkpoints.length ? p.checkpoints[p.checkpoints.length - 1].at : 0;
+  const { start, frames } = leaderboardHistory(s, from, env.now);
+  const t = championshipTotals(s);
+  const rows = leaderboardRows(s, t);
+  const starts = leaderboardRows(s, start);
+  const people = Object.fromEntries(s.contestants.map((c) => [c.id, { name: c.name, colour: c.colour, portrait: c.portrait }]));
+  p.checkpoints.push({ at: env.now, gameIndex: s.phase === 'transition' ? s.gameIndex - 1 : -1, scheduled });
+  enqueue(soc, 'leaderboard', { rows, start, startRows: starts, frames, people, reveal: soc.leaderboardReveals + 1, first: p.checkpoints.length === 1 }, env.now, null);
+}
+
 function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): ActionOutcome {
   const lineupNow = lineup(env);
   const soc = ensureSocial(s);
+  const p = ensureProduction(s, env.now);
+  const now = env.now;
 
   switch (action.type) {
+    // ---- Opening ceremony (Phase 2 §2)
     case 'show.startTrailer':
       if (s.phase !== 'lobby') reject('The trailer can only start from the lobby');
-      if (s.contestants.length < capacity(env)) reject(`Waiting for ${capacity(env)} contestants`);
-      s.phase = 'trailer';
+      if (s.contestants.length < capacity() || s.contestants.some((c) => !c.profileAt)) reject('Waiting for every contestant to register');
+      setPhase(s, 'trailer', now);
+      p.showStartedAt ??= now;
       break;
 
     case 'show.playTrailer':
       if (s.phase !== 'trailer') reject('The trailer only plays in the trailer slot');
-      soc.trailerAt = env.now;
+      soc.trailerAt = now;
       break;
 
-    case 'show.welcome':
-      // Opening order: trailer → host welcome + the Headmaster → Game 1 rules → House Rules → first rule → Game 1.
-      if (s.phase !== 'trailer') reject('The welcome follows the trailer');
-      s.phase = 'welcome';
+    case 'show.hostEntrance':
+      // Normally automatic when the trailer ends (TV report); this is the host's manual skip.
+      if (s.phase !== 'trailer') reject('The host entrance follows the trailer');
+      setPhase(s, 'hostEntrance', now);
+      p.hostEntranceAt = now;
+      break;
+
+    case 'show.contestantIntros':
+      if (s.phase !== 'hostEntrance') reject('Contestant intros follow the host entrance');
+      setPhase(s, 'contestantIntros', now);
+      p.introIndex = 0;
+      p.introAt = now;
+      p.introduced = [s.contestants[0].id];
+      break;
+
+    case 'show.nextIntro':
+      if (s.phase !== 'contestantIntros') reject('Not introducing contestants');
+      if (p.introIndex + 1 >= s.contestants.length) reject('Everyone has been introduced — the Headmaster is next');
+      p.introIndex += 1;
+      p.introAt = now;
+      p.introduced = [...new Set([...p.introduced, s.contestants[p.introIndex].id])];
+      break;
+
+    case 'show.replayIntro':
+      if (s.phase !== 'contestantIntros') reject('Not introducing contestants');
+      p.introAt = now;
+      break;
+
+    case 'show.headmaster':
+      if (s.phase !== 'contestantIntros') reject('The Headmaster follows the contestant intros');
+      if (p.introIndex + 1 < s.contestants.length) reject('Introduce everyone first');
+      p.introsDone = true;
+      setPhase(s, 'headmaster', now);
+      break;
+
+    // ---- Acts and game introductions (Phase 2 §3)
+    case 'show.introduceGame':
+      if (!['headmaster', 'actTitle', 'transition'].includes(s.phase)) reject('Not between games');
+      // Introducing a game skips any scheduled leaderboard reveal still pending.
+      if (p.leaderboardDue) {
+        p.leaderboardDone.push(p.leaderboardDue);
+        p.leaderboardDue = null;
+      }
+      introduce(s, env);
+      break;
+
+    case 'show.introStage': {
+      if (s.phase === 'houseRulesIntro' && action.stage === 'ready') {
+        if (!soc.firstRuleAt) reject('Announce the first House Rule first');
+        setPhase(s, 'gameIntro', now);
+        p.gameIntro = { ...p.gameIntro, stage: 'ready', at: now };
+        break;
+      }
+      if (s.phase !== 'gameIntro') reject('No game is being introduced');
+      if (!['title', 'demo', 'ready'].includes(action.stage)) reject('Unknown stage');
+      p.gameIntro = { ...p.gameIntro, stage: action.stage, at: now, ...(action.stage === 'demo' ? { demoStep: 0, demoAt: now } : {}) };
+      break;
+    }
+
+    case 'show.demoStep':
+      if (s.phase !== 'gameIntro' || p.gameIntro.stage !== 'demo') reject('The demo is not showing');
+      if (!Number.isInteger(action.step) || action.step < 0 || action.step > 12) reject('Unknown demo step');
+      p.gameIntro = { ...p.gameIntro, demoStep: action.step, demoAt: now };
       break;
 
     case 'show.houseRules':
-      if (s.phase !== 'gameIntro' || s.gameIndex !== 0) reject('House Rules are explained after the Game 1 rules');
-      s.phase = 'houseRulesIntro';
+      if (s.phase !== 'gameIntro' || s.gameIndex !== 0) reject('House Rules are explained after the Game 1 demo');
+      setPhase(s, 'houseRulesIntro', now);
       break;
 
     case 'show.announceFirstRule':
@@ -252,21 +448,11 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       announceFirstRule(s, socialEnv(s, env));
       break;
 
-    case 'show.introduceGame': {
-      if (s.phase !== 'trailer' && s.phase !== 'welcome' && s.phase !== 'transition') reject('Not between games');
-      const entry = lineupNow[s.gameIndex];
-      if (!entry) reject('There are no more games');
-      if (!entry.implemented) reject(`${entry.title} is not implemented yet`);
-      s.phase = 'gameIntro';
-      break;
-    }
-
     case 'show.skipGame': {
-      // Step past a parked (not implemented) game in the running order, e.g. Game 06 Jeopardy.
+      // Step past a parked (not implemented) game in the running order (Game 09 until its spec arrives).
       if (s.phase !== 'transition') reject('Only possible between games');
       const entry = lineupNow[s.gameIndex];
       if (!entry || entry.implemented) reject('This game is ready to play — introduce it instead');
-      if (s.gameIndex >= lineupNow.length - 1) reject('There are no more games');
       s.gameIndex += 1;
       break;
     }
@@ -276,57 +462,188 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       const mod = activeModule(s, env);
       if (!mod) reject('Game not implemented');
       s.game = mod.create(gameContext(s, env));
-      s.phase = 'game';
+      setPhase(s, 'game', now);
+      p.roundStartedAt = now;
       break;
     }
 
     case 'show.finishGame': {
-      // Game over → round-winner celebration (round points only; never the cumulative standings).
       if (s.phase !== 'game') reject('No game is running');
       if (soc.paused) reject('Resume first');
-      const mod = activeModule(s, env);
-      if (!mod || !mod.isComplete(s.game)) reject('The game is not finished yet');
-      const entry = lineupNow[s.gameIndex];
-      const extras = (mod.roundExtras?.(s.game) ?? []).map((x) => ({ ...x, guest: true }));
-      const round = computeRound(s, { gameIndex: s.gameIndex, gameId: entry.id, title: entry.title, extras }, { now: env.now, random: env.random ?? Math.random });
-      grantPrivilege(s, round, env.now);
-      soc.rounds = [...soc.rounds.filter((r) => r.gameIndex !== s.gameIndex), round];
-      s.phase = 'roundEnd';
-      s.game = null;
+      if (!finishIfComplete(s, env)) reject('The game is not finished yet');
+      break;
+    }
+
+    // ---- Round end (Phase 2 §4.8)
+    case 'show.revealRound': {
+      const r = currentRound(s);
+      if (!r) reject('No round to reveal');
+      if (r.stage !== 'holding') reject('Already revealed');
+      r.stage = 'celebrate';
+      r.revealAt = now;
+      break;
+    }
+
+    case 'show.replayRound': {
+      // Replays the visual only: no reward or privilege is granted again.
+      const r = currentRound(s);
+      if (!r || r.stage === 'holding') reject('Reveal the round first');
+      p.roundReplayAt = now;
+      if (r.stage === 'draw') r.stage = 'celebrate';
       break;
     }
 
     case 'show.roundDraw': {
       // Tied winners: the TV spins for the House Rule (the result was drawn and saved at round end).
       const r = currentRound(s);
-      if (s.phase !== 'roundEnd' || !r) reject('No round to celebrate');
+      if (!r) reject('No round to celebrate');
+      if (r.stage === 'holding') reject('Reveal the round first');
       if (r.winners.length < 2) reject('No tie to draw');
       if (r.drawAt) reject('Already drawn');
       r.stage = 'draw';
-      r.drawAt = env.now;
+      r.drawAt = now;
       break;
     }
 
     case 'show.roundRule': {
       const r = currentRound(s);
-      if (s.phase !== 'roundEnd' || !r) reject('No round to celebrate');
+      if (!r) reject('No round to celebrate');
+      if (r.stage === 'holding') reject('Reveal the round first');
       if (!r.ruleMaker) reject('Nobody earned a House Rule this round');
       if (r.winners.length > 1 && !r.drawAt) reject('Spin for the tie first');
       r.stage = 'rule';
+      grantPrivilege(s, r, now);
       break;
     }
 
     case 'show.endRound': {
-      // Moving on with a privilege still open simply defers it (the winner can write it at a later interlude).
       if (s.phase !== 'roundEnd') reject('No round to finish');
-      s.phase = 'transition';
+      const r = currentRound(s);
+      if (r?.stage === 'holding') reject('Reveal the round winner first');
+      // Moving on with a privilege not yet opened simply defers it (the winner writes it at a later interlude).
+      if (r && r.ruleMaker && (r.winners.length < 2 || r.drawAt)) grantPrivilege(s, r, now);
+      const done = LINEUP[s.gameIndex]?.id;
+      setPhase(s, 'transition', now);
+      p.roundStartedAt = null;
+      p.roundReplayAt = null;
       s.gameIndex += 1;
+      if (done && (SHOW_CONFIG.leaderboardAfter as readonly string[]).includes(done) && !p.leaderboardDone.includes(done)) p.leaderboardDue = done;
       break;
     }
 
-    case 'social':
-      socialHostAction(s, action.action, socialEnv(s, env), () => totals(s));
+    // ---- Leaderboards (Phase 2 §6)
+    case 'show.leaderboard':
+      if (!p.leaderboardDue) reject('No scheduled leaderboard is due — use the Chaos Panel for an extra reveal');
+      leaderboardOverlay(s, env, true);
+      p.leaderboardDone.push(p.leaderboardDue);
+      p.leaderboardDue = null;
       break;
+
+    case 'show.skipLeaderboard':
+      if (!p.leaderboardDue) reject('No scheduled leaderboard is due');
+      p.leaderboardDone.push(p.leaderboardDue);
+      p.leaderboardDue = null;
+      break;
+
+    // ---- Awards (Phase 2 §7)
+    case 'show.startAwards': {
+      if (s.phase !== 'transition') reject('The awards come after the last game');
+      if (s.gameIndex < lineupNow.length) reject(nextImplemented(env, s.gameIndex) ? 'There are still games to play' : 'Skip the parked game first');
+      const a = computeAwards(s, env.whole);
+      p.awards = { ...a, index: 0, revealed: false, at: now, revealAt: null };
+      setPhase(s, 'awards', now);
+      break;
+    }
+
+    case 'show.revealAward': {
+      const a = p.awards;
+      if (s.phase !== 'awards' || !a) reject('No awards ceremony');
+      if (!a.list[a.index]) reject('No award to reveal');
+      if (a.revealed) reject('Already revealed');
+      a.revealed = true;
+      a.revealAt = now;
+      break;
+    }
+
+    case 'show.nextAward': {
+      const a = p.awards;
+      if (s.phase !== 'awards' || !a) reject('No awards ceremony');
+      if (!a.revealed) reject('Reveal this award first');
+      if (a.index + 1 >= a.list.length) reject('That was the last award — start the Grand Finale');
+      a.index += 1;
+      a.revealed = false;
+      a.at = now;
+      a.revealAt = null;
+      break;
+    }
+
+    // ---- Grand finale (Phase 2 §8)
+    case 'show.startFinale': {
+      if (s.phase !== 'awards') reject('The finale follows the awards');
+      const a = p.awards;
+      if (a && a.list.length && !(a.index === a.list.length - 1 && a.revealed)) reject('Finish the awards first');
+      if (p.finale) reject('The finale has already started');
+      const tiebreak = null;
+      p.finale = { step: 'retro', at: now, startedAt: now, retro: computeRetro(s, now, env.whole), podium: computePodium(s, tiebreak), tiebreak, trailerEndedAt: null };
+      setPhase(s, 'finale', now);
+      break;
+    }
+
+    case 'show.finaleStep': {
+      const f = p.finale;
+      if (s.phase !== 'finale' || !f) reject('The finale is not running');
+      const order = ['retro', 'podium', 'third', 'champion', 'standings'] as const;
+      if (order.indexOf(action.step) !== order.indexOf(f.step) + 1) reject('Out of order');
+      if (action.step === 'third') f.podium = computePodium(s, f.tiebreak); // final numbers, frozen from here
+      f.step = action.step;
+      f.at = now;
+      if (action.step === 'podium') f.trailerEndedAt ??= now;
+      break;
+    }
+
+    case 'show.tiebreak': {
+      // Host resolves an exact tie (e.g. after a verbal tie-break). Reorders tied scores only; never invents points.
+      const f = p.finale;
+      if (f && (f.step === 'third' || f.step === 'champion' || f.step === 'standings')) reject('The podium has already been revealed');
+      if (action.order !== null) {
+        const ids = s.contestants.map((c) => c.id);
+        if (!Array.isArray(action.order) || action.order.length !== ids.length || !ids.every((id) => action.order!.includes(id))) reject('Give the full order');
+        const t = championshipTotals(s);
+        for (let i = 1; i < action.order.length; i++) if ((t[action.order[i]] ?? 0) > (t[action.order[i - 1]] ?? 0)) reject('A tie-break can only reorder people on exactly the same score');
+      }
+      if (f) {
+        f.tiebreak = action.order;
+        f.podium = computePodium(s, action.order);
+      }
+      break;
+    }
+
+    case 'show.credits':
+      if (s.phase !== 'finale' || p.finale?.step !== 'standings') reject('Show the final standings first');
+      setPhase(s, 'credits', now);
+      p.creditsAt = now;
+      break;
+
+    case 'social': {
+      const a = action.action;
+      if (a.type === 'adjustPoints') {
+        adjustPoints(s, a, env);
+        break;
+      }
+      if (a.type === 'overlay' && a.kind === 'leaderboard') {
+        leaderboardOverlay(s, env, false);
+        break;
+      }
+      const wasPaused = soc.paused?.kind;
+      socialHostAction(s, a, socialEnv(s, env), () => totals(s));
+      // Intermission time is tracked privately (host timer + the finale's numbers).
+      if (soc.paused?.kind === 'intermission' && wasPaused !== 'intermission') p.intermission.startedAt = now;
+      if (wasPaused === 'intermission' && !soc.paused) {
+        if (p.intermission.startedAt) p.intermission.totalMs += now - p.intermission.startedAt;
+        p.intermission.startedAt = null;
+      }
+      break;
+    }
 
     case 'show.undo': {
       const u = s.undo;
@@ -335,20 +652,45 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       if (s.phase !== 'game' || s.gameIndex !== u.gameIndex) reject('Too late to undo: the game has moved on');
       s.game = u.game;
       s.ledger = s.ledger.slice(0, u.ledgerLength);
+      if (u.eventsLength !== undefined) p.events = p.events.slice(0, u.eventsLength);
       break;
     }
 
     case 'show.jumpToGame': {
       if (!env.rehearsal && !env.testMode) reject('Jumping between games is only available in rehearsal mode');
-      // Rehearsal control: go straight to any implemented game's intro. Contestants are kept;
+      // Rehearsal control: go straight to any implemented game's intro (ready). Contestants are kept;
       // scores are kept unless resetScores is set. Any game in progress is abandoned.
+      if (action.gameIndex === lineupNow.length) {
+        // Rehearse the ending: straight to "all games done" (the awards are next). Scores are kept.
+        setPhase(s, 'transition', now);
+        s.gameIndex = lineupNow.length;
+        s.game = null;
+        p.introsDone = true;
+        p.leaderboardDue = null;
+        p.awards = null;
+        p.finale = null;
+        if (action.resetScores) {
+          s.ledger = [];
+          p.adjustments = [];
+          p.events = [];
+        }
+        break;
+      }
       const entry = lineupNow[action.gameIndex];
       if (!entry) reject('No such game');
       if (!entry.implemented) reject(`${entry.title} is not implemented yet`);
-      s.phase = 'gameIntro';
+      setPhase(s, 'gameIntro', now);
       s.gameIndex = action.gameIndex;
       s.game = null;
-      if (action.resetScores) s.ledger = [];
+      p.introsDone = true;
+      p.gameIntro = { stage: 'ready', at: now, demoStep: 0, demoAt: now };
+      const act = actOf(entry.id);
+      if (act && !p.actsShown.includes(act.id)) p.actsShown.push(act.id);
+      if (action.resetScores) {
+        s.ledger = [];
+        p.adjustments = [];
+        p.events = [];
+      }
       break;
     }
 
@@ -362,6 +704,15 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       if (s.phase !== 'lobby') reject('Contestants can only be removed in the lobby');
       s.contestants = s.contestants.filter((c) => c.id !== action.contestantId);
       break;
+
+    case 'show.resetProfile': {
+      // Recovery: lets a contestant redo their profile (lobby only).
+      if (s.phase !== 'lobby') reject('Profiles are locked once the show starts');
+      const c = s.contestants.find((x) => x.id === action.contestantId);
+      if (!c) reject('Unknown contestant');
+      c.profileAt = null;
+      break;
+    }
 
     case 'show.releaseSeat': {
       const c = s.contestants.find((x) => x.id === action.contestantId);
@@ -377,9 +728,10 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       if (!mod) reject('Game not implemented');
       const before = structuredClone(s.game);
       const ledgerLength = s.ledger.length;
+      const eventsLength = p.events.length;
       const result = mod.host(s.game, action.action, gameContext(s, env));
       if (result?.undoLabel) {
-        s.undo = { label: result.undoLabel, gameIndex: s.gameIndex, game: before, ledgerLength, rev: 0 };
+        s.undo = { label: result.undoLabel, gameIndex: s.gameIndex, game: before, ledgerLength, eventsLength, rev: 0 };
         return { state: commit(s, true), silent: false };
       }
       break;
@@ -391,15 +743,44 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
   return { state: commit(s), silent: false };
 }
 
+/**
+ * Discretionary points (Phase 2 §9.1): championship ONLY. Never touches the
+ * game ledger, so round scores, round winners, House Rule privileges,
+ * immunity and game-performance awards are unaffected. Reverse by applying
+ * the opposite amount.
+ */
+function adjustPoints(s: ShowState, a: { type: string; [k: string]: unknown }, env: EngineEnv) {
+  const soc = ensureSocial(s);
+  const p = ensureProduction(s, env.now);
+  if (typeof a.requestId === 'string') {
+    if (soc.requestIds.includes(a.requestId)) reject('Already applied');
+    soc.requestIds = [...soc.requestIds.slice(-49), a.requestId];
+  }
+  const c = s.contestants.find((x) => x.id === a.contestantId);
+  if (!c) reject('Pick a contestant');
+  const amount = Number(a.amount);
+  if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 1000) reject('Enter a whole number of points (not zero)');
+  const raw = typeof a.reason === 'string' ? a.reason.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim() : '';
+  if (raw.length > env.whole.limits.adjustReason) reject(`The reason is too long (max ${env.whole.limits.adjustReason})`);
+  const reason = raw || 'Because the host said so';
+  const id = `adj${++p.seq}`;
+  p.adjustments.push({ id, contestantId: c.id, amount, reason, at: env.now });
+  enqueue(soc, 'pointsAdjust', { adjustmentId: id, contestantId: c.id, name: c.name, colour: c.colour, portrait: c.portrait, amount, reason }, env.now);
+}
+
 export function playerAction(
   state: ShowState,
   contestantId: string,
   action: { type: string; [k: string]: unknown },
   env: EngineEnv,
-  channel: 'game' | 'social' = 'game',
+  channel: 'game' | 'social' | 'profile' = 'game',
 ): ActionOutcome {
   const s = structuredClone(tickInPlace(structuredClone(state), env) ?? state);
   if (!s.contestants.some((c) => c.id === contestantId)) reject('Unknown contestant');
+  if (channel === 'profile') {
+    profileAction(s, contestantId, action, env);
+    return { state: commit(s), silent: false };
+  }
   if (channel === 'social') {
     socialPlayerAction(s, contestantId, action, socialEnv(s, env));
     afterChange(s, env);
@@ -433,29 +814,56 @@ export function tick(state: ShowState, env: EngineEnv): ShowState | null {
 
 // ---------------- Views ----------------
 
-function publicContestant(c: Contestant, extras: ViewExtras): ContestantPublic {
+function publicContestant(s: ShowState, c: Contestant, extras: ViewExtras, self = false): ContestantPublic {
+  // Profiles stay secret (from everyone, the host included) until that contestant's intro.
+  const shown = self || isRevealed(s, c);
   return {
     id: c.id,
-    name: c.name,
-    colour: c.colour,
+    name: shown ? c.name : c.actualName,
+    colour: shown ? c.colour : '',
+    portrait: shown ? c.portrait : null,
     connected: extras.connected.has(c.id),
     seatReleased: c.seatReleased,
+    registered: !!c.profileAt,
   };
 }
 
-export function buildView(
-  state: ShowState,
-  viewer: Viewer | { role: 'guest' },
-  env: EngineEnv,
-  extras: ViewExtras,
-): AnyView {
+const MOMENT_KINDS = new Set(['ruleBreak', 'headmaster', 'immunityUnlocked', 'immunityWaived', 'pointsAdjust']);
+
+/** The TV's current moment mirrored on a phone (Phase 2 §4.1/4.2/4.4/9.1). Points notices reach only their target. */
+function phoneMoment(o: Overlay | null, me: string): PhoneMoment | null {
+  if (!o || !o.shownAt || !MOMENT_KINDS.has(o.kind)) return null;
+  const d = o.data as Record<string, unknown>;
+  const target = (d.offenderId ?? d.loserId ?? d.contestantId ?? null) as string | null;
+  if ((o.kind === 'pointsAdjust' || o.kind === 'immunityUnlocked') && target !== me) return null;
+  return {
+    id: o.id,
+    kind: o.kind,
+    at: o.shownAt,
+    targetId: target,
+    name: String(d.name ?? ''),
+    colour: String(d.colour ?? ''),
+    portrait: (d.portrait as string | null) ?? null,
+    title: String(d.ruleTitle ?? ''),
+    text: String(d.ruleText ?? d.reason ?? ''),
+    amount: typeof d.amount === 'number' ? d.amount : null,
+  };
+}
+
+const mediaRef = (extras: ViewExtras, slot: string) => {
+  const m = extras.showMedia?.find((x) => x.slot === slot);
+  return { src: m?.src ?? null, exists: !!m?.exists };
+};
+
+export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, env: EngineEnv, extras: ViewExtras): AnyView {
+  const prod = state.production ?? emptyProduction(state.createdAt);
   const base = {
     mode: extras.mode ?? ('live' as const),
     sessionId: state.sessionId,
     phase: state.phase,
     gameIndex: state.gameIndex,
     lineup: lineup(env),
-    contestants: state.contestants.map((c) => publicContestant(c, extras)),
+    contestants: state.contestants.map((c) => publicContestant(state, c, extras, viewer.role === 'player' && viewer.contestantId === c.id)),
     // Only the host needs the revision (undo). Hiding it elsewhere stops TV/phones
     // inferring private, host-only changes (e.g. a rival's bid lock) from rev gaps.
     rev: viewer.role === 'host' ? state.rev : 0,
@@ -465,9 +873,16 @@ export function buildView(
   const gameView = (v: Viewer) => (mod ? mod.view(state.game, v, gameContext(state, env)) : null);
   const soc = state.social ?? emptySocial();
   const round = currentRound(state);
+  const rosterStatus = ROSTER.map((r) => {
+    const c = state.contestants.find((x) => x.id === r.id);
+    return { id: r.id, actualName: r.name, registered: !!c?.profileAt, connected: extras.connected.has(r.id), claimed: !!c };
+  });
+  const shown = shownOverlay(soc);
 
   switch (viewer.role) {
-    case 'host':
+    case 'host': {
+      // Standings use display names, so they only exist once every profile has been revealed.
+      const podium = prod.finale?.podium ?? (prod.introsDone ? computePodium(state, null) : []);
       return {
         ...base,
         role: 'host',
@@ -475,7 +890,7 @@ export function buildView(
         ledger: state.ledger,
         devices: extras.devices,
         lanAddresses: extras.lanAddresses,
-        contestantCount: capacity(env),
+        contestantCount: capacity(),
         privateGuestBank: extras.privateGuestBank ?? { loaded: false, count: 0, importedAt: null },
         undo: state.undo && state.undo.rev === state.rev ? { label: state.undo.label, rev: state.undo.rev } : null,
         media: extras.media ?? [],
@@ -488,57 +903,123 @@ export function buildView(
           safe: isSafe(state, env),
           round,
         },
+        production: {
+          state: prod,
+          ...deskFor(state, env, lineup(env), isSafe(state, env), state.phase === 'game' && !!activeModule(state, env)?.isComplete(state.game)),
+          roster: rosterStatus,
+          showMedia: extras.showMedia ?? [],
+          standings: podium,
+          ties: tieSummary(podium),
+          split: splitTotals(state),
+          awards: prod.awards ? { list: prod.awards.list, skipped: prod.awards.skipped } : null,
+          immunityWarnings: extras.immunityWarnings ?? [],
+        },
         game: gameView(viewer),
       };
-    case 'tv':
+    }
+    case 'tv': {
+      const introC = state.phase === 'contestantIntros' ? state.contestants[prod.introIndex] : null;
+      const act = state.phase === 'actTitle' && prod.actId ? SHOW_CONFIG.acts.find((a) => a.id === prod.actId) ?? null : null;
+      const aw = state.phase === 'awards' && prod.awards ? prod.awards : null;
+      const award = aw?.list[aw.index] ?? null;
+      const f = state.phase === 'finale' ? prod.finale : null;
+      // The podium stays hidden until each reveal: third first, then champion + runner-up together.
+      const podium = f
+        ? f.podium.map((e, i) => (f.step === 'standings' || f.step === 'champion' || (f.step === 'third' && i === f.podium.length - 1) ? e : null))
+        : [];
+      const credits = state.phase === 'credits' && prod.creditsAt ? { at: prod.creditsAt, contestants: state.contestants.map((c) => ({ name: c.name, colour: c.colour })) } : null;
+      const intermission = soc.overlays.find((o) => o.kind === 'intermission' && o.shownAt);
       return {
         ...base,
         role: 'tv',
         lanAddresses: extras.lanAddresses,
         // Preload the current game's music during its intro and while it runs.
         media: state.phase === 'gameIntro' || state.phase === 'game' ? (activeModule(state, env)?.media?.().map((m) => m.src) ?? []) : [],
-        totals: SHOW_CONFIG.showRunningTotalsOnTv ? totals(state) : null,
-        // Only what is on screen now: queued overlays (and any leaderboard snapshot) stay on the server.
+        totals: null,
+        // Only what is on screen now: queued overlays (and any leaderboard data) stay on the server.
         social: {
           rules: soc.rules,
           maxRules: env.whole.maxRules,
-          overlay: shownOverlay(soc),
+          overlay: shown,
           paused: soc.paused,
-          round,
+          round: round && round.stage === 'holding' ? { ...round, scores: [], winners: [], ruleMaker: null, allZero: false } : round,
           sfx: soc.sfx,
           audio: soc.audio,
-          trailer: { src: env.whole.trailer.src, at: soc.trailerAt },
-          intermissionMusic: env.whole.intermission.musicSrc,
           hostName: env.whole.hostName,
+          trailerAt: soc.trailerAt,
+        },
+        production: {
+          phaseAt: prod.phaseAt,
+          showStartedAt: prod.showStartedAt,
+          roster: rosterStatus,
+          allRegistered: rosterStatus.every((r) => r.registered),
+          media: {
+            openingTrailer: mediaRef(extras, 'openingTrailer'),
+            hostEntrance: mediaRef(extras, 'hostEntrance'),
+            finaleTrailer: mediaRef(extras, 'finaleTrailer'),
+            hostEntranceInTrailer: !!env.whole.media?.hostEntranceInTrailer,
+            hostPortrait: hostPortraitUrl(env.whole),
+          },
+          hostName: env.whole.hostName,
+          hostFullName: env.whole.hostFullName ?? env.whole.hostName,
+          hostEntranceAt: prod.hostEntranceAt,
+          intro: introC
+            ? { index: prod.introIndex, total: state.contestants.length, at: prod.introAt, contestant: { id: introC.id, name: introC.name, colour: introC.colour, portrait: introC.portrait, quote: introC.quote }, voice: mediaRef(extras, `introduce-${introC.id}`) }
+            : null,
+          act: act ? { id: act.id, numeral: act.numeral, title: act.title, subtitle: act.subtitle, at: prod.phaseAt, games: act.games.map((g) => LINEUP.find((x) => x.id === g)!).map((g) => ({ code: g.code, title: g.title })) } : null,
+          gameIntro: state.phase === 'gameIntro' ? prod.gameIntro : null,
+          roundReplayAt: prod.roundReplayAt,
+          intermissionReason: intermission ? ((intermission.data.reason as string | null) ?? null) : null,
+          awards: aw && award
+            ? { index: aw.index, total: aw.list.length, at: aw.at, revealed: aw.revealed, revealAt: aw.revealAt, title: award.title, citation: award.citation, trophy: award.trophy, winners: aw.revealed ? award.winners : null, stat: aw.revealed ? award.stat : null }
+            : null,
+          finale: f ? { step: f.step, at: f.at, startedAt: f.startedAt, retro: f.retro, podium, trailerEndedAt: f.trailerEndedAt } : null,
+          credits,
         },
         game: gameView(viewer),
       };
+    }
     case 'player': {
       const me = state.contestants.find((c) => c.id === viewer.contestantId);
       if (!me) return buildView(state, { role: 'guest' }, env, extras);
       // Own House Rule privilege only (the latest one), own immunity count only, no totals.
       const mine = [...soc.privileges].reverse().find((p) => p.holderKind === 'contestant' && p.holderId === me.id) ?? null;
-      const myScore = round?.scores.find((x) => x.id === me.id)?.score ?? null;
+      const holding = round?.stage === 'holding';
+      const myScore = holding ? null : (round?.scores.find((x) => x.id === me.id)?.score ?? null);
+      const intermission = soc.overlays.find((o) => o.kind === 'intermission' && o.shownAt);
+      const forfeits = [
+        ...soc.incidents.filter((i) => !i.voided && i.offenderId === me.id && (i.forfeit ?? (i.waived ? 'waived' : 'outstanding')) === 'outstanding').map((i) => ({ id: i.id, kind: 'rule' as const, title: i.ruleTitle, at: i.at })),
+        ...soc.headmaster.filter((h) => !h.voided && h.loserId === me.id && (h.forfeit ?? 'outstanding') === 'outstanding').map((h) => ({ id: h.id, kind: 'headmaster' as const, title: 'The Headmaster', at: h.at })),
+      ]
+        // Only once the TV has called it out (a queued alarm must not tip anyone off early).
+        .filter((f) => !soc.overlays.some((o) => o.shownAt === null && (o.data.incidentId === f.id || o.data.lossId === f.id)));
       return {
         ...base,
         role: 'player',
-        me: publicContestant(me, extras),
+        me: publicContestant(state, me, extras, true),
+        profile: { actualName: me.actualName, name: me.name, colour: me.colour, quote: me.quote, portrait: me.portrait, submitted: !!me.profileAt },
+        takenColours: state.contestants.filter((c) => c.id !== me.id && c.colour).map((c) => c.colour),
         social: {
           rules: soc.rules,
           maxRules: env.whole.maxRules,
           immunity: immunityBalances(state, env.whole, !!env.rehearsal)[me.id]?.balance ?? 0,
+          // A privilege only appears once the host has moved the round on to it (never before the reveal/spin).
           privilege: mine,
           paused: !!soc.paused,
+          intermission: intermission ? { reason: (intermission.data.reason as string | null) ?? null } : null,
           round: round
             ? {
                 title: round.title,
-                winners: round.winners.map((id) => round.scores.find((x) => x.id === id)!).map((x) => ({ id: x.id, name: x.name, colour: x.colour, score: x.score })),
-                ruleMaker: round.winners.length > 1 && !round.drawAt ? null : round.ruleMaker,
-                allZero: round.allZero,
+                holding,
+                winners: holding ? [] : round.winners.map((id) => round.scores.find((x) => x.id === id)!).map((x) => ({ id: x.id, name: x.name, colour: x.colour, score: x.score })),
+                ruleMaker: holding || (round.winners.length > 1 && !round.drawAt) ? null : round.ruleMaker,
+                allZero: holding ? false : round.allZero,
                 myScore,
               }
             : null,
           limits: { ruleTitle: env.whole.limits.ruleTitle, ruleText: env.whole.limits.ruleText },
+          forfeits,
+          moment: phoneMoment(shown, me.id),
         },
         game: gameView(viewer),
       };
@@ -547,9 +1028,14 @@ export function buildView(
       return {
         ...base,
         role: 'guest',
-        joinOpen: state.phase === 'lobby' && state.contestants.length < capacity(env),
-        takenColours: state.contestants.map((c) => c.colour),
-        contestantCount: capacity(env),
+        joinOpen: state.phase === 'lobby' && state.contestants.length < capacity(),
+        roster: ROSTER.map((r) => {
+          const c = state.contestants.find((x) => x.id === r.id);
+          return { id: r.id, actualName: r.name, claimed: !!c, seatReleased: !!c?.seatReleased };
+        }),
+        contestantCount: capacity(),
       };
   }
 }
+
+export { HOST_ID, personOf };

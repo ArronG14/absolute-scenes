@@ -254,9 +254,22 @@ export class ShowClient {
     return this.send({ t: 'auth', pin, as });
   }
 
-  join(sessionId: string, name: string, colour: string) {
+  /** Claim a roster identity (Phase 2 §1.1); the profile is submitted afterwards. */
+  join(sessionId: string, rosterId: string) {
     this.update({ error: null });
-    return this.send({ t: 'join', sessionId, name, colour });
+    return this.send({ t: 'join', sessionId, rosterId });
+  }
+
+  /** Upload this contestant's (already resized) portrait over HTTP. Returns the stored path. */
+  async uploadPortrait(blob: Blob, mode: 'live' | 'rehearsal'): Promise<{ ok: true; path: string } | { ok: false; reason: string }> {
+    const token = mode === 'rehearsal' ? this.memRehearsalToken : this.memToken;
+    try {
+      const res = await fetch('/api/portrait', { method: 'POST', headers: { 'x-qb-token': token ?? '', 'content-type': 'image/jpeg' }, body: blob });
+      const json = (await res.json()) as { ok: boolean; path?: string; reason?: string };
+      return json.ok && json.path ? { ok: true, path: json.path } : { ok: false, reason: json.reason ?? 'Upload failed' };
+    } catch {
+      return { ok: false, reason: 'Upload failed — check the Wi-Fi and try again' };
+    }
   }
 
   claim(sessionId: string, contestantId: string) {

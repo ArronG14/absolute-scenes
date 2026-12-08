@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
-import { hostBtn, hostScore, openShow, startGame01, type Show, finishRound } from './fixtures';
+import { hostBtn, hostScore, openShow, startGame01, type Show, finishRound, introduceNext } from './fixtures';
 import { scoreShot } from '../../src/engine/games/shotInTheDark/engine';
 
 /**
@@ -66,9 +66,9 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
   await show.shot(tv, 'show-01-transition-to-g02');
 
   // ---- Game 02
-  await host.getByRole('button', { name: /Introduce Bullshit or Britain/ }).click();
-  await expect(tv.getByTestId('game-intro')).toBeVisible();
-  await host.getByRole('button', { name: /Start game/ }).click();
+  await introduceNext(show);
+  await expect(tv.getByTestId('tv-game-ready')).toBeVisible();
+  await host.getByTestId('host-start-game').click();
   await hostBtn(host, 'host-start-question').click();
   for (let i = 0; i < 10; i++) {
     await expect(A.page.getByTestId('bob-britain')).toBeEnabled();
@@ -84,8 +84,8 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
   await expect(tv.getByTestId('next-game-title')).toHaveText('Out of Order');
 
   // ---- Game 03
-  await host.getByRole('button', { name: /Introduce Out of Order/ }).click();
-  await host.getByRole('button', { name: /Start game/ }).click();
+  await introduceNext(show);
+  await host.getByTestId('host-start-game').click();
   for (let i = 0; i < 5; i++) {
     await hostBtn(host, 'host-start-question').click();
     await expect(A.page.getByTestId('ooo-lock')).toBeEnabled();
@@ -101,8 +101,8 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
   await expect(tv.getByTestId('next-game-title')).toHaveText('A Shot in the Dark');
 
   // ---- Game 04
-  await host.getByRole('button', { name: /Introduce A Shot in the Dark/ }).click();
-  await host.getByRole('button', { name: /Start game/ }).click();
+  await introduceNext(show);
+  await host.getByTestId('host-start-game').click();
   for (let i = 0; i < 10; i++) {
     await hostBtn(host, 'host-start-question').click();
     const a = g04.questions[i].answer;
@@ -120,8 +120,8 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Connection');
 
   // ---- Game 05: each connection cracked on clue 1 by a different contestant.
-  await host.getByRole('button', { name: /Introduce The Connection/ }).click();
-  await host.getByRole('button', { name: /Start game/ }).click();
+  await introduceNext(show);
+  await host.getByTestId('host-start-game').click();
   for (let i = 0; i < 11; i++) {
     await hostBtn(host, 'host-start-question').click();
     const p = players[i % 3];
@@ -135,7 +135,7 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
 
   // ---- Game 6A: Name That Tune — each track named on the 1-second clip by a different contestant.
   await expect(tv.getByTestId('next-game-title')).toHaveText('Name That Tune');
-  await host.getByRole('button', { name: /Introduce Name That Tune/ }).click();
+  await introduceNext(show);
   await expect(tv.getByTestId('rules-screen')).toBeVisible();
   await host.getByTestId('host-start-game').click();
   for (let i = 0; i < 10; i++) {
@@ -153,7 +153,7 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
 
   // ---- Game 6B: Finish That Lyric — every original performer gets their line.
   await expect(tv.getByTestId('next-game-title')).toHaveText('Finish That Lyric');
-  await host.getByRole('button', { name: /Introduce Finish That Lyric/ }).click();
+  await introduceNext(show);
   await host.getByTestId('host-start-game').click();
   for (let i = 0; i < 9; i++) {
     await hostBtn(host, 'host-ftl-play-big').click();
@@ -165,8 +165,8 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Specialist Round');
 
   // ---- Game 07: each contestant answers 5 correct then passes to the end; guest scores but never counts.
-  await host.getByRole('button', { name: /Introduce The Specialist Round/ }).click();
-  await host.getByRole('button', { name: /Start game/ }).click();
+  await introduceNext(show);
+  await host.getByTestId('host-start-game').click();
   for (const name of [A.name, B.name, D.name, 'Arron']) {
     await host.getByTestId(`host-spec-pick-${name}`).click();
     await host.getByTestId('host-spec-start').click();
@@ -184,7 +184,7 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Blind Bet');
 
   // ---- Game 08: rules screen, then ten categories; contestants take turns as the unique top bidder.
-  await host.getByRole('button', { name: /Introduce The Blind Bet/ }).click();
+  await introduceNext(show);
   await expect(tv.getByTestId('rules-screen')).toBeVisible();
   await host.getByTestId('host-start-game').click();
   for (let i = 0; i < 10; i++) {
@@ -205,7 +205,7 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
   }
   await expect(tv.getByTestId('bb-recap')).toBeVisible();
   await finishRound(host);
-  await expect(tv.getByTestId('next-game-title')).toHaveText('The Final Gamble');
+  await expect(tv.getByTestId('next-game-title')).toHaveText('Game 9 (to be announced)');
   await expect(tv.getByTestId('transition-placeholder')).toBeVisible();
   for (const [i, p] of players.entries()) {
     expect(p.page.url()).toBe(playerUrls[i]);

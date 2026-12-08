@@ -49,7 +49,7 @@ export function NttHost({ view, client, children, undo }: Props) {
           </div>
         ))}
       </section>,
-      <button className="btn btn-primary btn-block btn-xl" data-testid="host-finish-game" disabled={act.busy} onClick={() => act.run({ type: 'show.finishGame' })}>Finish game ▶</button>,
+      <button className="btn btn-primary btn-block btn-xl" data-testid="host-finish-game" disabled={act.busy} onClick={() => act.run({ type: 'show.finishGame' })}>ROUND COMPLETE ▶</button>,
     );
   }
 

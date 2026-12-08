@@ -164,6 +164,9 @@ export function createFinishThatLyric(content: FtlContent): GameModule<FtlState>
   function win(st: FtlState, r: FtlRound, pid: string, how: 'original' | 'steal' | 'final', ctx: GameContext) {
     // One award per song, exactly once (ledger key per challenge).
     ctx.award(`${FTL_ID}:${r.challengeId}`, pid, pts, `Finish That Lyric — challenge ${r.index + 1} (${how === 'original' ? 'own song' : 'steal'})`);
+    ctx.track(`${r.challengeId}:${how}`, pid, 'correct');
+    // Taking someone else's song (buzzer steal or the final chance) counts as a steal.
+    if (how !== 'original') ctx.track(`${r.challengeId}:steal`, pid, 'steal');
     resolve(st, r, { winner: pid, how, at: ctx.now, outcome: 'correct' });
   }
 
@@ -217,6 +220,7 @@ export function createFinishThatLyric(content: FtlContent): GameModule<FtlState>
           if (r.stage !== 'turn') reject('The original turn is over');
           if (!r.cueAt) reject('Play the clip first');
           stopAudio(r, now);
+          ctx.track(`${r.challengeId}:original`, r.pid, 'incorrect');
           r.stage = 'floor';
           r.floorAt = now;
           r.stealers = ctx.contestantIds.filter((id) => id !== r.pid);
@@ -238,6 +242,7 @@ export function createFinishThatLyric(content: FtlContent): GameModule<FtlState>
           if (r.stage !== 'steal' || !r.stealBuzz) reject('Nobody is stealing');
           if (action.pid !== r.stealBuzz.pid) reject('Stale action: a different stealer is answering');
           const failed = r.stealBuzz.pid;
+          ctx.track(`${r.challengeId}:steal-${failed}`, failed, 'incorrect');
           r.failedStealer = failed;
           r.stealOpenAt = null;
           const remaining = r.stealers.find((id) => id !== failed) ?? null;
@@ -258,6 +263,7 @@ export function createFinishThatLyric(content: FtlContent): GameModule<FtlState>
         case 'finalWrong':
         case 'finalDeclined':
           if (r.stage !== 'final' || !r.finalPid) reject('No final chance in progress');
+          if (action.type === 'finalWrong') ctx.track(`${r.challengeId}:final`, r.finalPid, 'incorrect');
           resolve(st, r, { winner: null, how: null, at: now, outcome: action.type === 'finalDeclined' ? 'declined' : 'nobody' });
           return { undoLabel: `Final chance ${action.type === 'finalDeclined' ? 'declined' : 'wrong'}: ${ctx.nameOf(r.finalPid!)}` };
         case 'noWinner':
@@ -292,6 +298,7 @@ export function createFinishThatLyric(content: FtlContent): GameModule<FtlState>
       if (!r.stealers.includes(pid)) reject("You can't steal this one");
       if (r.stealBuzz) reject('Someone else got there first');
       r.stealBuzz = { pid, at: ctx.now };
+      ctx.track(`${r.challengeId}:buzz-${pid}`, pid, 'buzz');
     },
 
     view(st, viewer) {

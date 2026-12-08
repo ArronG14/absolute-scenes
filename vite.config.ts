@@ -12,6 +12,7 @@ export default defineConfig({
       '/ws': { target: `ws://localhost:${serverPort}`, ws: true },
       '/api': { target: `http://localhost:${serverPort}` },
       '/media': { target: `http://localhost:${serverPort}` },
+      '/portraits': { target: `http://localhost:${serverPort}` },
     },
   },
 });

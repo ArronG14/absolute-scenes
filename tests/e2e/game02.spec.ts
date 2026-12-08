@@ -20,10 +20,10 @@ test('Game 02: ten headlines, automatic voting/verdict, host progression, scorin
   const pts = { [A.name]: 0, [B.name]: 0, [D.name]: 0 };
 
   await jumpToGame(show, 1, false);
-  await expect(tv.getByTestId('game-intro')).toBeVisible();
+  await expect(tv.getByTestId('tv-game-ready')).toBeVisible();
   await tv.waitForTimeout(1000);
   await show.shot(tv, 'g02-01-intro');
-  await host.getByRole('button', { name: /Start game/ }).click();
+  await host.getByTestId('host-start-game').click();
   await expect(tv.getByTestId('bob-ready')).toBeVisible();
   await show.shot(tv, 'g02-02-ready');
 

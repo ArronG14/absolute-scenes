@@ -1,0 +1,329 @@
+import { describe, expect, it } from 'vitest';
+import { harness } from './helpers';
+import { join, playerAction, totals, tvAction } from '../../src/engine/show';
+import { accuracy, computeAwards, computePodium, leaderboardHistory } from '../../src/engine/production';
+import type { ShowState } from '../../src/shared/types';
+import { wholeShow } from './helpers';
+
+const NTT = 5; // Game 6A
+const OOO = 2; // Game 3
+
+function registered() {
+  const h = harness();
+  const a = h.join('Lisey', 'tomato', 'I came to win').id;
+  const b = h.join('K-Dawg', 'cobalt').id;
+  const d = h.join('Kiki', 'mint').id;
+  const host = () => h.view({ role: 'host' });
+  const tv = () => h.view({ role: 'tv' });
+  const pv = (id: string) => h.view({ role: 'player', contestantId: id });
+  const social = (action: Record<string, unknown>) => h.host({ type: 'social', action: action as never });
+  const phone = (id: string, action: Record<string, unknown>) => h.playerSocial(id, action as never);
+  return { h, a, b, d, host, tv, pv, social, phone };
+}
+
+function atGame(index: number) {
+  const t = registered();
+  t.h.openShow();
+  t.h.state = { ...t.h.state, phase: 'gameIntro', gameIndex: index };
+  t.h.host({ type: 'show.startGame' });
+  return t;
+}
+
+describe('Registration and stable identities (Phase 2 §1.1)', () => {
+  it('preset roster: one claimant per identity, stable ids, profile validation', () => {
+    const h = harness();
+    const env = { now: 1, modules: {}, token: () => 'tok-x', code: () => 'c', whole: wholeShow };
+    const r = join(h.state, { sessionId: h.state.sessionId, rosterId: 'keisha' }, env);
+    expect(r.contestant).toMatchObject({ id: 'keisha', name: 'Keisha', actualName: 'Keisha', profileAt: null });
+    expect(() => join(r.state, { sessionId: h.state.sessionId, rosterId: 'keisha' }, env)).toThrow(/already registered/);
+    expect(() => join(r.state, { sessionId: h.state.sessionId, rosterId: 'bob' }, env)).toThrow(/Pick your name/);
+    const sub = (input: Record<string, unknown>) => playerAction(r.state, 'keisha', { type: 'submit', name: 'KK', colour: 'plum', quote: 'Hi', portrait: null, ...input }, env, 'profile');
+    expect(() => sub({ name: '  ' })).toThrow(/name/);
+    expect(() => sub({ colour: 'neon' })).toThrow(/colour/);
+    expect(() => sub({ quote: '' })).toThrow(/quote/);
+    expect(() => sub({ portrait: '/portraits/live/alise-abcdef123.jpg' })).toThrow(/photo/); // someone else's file
+    const ok = sub({ portrait: '/portraits/live/keisha-abcdef123.jpg', name: '  Kaycee   the  Great  ' });
+    expect(ok.state.contestants[0]).toMatchObject({ name: 'Kaycee the Great', colour: 'plum', portrait: '/portraits/live/keisha-abcdef123.jpg' });
+  });
+
+  it('profiles are secret — from the TV, other phones AND the host — until that contestant’s intro; readiness is public', () => {
+    const t = registered();
+    const leak = (v: unknown) => JSON.stringify(v);
+    for (const v of [t.tv(), t.host(), t.pv(t.b)]) {
+      expect(leak(v)).not.toContain('Lisey');
+      expect(leak(v)).not.toContain('I came to win');
+    }
+    expect(t.pv(t.a).profile).toMatchObject({ name: 'Lisey', quote: 'I came to win', submitted: true });
+    expect(t.tv().production).toMatchObject({ allRegistered: true });
+    expect(t.tv().contestants.map((c: { name: string; registered: boolean }) => [c.name, c.registered])).toEqual([['Alise', true], ['Keisha', true], ['Keira', true]]);
+    t.h.host({ type: 'show.startTrailer' });
+    t.h.host({ type: 'show.hostEntrance' });
+    t.h.host({ type: 'show.contestantIntros' });
+    // Alise is revealed at her intro; the others are still secret.
+    expect(t.tv().production.intro.contestant).toMatchObject({ name: 'Lisey', quote: 'I came to win', colour: 'tomato' });
+    expect(leak(t.tv())).not.toContain('K-Dawg');
+    expect(t.host().contestants[0].name).toBe('Lisey');
+    t.h.host({ type: 'show.nextIntro' });
+    t.h.host({ type: 'show.nextIntro' });
+    t.h.host({ type: 'show.headmaster' });
+    expect(t.tv().contestants.map((c: { name: string }) => c.name)).toEqual(['Lisey', 'K-Dawg', 'Kiki']);
+    // Actual names stay available privately to the host.
+    expect(t.host().production.roster.map((r: { actualName: string }) => r.actualName)).toEqual(['Alise', 'Keisha', 'Keira']);
+  });
+
+  it('profiles lock when the show starts; host can reset one in the lobby', () => {
+    const t = registered();
+    t.h.host({ type: 'show.resetProfile', contestantId: t.b });
+    expect(t.host().production.roster[1].registered).toBe(false);
+    expect(() => t.h.host({ type: 'show.startTrailer' })).toThrow(/register/);
+  });
+});
+
+describe('Opening ceremony and acts', () => {
+  it('trailer end (TV report) moves to the host entrance with no host click; stale reports are refused', () => {
+    const t = registered();
+    t.h.host({ type: 'show.startTrailer' });
+    t.h.host({ type: 'show.playTrailer' });
+    const at = t.h.state.social!.trailerAt!;
+    expect(() => tvAction(t.h.state, { type: 'tv.mediaEnded', slot: 'openingTrailer', startedAt: at - 1 }, { now: t.h.now, modules: {}, token: () => 'x', code: () => 'c', whole: wholeShow })).toThrow(/Stale/);
+    t.h.state = tvAction(t.h.state, { type: 'tv.mediaEnded', slot: 'openingTrailer', startedAt: at }, { now: t.h.now, modules: {}, token: () => 'x', code: () => 'c', whole: wholeShow }).state;
+    expect(t.h.state.phase).toBe('hostEntrance');
+  });
+
+  it('act titles play once, before Games 1, 4 and 7', () => {
+    const t = registered();
+    t.h.openShow();
+    t.h.host({ type: 'show.introduceGame' });
+    expect(t.tv().production.act).toMatchObject({ numeral: 'I', subtitle: 'Questionable Beginnings' });
+    t.h.host({ type: 'show.introduceGame' });
+    expect(t.h.state.phase).toBe('gameIntro');
+    t.h.state = { ...t.h.state, phase: 'transition', gameIndex: 1 };
+    t.h.host({ type: 'show.introduceGame' });
+    expect(t.h.state.phase).toBe('gameIntro'); // same act: no act title
+    t.h.state = { ...t.h.state, phase: 'transition', gameIndex: 3 };
+    t.h.host({ type: 'show.introduceGame' });
+    expect(t.h.state.phase).toBe('actTitle');
+    expect(t.tv().production.act.numeral).toBe('II');
+  });
+
+  it('host desk: one primary action follows the running order', () => {
+    const t = registered();
+    const primary = () => t.host().production.primary;
+    expect(primary().action).toEqual({ type: 'show.startTrailer' });
+    t.h.host(primary().action);
+    expect(primary().action).toEqual({ type: 'show.playTrailer' });
+    t.h.host({ type: 'show.hostEntrance' });
+    for (let i = 0; i < 30 && t.h.state.phase !== 'game'; i++) t.h.host(primary().action);
+    expect(t.h.state).toMatchObject({ phase: 'game', gameIndex: 0 });
+    expect(t.h.state.social!.rules.map((r) => r.title)).toEqual(['LEFT HAND ONLY']);
+  });
+});
+
+describe('Statistics (genuine, exactly once, undo-safe)', () => {
+  it('records buzzes and graded answers in Game 1; undo removes them with the judgement', () => {
+    const t = atGame(0);
+    const g = () => t.h.hostGame();
+    t.h.next(); // stage intro → first question
+    const qid = g().question.id;
+    t.h.game({ type: 'startQuestion', qid });
+    t.h.player(t.a, { type: 'buzz', qid });
+    t.h.game({ type: 'judge', qid, correct: false });
+    expect(t.h.state.production!.events.map((e) => e.kind)).toEqual(['buzz', 'incorrect']);
+    t.h.host({ type: 'show.undo', rev: t.h.state.rev });
+    expect(t.h.state.production!.events.map((e) => e.kind)).toEqual(['buzz']);
+    t.h.game({ type: 'judge', qid, correct: true });
+    expect(accuracy(t.h.state)[t.a]).toEqual({ correct: 1, attempted: 1 });
+  });
+});
+
+describe('Discretionary points (Phase 2 §9.1)', () => {
+  it('championship only: never round scores, round winners or privileges; TV + targeted phone moment; default reason', () => {
+    const t = atGame(OOO);
+    t.social({ type: 'adjustPoints', contestantId: t.b, amount: 20, requestId: 'r1' });
+    expect(() => t.social({ type: 'adjustPoints', contestantId: t.b, amount: 20, requestId: 'r1' })).toThrow(/Already/);
+    expect(() => t.social({ type: 'adjustPoints', contestantId: t.b, amount: 1.5 })).toThrow(/whole number/);
+    expect(() => t.social({ type: 'adjustPoints', contestantId: t.b, amount: 0 })).toThrow(/whole number/);
+    expect(totals(t.h.state)[t.b]).toBe(20);
+    expect(t.h.state.ledger).toHaveLength(0);
+    expect(t.tv().social.overlay).toMatchObject({ kind: 'pointsAdjust', data: { amount: 20, reason: 'Because the host said so', name: 'K-Dawg' } });
+    expect(JSON.stringify(t.tv().social.overlay)).not.toMatch(/total/i);
+    expect(t.pv(t.b).social.moment).toMatchObject({ kind: 'pointsAdjust', amount: 20 });
+    expect(t.pv(t.a).social.moment).toBeNull(); // targeted
+    // Play Out of Order with nobody scoring: the +20 must not make Keisha the round winner.
+    for (let i = 0; i < 5; i++) {
+      t.h.game({ type: 'start', sid: t.h.hostGame().set.id });
+      t.h.advance(70_000); // timeout → automatic reveal
+      t.h.game({ type: 'next', from: i });
+    }
+    t.h.host({ type: 'show.finishGame' });
+    const round = t.h.state.social!.rounds.at(-1)!;
+    expect(round.scores.find((x) => x.id === t.b)!.score).toBeLessThan(20);
+    t.social({ type: 'adjustPoints', contestantId: t.b, amount: -20, reason: 'Reversed' });
+    expect(t.h.view({ role: 'host' }).production.split[t.b]).toEqual({ game: round.scores.find((x) => x.id === t.b)!.score, adjust: 0 });
+  });
+});
+
+describe('Scheduled leaderboards with real history (Phase 2 §6)', () => {
+  it('due after Game 3; replays genuine chronological deltas; second reveal starts at the checkpoint; never on phones', () => {
+    const t = atGame(OOO);
+    const push = (cid: string, points: number, at: number) => t.h.state.ledger.push({ key: `k${at}`, contestantId: cid, points, gameId: 'big-fat-quiz', reason: '', at });
+    push(t.a, 10, 100);
+    push(t.b, 30, 200);
+    push(t.d, -5, 300);
+    t.h.state = { ...t.h.state, phase: 'roundEnd', game: null };
+    t.h.state.social!.rounds.push({ gameIndex: OOO, gameId: 'out-of-order', title: 'Out of Order', scores: [], winners: [], allZero: true, ruleMaker: null, stage: 'celebrate', drawAt: null, at: 0, privilegeId: null });
+    t.h.host({ type: 'show.endRound' });
+    expect(t.host().production.primary.action).toEqual({ type: 'show.leaderboard' });
+    expect(JSON.stringify(t.tv())).not.toContain('"frames"');
+    t.h.host({ type: 'show.leaderboard' });
+    const o = t.tv().social.overlay;
+    expect(o.kind).toBe('leaderboard');
+    expect(o.data.frames.at(-1).totals).toEqual({ [t.a]: 10, [t.b]: 30, [t.d]: -5 });
+    expect(o.data.rows.map((r: { name: string; rank: number }) => [r.name, r.rank])).toEqual([['K-Dawg', 1], ['Lisey', 2], ['Kiki', 3]]);
+    for (const id of [t.a, t.b, t.d]) expect(JSON.stringify(t.pv(id))).not.toContain('"frames"');
+    const cut = t.h.state.production!.checkpoints[0].at;
+    push(t.a, 50, cut + 10);
+    const second = leaderboardHistory(t.h.state, cut, cut + 100);
+    expect(second.start).toEqual({ [t.a]: 10, [t.b]: 30, [t.d]: -5 });
+    expect(second.frames).toHaveLength(1);
+    expect(() => t.h.host({ type: 'show.leaderboard' })).toThrow(/No scheduled/);
+  });
+});
+
+describe('Forfeits and Diplomatic Immunity on the phone (Phase 2 §4.4)', () => {
+  it('offender sees BUSTED once the TV shows it; redeems once on their own phone; host clears others', () => {
+    const t = registered();
+    const h = harness({}, { rehearsal: true });
+    void h;
+    t.h.openShow();
+    t.h.host({ type: 'show.introduceGame' });
+    t.h.host({ type: 'show.introduceGame' });
+    t.h.host({ type: 'show.houseRules' });
+    t.h.host({ type: 'show.announceFirstRule' });
+    t.social({ type: 'dismissOverlay', overlayId: t.h.state.social!.overlays[0].id });
+    // Grant one immunity via a live designation.
+    t.h.state.ledger.push({ key: `big-fat-quiz:typed-3:${t.a}`, contestantId: t.a, points: 10, gameId: 'big-fat-quiz', reason: '', at: 0 });
+    t.social({ type: 'sfx', cue: 'applause' });
+    expect(t.pv(t.a).social.immunity).toBe(1);
+    expect(t.pv(t.a).social.moment).toMatchObject({ kind: 'immunityUnlocked' });
+    expect(t.pv(t.b).social.moment).toBeNull(); // own balance/unlock only
+    t.h.advance(5000);
+    const rule = t.h.state.social!.rules[0].id;
+    t.social({ type: 'ruleBreak', offenderId: t.a, ruleId: rule, requestId: 'x1' });
+    expect(t.pv(t.a).social.moment).toMatchObject({ kind: 'ruleBreak', targetId: t.a, title: 'LEFT HAND ONLY' });
+    expect(t.pv(t.b).social.moment).toMatchObject({ kind: 'ruleBreak', targetId: t.a }); // others see offender + rule
+    const f = t.pv(t.a).social.forfeits;
+    expect(f).toHaveLength(1);
+    expect(() => t.phone(t.b, { type: 'redeemImmunity', kind: 'rule', id: f[0].id })).toThrow(/not yours/);
+    t.phone(t.a, { type: 'redeemImmunity', kind: 'rule', id: f[0].id });
+    expect(() => t.phone(t.a, { type: 'redeemImmunity', kind: 'rule', id: f[0].id })).toThrow(/already used/);
+    expect(t.pv(t.a).social).toMatchObject({ immunity: 0, forfeits: [] });
+    expect(t.h.state.social!.incidents[0]).toMatchObject({ waived: true, voided: false, forfeit: 'waived' });
+    t.h.advance(5000);
+    t.h.advance(5000); // the IMMUNITY INVOKED moment finishes too
+    t.social({ type: 'headmaster', loserId: t.d, requestId: 'h1' });
+    const hm = t.pv(t.d).social.forfeits[0];
+    expect(hm.kind).toBe('headmaster');
+    expect(() => t.phone(t.d, { type: 'redeemImmunity', kind: 'headmaster', id: hm.id })).toThrow(/No Diplomatic Immunity/);
+    t.social({ type: 'clearForfeit', kind: 'headmaster', id: hm.id });
+    expect(t.pv(t.d).social.forfeits).toEqual([]);
+  });
+});
+
+describe('Awards from genuine statistics (Phase 2 §7)', () => {
+  function base(): ShowState {
+    const t = registered();
+    t.h.openShow();
+    return t.h.state;
+  }
+  it('computes all eight from real data; joint winners; host eligible for offences; skips with no activity', () => {
+    const s = base();
+    const soc = s.social!;
+    const inc = (offenderId: string, i: number) => ({ id: `i${i}`, offenderId, offenderName: '', ruleId: 'r', ruleTitle: 'R', ruleText: '', at: i, gameIndex: 0, phase: 'game', voided: false, waived: false });
+    soc.incidents = [inc('host', 1), inc('host', 2), inc('alise', 3), inc('alise', 4), { ...inc('keira', 5), voided: true }];
+    soc.headmaster = [{ id: 'h1', loserId: 'keira', loserName: '', at: 1, gameIndex: 0, voided: false }];
+    soc.rounds = [
+      { gameIndex: 0, gameId: 'big-fat-quiz', title: '', scores: [{ id: 'alise', name: '', colour: '', score: 10, guest: false }, { id: 'keisha', name: '', colour: '', score: 0, guest: false }, { id: 'keira', name: '', colour: '', score: 5, guest: false }], winners: ['alise'], allZero: false, ruleMaker: 'alise', stage: 'rule', drawAt: null, at: 0, privilegeId: null },
+      { gameIndex: 1, gameId: 'bullshit-or-britain', title: '', scores: [{ id: 'alise', name: '', colour: '', score: 0, guest: false }, { id: 'keisha', name: '', colour: '', score: 0, guest: false }, { id: 'keira', name: '', colour: '', score: 5, guest: false }], winners: ['keira'], allZero: false, ruleMaker: 'keira', stage: 'rule', drawAt: null, at: 0, privilegeId: null },
+      { gameIndex: 7, gameId: 'specialist-round', title: '', scores: [{ id: 'alise', name: '', colour: '', score: 70, guest: false }, { id: 'keisha', name: '', colour: '', score: 5, guest: false }, { id: 'keira', name: '', colour: '', score: 0, guest: false }, { id: 'guest', name: 'Arron', colour: 'tangerine', score: 260, guest: true }], winners: ['guest'], allZero: false, ruleMaker: 'guest', stage: 'rule', drawAt: null, at: 0, privilegeId: null },
+    ];
+    s.ledger = [
+      { key: 'b1', contestantId: 'keisha', points: 12, gameId: 'blind-bet', reason: '', at: 1 },
+      { key: 'b2', contestantId: 'keira', points: -9, gameId: 'blind-bet', reason: '', at: 2 },
+      { key: 'b3', contestantId: 'keira', points: -4, gameId: 'blind-bet', reason: '', at: 3 },
+    ];
+    s.production!.events = [
+      { key: 'e1', gameId: 'big-fat-quiz', gameIndex: 0, contestantId: 'alise', kind: 'correct', at: 1 },
+      { key: 'e2', gameId: 'big-fat-quiz', gameIndex: 0, contestantId: 'alise', kind: 'incorrect', at: 2 },
+      { key: 'e3', gameId: 'big-fat-quiz', gameIndex: 0, contestantId: 'keisha', kind: 'correct', at: 3 },
+      { key: 'e4', gameId: 'out-of-order', gameIndex: 2, contestantId: 'keira', kind: 'correct', at: 4 }, // not comparable
+    ];
+    const { list, skipped } = computeAwards(s, wholeShow);
+    const by = (id: string) => list.find((x) => x.id === id)!;
+    expect(by('public-enemy').winners.map((w) => w.id).sort()).toEqual(['alise', 'host']); // joint; voided excluded
+    expect(by('public-enemy').stat).toBe('2 House Rule offences');
+    expect(by('worst-student').winners.map((w) => w.id)).toEqual(['keira']);
+    expect(by('sniper').winners.map((w) => w.id)).toEqual(['keisha']); // 1/1 beats 1/2; Keira has no graded answers
+    expect(by('mastermind').winners).toEqual([expect.objectContaining({ id: 'guest' })]); // host included
+    expect(by('high-roller')).toMatchObject({ winners: [expect.objectContaining({ id: 'keisha' })], stat: 'Bet 12 points on one category' });
+    expect(by('financial-ruin')).toMatchObject({ winners: [expect.objectContaining({ id: 'keira' })], stat: 'Lost 13 points on wagers' });
+    // Keisha outright last in Game 1, Keira in the Specialist Round (guest excluded); Game 2 was a tie for last.
+    expect(by('wooden-spoon').winners.map((w) => w.id)).toEqual(['keisha', 'keira']);
+    expect(skipped.map((x) => x.id)).toEqual(['above-the-law']);
+  });
+
+  it('finale: retrospective → TV trailer report → podium hidden until each reveal; ties resolved only by reordering', () => {
+    const t = registered();
+    t.h.openShow();
+    t.h.state.ledger.push({ key: 'x1', contestantId: t.a, points: 40, gameId: 'big-fat-quiz', reason: '', at: 1 }, { key: 'x2', contestantId: t.b, points: 40, gameId: 'big-fat-quiz', reason: '', at: 2 });
+    t.h.state.social!.headmaster.push({ id: 'h1', loserId: t.d, loserName: 'Kiki', at: 1, gameIndex: 0, voided: false });
+    t.h.state = { ...t.h.state, phase: 'transition', gameIndex: 10 };
+    t.h.host({ type: 'show.startAwards' });
+    expect(() => t.h.host({ type: 'show.startFinale' })).toThrow(/Finish the awards/);
+    while (true) {
+      t.h.host({ type: 'show.revealAward' });
+      if (t.h.state.production!.awards!.index + 1 >= t.h.state.production!.awards!.list.length) break;
+      t.h.host({ type: 'show.nextAward' });
+    }
+    t.h.host({ type: 'show.startFinale' });
+    const f = t.h.state.production!.finale!;
+    expect(f.retro.find((r) => r.id === 'earned')).toMatchObject({ value: '80' });
+    expect(f.retro.every((r) => r.value !== '0')).toBe(true);
+    expect(t.host().production.ties).toMatch(/tied for 1st/);
+    expect(() => t.h.host({ type: 'show.tiebreak', order: [t.d, t.a, t.b] })).toThrow(/same score/);
+    t.h.host({ type: 'show.tiebreak', order: [t.b, t.a, t.d] });
+    t.h.state = tvAction(t.h.state, { type: 'tv.mediaEnded', slot: 'finaleTrailer', startedAt: f.startedAt }, { now: t.h.now, modules: {}, token: () => 'x', code: () => 'c', whole: wholeShow }).state;
+    expect(t.h.state.production!.finale!.step).toBe('podium');
+    expect(t.tv().production.finale.podium).toEqual([null, null, null]);
+    t.h.host({ type: 'show.finaleStep', step: 'third' });
+    expect(t.tv().production.finale.podium.map((p: { name: string } | null) => p?.name ?? null)).toEqual([null, null, 'Kiki']);
+    expect(() => t.h.host({ type: 'show.tiebreak', order: null })).toThrow(/already been revealed/);
+    t.h.host({ type: 'show.finaleStep', step: 'champion' });
+    expect(t.tv().production.finale.podium.map((p: { name: string; rank: number }) => [p.name, p.rank])).toEqual([['K-Dawg', 1], ['Lisey', 2], ['Kiki', 3]]);
+    expect(computePodium(t.h.state, null).map((p) => p.rank)).toEqual([1, 1, 3]); // unresolved = joint
+    t.h.host({ type: 'show.finaleStep', step: 'standings' });
+    t.h.host({ type: 'show.credits' });
+    expect(t.tv().production.credits.contestants.map((c: { name: string }) => c.name)).toEqual(['Lisey', 'K-Dawg', 'Kiki']);
+  });
+});
+
+describe('Round reveal and privilege timing', () => {
+  it('privilege only after the reveal (and spin); replay never re-grants', () => {
+    const t = atGame(NTT);
+    const r = () => t.h.state.social!.rounds.at(-1)!;
+    t.h.state.ledger.push({ key: 'name-that-tune:x', contestantId: t.a, points: 10, gameId: 'name-that-tune', reason: '', at: 1 });
+    for (let i = 0; i < 10; i++) {
+      t.h.game({ type: 'unsolved', index: i });
+      t.h.game({ type: 'next', index: i });
+    }
+    t.h.host({ type: 'show.finishGame' });
+    expect(r().stage).toBe('holding');
+    expect(t.pv(t.a).social.privilege).toBeNull();
+    t.h.host({ type: 'show.revealRound' });
+    t.h.host({ type: 'show.roundRule' });
+    t.h.host({ type: 'show.replayRound' });
+    t.h.host({ type: 'show.roundRule' });
+    expect(t.h.state.social!.privileges).toHaveLength(1);
+    expect(t.pv(t.a).social.privilege).toMatchObject({ status: 'open' });
+  });
+});

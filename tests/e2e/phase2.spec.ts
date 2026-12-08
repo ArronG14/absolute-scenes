@@ -1,0 +1,278 @@
+import { expect, test, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import { E2E_PIN } from '../../playwright.config';
+import { SCREEN_DIR, hostAct, hostBtn, jumpToGame, openShow, primary, type Show } from './fixtures';
+
+/**
+ * Phase 2 production walkthrough: registration with real photo uploads →
+ * opening ceremony → Game 1 title/demo/ready → a real round (6B) → ROUND
+ * COMPLETE → reveal → House Rule → scheduled leaderboard race → the signature
+ * moments → awards → grand finale (auto trailer fallback) → credits.
+ * Screenshots of TV, iPad desk and phones land in test-screens/p2-*.png.
+ */
+
+async function makePhoto(page: Page, file: string, hue: number) {
+  const data = await page.evaluate((hue) => {
+    const c = document.createElement('canvas');
+    c.width = 900;
+    c.height = 1200; // portrait, so the crop/orientation path runs
+    const g = c.getContext('2d')!;
+    g.fillStyle = `hsl(${hue} 70% 55%)`;
+    g.fillRect(0, 0, 900, 1200);
+    g.fillStyle = '#f2c9a0';
+    g.beginPath();
+    g.arc(450, 470, 230, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#1a1714';
+    g.beginPath();
+    g.arc(370, 430, 26, 0, Math.PI * 2);
+    g.arc(530, 430, 26, 0, Math.PI * 2);
+    g.fill();
+    g.lineWidth = 16;
+    g.beginPath();
+    g.arc(450, 520, 90, 0.15 * Math.PI, 0.85 * Math.PI);
+    g.stroke();
+    return c.toDataURL('image/jpeg', 0.9).split(',')[1];
+  }, hue);
+  fs.writeFileSync(file, Buffer.from(data, 'base64'));
+}
+
+test('Phase 2: the whole production, end to end', async ({ browser }) => {
+  test.setTimeout(600_000);
+  fs.mkdirSync(SCREEN_DIR, { recursive: true });
+  const scratch = await browser.newPage();
+  const photos = [`${SCREEN_DIR}/face-a.jpg`, `${SCREEN_DIR}/face-b.jpg`];
+  await makePhoto(scratch, photos[0], 200);
+  await makePhoto(scratch, photos[1], 330);
+  await scratch.close();
+
+  const show: Show = await openShow(browser, [
+    { name: 'Lisey', colour: 'bubblegum' },
+    { name: 'K-Dawg', colour: 'cobalt' },
+    { name: 'Kiki', colour: 'mint' },
+  ], { photos: [photos[0], photos[1], undefined], quotes: ['I came here to win and to drink. Mostly the second.', 'Second place is just first loser.', 'I have read the rules. Once.'] });
+  const { tv, host, players } = show;
+  const [A, B, D] = players;
+  const shot = (p: Page, n: string) => show.shot(p, `p2-${n}`);
+
+  // An iPad Mini landscape host alongside the phone host.
+  const padCtx = await browser.newContext({ viewport: { width: 1133, height: 744 }, hasTouch: true });
+  const pad = await padCtx.newPage();
+  await pad.goto('/host');
+  await pad.getByLabel('Host PIN').fill(E2E_PIN);
+  await pad.getByRole('button', { name: 'Open host panel' }).click();
+  await expect(pad.getByTestId('host-desk')).toBeVisible();
+
+  // ---- Registration done: lobby → ALL CONTESTANTS REGISTERED, QR hidden; profiles secret from the host.
+  await expect(tv.getByTestId('tv-all-registered')).toBeVisible();
+  await expect(tv.getByTestId('join-qr')).toHaveCount(0);
+  await expect(pad.getByTestId('host-seats')).not.toContainText('Lisey');
+  await tv.waitForTimeout(1200);
+  await shot(tv, '01-tv-all-registered');
+  await shot(pad, '01-ipad-lobby');
+  await shot(A.page, '01-phone-registered');
+  // Privacy on the wire: B's phone never received A's nickname or quote before the intros.
+  expect(B.frames.join('')).not.toContain('Lisey');
+  expect(B.frames.join('')).not.toContain('came here to win');
+
+  // ---- Opening: trailer (placeholder → automatic host entrance, no host click)
+  await primary(pad, /Start the show/);
+  await hostBtn(pad, 'host-play-trailer').click();
+  await expect(tv.getByTestId('trailer-placeholder')).toBeVisible();
+  await tv.waitForTimeout(3000);
+  await shot(tv, '02-tv-trailer-placeholder');
+  await expect(tv.getByTestId('tv-host-entrance')).toBeVisible({ timeout: 12_000 });
+  await tv.waitForTimeout(4000);
+  await shot(tv, '03-tv-host-entrance');
+  await tv.waitForTimeout(6000);
+  await shot(tv, '04-tv-host-welcome');
+  await shot(pad, '04-ipad-entrance');
+
+  // ---- Contestant intros (photo, nickname, quote), Headmaster, Act I
+  await primary(pad, /Introduce the contestants/);
+  await expect(tv.getByTestId('tv-contestant-intro')).toHaveAttribute('data-name', 'Lisey');
+  await tv.waitForTimeout(5000);
+  await shot(tv, '05-tv-intro-1');
+  await primary(pad, /Introduce Keisha/);
+  await tv.waitForTimeout(4000);
+  await shot(tv, '06-tv-intro-2');
+  await primary(pad, /Introduce Keira/);
+  await tv.waitForTimeout(4000);
+  await shot(tv, '07-tv-intro-3-no-photo');
+  await primary(pad, /Headmaster/);
+  await tv.waitForTimeout(5500);
+  await shot(tv, '08-tv-headmaster');
+  await primary(pad, /Act One/);
+  await tv.waitForTimeout(4000);
+  await shot(tv, '09-tv-act-one');
+
+  // ---- Game 1: title sequence → demo (all four steps) → House Rules → first rule → ready
+  await primary(pad, /Game 1/);
+  await tv.waitForTimeout(3000);
+  await shot(tv, '10-tv-game1-title');
+  await hostBtn(pad, 'host-show-demo').click();
+  for (let s = 1; s <= 4; s++) {
+    await expect(tv.getByTestId('tv-demo')).toHaveAttribute('data-step', String(s));
+    await tv.waitForTimeout(4500);
+    await shot(tv, `11-tv-game1-demo-${s}`);
+    if (s === 2) await shot(pad, '11-ipad-demo');
+    if (s < 4) await hostBtn(pad, 'host-demo-next').click();
+  }
+  await hostBtn(pad, 'host-house-rules').click();
+  await hostBtn(pad, 'host-first-rule').click();
+  await tv.waitForTimeout(2500);
+  await shot(tv, '12-tv-proclamation');
+  await hostAct(show, 'dismissFront');
+  await hostBtn(pad, 'host-ready').click();
+  await tv.waitForTimeout(2000);
+  await shot(tv, '13-tv-game1-ready');
+
+  // ---- A real round: Game 6B (host-driven), Lisey wins
+  await jumpToGame(show, 6, false);
+  await tv.waitForTimeout(1500);
+  await shot(tv, '14-tv-6b-ready');
+  await hostBtn(host, 'host-start-game').click();
+  for (let i = 0; i < 9; i++) {
+    await hostAct(show, { type: 'game', action: { type: 'playCue', index: i } });
+    if (i === 0 || i === 3) await hostAct(show, { type: 'game', action: { type: 'originalCorrect', index: i } });
+    else {
+      await hostAct(show, { type: 'game', action: { type: 'originalWrong', index: i } });
+      await hostAct(show, { type: 'game', action: { type: 'openSteal', index: i } });
+      await hostAct(show, { type: 'game', action: { type: 'noWinner', index: i } });
+    }
+    await hostAct(show, { type: 'game', action: { type: 'next', index: i } });
+  }
+  await expect(tv.getByTestId('ftl-recap')).toBeVisible(); // the game's own recap is preserved
+  await shot(tv, '15-tv-6b-recap');
+  await hostBtn(pad, 'host-finish-game').click();
+  await expect(tv.getByTestId('tv-round-complete')).toBeVisible();
+  await tv.waitForTimeout(1500);
+  await shot(tv, '16-tv-round-complete');
+  await shot(A.page, '16-phone-results-in');
+  await shot(pad, '16-ipad-round-holding');
+  expect(A.frames.slice(-3).join('')).not.toContain('"winners":["alise"]'); // nothing leaks during the hold
+  await hostBtn(pad, 'host-reveal-round').click();
+  await tv.waitForTimeout(1000);
+  await shot(tv, '17-tv-round-build');
+  await expect(tv.getByTestId('tv-round-winner-Lisey')).toBeVisible({ timeout: 6000 });
+  await tv.waitForTimeout(1800);
+  await shot(tv, '18-tv-round-winner');
+  await hostBtn(pad, 'host-round-rule').click();
+  await expect(A.page.getByTestId('privilege-card')).toBeVisible();
+  await shot(A.page, '19-phone-privilege');
+  await shot(tv, '19-tv-rule-maker');
+  await hostBtn(pad, 'host-round-continue').click();
+
+  // ---- Scheduled leaderboard after 6B: one press runs the whole race
+  await expect(pad.getByTestId('host-leaderboard-due')).toBeVisible();
+  await hostAct(show, { type: 'social', action: { type: 'adjustPoints', contestantId: 'keira', amount: -3, reason: 'Talking during the rules' } });
+  await tv.waitForTimeout(5000);
+  await hostBtn(pad, 'host-leaderboard-due').click();
+  await expect(tv.getByTestId('ov-leaderboard')).toBeVisible();
+  await tv.waitForTimeout(1200);
+  await shot(tv, '20-tv-leaderboard-start');
+  await tv.waitForTimeout(4000);
+  await shot(tv, '21-tv-leaderboard-race');
+  await tv.waitForTimeout(8000);
+  await shot(tv, '22-tv-leaderboard-locked');
+  for (const p of players) expect(p.frames.join('')).not.toContain('"frames"');
+  await hostAct(show, 'dismissFront');
+
+  // ---- Signature moments
+  const moment = async (action: Record<string, unknown>, name: string, wait = 1600) => {
+    await hostAct(show, { type: 'social', action });
+    await tv.waitForTimeout(wait);
+    await shot(tv, name);
+  };
+  await hostAct(show, { type: 'social', action: { type: 'ruleBreak', offenderId: 'keisha', ruleId: '$firstRule', requestId: 'p2-rb' } });
+  await tv.waitForTimeout(1500);
+  await shot(tv, '23-tv-rule-break');
+  await expect(B.page.getByTestId('phone-moment')).toHaveAttribute('data-mine', 'true');
+  await shot(B.page, '23-phone-busted');
+  await expect(B.page.getByTestId('forfeit-card')).toBeVisible();
+  await tv.waitForTimeout(3500);
+  await moment({ type: 'headmaster', loserId: 'keira', requestId: 'p2-hm' }, '24-tv-detention', 2200);
+  await shot(D.page, '24-phone-detention');
+  await tv.waitForTimeout(3000);
+  await moment({ type: 'adjustPoints', contestantId: 'alise', amount: 10, reason: 'Best dressed' }, '25-tv-points-up', 1500);
+  await shot(A.page, '25-phone-points');
+  await tv.waitForTimeout(4000);
+  await moment({ type: 'overlay', kind: 'var' }, '26-tv-var-reviewing', 2000);
+  await hostBtn(pad, 'host-var-overturned').click();
+  await tv.waitForTimeout(1200);
+  await shot(tv, '27-tv-var-verdict');
+  await hostAct(show, 'dismissFront');
+  await moment({ type: 'overlay', kind: 'shotTime' }, '28-tv-shot-time', 2500);
+  await hostAct(show, 'dismissFront');
+  await moment({ type: 'overlay', kind: 'breakingNews', text: 'Local woman insists she knew the answer all along', portraitId: 'keisha' }, '29-tv-breaking-news', 2500);
+  await hostAct(show, 'dismissFront');
+  await moment({ type: 'pause', intermission: true, reason: 'Arron has to take a piss' }, '30-tv-intermission', 2000);
+  await shot(A.page, '30-phone-intermission');
+  await shot(pad, '30-ipad-intermission');
+  await hostAct(show, { type: 'social', action: { type: 'resume' } });
+  await moment({ type: 'overlay', kind: 'houseRules' }, '31-tv-house-rules', 1500);
+  await hostAct(show, 'dismissFront');
+  await moment({ type: 'overlay', kind: 'technical' }, '32-tv-technical', 1000);
+  await hostAct(show, 'dismissFront');
+
+  // ---- Awards (jump past the remaining games, as in rehearsal)
+  await hostAct(show, { type: 'show.jumpToGame', gameIndex: 10 });
+  await expect(tv.getByTestId('tv-transition-awards')).toBeVisible();
+  await shot(tv, '33-tv-games-done');
+  await primary(pad, /Start the awards/);
+  for (let i = 0; i < 8; i++) {
+    await expect(tv.getByTestId('tv-awards')).toBeVisible();
+    await tv.waitForTimeout(1500);
+    if (i < 2) await shot(tv, `34-tv-award-${i + 1}-intro`);
+    await hostBtn(pad, 'host-reveal-award').click();
+    await expect(tv.getByTestId('tv-award-winners')).toBeVisible({ timeout: 6000 });
+    await tv.waitForTimeout(1200);
+    if (i < 3) await shot(tv, `35-tv-award-${i + 1}-winner`);
+    if (i === 0) await shot(pad, '35-ipad-awards');
+    if (!(await pad.getByTestId('host-next-award').isVisible())) break;
+    await hostBtn(pad, 'host-next-award').click();
+  }
+
+  // ---- The grand finale
+  await hostBtn(pad, 'host-start-finale').click();
+  await expect(tv.getByTestId('tv-finale')).toHaveAttribute('data-stage', 'retro-intro');
+  await tv.waitForTimeout(1800);
+  await shot(tv, '36-tv-retro-intro');
+  await expect(tv.locator('[data-stage="retro"]')).toBeVisible({ timeout: 6000 });
+  await tv.waitForTimeout(1500);
+  await shot(tv, '37-tv-retro-stat');
+  await expect(tv.locator('[data-stage="comes-down"]')).toBeVisible({ timeout: 90_000 });
+  await tv.waitForTimeout(3500);
+  await shot(tv, '38-tv-comes-down');
+  await expect(tv.locator('[data-stage="blackout"]')).toBeVisible({ timeout: 8000 });
+  await shot(tv, '39-tv-blackout');
+  await expect(tv.locator('[data-stage="trailer-fallback"]')).toBeVisible({ timeout: 8000 });
+  await tv.waitForTimeout(2500);
+  await shot(tv, '40-tv-trailer-fallback');
+  // The TV reports the (fallback) trailer's end itself → the podium, no host click.
+  await expect(tv.locator('[data-stage="podium"]')).toBeVisible({ timeout: 15_000 });
+  await tv.waitForTimeout(3500);
+  await shot(tv, '41-tv-podium');
+  await shot(pad, '41-ipad-podium');
+  await hostBtn(pad, 'host-reveal-third').click();
+  await tv.waitForTimeout(1500);
+  await shot(tv, '42-tv-third');
+  await hostBtn(pad, 'host-reveal-champion').click();
+  await tv.waitForTimeout(1200);
+  await shot(tv, '43-tv-champion-flip');
+  await expect(tv.locator('[data-stage="champion"]')).toBeVisible({ timeout: 6000 });
+  await tv.waitForTimeout(3500);
+  await shot(tv, '44-tv-champion');
+  await tv.waitForTimeout(3000);
+  await shot(tv, '45-tv-champion-later');
+  await hostBtn(pad, 'host-final-standings').click();
+  await tv.waitForTimeout(1500);
+  await shot(tv, '46-tv-standings');
+  await hostBtn(pad, 'host-credits').click();
+  await tv.waitForTimeout(6000);
+  await shot(tv, '47-tv-credits');
+  await shot(A.page, '47-phone-end');
+
+  await padCtx.close();
+  await show.close();
+});

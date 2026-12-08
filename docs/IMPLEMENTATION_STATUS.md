@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 7 December 2026 (Phase 1 whole-show layer + scoring amendments). Show date: **Saturday 12 December 2026**.
+Last updated: 8 December 2026 (Phase 2 broadcast production — see `docs/11-phase-2.md`). Show date: **Saturday 12 December 2026**.
 
 Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` implemented and verified by automated tests · `[M]` manually verified by the producer · `[?]` outstanding decision/dependency · `[D]` deferred.
 **Automated ≠ physical.** `[x]` means verified in automated browsers (Chromium; WebKit for phone controls) on one machine. Real phones/TV have only been used by the producer for a manual run of Game 01.
@@ -9,7 +9,7 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 
 - [x] Session creation, 5-char join code, new-session reset
 - [x] Custom QR code on the TV using the laptop's LAN address (never localhost; `PUBLIC_HOST` override)
-- [x] Contestant joining: unique name (≤16) + unique colour (8), server-enforced
+- [x] **Phase 2 registration**: preset roster (Alise/Keisha/Keira = stable ids), private profile (display name ≤16, colour, optional photo, opening quote), secret until each intro (host included)
 - [x] Host + TV authentication (PIN → device token), brute-force lockout
 - [x] Server-authoritative state, serial action processing, clone-and-commit reducers
 - [x] Per-role server-side view filtering (answers/submissions/tokens never leak) — verified on the wire for all four games
@@ -18,11 +18,11 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 - [x] Auto-reconnect (backoff, wake/visibility/online triggers, silence watchdog)
 - [x] Seat release for lost phones
 - [x] **Whole-show layer (Phase 1, `docs/10-whole-show.md`)**: opening order (trailer → welcome + Headmaster → Game 1 rules → House Rules → LEFT HAND ONLY → Game 1); round-winner celebration after every game (round points only, tie wheel persisted, all-zero = no rule, guest eligible in Game 7); House Rules (max 3, private proposals, approve/edit/revise/reject/decline/defer, replace when full, repeal, log); three-tap RULE BREAK! (dedupe, undo, deferred while live); Headmaster; Diplomatic Immunity (data-driven, derived from the ledger; live list empty); TV takeover queue (safe moments only) with Chaos Panel controls; pause/intermission at safe boundaries only; soundboard + separate music/SFX volume; iPad production desk + phone fallback; phone RULES (n) button + shield count. See the spec's status section for details and open decisions.
-- [x] Host-controlled show flow: Lobby → Trailer → G1 → G2 → G3 → G4 → G5 → **G6A → G6B** → G7 → G8 → Game 9 placeholder (one continuous session verified, no rejoining). Jeopardy removed from the lineup; display codes ("6A") come from `code` in `src/config/show.ts`.
+- [x] Host-controlled show flow (Phase 2): Lobby → Trailer → Host entrance → Contestant intros → Headmaster → Act I → G1–G3 → leaderboard → Act II → G4, G5, 6A, 6B → leaderboard → Act III → G7, G8, Game 9 (parked, skipped) → Awards → Grand finale → Credits. Each game: title → demo → ready → play → recap → ROUND COMPLETE → reveal → House Rule.
+- [x] **Phase 2 production layer** (`docs/11-phase-2.md`): signature moments, leaderboard races, discretionary points, awards, finale, generated audio library, iPad production desk, phone moments/forfeits — see that file's status section.
 - [x] Idempotent points ledger; cumulative totals across games (host-only display)
 - [x] **One-step undo of the latest host grading decision** (Game 01) with ledger rollback; refused once gameplay moves on
-- [x] Per-game themed TV introductions (placeholders for rules/mini-trailers)
-- [~] **Native animated rules screens** (show-wide requirement): reusable `RulesScreen` built; **Games 6A, 6B and 8 have one** (stays up until Start game). Games 1–5 and 7 still show the placeholder box.
+- [x] **Every implemented game** has a title sequence, a host-stepped native animated demo and a ready card (6A/6B/8 keep their RulesScreen as the ready card). No placeholder boxes remain.
 - [x] Music media: local files under `media/` served at `/media/…`; TV clip player (sample-accurate, never layered, no replay on reconnect); host readiness badges (placeholder / real / missing + TV decode result); `npm run media:check`, `media:extract`, `media:placeholders`
 - [x] Private player actions (`privateToActor`): broadcast to host + acting contestant only; state revision hidden from non-host views (Game 08 bid locks)
 - [x] **Isolated rehearsal mode**: a separate session (own join code, contestants, device tokens, scores, save file) entered from the live lobby only, with confirmation; locked once the live show starts (UI + server); TV/host/phones clearly badged; jump to any implemented game (optional score reset) only inside rehearsal; returning to live restores everyone's live identity without rejoining
@@ -31,17 +31,17 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 - [~] Phone screen wake lock unavailable over plain HTTP; phones reconnect if they sleep
 - [x] Reduced-motion support (global)
 - [M] Game 01 played manually by the producer on real devices (6–7 Dec 2026)
-- [~] Sound cues: synthesised placeholders — not yet listened to on the TV for Games 02–04
-- [?] Final trailer, game intros/mini-trailers, sound design, logo
-- [D] Global scoring balance, bonuses, deductions, comeback mechanics, contestant/host powers, final leaderboard
+- [~] Sound: 58 original cues generated in-repo (`public/audio/show`), correct/incorrect + whole-show + soundboard use them; other game cues remain Web Audio synthesis. **Nothing listened to on the TV/speakers yet.**
+- [?] Owner media: opening trailer, host entrance voice, three intro voices, finale trailer (`media/show/README.md`). Show name parked (working title).
+- [x] Host discretionary points (championship only), scheduled leaderboards, awards, final podium (Phase 2)
 - [D] Smart lighting
 
 ## Games
 
 | # | Game | Spec | Status |
 |---|---|---|---|
-| 1 | The Big Fat Quiz of 2026 | [01](games/01-big-fat-quiz.md) | **[x] Playable** · [M] manually played. Batch 02 decisions applied (auto-reveal when all wrong, auto-submit selections, undo). Placeholder questions/points. |
-| 2 | Bullshit or Britain | [02](games/02-bullshit-or-britain.md) | **[x] Playable end-to-end** (automated). Approved bank loaded; **sources unverified**; points placeholder (2). |
+| 1 | The Big Fat Quiz of 2026 | [01](games/01-big-fat-quiz.md) | **[x] Playable** · [M] manually played. Batch 02 decisions applied (auto-reveal when all wrong, auto-submit selections, undo). Placeholder questions; +10 approved. |
+| 2 | Bullshit or Britain | [02](games/02-bullshit-or-britain.md) | **[x] Playable end-to-end** (automated). Approved bank loaded; **sources unverified**; +5 per correct (approved). |
 | 3 | Out of Order | [03](games/03-out-of-order.md) | **[x] Playable end-to-end** (automated, incl. drag on Chromium + WebKit). **Dates provisional; Set 5 answer key BLOCKED.** |
 | 4 | A Shot in the Dark | [04](games/04-a-shot-in-the-dark.md) | **[x] Playable end-to-end** (automated). Scoring locked; defaults approved. **Producer-approved question bank loaded (7 Dec)**; calculated answers cross-checked; some sources still to be independently checked (listed in the spec). |
 | 5 | The Connection | [05](games/05-the-connection.md) | **[x] Playable end-to-end** (automated). Freezing/thawing, five tiers, undo; clue/hint reveal reopening buzzers approved. **Content unverified (river-branches check).** |
@@ -52,6 +52,8 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 | 9 | The Final Gamble | — | [ ] Finale being reconsidered — awaiting spec |
 
 ## Verification log
+
+- 2026-12-08 (Phase 2 broadcast production) — typecheck clean; production build OK; **223 unit tests** (13 new in `production.test.ts`: registration privacy, opening/TV auto-advance, acts, desk primary action, stats + undo, discretionary points, leaderboard history, phone forfeits/immunity, awards, finale/ties, round privilege timing). New `tests/e2e/phase2.spec.ts` walks the whole production with photo uploads and an iPad-size desk (passed, ~4 min). **Full Playwright suite: 39/39 passed** (Chromium + WebKit, 19 min). Failures found on the way and fixed: outdated test expectations for the new flow; a real iPad-desk bug (lower Chaos Panel buttons unreachable / fighting the sticky panel) — the Chaos Panel is now a fixed, independently scrolling right-hand pane, ordered quick actions → takeovers → incidents → rules → points → soundboard → stats. TV/iPad/phone screenshots (`test-screens/p2-*`) reviewed; fixes applied (entrance layout, title motif contrast, ready-card density, leaderboard camera clipping, champion crown, retrospective composition, stamp colour, points reason card, phone header). **Not tested on physical devices, TV or speakers; audio not listened to.**
 
 - 2026-12-07 (Phase 1 whole show + scoring amendments) — typecheck clean; **210 unit tests** (17 whole-show, Game 7 scoring incl. 45/60/100/145/195/260 examples). Final full Playwright run: **37 of 38 passed** (incl. 3 new whole-show tests, WebKit phone-host and restart scenarios); the one failure was a pre-existing race in the seat-release test (buzzing before the buzzer was live) — fixed and passed 3/3 on repeat. Earlier run's failures (stale Game 5/7 point values in tests, an order-dependent rehearsal test) fixed and re-verified. TV/iPad/phone screenshots reviewed; fixes applied (overlay ghosting, phone sheets behind the sticky bars, header overflow, rehearsal jump labels, friendly overlay names). **Not tested on a physical iPad, phones, TV or speakers.**
 - 2026-12-07 (Games 6A/6B) — typecheck clean; **191 unit tests** (29 new for 6A/6B); **34 Playwright e2e runs (27 Chromium + 7 WebKit), all passing**, incl. 6A and 6B end-to-end with the TV's scheduled clip offsets/ends checked, privacy on the wire, TV/phone reconnect, 320 px + WebKit audio decoding + SIGKILL restart (pending 6A guess, mid-6B steal), and the full show through G8 with both music games. TV/host/phone screenshots reviewed; fixes applied (rules-title contrast, ghosting overlays, floor-open layout, final-chance highlight, 6A judge buttons moved to the sticky bar). **All music is placeholder; nothing heard on real speakers.**
@@ -70,7 +72,7 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 3. Game 07: real Arsenal bank to be imported privately by Alise; physical rehearsal of the phone hand-over.
 4. Game 07 delegated defaults to glance at: subjects auto-assigned (Alise → Friends, others by join order, host can swap before the first turn); guest colour = first free colour if his preferred one is taken.
 5. **Repository visibility:** it is public and holds answer keys. Check `gh repo view --json visibility` before any push and remind the producer if it is still public; never push private content (`data/private/`) or personal information.
-8. Whole show (`docs/10-whole-show.md`): immunity reward placements/quantity/multi-correct mode; all-zero vs "top score 0 with a negative" interpretation; award categories/ties/podium (Phase 2); championship tie procedure; final soundboard/intermission/trailer assets; real pause of running clocks (currently safe-boundary only).
+8. Whole show: all-zero vs "top score 0 with a negative" interpretation; real pause of running clocks (still safe-boundary only). Phase 2: six owner media files; show name; Game 01 immunity placements to revalidate after its final bank; human listening pass of the generated audio.
 7. Games 6A/6B: real recordings (10 + 9), 6B song choices, timings and lyric lines (workflow in `media/README.md`); confirm 6A lead/featured credits per recording; confirm the delegated defaults (6A "nobody got it" resolve; 6B skip-reveal option, name→seat fallback).
 6. Game 08: compile (or drop) the optional reference banks; confirm the five delegated defaults listed in its spec (stale-lock grace, recovery lock, sudden-death order, pause after elimination, end recap).
 

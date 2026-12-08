@@ -45,7 +45,7 @@ test('Game 07: four timed turns, instant judging, expiry final question, undo, g
   await jumpToGame(show, 7, false);
   await tv.waitForTimeout(1200);
   await show.shot(tv, 'g07-01-intro');
-  await host.getByRole('button', { name: /Start game/ }).click();
+  await host.getByTestId('host-start-game').click();
   await expect(tv.getByTestId('spec-select')).toBeVisible();
   await tv.waitForTimeout(900);
   await show.shot(tv, 'g07-02-select');

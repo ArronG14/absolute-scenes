@@ -156,3 +156,8 @@ Red-top tabloid front page: red masthead with serif title, "HEADLINE n/10" ear a
 ## Whole-show scoring amendment (7 Dec 2026)
 > Approved in `docs/10-whole-show.md` §11, superseding the point values above where they conflict. Mechanics otherwise unchanged.
 - [x] 5 points per correct verdict, wrong 0 (`settings.defaultPoints` = 5). Unit + e2e use the setting.
+
+### Phase 2 (8 Dec 2026)
+- [x] Opens with a title sequence → host-stepped native animated demo (dummy content, approved points) → ready card (`src/client/games/demos/demos.tsx`; see `docs/11-phase-2.md`). After the game's own recap the host presses **ROUND COMPLETE** → results hold → reveal.
+- [x] Genuine statistics recorded via `ctx.track` where applicable (graded answers, passes, accepted buzzes, steals) for the awards and retrospective; undone with the host action that created them.
+- [~] Not yet seen on the physical TV/iPad/phones.

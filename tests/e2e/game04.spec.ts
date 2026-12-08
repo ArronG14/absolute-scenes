@@ -25,7 +25,7 @@ test('Game 04: guesses held before the answer, rolling reveal, precision tiers, 
   await jumpToGame(show, 3, false);
   await tv.waitForTimeout(1300);
   await show.shot(tv, 'g04-01-intro');
-  await host.getByRole('button', { name: /Start game/ }).click();
+  await host.getByTestId('host-start-game').click();
   await expect(tv.getByTestId('question-ready')).toBeVisible();
 
   // ---- Q1 (2,618): bullseye / ridiculous / nice, D times out with a draft.
@@ -126,6 +126,6 @@ test('Game 04: guesses held before the answer, rolling reveal, precision tiers, 
   await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Connection');
   await expect(tv.getByTestId('transition-placeholder')).toHaveCount(0); // Game 05 is implemented
-  await expect(host.getByRole('button', { name: /Introduce The Connection/ })).toBeVisible();
+  await expect(host.locator('.desk-primary')).toContainText('The Connection');
   await show.close();
 });

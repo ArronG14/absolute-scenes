@@ -36,9 +36,10 @@ test('Game 01: all 20 questions, four stages, host-controlled, correct points', 
   await show.shot(A.page, '01-phone-joined');
   await show.shot(host, '01-host-lobby');
 
-  // The show never starts by itself.
+  // The show never starts by itself: everyone registered → the TV holds on ALL CONTESTANTS REGISTERED (QR hidden).
   await tv.waitForTimeout(1500);
-  await expect(tv.getByTestId('join-qr')).toBeVisible();
+  await expect(tv.getByTestId('tv-all-registered')).toBeVisible();
+  await expect(tv.getByTestId('join-qr')).toHaveCount(0);
 
   await startGame01(show);
   await show.shot(tv, '02-tv-stage1-intro');
@@ -272,7 +273,7 @@ test('Game 01: all 20 questions, four stages, host-controlled, correct points', 
   await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('Bullshit or Britain');
   await expect(tv.getByTestId('transition-placeholder')).toHaveCount(0); // Game 02 is implemented
-  await expect(host.getByRole('button', { name: /Introduce Bullshit or Britain/ })).toBeVisible();
+  await expect(host.locator('.desk-primary')).toContainText('Bullshit or Britain');
   await show.shot(tv, '13-tv-transition');
 
   // Privacy: contestants never received another contestant's answer text or the

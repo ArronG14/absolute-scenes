@@ -4,7 +4,8 @@ import type { AnyView, Role, ShowMode } from './types';
 export type ClientMessage =
   | { t: 'hello'; token?: string | null; rehearsalToken?: string | null; page: string }
   | { t: 'auth'; pin: string; as: 'host' | 'tv' }
-  | { t: 'join'; sessionId: string; name: string; colour: string }
+  /** Claim a preset roster identity (alise / keisha / keira). The profile follows. */
+  | { t: 'join'; sessionId: string; rosterId: string }
   | { t: 'claim'; sessionId: string; contestantId: string }
   | { t: 'act'; id: string; action: ShowAction }
   | { t: 'ping'; c: number; rtt?: number | null }
@@ -36,7 +37,25 @@ export type ShowAction =
   | { type: 'show.skipGame' }
   | { type: 'admin.importGuestBank'; text: string }
   | { type: 'show.exitRehearsal' }
-  | { type: 'show.welcome' }
+  | { type: 'show.hostEntrance' }
+  | { type: 'show.contestantIntros' }
+  | { type: 'show.nextIntro' }
+  | { type: 'show.replayIntro' }
+  | { type: 'show.headmaster' }
+  | { type: 'show.introStage'; stage: 'title' | 'demo' | 'ready' }
+  | { type: 'show.demoStep'; step: number }
+  | { type: 'show.revealRound' }
+  | { type: 'show.replayRound' }
+  | { type: 'show.leaderboard' }
+  | { type: 'show.skipLeaderboard' }
+  | { type: 'show.startAwards' }
+  | { type: 'show.revealAward' }
+  | { type: 'show.nextAward' }
+  | { type: 'show.startFinale' }
+  | { type: 'show.finaleStep'; step: 'podium' | 'third' | 'champion' | 'standings' }
+  | { type: 'show.tiebreak'; order: string[] | null }
+  | { type: 'show.credits' }
+  | { type: 'show.resetProfile'; contestantId: string }
   | { type: 'show.houseRules' }
   | { type: 'show.announceFirstRule' }
   | { type: 'show.playTrailer' }
@@ -44,5 +63,9 @@ export type ShowAction =
   | { type: 'show.roundRule' }
   | { type: 'show.endRound' }
   | { type: 'game'; action: { type: string; [k: string]: unknown } }
+  /** Contestant phone: registration profile. */
+  | { type: 'profile'; action: { type: 'submit'; name: string; colour: string; quote: string; portrait: string | null } | { type: 'edit' } }
+  /** TV only: an owner video/audio slot finished (or failed) — moves the show on with no extra host click. */
+  | { type: 'tv.mediaEnded'; slot: 'openingTrailer' | 'finaleTrailer'; startedAt: number }
   /** Whole-show layer (host: rules, rule breaks, overlays…; players: House Rule proposals). */
   | { type: 'social'; action: { type: string; [k: string]: unknown } };

@@ -1,0 +1,200 @@
+/**
+ * Phase 2 production layer types (docs/11-phase-2.md): contestant profiles,
+ * the opening ceremony, acts, game title/demo/ready, statistics, discretionary
+ * points, leaderboard history, awards, the grand finale and credits.
+ * Lives in ShowState.production. Championship points other than the game
+ * ledger exist ONLY as explicit host adjustments here.
+ */
+
+/** A genuine gameplay event recorded once (idempotent by key), for awards and the retrospective. */
+export type StatKind = 'correct' | 'incorrect' | 'pass' | 'steal' | 'buzz';
+
+export interface StatEvent {
+  key: string;
+  gameId: string;
+  gameIndex: number;
+  contestantId: string;
+  kind: StatKind;
+  at: number;
+}
+
+/** Discretionary host points (Phase 2 §9.1): championship only — never round scores, winners or awards. */
+export interface Adjustment {
+  id: string;
+  contestantId: string;
+  amount: number;
+  reason: string;
+  at: number;
+}
+
+/** A leaderboard reveal that was shown: its cutoff is where the next reveal's replay starts. */
+export interface Checkpoint {
+  at: number;
+  /** Game index whose round had just finished (or -1 for an extra manual reveal mid-round). */
+  gameIndex: number;
+  scheduled: boolean;
+}
+
+export interface LeaderboardRow {
+  id: string;
+  name: string;
+  colour: string;
+  portrait: string | null;
+  score: number;
+  rank: number;
+}
+
+/** One frame of the bar-chart race: everyone's cumulative championship total at that moment. */
+export interface LeaderboardFrame {
+  label: string;
+  totals: Record<string, number>;
+}
+
+export interface AwardWinner {
+  id: string;
+  name: string;
+  colour: string;
+  portrait: string | null;
+}
+
+export interface AwardResult {
+  id: string;
+  title: string;
+  citation: string;
+  /** Visual key for the trophy object. */
+  trophy: string;
+  winners: AwardWinner[];
+  /** The supporting real statistic, e.g. "7 rule breaks". */
+  stat: string;
+}
+
+export interface AwardsState {
+  list: AwardResult[];
+  /** Awards with no qualifying activity (skipped, host-visible only). */
+  skipped: { id: string; title: string; why: string }[];
+  index: number;
+  revealed: boolean;
+  at: number;
+  revealAt: number | null;
+}
+
+export interface RetroStat {
+  id: string;
+  value: string;
+  label: string;
+}
+
+export type FinaleStep = 'retro' | 'podium' | 'third' | 'champion' | 'standings';
+
+export interface PodiumEntry {
+  id: string;
+  name: string;
+  colour: string;
+  portrait: string | null;
+  score: number;
+  /** Competition rank (1 = champion). Shared when tied and not resolved by the host. */
+  rank: number;
+  /** True when the host resolved a tie for this position (no points invented). */
+  tieBroken: boolean;
+}
+
+export interface FinaleState {
+  step: FinaleStep;
+  at: number;
+  /** When the retrospective started (the TV runs retro → blackout → trailer from here). */
+  startedAt: number;
+  retro: RetroStat[];
+  /** Ordered champion first. Recomputed until the podium is revealed. */
+  podium: PodiumEntry[];
+  /** Host tie resolution: contestant ids in the chosen order (only reorders exactly-tied scores). */
+  tiebreak: string[] | null;
+  trailerEndedAt: number | null;
+}
+
+export interface GameIntroState {
+  stage: 'title' | 'demo' | 'ready';
+  at: number;
+  demoStep: number;
+  demoAt: number;
+}
+
+export interface ProductionState {
+  showStartedAt: number | null;
+  phaseAt: number;
+  hostEntranceAt: number | null;
+  /** Contestant intros: index into the roster order. */
+  introIndex: number;
+  introAt: number;
+  introduced: string[];
+  introsDone: boolean;
+  actsShown: string[];
+  actId: string | null;
+  gameIntro: GameIntroState;
+  roundStartedAt: number | null;
+  events: StatEvent[];
+  adjustments: Adjustment[];
+  checkpoints: Checkpoint[];
+  /** Lineup id whose scheduled leaderboard reveal is due (host prompted; can skip). */
+  leaderboardDue: string | null;
+  leaderboardDone: string[];
+  intermission: { reason: string | null; startedAt: number | null; totalMs: number };
+  awards: AwardsState | null;
+  finale: FinaleState | null;
+  creditsAt: number | null;
+  /** Replay counter for the round-winner celebration (visual only). */
+  roundReplayAt: number | null;
+  seq: number;
+}
+
+export function emptyProduction(now = 0): ProductionState {
+  return {
+    showStartedAt: null,
+    phaseAt: now,
+    hostEntranceAt: null,
+    introIndex: 0,
+    introAt: now,
+    introduced: [],
+    introsDone: false,
+    actsShown: [],
+    actId: null,
+    gameIntro: { stage: 'title', at: now, demoStep: 0, demoAt: now },
+    roundStartedAt: null,
+    events: [],
+    adjustments: [],
+    checkpoints: [],
+    leaderboardDue: null,
+    leaderboardDone: [],
+    intermission: { reason: null, startedAt: null, totalMs: 0 },
+    awards: null,
+    finale: null,
+    creditsAt: null,
+    roundReplayAt: null,
+    seq: 0,
+  };
+}
+
+/** Owner media slots (content/show/whole-show.json → media). */
+export interface ShowMediaConfig {
+  openingTrailer: string | null;
+  hostEntrance: string | null;
+  hostEntranceInTrailer: boolean;
+  contestantIntros: Record<string, string>;
+  finaleTrailer: string | null;
+  hostPortrait: string | null;
+}
+
+export type ShowMediaSlot = 'openingTrailer' | 'hostEntrance' | 'introduce-alise' | 'introduce-keisha' | 'introduce-keira' | 'finaleTrailer' | 'hostPortrait';
+
+export interface ShowMediaStatus {
+  slot: string;
+  label: string;
+  src: string | null;
+  exists: boolean;
+  bytes: number;
+}
+
+/** What the TV needs for one owner media slot: the file, and whether it's actually on the laptop. */
+export interface MediaRefView {
+  src: string | null;
+  exists: boolean;
+}

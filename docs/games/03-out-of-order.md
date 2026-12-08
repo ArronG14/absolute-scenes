@@ -121,3 +121,8 @@ Verify remaining dates and source links; specify UK cinema release dates, exact 
 
 ## Visual identity (as built)
 Scrapbook timeline on warm cream graph paper: five thick-bordered playing cards in coral, mustard, muted blue, mint and lavender, each with its letter disc, slightly tilted like real cards; a timeline arrow with numbered position discs (EARLIEST → LATEST); SET n/5 on a tilted mustard tag. Signature reveal: cards lift and travel one at a time into chronological order, the position discs pop, then red date stamps thud onto each card. Intro: five cards fanned out of order (3 1 5 2 4).
+
+### Phase 2 (8 Dec 2026)
+- [x] Opens with a title sequence → host-stepped native animated demo (dummy content, approved points) → ready card (`src/client/games/demos/demos.tsx`; see `docs/11-phase-2.md`). After the game's own recap the host presses **ROUND COMPLETE** → results hold → reveal.
+- [x] Genuine statistics recorded via `ctx.track` where applicable (graded answers, passes, accepted buzzes, steals) for the awards and retrospective; undone with the host action that created them.
+- [~] Not yet seen on the physical TV/iPad/phones.

@@ -11,6 +11,12 @@ export interface GameContext {
   contestantIds: string[];
   /** Idempotent: returns false (and does nothing) if `key` was already awarded. */
   award(key: string, contestantId: string, points: number, reason: string): boolean;
+  /**
+   * Records a genuine statistic (Phase 2 §10) — a graded answer, pass, steal
+   * or accepted buzz — exactly once per key. Main contestants only (the guest
+   * is ignored). Undone together with the host action that recorded it.
+   */
+  track(key: string, contestantId: string, kind: 'correct' | 'incorrect' | 'pass' | 'steal' | 'buzz'): boolean;
   /** Display name for host-facing labels (e.g. undo descriptions). */
   nameOf(contestantId: string): string;
   /** Session profiles (identity + colour), in join order. */

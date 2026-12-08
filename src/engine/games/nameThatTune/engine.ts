@@ -226,6 +226,7 @@ export function createNameThatTune(content: NttContent): GameModule<NttState> {
         case 'wrong': {
           // No points, no elimination; buzzers reopen at the same value.
           const b = requireBuzz(r, action.seq);
+          ctx.track(`${t.id}:guess${b.seq}`, b.pid, 'incorrect');
           r.lastWrong = { pid: b.pid, at: now, seq: b.seq };
           r.wrongCount += 1;
           r.buzz = null;
@@ -240,6 +241,7 @@ export function createNameThatTune(content: NttContent): GameModule<NttState> {
             reject('Unknown featured artist');
           const artist = action.artist === true;
           const total = b.points + (artist ? s.artistBonus : 0) + features.length * s.featureBonus;
+          ctx.track(`${t.id}:guess${b.seq}`, b.pid, 'correct');
           ctx.award(`${NTT_ID}:${t.id}`, b.pid, total, `Name That Tune — track ${r.index + 1} (${b.points}${artist ? ' + artist' : ''}${features.length ? ` + ${features.length} feature${features.length > 1 ? 's' : ''}` : ''})`);
           stop(r, now);
           resolve(st, r, { kind: 'won', pid: b.pid, base: b.points, artist, features: features as string[], total, at: now });
@@ -272,6 +274,7 @@ export function createNameThatTune(content: NttContent): GameModule<NttState> {
       // Atomic: the value is captured now and kept through judgement.
       r.buzz = { pid, at: ctx.now, seq: r.buzzSeq, points: points(r), afterClue: r.clue1At !== null };
       r.buzzOpen = false;
+      ctx.track(`${tracks[r.index].id}:buzz${r.buzzSeq}`, pid, 'buzz');
       stop(r, ctx.now);
     },
 

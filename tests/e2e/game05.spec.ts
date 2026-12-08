@@ -34,7 +34,7 @@ test('Game 05: clues, freezes and thaws at every stage, five scoring tiers, undo
   await jumpToGame(show, 4, false);
   await tv.waitForTimeout(1500);
   await show.shot(tv, 'g05-01-intro');
-  await host.getByRole('button', { name: /Start game/ }).click();
+  await host.getByTestId('host-start-game').click();
   await expect(tv.getByTestId('question-ready')).toBeVisible();
   await show.shot(tv, 'g05-02-ready');
 

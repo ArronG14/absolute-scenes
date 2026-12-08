@@ -29,6 +29,8 @@ import {
   type EngineEnv,
 } from '../../src/engine/show';
 import type { ShowAction } from '../../src/shared/protocol';
+import { SHOW_CONFIG } from '../../src/config/show';
+import { loadProductionCopy } from '../../server/content';
 import type { ShowState } from '../../src/shared/types';
 
 export const bfqContent = content as BfqContent;
@@ -41,6 +43,7 @@ export const bbContent = bbJson as BbContent;
 export const nttContent = nttJson as NttContent;
 export const ftlContent = ftlJson as FtlContent;
 export const wholeShow = wholeJson as unknown as WholeShowConfig;
+const COPY = loadProductionCopy(process.cwd());
 
 /** A tiny deterministic harness around the pure show engine. */
 export interface HarnessOptions {
@@ -77,6 +80,7 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
     code: () => 'TEST1',
     rehearsal: opts.rehearsal,
     whole: opts.whole ?? wholeShow,
+    copy: COPY,
     random: opts.random ?? (() => 0),
   });
   let state: ShowState = createShowState(env());
@@ -97,10 +101,13 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
       const next = tick(state, env());
       if (next) state = next;
     },
-    join(name: string, colour: string) {
-      const r = join(state, { sessionId: state.sessionId, name, colour }, env());
-      state = r.state;
-      return r.contestant;
+    /** Claims the next free roster identity and submits a profile (display name + colour). */
+    join(name: string, colour: string, quote = 'Here to win.') {
+      const rosterId = SHOW_CONFIG.roster.find((r) => !state.contestants.some((c) => c.id === r.id))?.id ?? 'nobody';
+      // Atomic for tests: claim + profile both succeed, or nothing changes.
+      const r = join(state, { sessionId: state.sessionId, rosterId }, env());
+      state = playerAction(r.state, rosterId, { type: 'submit', name, colour, quote, portrait: null }, env(), 'profile').state;
+      return state.contestants.find((c) => c.id === rosterId)!;
     },
     host(action: ShowAction) {
       state = hostAction(state, action, env()).state;
@@ -132,17 +139,33 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
       const a = h.join('Alice', 'tomato');
       const b = h.join('Bob', 'cobalt');
       const d = h.join('Dee', 'mint');
-      h.host({ type: 'show.startTrailer' });
-      h.host({ type: 'show.introduceGame' });
+      h.openShow();
+      h.host({ type: 'show.introduceGame' }); // Act I title
+      h.host({ type: 'show.introduceGame' }); // Game 1 title sequence
       h.host({ type: 'show.startGame' });
       return [a.id, b.id, d.id] as const;
+    },
+    /** Opening ceremony from the lobby to the Headmaster (trailer → host entrance → three intros → Headmaster). */
+    openShow() {
+      h.host({ type: 'show.startTrailer' });
+      h.host({ type: 'show.hostEntrance' });
+      h.host({ type: 'show.contestantIntros' });
+      h.host({ type: 'show.nextIntro' });
+      h.host({ type: 'show.nextIntro' });
+      h.host({ type: 'show.headmaster' });
+    },
+    /** From the ROUND COMPLETE hold: reveal, then continue to the next game (privilege deferred if unwritten). */
+    finishRound() {
+      if (state.phase === 'game') h.host({ type: 'show.finishGame' });
+      if (state.social?.rounds.find((r) => r.gameIndex === state.gameIndex)?.stage === 'holding') h.host({ type: 'show.revealRound' });
+      h.host({ type: 'show.endRound' });
     },
     /** Joins three contestants and jumps straight to game `index` (0-based), started. */
     startAt(index: number) {
       const a = h.join('Alice', 'tomato');
       const b = h.join('Bob', 'cobalt');
       const d = h.join('Dee', 'mint');
-      state = { ...state, phase: 'gameIntro', gameIndex: index };
+      state = { ...state, phase: 'gameIntro', gameIndex: index, production: { ...state.production!, introsDone: true } };
       h.host({ type: 'show.startGame' });
       return [a.id, b.id, d.id] as const;
     },

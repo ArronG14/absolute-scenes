@@ -46,7 +46,7 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
   await expect(tv.getByTestId('rules-screen')).toBeVisible();
   await expect(tv.getByTestId('game-intro-title')).toContainText('Name That');
   await expect(tv.getByText('Game 06A · How to play')).toBeVisible();
-  await expect(host.getByText(/rules screen is on the TV/)).toBeVisible();
+  await expect(host.getByTestId('host-cue')).toContainText('start the game');
   await tv.waitForTimeout(3000);
   await show.shot(tv, 'g06a-01-rules');
   await expect(tv.getByTestId('rules-screen')).toBeVisible(); // waits for the host

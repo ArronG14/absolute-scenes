@@ -2,13 +2,13 @@
 
 Authoritative technical handover for a fresh Claude Code session. It explains **how the system works, where everything lives and what is actually implemented**. Gameplay rules, scoring tables and question banks live in the individual specs (`docs/games/NN-*.md`) and content files (`content/games/*.json`) — read those only for the game you're working on.
 
-Verified against the code on 7 Dec 2026 at commit `3efc60b` (Games 06A/06B + Phase 1 whole-show layer), pushed to `github.com/ArronG14/absolute-scenes` (main). **Next work: Phase 2 — see §9.** If this document and the code disagree, **the code wins** — then fix this document.
+Verified against the code on 8 Dec 2026 after **Phase 2 (broadcast production)** — uncommitted working tree on top of `4282826`. Phase 2 authority: `docs/11-phase-2.md` (locked spec + status). If this document and the code disagree, **the code wins** — then fix this document.
 
 ---
 
 ## 1. Project overview
 
-A bespoke live gameshow app for a private, in-person event on **Saturday 12 December 2026**: three contestants + one host, ten lineup entries (Games 1–5, 6A, 6B, 7–9), ~2–3 hours. Working title "Questionable Behaviour — The 2026 Edition" (all branding in `src/config/brand.ts`).
+A bespoke live gameshow app for a private, in-person event on **Saturday 12 December 2026**: three contestants (Alise, Keisha, Keira — a preset roster) + one host, ten lineup entries (Games 1–5, 6A, 6B, 7–9) in three acts, ~2–3 hours. Working title "The 2026 Game Show" (show name parked; all branding in `src/config/brand.ts`).
 
 Three synchronised interfaces served by one laptop:
 - **TV** (`/tv`) — the laptop, fullscreen over HDMI. The entertainment surface; never needs touching during play.
@@ -30,9 +30,12 @@ Plus `/check` (network diagnostic page) and `/` (link hub).
 - **Reconnect:** `ShowClient` (`src/client/net/client.ts`) reconnects with backoff, immediately on visibility/online/focus, and via a 7 s silence watchdog; it resends stored tokens in `hello` and the server re-resolves the role. Phones keep separate live and rehearsal contestant tokens.
 - **Scoring:** one append-only ledger in `ShowState.ledger`; modules award via `ctx.award(uniqueKey, contestantId, points, reason)`, which is idempotent by key. Totals are derived and host-only. The cumulative leaderboard is **secret**: it reaches the TV only inside a host-triggered leaderboard overlay (intended 2–3 times a night) and never reaches phones.
 - **Undo:** one-step, show-level. A module's `host()` returns `{ undoLabel }` for reversible actions; the engine snapshots the pre-action game state + ledger length. Undo is valid only while `state.rev` is unchanged since that action (any other commit — a buzz, a tick, a draft — invalidates it) and the client must echo that `rev`.
-- **Show lifecycle** (`src/engine/show.ts`): `lobby → trailer → welcome → gameIntro (→ houseRulesIntro, Game 1 only) → game → roundEnd → transition → gameIntro …`. Every step is a host action; nothing auto-advances. `show.finishGame` → `roundEnd` (round-winner celebration, House Rule privilege), `show.endRound` → next game. `show.skipGame` passes an unbuilt game (now only Game 9). `show.jumpToGame` only works in rehearsal (or under `QB_TEST_TIMINGS`).
+- **Show lifecycle** (`src/engine/show.ts`): `lobby → trailer → hostEntrance → contestantIntros → headmaster → actTitle → gameIntro (title → demo → ready; Game 1: → houseRulesIntro → ready) → game → roundEnd (holding → celebrate → [draw] → rule) → transition (scheduled leaderboard after Games 3 and 6B) → … → awards → finale (retro → podium → third → champion → standings) → credits`. Every step is a host action except two TV reports (`tv.mediaEnded`: opening trailer → host entrance; finale trailer → podium), which carry the start timestamp and are refused if stale. The game's own recap stays up; the host presses ROUND COMPLETE (`show.finishGame`). `show.jumpToGame` (rehearsal / `QB_TEST_TIMINGS`) can also jump to `lineup.length` = straight to the awards. The host desk's primary action for each moment is computed server-side (`src/engine/desk.ts`).
+- **Production layer** (`ShowState.production`, `src/shared/production.ts`, `src/engine/production.ts`): profiles reveal state, acts shown, game-intro stage/demo step, stat events (`ctx.track`, undone with the host action), discretionary adjustments (championship only — `totals()` = ledger + adjustments; rounds use the ledger only), leaderboard checkpoints, intermission time, awards, finale. Awards/retrospective/podium are derived, never stored scores.
 - **Whole-show layer** (`docs/10-whole-show.md`, `src/engine/social.ts`, `src/shared/social.ts`, state in `ShowState.social`): House Rules, rule breaks, Headmaster, Diplomatic Immunity, round results, a server-side TV overlay queue, pause/intermission, soundboard + volumes. Never touches scores or game state. Host actions are `{type:'social', action}`; phones use the same envelope for House Rule proposals. Each game declares `live(state, now)` (question/clock/music in progress): takeovers appear only when not live and pause is refused while live. Immunity is derived from the ledger + designations (`content/show/whole-show.json`) → exactly-once and undo-safe.
 - **Rehearsal mode:** a second, fully separate `ShowState` (own session code, contestants, tokens, scores, file). Entered from the live lobby only (`show.enterRehearsal`, handled in `server/index.ts`), refused once the live show has left the lobby.
+
+**Registration:** the guest view lists the roster; `join` claims an identity (contestant id = roster id); the profile (name/colour/quote/portrait path) is a `profile` channel action, lobby only. Portraits are uploaded to `POST /api/portrait` (device token header, JPEG only, ≤4 MB) and served from `/portraits/<mode>/<id>-<random>.jpg`. Until a contestant's intro (or `introsDone`), every view — host included — shows the actual name, no colour, no portrait.
 
 **How games plug in:** a game is a `GameModule` (`src/engine/games/types.ts`: `create / host / player / tick / isComplete / view`) registered by lineup id in `src/engine/games/registry.ts`, plus a client module (`Tv`, `Host`, `Play`, optional `Intro`) registered in `src/client/games/registry.ts`. The show engine routes actions to the active module (`{type:'game', action}`), builds its `GameContext` (now, contestants, `award`, `nameOf`, `rehearsal`), and hosts it inside the shared shells (`TvApp`, `HostApp`, `PlayApp`).
 
@@ -56,7 +59,17 @@ Plus `/check` (network diagnostic page) and `/` (link hub).
 | `content/show/whole-show.json` | Whole-show config: host name, first House Rule (exact wording), max rules, trailer file, intermission music, Diplomatic Immunity designations (live = empty until approved; rehearsal = TEST), text limits. |
 | `src/shared/social.ts` | Whole-show types (`SocialState`, rules, privileges, incidents, overlays, round results), `HOST_ID`, soundboard cue list. |
 | `src/engine/social.ts` | Whole-show logic: rules/privileges, rule breaks, Headmaster, immunity (derived), overlay queue (`advanceOverlays`), round winners (`computeRound`). |
-| `src/client/tv/Overlays.tsx`, `src/client/tv/ShowScenes.tsx` | TV takeovers (rule break, Headmaster, new/repealed rule, immunity, shot time, VAR, news, message, rules board, leaderboard, intermission, pause, technical) + soundboard/volume; welcome/Headmaster, House Rules explainer, round winners + tie wheel, trailer video. |
+| `src/client/tv/Overlays.tsx` | TV takeovers / signature moments (rule break, detention, proclamation, repeal, immunity, VAR, Shot Time, news, message, rules board, leaderboard race, intermission, pause, technical, points) + soundboard. |
+| `src/client/tv/Opening.tsx`, `GameIntro.tsx`, `RoundEnd.tsx`, `Awards.tsx`, `Finale.tsx` | Lobby/registration, trailer, host entrance, intros, Headmaster, act titles, transitions; title sequence/demo/ready + House Rules; round hold/reveal/wheel; awards; finale + credits. |
+| `src/client/tv/AudioDirector.tsx`, `src/client/audio/showAudio.ts` | Which music bed plays now; the TV audio manager (master/music/SFX/voice buses, crossfades, ducking, stop all). Library: `public/audio/show/` (generated by `scripts/make-show-audio.ts`). |
+| `src/client/tv/kit.tsx`, `src/client/components/{Glossy3D,Particles,Portrait}.tsx` | Broadcast design kit, three.js glossy objects, canvas particles, contestant portraits. |
+| `src/client/games/demos/` | Native animated demos for every game (mock phones, taps, buzzers, scoring). |
+| `src/client/host/Desk.tsx` | Production desk strip (now showing / cue / next / primary), progress, timers, connectivity, lobby, round, awards, standings, media slots. |
+| `src/client/play/Register.tsx` | Pick identity, profile form with photo resize/upload, registered hold. |
+| `src/engine/production.ts`, `src/engine/desk.ts`, `src/shared/production.ts` | Stats, leaderboard history, awards, retrospective, podium; host cues/primary action; Phase 2 types. |
+| `server/portraits.ts` | Portrait upload + serving. |
+| `content/show/production.json` | Host cue lines and per-game talking points (host only). |
+| `media/show/` | The six owner media files (git-ignored; see its README). |
 | `src/client/host/ChaosPanel.tsx` | Chaos Panel: 3-tap RULE BREAK!, Headmaster, recent incidents (undo / use immunity), House Rule approvals/repeal, takeovers, pause, soundboard, volumes, private stats. Desk layout in `HostApp.tsx` (iPad ≥ 900 px side column; phone header 🚨/⚡ + portalled sheets). |
 | `src/client/play/SocialPhone.tsx` | Phone RULES (n) button + sheet, 🛡 immunity count, House Rule proposal card, round-end screen. |
 | `server/media.ts` | Serves `/media/…` from `media/` (traversal-safe), file readiness check, TV decode reports → host-only `HostView.media`. |
@@ -66,8 +79,8 @@ Plus `/check` (network diagnostic page) and `/` (link hub).
 | `scripts/dev.mjs` | Runs server (watch) + Vite dev server together. |
 | `scripts/netcheck.ts` | Pre-show LAN/firewall check with terminal QR for `/check`. |
 | `scripts/import-arsenal.ts` | CLI import of the private Game 07 guest bank. |
-| `src/config/brand.ts` | Show name, edition, tagline — the only place branding strings live. |
-| `src/config/show.ts` | Running order (`lineup`, each with a display `code` such as "6A"), contestant count, name length, TV-totals flag. |
+| `src/config/brand.ts` | Show name (working title), edition, tagline, sign-off — the only place branding strings live. |
+| `src/config/show.ts` | Running order (`lineup` with display `code`), roster, acts, scheduled leaderboards, name/quote limits. `src/config/demos.ts`: demo step counts. |
 | `src/shared/types.ts` | `ShowState`, roles, per-role view types, `UndoEntry`. |
 | `src/shared/protocol.ts` | Client↔server messages and show-level actions. |
 | `src/shared/reveal.ts` | Deterministic word-by-word reveal timeline maths. |
@@ -83,7 +96,7 @@ Plus `/check` (network diagnostic page) and `/` (link hub).
 | `src/client/App.tsx` | Path router (`/tv`, `/host`, `/play`, `/check`, `/`). |
 | `src/client/net/client.ts` | `ShowClient` (reconnect, clock sync, acks, tokens) + `useShowClient` / `useServerNow`. |
 | `src/client/tv/TvApp.tsx` | TV shell: PIN gate, 16:9 stage, scene wipe, lobby QR, phase → scene switch, whole-show overlay layer on top, generic Game 1 intro + trailer/transition placeholders, rehearsal badge, sound unlock. |
-| `src/client/host/HostApp.tsx` | Host shell: header (phone 🚨/⚡), production desk (game column + Chaos Panel column), lobby, show-level actions per phase (incl. welcome, House Rules intro, round end), undo bar, recovery drawer (scores, devices, seat release, private bank, rehearsal, new session). |
+| `src/client/host/HostApp.tsx` | Host shell: header (phone 🚨/⚡), desk layout (game column + Chaos Panel column), phase body (desk strip + panels; game phase = compact strip + the game's host module), undo bar, recovery drawer (scores, devices, seat release, show media, private bank, rehearsal incl. Awards & finale jump, new session). |
 | `src/client/host/shared.tsx` | `useAction` (in-flight guard + error) and `ActionBar` (sticky bottom controls). |
 | `src/client/play/PlayApp.tsx` | Contestant shell: join/reclaim, colour-coded controller, `Waiting`. |
 | `src/client/CheckApp.tsx` | `/check` network diagnostic page. |
@@ -112,7 +125,7 @@ Lineup positions are **0-based in code** (`gameIndex`), titles as in `src/config
 | 6B (6) | Finish That Lyric | **Complete** (automated). Nine turns, automatic cut, THE FLOOR IS OPEN, steal + final chance, reveal + continuation; native rules screen. **All songs/audio/timings/lyrics are placeholders.** | `…/finishThatLyric/` | `tests/unit/finishThatLyric.test.ts`, `tests/e2e/game06.spec.ts` ✓ |
 | 07 (7) | The Specialist Round | **Complete** (automated). 90 approved questions; guest bank via private import (real bank not yet imported → dummy). Scoring amended: 5/correct + stacking milestones 10–30 + perfect +10 (no wrong, no passes); TV milestone banner. | `…/specialistRound/`, `server/privateBank.ts`, `scripts/import-arsenal.ts` | `tests/unit/specialistRound.test.ts`, `tests/e2e/game07.spec.ts` ✓ |
 | 08 (8) | The Blind Bet | **Complete** (automated). All ten categories; **native rules screen**; private bids; sudden death; host recovery lock. Reference banks not compiled (optional aid). | `…/blindBet/`, `src/client/components/RulesScreen.tsx` | `tests/unit/blindBet.test.ts`, `tests/e2e/game08.spec.ts` ✓ |
-| 09 (9) | The Final Gamble (placeholder title) | **Unstarted** — a new personalised finale (multiple-choice questions about the contestants, difficulty levels, wagering) is being designed; its own approved prompt will come. Don't implement it or revive the old Final Gamble. | — | — |
+| 09 (9) | Game 9 (to be announced) | **Unstarted** — a new personalised finale (multiple-choice questions about the contestants, difficulty levels, wagering) is being designed; its own approved prompt will come. Don't implement it or revive the old Final Gamble. | — | — |
 
 Whole show: `tests/unit/wholeShow.test.ts`, `tests/e2e/wholeShow.spec.ts` (iPad desk, opening order, RULE BREAK!, takeovers, round winners + tie wheel, House Rule law-making, rehearsal immunity). Cross-cutting tests: `tests/unit/show.test.ts` (joining, persistence, rehearsal jump/skip), `tests/e2e/show.spec.ts` (one session G1→G8 incl. 6A and 6B), `tests/e2e/rehearsal.spec.ts`, `tests/e2e/restart.spec.ts` (crash recovery in G04/G05/G07), `tests/e2e/reliability.spec.ts` (auth, privacy, reconnect, seat release, LAN, layout), `tests/e2e/mobile.spec.ts` (320 px phones incl. WebKit), `tests/e2e/ratelimit.spec.ts`.
 
@@ -152,13 +165,14 @@ npm run show           # server only (no rebuild)
 npm run dev            # server (watch) + Vite on :5173, LAN-exposed
 npm run build          # vite build → dist/
 npm run typecheck      # tsc over client, server, tests
-npm test               # Vitest unit (210)
+npm test               # Vitest unit (223)
 npm run test:e2e       # Playwright (≈17 min, 38 runs; builds and starts its own server on :3200)
 npm run test:all       # typecheck + unit + e2e
 npm run netcheck       # LAN/firewall check + terminal QR for /check
 npm run import:arsenal -- path/to/bank.json   # Game 07 private guest bank
 npm run media:check    # 06A/06B audio files, durations, timings
 npm run media:extract -- in.mov media/ntt-01.m4a   # audio from a screen recording
+npm run audio:build    # regenerate the show audio library (public/audio/show)
 ```
 There is **no lint script**.
 
@@ -191,34 +205,24 @@ Suspected / fragile:
 - Game 07's `number` scene key is a computed formula (`src/engine/games/specialistRound/engine.ts`) — fragile if turn lifecycle changes.
 - `data/` currently holds the producer's live test session and rehearsal state; tests use their own data dirs (`data/e2e*`).
 
-## 9. Current work and next priorities — Phase 2 starts here
+## 9. Current work and next priorities
 
-**Done (all pushed, `3efc60b`):** Games 1–5, 6A, 6B, 7, 8; Phase 1 whole-show layer (`docs/10-whole-show.md` — read its spec text *and* its "Implementation status — Phase 1" section); approved scoring amendments (Games 2, 5, 7). Last full run: typecheck clean, 210 unit, 37/38 e2e with the one failure a test race since fixed (3/3 on repeat).
+**Done:** Games 1–5, 6A, 6B, 7, 8; Phase 1 whole-show layer (`docs/10-whole-show.md`); **Phase 2 broadcast production** (`docs/11-phase-2.md` — read its status section): registration/profiles, opening ceremony, acts, title/demo/ready per game, the nine signature moments, discretionary points, leaderboard races, awards, grand finale, credits, generated audio library + TV audio manager, iPad production desk, phone moments/forfeits.
 
-### Phase 2 scope (from `docs/10-whole-show.md` §7, §12)
-Television production and presentation — **the producer will supply Phase 2 creative direction; don't treat unapproved creative details as locked, and don't invent award rules.** Expected work:
-1. **Branding:** final show name/tagline — `src/config/brand.ts` only (tagline still says "Nine games…"; `Wordmark` component renders the name). Lobby, trailer placeholder and welcome screen read from it.
-2. **Native animated rules cards for Games 1–5 and 7** — reuse `src/client/components/RulesScreen.tsx` exactly as Games 6A/6B/8 do (`NttIntro`, `FtlIntro`, `BbIntro`): export an `Intro` from the game's TV file, register `Intro` + `rulesScreen: true` in `src/client/games/registry.ts`. Game 1 currently uses the generic `TvGameIntro` in `src/client/tv/TvApp.tsx`; Games 2–5/7 have themed intros with a dashed placeholder box. Show the *amended* points (Game 2 +5, Game 5 10/7/5/3/2, Game 7 5/correct + milestones + perfect).
-3. **Between-game transitions:** `TvTransition` in `src/client/tv/TvApp.tsx` is a plain placeholder ("Next up…" / "That's all, folks"). Round-winner celebration (`TvRoundEnd` in `src/client/tv/ShowScenes.tsx`) already precedes it.
-4. **Contestant introductions** (none exist yet; would be a new phase or a step in `welcome` — show phases live in `src/shared/types.ts` `ShowPhase` + `src/engine/show.ts`).
-5. **Leaderboard moments:** the host-triggered reveal exists (`Leaderboard` in `src/client/tv/Overlays.tsx`, data = snapshot taken in `socialHostAction` `overlay/leaderboard`, counter `leaderboardReveals`). Restyle there; keep it host-triggered and never on phones.
-6. **Awards ceremony + final podium (third → runner-up → champion):** not built. Data already recorded in `ShowState.social` — incidents (`voided` excluded; `waived` still counts), `headmaster`, `redemptions`, immunity earned (derived: `immunityBalances` in `src/engine/social.ts`), `rounds` (winners + round scores), `ruleLog` (authors) — plus the ledger (`totals()`). Only "Biggest Rule Breaker" is a definite award; others are ideas — **ask before choosing categories, ties, multiple-award rules, host eligibility, or podium/awards order.** Natural home: new show phase(s) after the last game (e.g. `awards`, `podium`) driven by host actions, with TV scenes in `ShowScenes.tsx` and host controls in `HostApp.tsx`. Keep extensible for Game 9 (index 9, unbuilt; `show.skipGame` currently passes it).
-7. **Audio mix:** real files via `FILE_CUES` in `src/client/design/sound.ts` (`public/sfx/<cue>.mp3`); soundboard cues listed in `SOUNDBOARD` (`src/shared/social.ts`); intermission music `content/show/whole-show.json` → `intermission.musicSrc`; opening trailer → `trailer.src` (file in `media/`, video). Keep music/SFX volumes separate.
-8. **16:9 cohesion pass** across all TV scenes and overlays (Stage 1920×1080, `inkOutline`, tokens/themes, no glass/neon/gradient glow, no exit fades on one-off overlays, 1 Hz pulses max — no strobing).
+**Next (not code):** physical rehearsal on the real kit (iPad Mini, iPhones with photo upload, TV/HDMI, venue Wi-Fi, speakers — listen to every generated cue); the six owner media files (`media/show/README.md`); Game 01's final bank (then revalidate the immunity designations); 6A/6B real recordings and 6B lyrics; content verification.
 
-### Not Phase 2 (separate tracks)
-- **Game 9** — separate approved prompt later.
-- **Real music** for 6A/6B — `media/README.md` workflow; no code changes expected. Never commit recordings or put real lyrics in tests/fixtures.
-- **Diplomatic Immunity placements** — content decision; edit `immunity.live` in `content/show/whole-show.json` (ledger key/prefix + `each`/`first`). Keep `live` empty until approved.
-- Content verification, the real Arsenal bank import, Game 1's final bank.
+**Not now:** Game 9 (separate spec), Specialist Subjects spectator betting (parked), final show name.
+
+### Pitfalls (Phase 2)
+- Moments render above the still-mounted scene (`TvSocialLayer`); anything that hides game state goes through the overlay queue (`live()` false only). Long moments hold (`autoMs: null`) until the host continues.
+- Never send cumulative totals to TV/phones except inside the leaderboard overlay payload (only once shown) or the finale podium (masked until each reveal). Add a frame-inspection check for new view data.
+- Profiles: never include display name/photo/quote of an unrevealed contestant in any view (host standings are empty until `introsDone`).
+- Audio: beds are chosen declaratively in `src/client/tv/AudioDirector.tsx` (`chooseBed`) — add a case there, don't start music from scenes. One-off stings use `useShowCue` (recent timestamps only).
+- Demos: step counts live in `src/config/demos.ts` and must match `GAME_DEMOS` in `src/client/games/demos/demos.tsx`.
+- Finale timing constants: `src/client/tv/finaleTiming.ts` (retro duration per stat; trailer start).
 
 ### Open producer decisions (don't decide them yourself)
-Award categories/ties/eligibility/count; podium and awards order; leaderboard reveal cadence (host decides live); championship tie procedure; all-zero-round interpretation (see `docs/10-whole-show.md` status §2); immunity placements; Phase 1 delegated defaults listed there; final sounds.
-
-### Phase 2 pitfalls
-- Overlays render above the still-mounted game scene (`TvSocialLayer`); anything that hides game state must go through the overlay queue so it only appears when `live()` is false.
-- Never send cumulative totals in TV/phone views except inside a leaderboard/podium payload the host explicitly triggers; add a frame-inspection e2e check for any new view data.
-- New phases need: `ShowPhase` type, `hostAction` case(s), TV scene in `TvScene`, host body in `HostBody`, phone `Waiting` in `PlayerShell`, a `sceneKey` if it has sub-steps, and tests (`tests/unit/wholeShow.test.ts`, `tests/e2e/wholeShow.spec.ts`).
+Show name; all-zero-round interpretation; real pause of running clocks; final immunity placements after Game 01's bank; anything about Game 9.
 
 ## 10. Important decisions and pitfalls (don't reverse)
 

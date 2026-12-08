@@ -32,7 +32,7 @@ test('authorisation: contestants and guests cannot perform host actions', async 
   // Contestant can't fake another contestant's buzz/judgement either.
   const judge = await rawSocket(A.page, token, { type: 'game', action: { type: 'judge', correct: true, qid: 'fff-1' } });
   expect(judge.some((m) => m.includes('"t":"nack"'))).toBe(true);
-  await expect(show.host.getByRole('button', { name: /Play main trailer/ })).toBeVisible(); // still in lobby
+  await expect(show.host.locator('.desk-primary')).toHaveText(/Start the show/); // still in lobby
   await show.close();
 });
 
@@ -144,7 +144,7 @@ test('seat release: a contestant who loses their phone rejoins from a new device
   const newCtx = await browser.newContext({ viewport: PHONE_VIEWPORT, isMobile: true, hasTouch: true });
   const newPhone = await newCtx.newPage();
   await newPhone.goto('/play');
-  await newPhone.getByRole('button', { name: `I'm ${B.name}` }).click();
+  await newPhone.getByTestId('reclaim-keisha').click(); // reclaim by actual roster name
   await expect(newPhone.getByTestId('player-name')).toHaveText(B.name);
   // Old device is demoted to guest.
   await expect(B.page.getByTestId('player-name')).toHaveCount(0);
@@ -156,15 +156,15 @@ test('seat release: a contestant who loses their phone rejoins from a new device
 
 test('QR join URL is reachable on the laptop LAN address, not just localhost', async ({ browser, request }) => {
   const show = await openShow(browser);
-  const url = await show.tv.getByTestId('join-qr').locator('svg').getAttribute('data-qr-value');
+  const url = show.joinUrl;
   const lan = new URL(url!);
   expect(lan.hostname).not.toMatch(/^(localhost|127\.)/);
   const res = await request.get(`http://${lan.hostname}:${E2E_PORT}/api/health`);
   expect(res.ok()).toBe(true);
   const page = await browser.newPage();
   await page.goto(url!);
-  await expect(page.getByTestId('join-name')).toHaveCount(0); // seats full → but page loads
-  await expect(page.getByText('All seats taken')).toBeVisible();
+  await expect(page.getByTestId('profile-name')).toHaveCount(0); // seats full → but page loads
+  await expect(page.getByTestId('all-seats-taken')).toBeVisible();
   await page.close();
   await show.close();
 });

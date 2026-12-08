@@ -14,7 +14,7 @@ type Social = { type: string; [k: string]: unknown };
 const rid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 const OVERLAY_NAMES: Record<string, string> = {
   ruleBreak: 'Rule break', headmaster: 'Headmaster', ruleAnnounce: 'New House Rule', ruleRepealed: 'Rule repealed', immunityUnlocked: 'Power unlocked', immunityWaived: 'Immunity used',
-  shotTime: 'Shot time', var: 'VAR check', breakingNews: 'Breaking news', tvMessage: 'TV message', houseRules: 'House Rules', leaderboard: 'Leaderboard', intermission: 'Intermission', pause: 'Paused', technical: 'Tech difficulties',
+  shotTime: 'Shot time', var: 'VAR check', breakingNews: 'Breaking news', tvMessage: 'TV message', houseRules: 'House Rules', leaderboard: 'Leaderboard', intermission: 'Intermission', pause: 'Paused', technical: 'Tech difficulties', pointsAdjust: 'Points',
 };
 const LABELS: Record<string, string> = {
   crickets: '🦗 Crickets', applause: '👏 Applause', booing: '👎 Booing', sadTrombone: '🎺 Sad trombone', gasp: '😱 Gasp', drumRoll: '🥁 Drum roll', airHorn: '📯 Air horn', suspense: '🎻 Suspense', awkwardSilence: '😶 Awkward silence',
@@ -81,7 +81,7 @@ export function RuleBreakFlow({ view, client, onDone, startOpen = false }: { vie
 function HeadmasterFlow({ view, client }: { view: HostView; client: ShowClient }) {
   const { social } = useSocial(client);
   const [open, setOpen] = useState(false);
-  if (!open) return <button className="chaos-btn chaos-headmaster" data-testid="host-headmaster" onClick={() => setOpen(true)}>🫳 HEADMASTER</button>;
+  if (!open) return <button className="chaos-btn chaos-headmaster" data-testid="host-headmaster" onClick={() => setOpen(true)}>🔔 HEADMASTER</button>;
   return (
     <div className="chaos-flow" data-testid="host-headmaster-flow">
       <div className="chaos-flow-head"><b>Who was last?</b><button className="btn btn-small btn-ghost" onClick={() => setOpen(false)}>Cancel</button></div>
@@ -99,7 +99,7 @@ function HeadmasterFlow({ view, client }: { view: HostView; client: ShowClient }
 function RecentIncidents({ view, client }: { view: HostView; client: ShowClient }) {
   const s = view.social;
   const { social, busy } = useSocial(client);
-  const recent: (Incident & { kind: 'rule' } | { kind: 'hm'; id: string; loserId: string; loserName: string; at: number; voided: boolean })[] = [
+  const recent: (Incident & { kind: 'rule' } | { kind: 'hm'; id: string; loserId: string; loserName: string; at: number; voided: boolean; waived?: boolean; forfeit?: string })[] = [
     ...s.incidents.map((i) => ({ ...i, kind: 'rule' as const })),
     ...s.headmaster.map((h) => ({ ...h, kind: 'hm' as const })),
   ]
@@ -116,12 +116,15 @@ function RecentIncidents({ view, client }: { view: HostView; client: ShowClient 
             {!x.waived && x.offenderId !== HOST_ID && (s.immunity[x.offenderId]?.balance ?? 0) > 0 && (
               <button className="btn btn-small" data-testid="host-use-immunity" disabled={busy} onClick={() => social({ type: 'redeemImmunity', incidentId: x.id })}>🛡 Use immunity ({s.immunity[x.offenderId].balance})</button>
             )}
+            {!x.waived && (x.forfeit ?? 'outstanding') === 'outstanding' && <button className="btn btn-small btn-ghost" data-testid="host-forfeit-clear" disabled={busy} onClick={() => social({ type: 'clearForfeit', kind: 'rule', id: x.id })}>Forfeit done</button>}
             {!x.waived && <button className="btn btn-small btn-ghost" data-testid="host-incident-undo" disabled={busy} onClick={() => social({ type: 'voidIncident', incidentId: x.id })}>Undo</button>}
           </div>
         ) : (
           <div key={x.id} className="chaos-recent-row">
-            <span>🫳 <b>{x.loserName}</b> · Headmaster</span>
-            <button className="btn btn-small btn-ghost" disabled={busy} onClick={() => social({ type: 'voidHeadmaster', lossId: x.id })}>Undo</button>
+            <span>🔔 <b>{x.loserName}</b> · detention{x.waived ? ' · 🛡 waived' : ''}</span>
+            {!x.waived && (s.immunity[x.loserId]?.balance ?? 0) > 0 && <button className="btn btn-small" disabled={busy} onClick={() => social({ type: 'redeemImmunity', lossId: x.id })}>🛡 Use ({s.immunity[x.loserId].balance})</button>}
+            {!x.waived && (x.forfeit ?? 'outstanding') === 'outstanding' && <button className="btn btn-small btn-ghost" disabled={busy} onClick={() => social({ type: 'clearForfeit', kind: 'headmaster', id: x.id })}>Forfeit done</button>}
+            {!x.waived && <button className="btn btn-small btn-ghost" data-testid="host-headmaster-undo" disabled={busy} onClick={() => social({ type: 'voidHeadmaster', lossId: x.id })}>Undo</button>}
           </div>
         ),
       )}
@@ -133,6 +136,7 @@ function Takeovers({ view, client }: { view: HostView; client: ShowClient }) {
   const s = view.social;
   const { social, busy, err } = useSocial(client);
   const [text, setText] = useState('');
+  const [newsPerson, setNewsPerson] = useState('');
   const front = s.overlays[0];
   const on = front?.shownAt != null ? front : null;
   const queued = s.overlays.filter((o) => o.shownAt == null);
@@ -145,11 +149,14 @@ function Takeovers({ view, client }: { view: HostView; client: ShowClient }) {
           <span>📺 On TV: <b>{OVERLAY_NAMES[on.kind] ?? on.kind}</b></span>
           {on.kind === 'var' && !on.data.decision && (
             <>
-              <button className="btn btn-small btn-correct" data-testid="host-var-stands" disabled={busy} onClick={() => social({ type: 'varDecision', overlayId: on.id, decision: 'stands' })}>Stands</button>
-              <button className="btn btn-small btn-incorrect" data-testid="host-var-overturned" disabled={busy} onClick={() => social({ type: 'varDecision', overlayId: on.id, decision: 'overturned' })}>Overturned</button>
+              <button className="btn btn-small btn-incorrect" data-testid="host-var-stands" disabled={busy} onClick={() => social({ type: 'varDecision', overlayId: on.id, decision: 'stands' })}>Stands</button>
+              <button className="btn btn-small btn-correct" data-testid="host-var-overturned" disabled={busy} onClick={() => social({ type: 'varDecision', overlayId: on.id, decision: 'overturned' })}>Overturned</button>
+              <button className="btn btn-small btn-ghost" data-testid="host-var-cancel" disabled={busy} onClick={() => social({ type: 'varDecision', overlayId: on.id, decision: 'cancel' })}>Cancel</button>
             </>
           )}
-          {on.kind !== 'pause' && on.kind !== 'intermission' && <button className="btn btn-small" data-testid="host-overlay-dismiss" disabled={busy} onClick={() => social({ type: 'dismissOverlay', overlayId: on.id })}>Dismiss</button>}
+          {on.kind === 'leaderboard' && !on.data.skipped && <button className="btn btn-small" data-testid="host-skip-animation" disabled={busy} onClick={() => social({ type: 'skipAnimation', overlayId: on.id })}>Skip animation</button>}
+          {on.kind !== 'pause' && on.kind !== 'intermission' && <button className="btn btn-small" data-testid="host-overlay-dismiss" disabled={busy} onClick={() => social({ type: 'dismissOverlay', overlayId: on.id })}>{on.autoMs ? 'Dismiss' : 'Resume ▶'}</button>}
+          {on.kind === 'intermission' && <IntermissionReason client={client} current={(on.data.reason as string | null) ?? ''} />}
         </div>
       )}
       {queued.length > 0 && <div style={{ fontSize: 13, fontWeight: 700 }} data-testid="host-overlay-queue">Waiting for a safe moment: {queued.map((q) => OVERLAY_NAMES[q.kind] ?? q.kind).join(', ')}</div>}
@@ -157,20 +164,25 @@ function Takeovers({ view, client }: { view: HostView; client: ShowClient }) {
         <button className="chaos-btn" data-testid="host-shot-time" disabled={busy} onClick={() => o('shotTime')}>🥂 Shot time</button>
         <button className="chaos-btn" data-testid="host-var" disabled={busy} onClick={() => o('var')}>📹 VAR check</button>
         <button className="chaos-btn" data-testid="host-show-rules" disabled={busy} onClick={() => o('houseRules')}>📜 Show rules</button>
-        <button className="chaos-btn" data-testid="host-leaderboard" disabled={busy} onClick={() => o('leaderboard')}>🏆 Leaderboard <small>used {s.leaderboardReveals}</small></button>
+        <button className="chaos-btn" data-testid="host-leaderboard" disabled={busy} onClick={() => o('leaderboard')}>🏆 Extra leaderboard <small>shown {s.leaderboardReveals}</small></button>
         <button className="chaos-btn" data-testid="host-technical" disabled={busy} onClick={() => o('technical')}>📺 Tech difficulties</button>
         {s.paused ? (
           <button className="chaos-btn chaos-resume" data-testid="host-resume" disabled={busy} onClick={() => social({ type: 'resume' })}>▶ Resume</button>
         ) : (
           <>
             <button className="chaos-btn" data-testid="host-pause" disabled={busy || !s.safe} onClick={() => social({ type: 'pause' })}>⏸ Pause</button>
-            <button className="chaos-btn" data-testid="host-intermission" disabled={busy || !s.safe} onClick={() => social({ type: 'pause', intermission: true })}>☕ Intermission</button>
+            <button className="chaos-btn" data-testid="host-intermission" disabled={busy || !s.safe} onClick={() => social({ type: 'pause', intermission: true, reason: text.trim() || null })}>☕ Intermission{text.trim() ? ' (with reason)' : ''}</button>
           </>
         )}
       </div>
       <div className="chaos-message">
-        <input className="field" placeholder="Message for the TV…" value={text} maxLength={160} onChange={(e) => setText(e.target.value)} data-testid="host-message-text" />
-        <button className="btn btn-small" data-testid="host-breaking-news" disabled={busy || !text.trim()} onClick={() => { void o('breakingNews', { text }); setText(''); }}>📰 Breaking news</button>
+        <input className="field" placeholder="Message / headline for the TV…" value={text} maxLength={160} onChange={(e) => setText(e.target.value)} data-testid="host-message-text" />
+        <select className="field chaos-input" value={newsPerson} onChange={(e) => setNewsPerson(e.target.value)} data-testid="host-news-portrait" style={{ maxWidth: 150 }}>
+          <option value="">No photo</option>
+          {view.contestants.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          <option value={HOST_ID}>{s.hostName}</option>
+        </select>
+        <button className="btn btn-small" data-testid="host-breaking-news" disabled={busy || !text.trim()} onClick={() => { void o('breakingNews', { text, portraitId: newsPerson || null }); setText(''); }}>📰 Go live</button>
         <button className="btn btn-small" data-testid="host-tv-message" disabled={busy || !text.trim()} onClick={() => { void o('tvMessage', { text }); setText(''); }}>💬 TV message</button>
       </div>
       {!s.safe && !s.paused && <div style={{ fontSize: 12 }}>Pause/intermission unlock once nothing is live (no running clock, open question or music).</div>}
@@ -184,15 +196,20 @@ function Soundboard({ view, client }: { view: HostView; client: ShowClient }) {
   const a = view.social.audio;
   return (
     <section className="chaos-section">
-      <div className="label">Soundboard (placeholder sounds)</div>
+      <div className="label">Soundboard & audio (TV only)</div>
       <div className="chaos-grid3">
         {SOUNDBOARD.map((cue) => (
           <button key={cue} className="chaos-sound" data-testid={`host-sfx-${cue}`} onClick={() => social({ type: 'sfx', cue })}>{LABELS[cue]}</button>
         ))}
       </div>
       <div className="chaos-audio">
+        <label>🔈 Master <input type="range" min={0} max={100} value={Math.round((a.master ?? 0.9) * 100)} onChange={(e) => social({ type: 'audio', master: Number(e.target.value) / 100 })} data-testid="host-master-volume" /></label>
         <label>🎵 Music <input type="range" min={0} max={100} value={Math.round(a.music * 100)} onChange={(e) => social({ type: 'audio', music: Number(e.target.value) / 100 })} data-testid="host-music-volume" /></label>
         <label>🔊 SFX <input type="range" min={0} max={100} value={Math.round(a.sfx * 100)} onChange={(e) => social({ type: 'audio', sfx: Number(e.target.value) / 100 })} data-testid="host-sfx-volume" /></label>
+        <div className="chaos-row">
+          <button className="btn btn-small" data-testid="host-mute" onClick={() => social({ type: 'audio', muted: !a.muted })}>{a.muted ? '🔇 Unmute TV' : '🔇 Mute TV'}</button>
+          <button className="btn btn-small btn-incorrect" data-testid="host-stop-audio" onClick={() => social({ type: 'stopAudio' })}>⏹ Stop all audio</button>
+        </div>
       </div>
     </section>
   );
@@ -295,7 +312,7 @@ function Stats({ view }: { view: HostView }) {
               <td>{dot(p.colour)} {p.name}</td>
               <td data-testid={`stat-score-${p.name}`}>{p.id === HOST_ID ? '—' : (view.totals[p.id] ?? 0)}</td>
               <td title="Rule breaks">🚨 {s.incidents.filter((i) => !i.voided && i.offenderId === p.id).length}</td>
-              <td title="Headmaster losses">🫳 {s.headmaster.filter((h) => !h.voided && h.loserId === p.id).length}</td>
+              <td title="Detentions">🔔 {s.headmaster.filter((h) => !h.voided && h.loserId === p.id).length}</td>
               <td title="Immunity" data-testid={`stat-immunity-${p.name}`}>🛡 {p.id === HOST_ID ? '—' : `${s.immunity[p.id]?.balance ?? 0}/${s.immunity[p.id]?.earned ?? 0}`}</td>
             </tr>
           ))}
@@ -307,15 +324,65 @@ function Stats({ view }: { view: HostView }) {
   );
 }
 
+function IntermissionReason({ client, current }: { client: ShowClient; current: string }) {
+  const { social, busy } = useSocial(client);
+  const [v, setV] = useState(current);
+  return (
+    <div className="chaos-row" style={{ width: '100%' }}>
+      <input className="field chaos-input" placeholder="Reason (optional)" value={v} maxLength={100} onChange={(e) => setV(e.target.value)} data-testid="host-intermission-reason" />
+      <button className="btn btn-small" disabled={busy} onClick={() => social({ type: 'intermissionReason', reason: v })}>Update</button>
+    </div>
+  );
+}
+
+const PRESETS = [1, 5, 10, 20];
+
+/** Discretionary points (Phase 2 §9.1): championship only. Reverse by applying the opposite amount. */
+function PointsAdjust({ view, client }: { view: HostView; client: ShowClient }) {
+  const { social, busy, err } = useSocial(client);
+  const [who, setWho] = useState<string | null>(null);
+  const [amount, setAmount] = useState<number>(5);
+  const [custom, setCustom] = useState('');
+  const [reason, setReason] = useState('');
+  const value = custom.trim() ? Number(custom) : amount;
+  const valid = Number.isInteger(value) && value !== 0;
+  return (
+    <section className="chaos-section" data-testid="host-points">
+      <div className="label">Points · host’s discretion (overall championship only)</div>
+      <div className="chaos-grid">
+        {view.contestants.map((c) => (
+          <button key={c.id} className="chaos-person" aria-pressed={who === c.id} data-testid={`host-adjust-${c.name}`} style={{ background: colourById(c.colour).hex, color: colourById(c.colour).ink, outline: who === c.id ? '4px solid #1a1714' : undefined }} onClick={() => setWho(c.id)}>
+            {c.name}
+          </button>
+        ))}
+      </div>
+      <div className="chaos-row" style={{ flexWrap: 'wrap' }}>
+        {PRESETS.flatMap((n) => [n, -n]).sort((a, b) => b - a).map((n) => (
+          <button key={n} className={`btn btn-small ${n > 0 ? 'btn-correct' : 'btn-incorrect'}`} aria-pressed={!custom && amount === n} data-testid={`host-adjust-${n}`} style={{ outline: !custom && amount === n ? '3px solid #1a1714' : undefined }} onClick={() => { setAmount(n); setCustom(''); }}>
+            {n > 0 ? `+${n}` : `−${-n}`}
+          </button>
+        ))}
+        <input className="field chaos-input" inputMode="numeric" placeholder="±custom" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^0-9-]/g, ''))} style={{ maxWidth: 100 }} data-testid="host-adjust-custom" />
+      </div>
+      <input className="field chaos-input" placeholder="Reason (default: Because the host said so)" maxLength={80} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="host-adjust-reason" />
+      <button className="btn btn-primary btn-block" data-testid="host-adjust-apply" disabled={busy || !who || !valid} onClick={async () => { await social({ type: 'adjustPoints', contestantId: who, amount: value, reason, requestId: rid() }); setReason(''); setCustom(''); }}>
+        Apply {valid ? (value > 0 ? `+${value}` : `−${-value}`) : ''} {who ? `to ${view.contestants.find((c) => c.id === who)?.name}` : ''}
+      </button>
+      {err && <div className="error-text">{err}</div>}
+    </section>
+  );
+}
+
 /** The whole panel (iPad side column, or the phone sheet). */
 export function ChaosPanel({ view, client, compact = false }: { view: HostView; client: ShowClient; compact?: boolean }) {
   return (
     <div className="chaos" data-testid="host-chaos">
       {!compact && <RuleBreakFlow view={view} client={client} />}
-      <RecentIncidents view={view} client={client} />
       <HeadmasterFlow view={view} client={client} />
-      <RulesManager view={view} client={client} />
       <Takeovers view={view} client={client} />
+      <RecentIncidents view={view} client={client} />
+      <RulesManager view={view} client={client} />
+      <PointsAdjust view={view} client={client} />
       <Soundboard view={view} client={client} />
       <Stats view={view} />
     </div>

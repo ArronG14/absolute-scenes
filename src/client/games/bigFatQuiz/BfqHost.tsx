@@ -38,7 +38,7 @@ export function BfqHost({ view, client, children, undo }: Props) {
     );
     actions = (
       <button className="btn btn-primary btn-block btn-xl" data-testid="host-finish-game" disabled={act.busy} onClick={() => act.run({ type: 'show.finishGame' })}>
-        Finish game ▶
+        ROUND COMPLETE ▶
       </button>
     );
   } else if (g.stepType === 'stageIntro' && g.stage) {

@@ -119,3 +119,8 @@ Test private lock status across TV/phones and raw payloads, manual increments, s
 3. Sudden-death start order rotates by category; host can override before the first turn.
 4. After a sudden-death elimination, the host starts the next turn (Valid auto-starts the next turn, as specified).
 5. End of game: a recap of all ten categories (who scored what) on the TV — no cumulative show totals.
+
+### Phase 2 (8 Dec 2026)
+- [x] Opens with a title sequence → host-stepped native animated demo (dummy content, approved points) → ready card (`src/client/games/demos/demos.tsx`; see `docs/11-phase-2.md`). After the game's own recap the host presses **ROUND COMPLETE** → results hold → reveal.
+- [x] Genuine statistics recorded via `ctx.track` where applicable (graded answers, passes, accepted buzzes, steals) for the awards and retrospective; undone with the host action that created them.
+- [~] Not yet seen on the physical TV/iPad/phones.

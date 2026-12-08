@@ -301,6 +301,7 @@ describe('Game 07 — turns', () => {
     expect(totals(t.h.state)).toEqual({ [t.ids[0]]: 70, [t.ids[1]]: 70, [t.ids[2]]: 0 });
     expect(lb.map((r: { score: number }) => r.score)).toEqual([260, 70, 70, 0]);
     t.h.host({ type: 'show.finishGame' });
+    t.h.host({ type: 'show.revealRound' });
     expect(t.h.state.phase).toBe('roundEnd');
     t.h.host({ type: 'show.endRound' });
     expect(t.h.state.gameIndex).toBe(8);
@@ -373,8 +374,10 @@ describe('Show lineup: Jeopardy replaced by 06A/06B', () => {
     const h = harness();
     h.startAt(8);
     h.state = { ...h.state, phase: 'transition', gameIndex: 9, game: null };
-    expect(() => h.host({ type: 'show.introduceGame' })).toThrow(/not implemented/);
-    expect(() => h.host({ type: 'show.skipGame' })).toThrow(/no more games/);
+    expect(() => h.host({ type: 'show.introduceGame' })).toThrow(/parked/);
+    h.host({ type: 'show.skipGame' });
+    expect(h.state.gameIndex).toBe(10); // past the end: the awards come next
+    expect(() => h.host({ type: 'show.skipGame' })).toThrow();
     h.state = { ...h.state, gameIndex: 7 };
     expect(() => h.host({ type: 'show.skipGame' })).toThrow(/introduce it instead/);
   });

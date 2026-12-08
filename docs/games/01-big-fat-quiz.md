@@ -209,3 +209,8 @@ Decisions from the producer after manually playing Game 01 (all `[x]` = verified
   - **Limitation (by design):** only the most recent grading action, and only while nothing else has happened since. Activating a steal, a contestant buzzing/answering, a timer closing, or advancing the question makes undo unavailable, because reversing an earlier decision after later gameplay cannot be done safely. The server rejects stale undo requests (revision check), so a double-tap or a delayed request can never apply twice.
   - MC/TF are graded automatically, so there's nothing to undo there.
 - Placeholder questions and placeholder points (10 per correct answer) are unchanged — final content and scoring are still outstanding. Points stay configurable until overall scoring is finalised (decision 7 Dec 2026).
+
+### Phase 2 (8 Dec 2026)
+- [x] Opens with a title sequence → host-stepped native animated demo (dummy content, approved points) → ready card (`src/client/games/demos/demos.tsx`; see `docs/11-phase-2.md`). After the game's own recap the host presses **ROUND COMPLETE** → results hold → reveal.
+- [x] Genuine statistics recorded via `ctx.track` where applicable (graded answers, passes, accepted buzzes, steals) for the awards and retrospective; undone with the host action that created them.
+- [~] Not yet seen on the physical TV/iPad/phones.

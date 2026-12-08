@@ -188,3 +188,8 @@ No pre-start autoplay; host has control of pacing and clue/steal/reveal. Persist
 - [x] Unit: 06A tiers, capture-at-buzz, wrong/retry, clue order, title gating, artist/feature bonuses, exactly-once, undo, ten-track progression, restart; 06B distribution and name matching, cue/cut, privacy, original/steal/final/no-winner paths, exactly-once, undo, nine-turn progression, restart mid-steal.
 - [x] E2E: both games end-to-end with TV clip scheduling checked (offsets and ends), privacy on the wire, TV/phone reconnect, 320 px phones/host and audio decoding on WebKit, SIGKILL restart with a pending 06A guess and mid-06B steal; full show through Game 8.
 - [ ] Real phones, HDMI TV, speakers, audio unlock and pause precision at the venue rehearsal.
+
+### Phase 2 (8 Dec 2026)
+- [x] Opens with a title sequence → host-stepped native animated demo (dummy content, approved points) → ready card (`src/client/games/demos/demos.tsx`; see `docs/11-phase-2.md`). After the game's own recap the host presses **ROUND COMPLETE** → results hold → reveal.
+- [x] Genuine statistics recorded via `ctx.track` where applicable (graded answers, passes, accepted buzzes, steals) for the awards and retrospective; undone with the host action that created them.
+- [~] Not yet seen on the physical TV/iPad/phones.

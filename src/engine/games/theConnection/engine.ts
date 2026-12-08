@@ -236,6 +236,7 @@ export function createTheConnection(content: ConnContent): GameModule<ConnState>
           const stage = run.buzzStage ?? stageOf(run);
           run.attempts.push({ contestantId: winner, correct: action.correct === true, stage, at: now });
           run.judgedAt = now;
+          ctx.track(`${run.qid}:attempt${run.attempts.length}`, winner, action.correct === true ? 'correct' : 'incorrect');
           if (action.correct === true) {
             const pts = run.buzzPoints ?? 0;
             ctx.award(`${CONN_ID}:${run.qid}`, winner, pts, `The Connection ${run.qid} — stage ${stage}`);
@@ -282,6 +283,7 @@ export function createTheConnection(content: ConnContent): GameModule<ConnState>
       run.buzzStage = stageOf(run);
       run.buzzPoints = pointsAt(run.buzzStage);
       run.buzzerOpen = false;
+      ctx.track(`${run.qid}:buzz${run.attempts.length}`, cid, 'buzz');
       // An expired timed freeze is cleared once the contestant plays again.
       if (run.freezes[cid] && !isFrozen(run.freezes[cid], run.clues, ctx.now)) run.freezes[cid] = null;
       return;

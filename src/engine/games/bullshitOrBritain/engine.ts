@@ -135,6 +135,7 @@ export function createBullshitOrBritain(content: BobContent): GameModule<BobStat
       if (sub.correct && ctx.award(`${BOB_ID}:${run.hid}:${cid}`, cid, pts, `Bullshit or Britain ${run.hid}`)) {
         run.awarded[cid] = pts;
       }
+      if (sub.selection !== null) ctx.track(`${run.hid}:${cid}`, cid, sub.correct ? 'correct' : 'incorrect');
     }
     run.status = 'revealed';
     run.revealedAt = ctx.now;

@@ -58,7 +58,9 @@ export function RoundEndPhone({ view }: { view: PlayerView }) {
   return (
     <div className="play-waiting" data-testid="player-round-end">
       <div className="label" style={{ color: 'inherit' }}>{r.title} — round over</div>
-      {r.allZero ? (
+      {r.holding ? (
+        <div className="display" style={{ fontSize: 44, textTransform: 'uppercase' }}>The results are in…</div>
+      ) : r.allZero ? (
         <div className="display" style={{ fontSize: 44, textTransform: 'uppercase' }}>Nobody scored!</div>
       ) : (
         <div className="display" style={{ fontSize: 48, textTransform: 'uppercase' }}>
@@ -121,3 +123,80 @@ export function PrivilegeCard({ view, client }: { view: PlayerView; client: Show
 }
 
 export const colourFor = (id: string) => colourById(id);
+
+/**
+ * The TV's current moment, mirrored as a compact pop-up (Phase 2 §4): BUSTED
+ * for a rule-break offender (others see who and which rule), DETENTION, a
+ * private POWER UNLOCKED / IMMUNITY INVOKED, and a targeted points notice.
+ * It never covers the controls: a short slide-down strip that ignores taps.
+ */
+export function PhoneMoment({ view }: { view: PlayerView }) {
+  const m = view.social?.moment;
+  if (!m) return null;
+  const mine = m.targetId === view.me.id;
+  let title = '';
+  let text = '';
+  let bg = '#e23b2e';
+  switch (m.kind) {
+    case 'ruleBreak':
+      title = mine ? '🚨 BUSTED!' : `🚨 ${m.name} broke a rule`;
+      text = m.title;
+      break;
+    case 'headmaster':
+      title = mine ? '🔔 DETENTION!' : `🔔 ${m.name}: detention`;
+      text = mine ? 'Last to copy the Headmaster.' : 'Last to copy the Headmaster.';
+      bg = '#1f4d3a';
+      break;
+    case 'immunityUnlocked':
+      title = '🛡 POWER UNLOCKED';
+      text = 'You earned Diplomatic Immunity.';
+      bg = '#14214a';
+      break;
+    case 'immunityWaived':
+      title = mine ? '🛡 IMMUNITY INVOKED' : `🛡 ${m.name} used immunity`;
+      text = 'Forfeit waived.';
+      bg = '#14214a';
+      break;
+    case 'pointsAdjust':
+      title = `${(m.amount ?? 0) >= 0 ? '+' : '−'}${Math.abs(m.amount ?? 0)} POINTS`;
+      text = m.text;
+      bg = (m.amount ?? 0) >= 0 ? '#127a4a' : '#8e1020';
+      break;
+  }
+  return (
+    <motion.div key={m.id} className="phone-moment" data-testid="phone-moment" data-kind={m.kind} data-mine={mine} initial={{ y: -120, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 26 }} style={{ background: bg }}>
+      <div className="display" style={{ fontSize: 26, textTransform: 'uppercase' }}>{title}</div>
+      {text && <div style={{ fontSize: 15, fontWeight: 700 }}>{text}</div>}
+    </motion.div>
+  );
+}
+
+/** Own outstanding optional forfeits; redeem Diplomatic Immunity here (server checks once-only and the balance). */
+export function ForfeitCard({ view, client }: { view: PlayerView; client: ShowClient }) {
+  const act = useAction(client);
+  const f = view.social?.forfeits ?? [];
+  const bal = view.social?.immunity ?? 0;
+  if (!f.length) return null;
+  const latest = f[f.length - 1];
+  return (
+    <div className="privilege-card" data-testid="forfeit-card" style={{ background: '#fff0ee' }}>
+      <div className="display" style={{ fontSize: 22, textTransform: 'uppercase' }}>{latest.kind === 'rule' ? '🚨 Optional forfeit' : '🔔 Detention forfeit'} · {latest.title}</div>
+      <div style={{ fontSize: 14, fontWeight: 700 }}>Forfeits are optional — water or a soft drink always counts.</div>
+      {bal > 0 && (
+        <button className="btn btn-block" data-testid="redeem-immunity" disabled={act.busy} style={{ background: '#14214a', color: '#f7cd68' }} onClick={() => act.run({ type: 'social', action: { type: 'redeemImmunity', kind: latest.kind, id: latest.id } })}>
+          🛡 Use Diplomatic Immunity ({bal} left)
+        </button>
+      )}
+      {act.err && <div className="error-text">{act.err}</div>}
+    </div>
+  );
+}
+
+export function Intermission({ reason }: { reason: string | null }) {
+  return (
+    <div className="play-waiting" data-testid="player-intermission">
+      <div className="display" style={{ fontSize: 46, textTransform: 'uppercase' }}>We’ll be right back</div>
+      <p style={{ fontSize: 18, fontWeight: 700, margin: '10px 0 0' }}>{reason ?? 'The competition isn’t over. House Rules and the Headmaster still apply!'}</p>
+    </div>
+  );
+}

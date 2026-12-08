@@ -6,6 +6,7 @@
  */
 import type { ShowState } from '../shared/types';
 import {
+  DEFAULT_MIX,
   HOST_ID,
   emptySocial,
   type HouseRule,
@@ -38,23 +39,23 @@ export function ensureSocial(s: ShowState): SocialState {
 
 const newId = (soc: SocialState, prefix: string) => `${prefix}${++soc.seq}`;
 
-export function personOf(s: ShowState, id: string, cfg: WholeShowConfig): { name: string; colour: string } {
-  if (id === HOST_ID) return { name: cfg.hostName, colour: 'ink' };
+export function personOf(s: ShowState, id: string, cfg: WholeShowConfig): { name: string; colour: string; portrait: string | null } {
+  if (id === HOST_ID) return { name: cfg.hostName, colour: 'ink', portrait: cfg.media?.hostPortrait ? `/media/${cfg.media.hostPortrait}` : null };
   const c = s.contestants.find((x) => x.id === id);
-  return { name: c?.name ?? 'Someone', colour: c?.colour ?? 'ink' };
+  return { name: c?.name ?? 'Someone', colour: c?.colour ?? 'ink', portrait: c?.portrait ?? null };
 }
 
 // ---------------------------------------------------------------- overlays
 
 /** Durations (ms) for auto-dismissing overlays once they're on screen. */
+/** Phase 2 §4: short automatic moments (~4 s) return to the exact prior state; the rest hold until the host continues. */
 export const OVERLAY_MS: Partial<Record<OverlayKind, number>> = {
-  ruleBreak: 3600,
-  headmaster: 3600,
-  ruleAnnounce: 7000,
-  ruleRepealed: 3500,
-  immunityUnlocked: 4000,
-  immunityWaived: 4000,
-  shotTime: 5000,
+  ruleBreak: 4200,
+  headmaster: 4200,
+  ruleRepealed: 3600,
+  immunityUnlocked: 4300,
+  immunityWaived: 4300,
+  pointsAdjust: 4600,
 };
 
 export function enqueue(soc: SocialState, kind: OverlayKind, data: Record<string, unknown>, now: number, autoMs: number | null = OVERLAY_MS[kind] ?? null): Overlay {
@@ -141,7 +142,7 @@ export function announceImmunity(s: ShowState, cfg: WholeShowConfig, rehearsal: 
     if (soc.immunityAnnounced.includes(g.key)) continue;
     soc.immunityAnnounced.push(g.key);
     const p = personOf(s, g.contestantId, cfg);
-    enqueue(soc, 'immunityUnlocked', { contestantId: g.contestantId, name: p.name, colour: p.colour }, now);
+    enqueue(soc, 'immunityUnlocked', { contestantId: g.contestantId, name: p.name, colour: p.colour, portrait: p.portrait }, now);
   }
 }
 
@@ -172,12 +173,13 @@ export function computeRound(
   const top = Math.max(...scores.map((x) => x.score));
   const winners = allZero ? [] : scores.filter((x) => x.score === top).map((x) => x.id);
   const ruleMaker = winners.length ? winners[Math.min(winners.length - 1, Math.floor(env.random() * winners.length))] : null;
-  return { gameIndex: input.gameIndex, gameId: input.gameId, title: input.title, scores, winners, allZero, ruleMaker, stage: 'celebrate', drawAt: null, at: env.now, privilegeId: null };
+  // Phase 2 §4.8: the round opens on a ROUND COMPLETE hold; nothing is revealed until the host presses Reveal.
+  return { gameIndex: input.gameIndex, gameId: input.gameId, title: input.title, scores, winners, allZero, ruleMaker, stage: 'holding', drawAt: null, revealAt: null, at: env.now, privilegeId: null };
 }
 
 export function grantPrivilege(s: ShowState, round: RoundResult, now: number) {
   const soc = ensureSocial(s);
-  if (!round.ruleMaker) return;
+  if (!round.ruleMaker || round.privilegeId) return; // exactly once per round (replays never re-grant)
   const who = round.scores.find((x) => x.id === round.ruleMaker)!;
   const p: RulePrivilege = {
     id: newId(soc, 'p'),
@@ -281,8 +283,9 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
       if (recent) reject('Already recorded');
       const who = personOf(s, offenderId, cfg);
       const id = newId(soc, 'i');
-      soc.incidents.push({ id, offenderId, offenderName: who.name, ruleId: rule.id, ruleTitle: rule.title, ruleText: rule.text, at: now, gameIndex: s.gameIndex, phase: s.phase, voided: false, waived: false });
-      enqueue(soc, 'ruleBreak', { incidentId: id, offenderId, name: who.name, colour: who.colour, ruleTitle: rule.title, ruleText: rule.text }, now);
+      soc.incidents.push({ id, offenderId, offenderName: who.name, ruleId: rule.id, ruleTitle: rule.title, ruleText: rule.text, at: now, gameIndex: s.gameIndex, phase: s.phase, voided: false, waived: false, forfeit: 'outstanding' });
+      // Never a running count on screen (offence totals stay secret until the awards).
+      enqueue(soc, 'ruleBreak', { incidentId: id, offenderId, name: who.name, colour: who.colour, portrait: who.portrait, ruleTitle: rule.title, ruleText: rule.text }, now);
       return;
     }
     case 'voidIncident': {
@@ -301,29 +304,27 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
       if (recent) reject('Already recorded');
       const who = personOf(s, loserId, cfg);
       const id = newId(soc, 'h');
-      soc.headmaster.push({ id, loserId, loserName: who.name, at: now, gameIndex: s.gameIndex, voided: false });
-      enqueue(soc, 'headmaster', { lossId: id, name: who.name, colour: who.colour, count: soc.headmaster.filter((h) => !h.voided && h.loserId === loserId).length }, now);
+      soc.headmaster.push({ id, loserId, loserName: who.name, at: now, gameIndex: s.gameIndex, voided: false, waived: false, forfeit: 'outstanding' });
+      enqueue(soc, 'headmaster', { lossId: id, loserId, name: who.name, colour: who.colour, portrait: who.portrait }, now);
       return;
     }
     case 'voidHeadmaster': {
       const h = soc.headmaster.find((x) => x.id === action.lossId);
       if (!h || h.voided) reject('Nothing to undo');
+      if (h.waived) reject('Immunity was used on this one — it stays on the record');
       h.voided = true;
       soc.overlays = soc.overlays.filter((o) => !(o.kind === 'headmaster' && o.data.lossId === h.id));
       return;
     }
-    case 'redeemImmunity': {
-      // Waives the optional real-world forfeit. The offence stays recorded and still counts.
-      const i = soc.incidents.find((x) => x.id === action.incidentId);
-      if (!i || i.voided) reject('Unknown rule break');
-      if (i.offenderId === HOST_ID) reject('Only contestants hold Diplomatic Immunity');
-      if (i.waived || soc.redemptions.some((r) => r.incidentId === i.id)) reject('Immunity already used for this rule break');
-      const bal = immunityBalances(s, cfg, env.rehearsal)[i.offenderId]?.balance ?? 0;
-      if (bal < 1) reject(`${i.offenderName} has no Diplomatic Immunity`);
-      i.waived = true;
-      soc.redemptions.push({ id: newId(soc, 'x'), contestantId: i.offenderId, incidentId: i.id, at: now });
-      const who = personOf(s, i.offenderId, cfg);
-      enqueue(soc, 'immunityWaived', { name: who.name, colour: who.colour, ruleTitle: i.ruleTitle, left: bal - 1 }, now);
+    case 'redeemImmunity':
+      // Backup for the host (the contestant normally redeems on their own phone).
+      redeem(s, action.lossId ? 'headmaster' : 'rule', String(action.lossId ?? action.incidentId ?? ''), null, env);
+      return;
+    case 'clearForfeit': {
+      // The optional forfeit was done or declined: nothing left to redeem against. The offence stays recorded.
+      const f = forfeitTarget(soc, action.kind === 'headmaster' ? 'headmaster' : 'rule', String(action.id ?? ''));
+      if (f.forfeit !== 'outstanding' && f.forfeit !== undefined) reject('That forfeit is already resolved');
+      f.forfeit = 'cleared';
       return;
     }
     case 'submitForGuest': {
@@ -380,25 +381,49 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
       if (!OVERLAY_KINDS.includes(kind)) reject('Unknown TV takeover');
       let data: Record<string, unknown> = {};
       if (kind === 'breakingNews' || kind === 'tvMessage') data = { text: cleanText(action.text, cfg.limits.message, 'message') };
-      if (kind === 'var') data = { decision: null, decidedAt: null };
+      if (kind === 'breakingNews' && typeof action.portraitId === 'string' && action.portraitId) {
+        const pid = action.portraitId;
+        if (pid !== HOST_ID && !s.contestants.some((c) => c.id === pid)) reject('Unknown person for the news portrait');
+        const who = personOf(s, pid, cfg);
+        data = { ...data, person: { id: pid, name: who.name, colour: who.colour, portrait: who.portrait } };
+      }
+      if (kind === 'var') {
+        const review = { id: newId(soc, 'v'), at: now, outcome: null };
+        soc.varLog = [...(soc.varLog ?? []), review];
+        data = { reviewId: review.id, decision: null, decidedAt: null };
+      }
       if (kind === 'leaderboard') {
-        // Snapshot at the moment of the reveal (main contestants only; the guest never counts).
+        // Extra manual reveal: the show engine builds the real history (see show.ts). Plain snapshot fallback.
         const t = totals();
-        const rows = s.contestants.map((c) => ({ id: c.id, name: c.name, colour: c.colour, score: t[c.id] ?? 0 })).sort((a, b) => b.score - a.score);
-        data = { rows: rows.map((r) => ({ ...r, rank: 1 + rows.filter((x) => x.score > r.score).length })), reveal: soc.leaderboardReveals + 1 };
+        const rows = s.contestants.map((c) => ({ id: c.id, name: c.name, colour: c.colour, portrait: c.portrait, score: t[c.id] ?? 0 })).sort((a, b) => b.score - a.score);
+        data = { rows: rows.map((r) => ({ ...r, rank: 1 + rows.filter((x) => x.score > r.score).length })), reveal: soc.leaderboardReveals + 1, frames: [], start: {} };
       }
       if (soc.overlays.some((o) => o.kind === kind && o.shownAt === null)) reject('Already waiting to go on screen');
-      enqueue(soc, kind, data, now, kind === 'shotTime' ? OVERLAY_MS.shotTime! : null);
+      enqueue(soc, kind, data, now, null);
       return;
     }
     case 'varDecision': {
+      // Purely theatrical: VAR never changes a score (real corrections use the game's own controls).
       const o = soc.overlays.find((x) => x.id === action.overlayId && x.kind === 'var');
       if (!o) reject('No VAR check running');
       if (o.data.decision) reject('Already decided');
-      if (action.decision !== 'stands' && action.decision !== 'overturned') reject('Unknown decision');
-      o.data = { decision: action.decision, decidedAt: now };
-      if (o.shownAt !== null) o.endsAt = now + 4500;
-      else o.autoMs = 4500;
+      if (action.decision !== 'stands' && action.decision !== 'overturned' && action.decision !== 'cancel') reject('Unknown decision');
+      const review = (soc.varLog ?? []).find((v) => v.id === o.data.reviewId);
+      if (action.decision === 'cancel') {
+        if (review) review.outcome = 'cancelled';
+        soc.overlays = soc.overlays.filter((x) => x.id !== o.id);
+        return;
+      }
+      if (review) review.outcome = action.decision;
+      // The verdict holds on screen until the host resumes (Dismiss).
+      o.data = { ...o.data, decision: action.decision, decidedAt: now };
+      return;
+    }
+    case 'skipAnimation': {
+      // Jump a long animation (e.g. the leaderboard race) to its final state. Visual only.
+      const o = soc.overlays.find((x) => x.id === action.overlayId);
+      if (!o) reject('Already gone');
+      o.data = { ...o.data, skipped: now };
       return;
     }
     case 'dismissOverlay': {
@@ -414,8 +439,17 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
       if (!env.safe) reject('Something is live (question, clock or music) — pause once it finishes');
       const kind = action.intermission ? 'intermission' : 'pause';
       soc.paused = { at: now, kind };
-      enqueue(soc, kind, {}, now, null);
+      const reason = kind === 'intermission' && typeof action.reason === 'string' && action.reason.trim() ? cleanText(action.reason, cfg.limits.intermissionReason, 'reason') : null;
+      enqueue(soc, kind, kind === 'intermission' ? { reason } : {}, now, null);
       advanceOverlaysToPause(soc, now);
+      return;
+    }
+    case 'intermissionReason': {
+      // Edit live: only the text changes (the music keeps playing).
+      const o = soc.overlays.find((x) => x.kind === 'intermission');
+      if (!o) reject('No intermission running');
+      const raw = typeof action.reason === 'string' ? action.reason.trim() : '';
+      o.data = { ...o.data, reason: raw ? cleanText(raw, cfg.limits.intermissionReason, 'reason') : null };
       return;
     }
     case 'resume': {
@@ -432,9 +466,13 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
     }
     case 'audio': {
       const v = (x: unknown, d: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : d);
-      soc.audio = { music: v(action.music, soc.audio.music), sfx: v(action.sfx, soc.audio.sfx) };
+      const a = { ...DEFAULT_MIX, ...soc.audio };
+      soc.audio = { master: v(action.master, a.master), music: v(action.music, a.music), sfx: v(action.sfx, a.sfx), muted: typeof action.muted === 'boolean' ? action.muted : a.muted, stopSeq: a.stopSeq };
       return;
     }
+    case 'stopAudio':
+      soc.audio = { ...DEFAULT_MIX, ...soc.audio, stopSeq: (soc.audio.stopSeq ?? 0) + 1 };
+      return;
   }
   reject(`Unknown action ${action.type}`);
 }
@@ -451,9 +489,41 @@ function advanceOverlaysToPause(soc: SocialState, now: number) {
   soc.overlays[0].shownAt = now;
 }
 
-/** Contestant actions on the social layer (House Rule proposals). */
+function forfeitTarget(soc: SocialState, kind: 'rule' | 'headmaster', id: string) {
+  const f = kind === 'rule' ? soc.incidents.find((x) => x.id === id) : soc.headmaster.find((x) => x.id === id);
+  if (!f || f.voided) reject(kind === 'rule' ? 'Unknown rule break' : 'Unknown detention');
+  return f;
+}
+
+/**
+ * Diplomatic Immunity (Phase 2 §4.4): waives ONE outstanding optional forfeit
+ * (rule break or Headmaster). Consumes exactly one immunity; the offence stays
+ * recorded and still counts. `by` = the contestant redeeming on their phone.
+ */
+function redeem(s: ShowState, kind: 'rule' | 'headmaster', id: string, by: string | null, env: SocialEnv) {
+  const soc = ensureSocial(s);
+  const f = forfeitTarget(soc, kind, id);
+  const owner = 'offenderId' in f ? f.offenderId : f.loserId;
+  if (owner === HOST_ID) reject('Only contestants hold Diplomatic Immunity');
+  if (by && by !== owner) reject('That forfeit is not yours');
+  if (f.waived || soc.redemptions.some((r) => r.incidentId === f.id)) reject('Immunity already used for this one');
+  if (f.forfeit === 'cleared') reject('That forfeit is already resolved');
+  const bal = immunityBalances(s, env.config, env.rehearsal)[owner]?.balance ?? 0;
+  if (bal < 1) reject('No Diplomatic Immunity to use');
+  f.waived = true;
+  f.forfeit = 'waived';
+  soc.redemptions.push({ id: newId(soc, 'x'), contestantId: owner, incidentId: f.id, kind, at: env.now });
+  const who = personOf(s, owner, env.config);
+  enqueue(soc, 'immunityWaived', { contestantId: owner, name: who.name, colour: who.colour, portrait: who.portrait, ruleTitle: 'ruleTitle' in f ? f.ruleTitle : 'The Headmaster', left: bal - 1 }, env.now);
+}
+
+/** Contestant actions on the social layer (House Rule proposals, redeeming immunity). */
 export function socialPlayerAction(s: ShowState, cid: string, action: { type: string; [k: string]: unknown }, env: SocialEnv) {
   const soc = ensureSocial(s);
+  if (action.type === 'redeemImmunity') {
+    redeem(s, action.kind === 'headmaster' ? 'headmaster' : 'rule', String(action.id ?? ''), cid, env);
+    return;
+  }
   const p = requirePrivilege(soc, action.privilegeId);
   if (p.holderKind !== 'contestant' || p.holderId !== cid) reject('This is not your House Rule to write');
   switch (action.type) {

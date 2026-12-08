@@ -11,3 +11,7 @@ test-screens
 media/*
 !media/placeholder/
 !media/README.md
+# Owner show media (trailers, announcer voices) stay local; only the instructions are committed.
+!media/show/
+media/show/*
+!media/show/README.md

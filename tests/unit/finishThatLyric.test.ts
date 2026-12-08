@@ -189,6 +189,7 @@ describe('Game 06B — progression and recovery', () => {
     for (const id of ids) expect(score()[id]).toBe(15);
     expect(h.view({ role: 'tv' }).game.complete).toBe(true);
     h.host({ type: 'show.finishGame' });
+    h.host({ type: 'show.revealRound' });
     expect(h.state.phase).toBe('roundEnd'); // round-winner celebration first
     h.host({ type: 'show.endRound' });
     expect(h.state).toMatchObject({ phase: 'transition', gameIndex: 7 });

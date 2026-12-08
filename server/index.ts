@@ -23,8 +23,11 @@ import {
   join,
   playerAction,
   tick,
+  tvAction,
   type EngineEnv,
 } from '../src/engine/show';
+import { immunityWarnings, loadProductionCopy, showMediaStatus } from './content';
+import { handlePortraitUpload, resolvePortraitFile } from './portraits';
 import type { ClientMessage, ServerMessage } from '../src/shared/protocol';
 import type { DeviceInfo, Role, ShowMode, ShowState } from '../src/shared/types';
 import { loadAllContent, loadWholeShow } from './content';
@@ -53,6 +56,9 @@ const PER_TURN = content.specialistRound.settings.questionsPerTurn;
 const modules = createRegistry(content, { getPrivateGuestBank: () => loadPrivateGuestBank(DATA_DIR, PER_TURN) });
 const MEDIA_REFS = Object.entries(modules).flatMap(([gameId, m]) => (m.media?.() ?? []).map((r) => ({ gameId, ...r })));
 const WHOLE = loadWholeShow(ROOT);
+const COPY = loadProductionCopy(ROOT);
+const IMMUNITY_WARNINGS = immunityWarnings(content, WHOLE);
+for (const w of IMMUNITY_WARNINGS) console.warn(`[immunity] ${w}`);
 const randomToken = () => crypto.randomBytes(24).toString('base64url');
 const randomCode = () => {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -68,6 +74,7 @@ const env = (): EngineEnv => ({
   rehearsal: mode === 'rehearsal',
   testMode: TEST_TIMINGS,
   whole: WHOLE,
+  copy: COPY,
   random: () => crypto.randomInt(0, 1_000_000) / 1_000_000,
 });
 
@@ -144,7 +151,7 @@ function devices(): DeviceInfo[] {
     id: c.id,
     role: c.role,
     label: c.contestantId
-      ? (state.contestants.find((x) => x.id === c.contestantId)?.name ?? c.label)
+      ? (state.contestants.find((x) => x.id === c.contestantId)?.actualName ?? c.label) // never the secret nickname
       : c.label,
     latencyMs: c.latencyMs,
     connectedAt: c.connectedAt,
@@ -163,6 +170,8 @@ function sendState(c: Conn, e = env()) {
     mode,
     privateGuestBank: privateGuestBankStatus(DATA_DIR, PER_TURN),
     media: c.role === 'host' ? mediaStatus(MEDIA_DIR, MEDIA_REFS) : undefined,
+    showMedia: c.role === 'host' || c.role === 'tv' ? showMediaStatus(MEDIA_DIR, WHOLE) : undefined,
+    immunityWarnings: c.role === 'host' ? IMMUNITY_WARNINGS : undefined,
     connected: connectedContestants(),
     devices: devices(),
     lanAddresses: lanAddresses(),
@@ -304,7 +313,7 @@ function handle(c: Conn, msg: ClientMessage) {
         const e = env();
         const result =
           msg.t === 'join'
-            ? join(state, { sessionId: msg.sessionId, name: msg.name, colour: msg.colour }, e)
+            ? join(state, { sessionId: msg.sessionId, rosterId: String(msg.rosterId ?? '') }, e)
             : claimSeat(state, { sessionId: msg.sessionId, contestantId: msg.contestantId }, e);
         // A claimed seat invalidates any old device still connected with that identity.
         for (const other of conns) {
@@ -343,7 +352,13 @@ function handle(c: Conn, msg: ClientMessage) {
           return;
         }
         if (c.role === 'host') outcome = hostAction(state, msg.action, env());
-        else if (c.role === 'player' && c.contestantId && (msg.action?.type === 'game' || msg.action?.type === 'social'))
+        else if (c.role === 'tv' && msg.action?.type === 'tv.mediaEnded') outcome = tvAction(state, msg.action, env());
+        else if (c.role === 'player' && c.contestantId && msg.action?.type === 'profile') {
+          // A portrait must be a file this server stored for this contestant.
+          const a = msg.action.action as { type: string; portrait?: unknown };
+          if (a?.type === 'submit' && typeof a.portrait === 'string' && a.portrait && !resolvePortraitFile(DATA_DIR, a.portrait)) throw new ActionError('That photo did not upload — try again');
+          outcome = playerAction(state, c.contestantId, msg.action.action as { type: string }, env(), 'profile');
+        } else if (c.role === 'player' && c.contestantId && (msg.action?.type === 'game' || msg.action?.type === 'social'))
           outcome = playerAction(state, c.contestantId, msg.action.action, env(), msg.action.type);
         else throw new ActionError('Not allowed');
         send(c, { t: 'ack', id });
@@ -367,6 +382,9 @@ const MIME: Record<string, string> = {
   '.css': 'text/css',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.m4a': 'audio/mp4',
+  '.wav': 'audio/wav',
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
   '.mp4': 'video/mp4',
@@ -383,6 +401,24 @@ const server = http.createServer((req, res) => {
     res.end(JSON.stringify({ ok: true, serverNow: Date.now(), lan: lanAddresses(), port: PORT }));
     return;
   }
+  if (url.pathname === '/api/portrait' && req.method === 'POST') {
+    // Contestant portrait upload (Phase 2 §1.1): local only, validated, never streamed anywhere else.
+    const token = String(req.headers['x-qb-token'] ?? '');
+    const owner = token ? state.contestants.find((x) => x.token === token) : undefined;
+    handlePortraitUpload(req, res, { dataDir: DATA_DIR, mode, contestantId: owner?.id ?? null, lobby: state.phase === 'lobby' });
+    return;
+  }
+  if (url.pathname.startsWith('/portraits/')) {
+    const file = resolvePortraitFile(DATA_DIR, url.pathname);
+    if (!file) {
+      res.writeHead(404, { 'content-type': 'text/plain' });
+      res.end('Not found');
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=86400', 'content-length': fs.statSync(file).size });
+    fs.createReadStream(file).pipe(res);
+    return;
+  }
   if (url.pathname.startsWith('/media/')) {
     // Local music for Games 06A/06B (placeholders committed; real recordings git-ignored).
     const file = resolveMediaFile(MEDIA_DIR, url.pathname);
@@ -391,7 +427,25 @@ const server = http.createServer((req, res) => {
       res.end('Not found');
       return;
     }
-    res.writeHead(200, { 'content-type': MEDIA_MIME[path.extname(file).toLowerCase()], 'cache-control': 'no-cache', 'content-length': fs.statSync(file).size });
+    // Range requests: browsers (Safari especially) need them to play and seek video/audio.
+    const size = fs.statSync(file).size;
+    const type = MEDIA_MIME[path.extname(file).toLowerCase()];
+    const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ''));
+    if (range && (range[1] || range[2])) {
+      let start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+      let end = range[1] && range[2] ? Number(range[2]) : size - 1;
+      end = Math.min(end, size - 1);
+      if (start > end || start >= size) {
+        res.writeHead(416, { 'content-range': `bytes */${size}` });
+        res.end();
+        return;
+      }
+      start = Math.max(0, start);
+      res.writeHead(206, { 'content-type': type, 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': end - start + 1, 'cache-control': 'no-cache' });
+      fs.createReadStream(file, { start, end }).pipe(res);
+      return;
+    }
+    res.writeHead(200, { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'no-cache', 'content-length': size });
     fs.createReadStream(file).pipe(res);
     return;
   }

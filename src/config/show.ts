@@ -1,5 +1,5 @@
 /**
- * Show-wide configuration: running order and contestant rules.
+ * Show-wide configuration: running order, acts, contestant roster.
  * The running order may change – edit it here.
  */
 export interface LineupEntry {
@@ -10,10 +10,34 @@ export interface LineupEntry {
   code: string;
 }
 
+export interface RosterEntry {
+  /** Stable identity: scoring, rule ownership, specialist subjects and stats key on this, never the display name. */
+  id: string;
+  /** Actual name (private once a nickname is chosen; used for the prerecorded announcer audio). */
+  name: string;
+}
+
+export interface ActConfig {
+  id: string;
+  numeral: string;
+  title: string;
+  subtitle: string;
+  /** Lineup ids in this act (the act title plays before its first game). */
+  games: string[];
+}
+
 export const SHOW_CONFIG = {
+  /** Phase 2 §1.1: a preset roster. Each contestant claims their own identity on their phone. */
+  roster: [
+    { id: 'alise', name: 'Alise' },
+    { id: 'keisha', name: 'Keisha' },
+    { id: 'keira', name: 'Keira' },
+  ] satisfies RosterEntry[],
   contestantCount: 3,
+  /** Preferred display name / nickname. */
   maxNameLength: 16,
-  /** Leaderboard timing is a deferred decision: keep running totals off the TV for now. */
+  maxQuoteLength: 140,
+  /** Cumulative totals never sit on the TV; they only appear inside host-triggered reveals. */
   showRunningTotalsOnTv: false,
   lineup: [
     { id: 'big-fat-quiz', title: 'The Big Fat Quiz of 2026', code: '1' },
@@ -26,6 +50,17 @@ export const SHOW_CONFIG = {
     { id: 'finish-that-lyric', title: 'Finish That Lyric', code: '6B' },
     { id: 'specialist-round', title: 'The Specialist Round', code: '7' },
     { id: 'blind-bet', title: 'The Blind Bet', code: '8' },
-    { id: 'final-gamble', title: 'The Final Gamble', code: '9' },
+    // Game 09 is PARKED (separate spec pending): the slot stays in the running order and is skipped by the host.
+    { id: 'final-gamble', title: 'Game 9 (to be announced)', code: '9' },
   ] satisfies LineupEntry[],
+  /** Phase 2 §3: three on-screen acts. Subtitles are creative copy (delegated). */
+  acts: [
+    { id: 'act1', numeral: 'I', title: 'Act One', subtitle: 'Questionable Beginnings', games: ['big-fat-quiz', 'bullshit-or-britain', 'out-of-order'] },
+    { id: 'act2', numeral: 'II', title: 'Act Two', subtitle: 'Things Get Personal', games: ['shot-in-the-dark', 'the-connection', 'name-that-tune', 'finish-that-lyric'] },
+    { id: 'act3', numeral: 'III', title: 'Act Three', subtitle: 'No Way Back', games: ['specialist-round', 'blind-bet', 'final-gamble'] },
+  ] satisfies ActConfig[],
+  /** Phase 2 §6: exactly two scheduled overall leaderboard reveals, after these games' round-end workflow. */
+  leaderboardAfter: ['out-of-order', 'finish-that-lyric'],
 } as const;
+
+export const actOf = (gameId: string) => SHOW_CONFIG.acts.find((a) => (a.games as readonly string[]).includes(gameId)) ?? null;

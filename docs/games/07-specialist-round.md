@@ -310,3 +310,8 @@ Answer: A zombie
 - [x] Perfect Round **amended**: +10 (`settings.perfectRoundBonus`) when the turn ends with ≥1 correct and **no incorrect answers or passes** (previously passes were allowed); key `…:perfect`. The PERFECT ROUND achievement follows the same rule; CLEAN SWEEP stays cosmetic. 30/30 = 260.
 - [x] Short non-blocking TV milestone banner (corner) + cue; results show the breakdown (n × 5 + bonuses). Leaderboard ranks by points. Guest computed the same way, never in the ledger.
 - [x] Rules text on the intro updated.
+
+### Phase 2 (8 Dec 2026)
+- [x] Opens with a title sequence → host-stepped native animated demo (dummy content, approved points) → ready card (`src/client/games/demos/demos.tsx`; see `docs/11-phase-2.md`). After the game's own recap the host presses **ROUND COMPLETE** → results hold → reveal.
+- [x] Genuine statistics recorded via `ctx.track` where applicable (graded answers, passes, accepted buzzes, steals) for the awards and retrospective; undone with the host action that created them.
+- [~] Not yet seen on the physical TV/iPad/phones.

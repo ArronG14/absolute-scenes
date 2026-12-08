@@ -24,6 +24,11 @@ export const MEDIA_MIME: Record<string, string> = {
   '.oga': 'audio/ogg',
   '.webm': 'audio/webm',
   '.flac': 'audio/flac',
+  // Optional host portrait (Phase 2 §1.1).
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
 };
 
 /** Resolves a /media/… URL path to a file inside mediaDir, or null (traversal-safe). */

@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 8 December 2026 (**Phase 2.1** — final broadcast, branding & personalisation: see `docs/12-phase-2-1.md`; uncommitted). Phase 2: `docs/11-phase-2.md` (pushed at `019e846`, local tag `phase2-baseline`). **Next: the full physical run-through.** Show date: **Saturday 12 December 2026**.
+Last updated: 8 December 2026 (**Phase 2.1** — final broadcast, branding & personalisation: see `docs/12-phase-2-1.md`; plus Phase 2.2 quick rehearsal, `docs/13-phase-2-2.md`; pushed at `ec9c7f4`). Phase 2: `docs/11-phase-2.md` (pushed at `019e846`, local tag `phase2-baseline`). **Next: the full physical run-through.** Show date: **Saturday 12 December 2026**.
 
 Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` implemented and verified by automated tests · `[M]` manually verified by the producer · `[?]` outstanding decision/dependency · `[D]` deferred.
 **Automated ≠ physical.** `[x]` means verified in automated browsers (Chromium; WebKit for phone controls) on one machine. Real phones/TV have only been used by the producer for a manual run of Game 01.

@@ -2,7 +2,7 @@
 
 Authoritative technical handover for a fresh Claude Code session. It explains **how the system works, where everything lives and what is actually implemented**. Gameplay rules, scoring tables and question banks live in the individual specs (`docs/games/NN-*.md`) and content files (`content/games/*.json`) — read those only for the game you're working on.
 
-Verified against the code on 8 Dec 2026 after **Phase 2.1 (final broadcast, branding & personalisation)** — implemented in the working tree, **not committed** (Phase 2 is on `origin/main` at `019e846`; local tag `phase2-baseline`). **Next: the full physical run-through.** Authority: `docs/12-phase-2-1.md` (2.1, supersedes the Phase 2 opening/branding) and `docs/11-phase-2.md` (everything else in Phase 2). If this document and the code disagree, **the code wins** — then fix this document.
+Verified against the code on 8 Dec 2026 after **Phase 2.1 (final broadcast, branding & personalisation)** and **Phase 2.2 (quick rehearsal)** — committed and pushed to `origin/main` at `ec9c7f4` (Phase 2 baseline: local tag `phase2-baseline` → `019e846`). **Next: the full physical run-through.** Authority: `docs/12-phase-2-1.md` (2.1, supersedes the Phase 2 opening/branding) and `docs/11-phase-2.md` (everything else in Phase 2). If this document and the code disagree, **the code wins** — then fix this document.
 
 ---
 

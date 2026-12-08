@@ -346,7 +346,7 @@ Code map: engine `src/engine/ceremony.ts` (state machine) + `src/engine/show.ts`
 
 ## Baseline and privacy
 - [x] Local checkpoint before any change: git tag `phase2-baseline` → `019e846` (local only).
-- [x] Repository visibility checked: **still PUBLIC** (`gh repo view`). Nothing committed or pushed. Owner media stay git-ignored (`media/show/*`); portraits, runtime state and the private Arsenal bank stay in `data/`.
+- [x] Repository visibility checked: **still PUBLIC** (`gh repo view`). Committed and pushed to `main` at `ec9c7f4` on the producer's instruction (repo still public, accepted by the producer). Owner media stay git-ignored (`media/show/*`); portraits, runtime state and the private Arsenal bank stay in `data/`.
 - [?] Now in tracked files: the locked Game 01 answer key/sources (`content/games/01-big-fat-quiz.json`, `docs/games/01-big-fat-quiz.md`), and the card details (representation, theme, Biggest Ick — `content/show/whole-show.json → profiles`, and this spec). They would become public on the next push unless the repo is made private.
 
 ## Branding

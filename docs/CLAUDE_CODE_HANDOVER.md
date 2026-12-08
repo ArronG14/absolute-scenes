@@ -226,6 +226,8 @@ Suspected / fragile:
 
 **Done (committed locally, tag `phase3-baseline`, not pushed):** Phase 3, The Chaos Expansion (`docs/14-phase-3.md`): contestant reports + host Guilty/Not guilty, the Headmaster's Bounty, the Wheel of Chaos before every playable round, seven powers, corner banners, first-discovery tutorials, 2-rule cap, revised awards.
 
+**Done (Phase 3.1, `docs/15-phase-3-1.md`):** Game 09 Back Chat (`src/engine/games/backChat/`, `src/client/games/backChat/`, `server/backchat.ts`, `src/shared/wav.ts`), HTTPS + local CA for microphones (`server/tls.ts`, port 3443, `/ca`), lineup switches (`src/engine/lineup.ts`, `whole-show.json → disabledGames`, 06B off), real 06A media (`scripts/import-06a.ts`, full clip).
+
 **In progress:** the producer's physical rehearsals (laptop TV, iPad Mini host, his iPhone + two simulated seats). Expect more small UX fixes from him; commit/push only when he asks.
 
 **Not done:** finale trailer file; host portrait/logo artwork (optional); confirm Keira's adjusted cue times by ear; listen to all audio on the TV speakers; 6A/6B real recordings, 6B lyrics/timings; content audits (Games 2–5, 7); private Arsenal bank import; Game 08 reference banks.
@@ -246,6 +248,12 @@ Suspected / fragile:
 - Any new ceremony action must carry and check `ceremony.instance`; never let a retry, a second host device or an old TV report restart a narration or skip a person.
 - Phones/host get the active person's display name only after `revealedAt`/live (`playerCeremony`); the TV gets the card at intro start (needed for the instant reveal). Add a frame check if you change either.
 - `whole.profiles` and Game 01's answers are personal/answer-key data in tracked files: check repo visibility before any push.
+
+### Pitfalls (Phase 3.1)
+- Never commit the Back Chat family names (public repo); they load from `data/private/back-chat-family.json`.
+- Phones must be on `https://<ip>:3443` to record (secure context). The TV can stay on http://localhost.
+- Back Chat clip ids in game state are only usable through `/api/backchat/audio` + `canHear`; add any new clip kind there and in its unit test.
+- Lineup indexes never shift: a disabled game keeps its slot. Update `lineup31.test.ts` if the lineup changes.
 
 ### Pitfalls (Phase 3)
 - All Phase 3 state is `social.chaos` (`src/engine/chaos.ts`). Every confirmed rule break must go through `confirmOffence` (Above the Law, Partners) and every void/undo through `voidOffenceConsequences` — never push incidents directly.

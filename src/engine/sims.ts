@@ -196,6 +196,34 @@ export function simActions(s: ShowState, env: EngineEnv): SimAction[] {
           if (g.bid >= limit) push({ type: 'lock', categoryId: g.category.id, bid: g.bid });
         }
         break;
+      case 'back-chat': {
+        // Phase 3.1: simulated seats complete every mandatory step (no microphone: rehearsal fixtures
+        // media/placeholder/bc-sim-*.wav stand in for their recordings) and bet or skip.
+        const t = g.turn;
+        if (!t) break;
+        const tk = (x: string) => k(`t${t.index}:${x}`);
+        if (g.role === 'guesser') {
+          if (t.stage === 'champion') {
+            const p = plan(tk('champion'), now, rnd, { min: 1500, max: 3500 });
+            const options = [...g.order.filter((id: string) => id !== c.id), 'host'];
+            if (due(p, now)) push({ type: 'chooseChampion', turn: t.index, championId: options[p.n % options.length] });
+          } else if (t.stage === 'listen' && !t.hasImitation) {
+            const p = plan(tk('imitation'), now, rnd, { min: 3000, max: 6000 });
+            if (due(p, now)) push({ type: 'submitImitation', turn: t.index, clipId: 'sim-imitation', durationMs: 2430 });
+          } else if ((t.stage === 'betting' || t.stage === 'reveal') && t.hasImitation && !t.guesserReady) {
+            const p = plan(tk('ready'), now, rnd, { min: 2000, max: 5000 });
+            if (due(p, now)) push({ type: 'ready', turn: t.index });
+          }
+        } else if (g.role === 'champion' && t.stage === 'record') {
+          const p = plan(tk('record'), now, rnd, { min: 2000, max: 4000 });
+          if (due(p, now)) push({ type: 'recorded', turn: t.index, clipId: 'sim-champion', durationMs: 1960 });
+        }
+        if (t.stage === 'betting' && g.canBet && g.myBet?.status === 'deciding' && t.betting?.closedAt === null) {
+          const p = plan(tk('bet'), now, rnd, { min: 2000, max: 9000, right: 0.6 });
+          if (due(p, now)) push(p.n % 4 !== 0 ? { type: 'bet', turn: t.index, prediction: p.right ? 'correct' : 'incorrect', stake: 1 + (p.n % 20) } : { type: 'skipBet', turn: t.index });
+        }
+        break;
+      }
       // specialist-round: no phone input (the host judges verbally).
     }
   }

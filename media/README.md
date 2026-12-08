@@ -19,3 +19,9 @@ One continuous audio file per track/challenge. The app seeks and stops itself (s
 3. **Check**: `npm run media:check` (files present, long enough), then restart the server, open the game in **rehearsal**, and look at the host panel's Audio badge: `REAL · TV ✓ 213.4s` means the TV's browser decoded it. Listen to every clip and cut on the real TV/speakers.
 
 The server validates the content on start-up (exact counts, timings in order, clue 2 must not contain the title) and refuses to start with a clear error if something's wrong.
+
+## Phase 3.1: the owner's 06A recordings
+
+`npm run media:import-06a -- "/Users/ag14/Desktop/bfqoty media/6a media"` reads `06a_01 … 06a_10` (any extension macOS can decode), levels them consistently (−18 dB RMS, peak ≤ −1 dBFS), writes `media/ntt-01…10.m4a` and updates the content JSON (`startSeconds: 0`, `durationSeconds`, `placeholder: false`). The source files are only read. Excerpts longer than 5 s get an optional full-clip button on the host (max 20 s).
+
+`placeholder/bc-sim-*.wav` are rehearsal-only Back Chat fixtures (synthesised speech) used by simulated contestants.

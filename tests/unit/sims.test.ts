@@ -161,4 +161,32 @@ describe('Quick rehearsal: simulated seats', () => {
     }
     expect(h.hostGame().phase).not.toBe('bidding');
   });
+
+  it('Back Chat: simulated seats pick champions, record (fixtures), bet or skip and get ready — the host only drives', () => {
+    const { h, step, run } = rehearsal();
+    step();
+    h.host({ type: 'show.jumpToGame', gameIndex: 9 });
+    h.host({ type: 'show.startGame' });
+    const g = () => h.hostGame();
+    const turn = () => g().turn;
+    let bets = 0;
+    for (let i = 0; i < 12; i++) {
+      run(4000); // champion chosen
+      expect(turn().stage).toBe('seat');
+      h.game({ type: 'seatReady', turn: turn().index });
+      if (turn().championId === 'host') h.game({ type: 'recorded', turn: turn().index, clipId: 'sim-champion', durationMs: 1960 });
+      run(11_000); // champion records, guesser submits the imitation → bets open
+      expect(['betting', 'reveal']).toContain(turn().stage);
+      run(21_000); // bets close (or everyone resolved) and the guesser is ready
+      expect(turn().stage).toBe('reveal');
+      bets += Object.values(g().bets ?? {}).filter((b: any) => b.status === 'locked').length;
+      h.game({ type: 'playReveal', turn: turn().index });
+      h.game({ type: 'verdict', turn: turn().index, correct: i % 2 === 0 });
+      h.game({ type: 'nextTurn', turn: turn().index });
+    }
+    expect(g().complete).toBe(true);
+    expect(bets).toBeGreaterThan(5);
+    // Rehearsal stand-ins only; sim fixtures never allowed live (engine test covers that).
+    expect(g().history.map((x: any) => x.name)).toEqual(expect.arrayContaining(['Rehearsal Name One']));
+  });
 });

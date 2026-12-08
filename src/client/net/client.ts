@@ -71,6 +71,11 @@ export class ShowClient {
     return this.memToken;
   }
 
+  /** Phase 3.1: the token that identifies this device in the active mode (for HTTP requests like Back Chat audio). */
+  tokenFor(mode: 'live' | 'rehearsal' | undefined) {
+    return mode === 'rehearsal' && this.memRehearsalToken ? this.memRehearsalToken : this.memToken;
+  }
+
   private setToken(t: string | null, mode: 'live' | 'rehearsal' = 'live') {
     if (mode === 'rehearsal') {
       this.memRehearsalToken = t;

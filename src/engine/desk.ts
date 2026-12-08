@@ -10,6 +10,7 @@ import type { ShowAction } from '../shared/protocol';
 import type { LineupView, ShowState } from '../shared/types';
 import type { EngineEnv } from './show';
 import { CEREMONY_HOST_INDEX } from '../shared/production';
+import { actGames, leaderboardGames } from './lineup';
 
 export interface ProductionCopy {
   cues: Record<string, string>;
@@ -231,7 +232,7 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
       }
       if (primary?.action.type !== 'show.endRound') secondary.push(btn('Skip to the next game ▶', { type: 'show.endRound' }, 'host-round-continue'));
       secondary.push(btn('↺ Replay celebration', { type: 'show.replayRound' }, 'host-round-replay'));
-      if (primary) upNext = (SHOW_CONFIG.leaderboardAfter as readonly string[]).includes(entry?.id ?? '') ? 'Scheduled leaderboard reveal' : 'Next game';
+      if (primary) upNext = leaderboardGames(env.whole).includes(entry?.id ?? '') ? 'Scheduled leaderboard reveal' : 'Next game';
       break;
     }
     case 'transition':
@@ -334,7 +335,7 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
     id: a.id,
     numeral: a.numeral,
     title: a.title,
-    games: a.games.map((id) => {
+    games: actGames(env.whole, a.games).map((id) => {
       const i = SHOW_CONFIG.lineup.findIndex((g) => g.id === id);
       const done = (soc.rounds ?? []).some((r) => r.gameIndex === i) || i < s.gameIndex;
       return { index: i, code: SHOW_CONFIG.lineup[i].code, title: SHOW_CONFIG.lineup[i].title, done, current: i === s.gameIndex && !['lobby', 'transition', 'awards', 'finale', 'credits'].includes(s.phase), implemented: lineup[i]?.implemented ?? false };

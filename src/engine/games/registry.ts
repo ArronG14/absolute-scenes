@@ -17,6 +17,8 @@ import { validateNttContent, type NttContent } from './nameThatTune/content';
 import { createFinishThatLyric, FTL_ID } from './finishThatLyric/engine';
 import { validateFtlContent, type FtlContent } from './finishThatLyric/content';
 import { validateBbContent, type BbContent } from './blindBet/content';
+import { createBackChat, BC_ID } from './backChat/engine';
+import { validateBcContent, type BcContent } from './backChat/content';
 
 /** All content the implemented games need, loaded from /content at startup. */
 export interface GameContentBundle {
@@ -29,11 +31,14 @@ export interface GameContentBundle {
   blindBet: BbContent;
   nameThatTune: NttContent;
   finishThatLyric: FtlContent;
+  backChat: BcContent;
 }
 
 export interface RegistryOptions {
   /** Live-show guest (Arsenal) bank imported privately into data/private; null → dummy. */
   getPrivateGuestBank?: () => SpecQuestion[] | null;
+  /** Back Chat's three secret family names (data/private/back-chat-family.json); null → rehearsal stand-ins. */
+  getBackChatFamily?: () => string[] | null;
 }
 
 function check(name: string, errors: string[]) {
@@ -51,6 +56,7 @@ export function createRegistry(content: GameContentBundle, opts: RegistryOptions
   check('Game 08', validateBbContent(content.blindBet));
   check('Game 06A', validateNttContent(content.nameThatTune));
   check('Game 06B', validateFtlContent(content.finishThatLyric));
+  check('Game 09', validateBcContent(content.backChat));
   return {
     [BFQ_ID]: createBigFatQuiz(content.bigFatQuiz),
     [BOB_ID]: createBullshitOrBritain(content.bullshitOrBritain),
@@ -61,5 +67,6 @@ export function createRegistry(content: GameContentBundle, opts: RegistryOptions
     [BB_ID]: createBlindBet(content.blindBet),
     [NTT_ID]: createNameThatTune(content.nameThatTune),
     [FTL_ID]: createFinishThatLyric(content.finishThatLyric),
+    [BC_ID]: createBackChat(content.backChat, opts.getBackChatFamily),
   };
 }

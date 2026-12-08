@@ -8,6 +8,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import https from 'node:https';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -36,6 +37,10 @@ import { importPrivateGuestBank, loadPrivateGuestBank, privateGuestBankStatus } 
 import { MEDIA_MIME, mediaStatus, recordTvReports, resolveMediaFile } from './media';
 import { lanAddresses } from './network';
 import { readJsonWithFallback, writeJsonAtomic } from './persist';
+import { MAX_UPLOAD_BYTES, clearClips, clipPath, deleteClip, ensureSimFixtures, loadFamily, readBody, storeRecording } from './backchat';
+import { ensureTls } from './tls';
+import { canHear, type BcClipKind, type BcState } from '../src/engine/games/backChat/engine';
+import { SHOW_CONFIG } from '../src/config/show';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 3000);
@@ -58,7 +63,14 @@ const mediaFile = (urlPath: string) => (urlPath.startsWith('/media/show/') ? res
 
 const content = loadAllContent(ROOT, TEST_TIMINGS);
 const PER_TURN = content.specialistRound.settings.questionsPerTurn;
-const modules = createRegistry(content, { getPrivateGuestBank: () => loadPrivateGuestBank(DATA_DIR, PER_TURN) });
+const modules = createRegistry(content, {
+  getPrivateGuestBank: () => loadPrivateGuestBank(DATA_DIR, PER_TURN),
+  // Back Chat's secret family names: only from the git-ignored private file, only on the live show.
+  getBackChatFamily: () => loadFamily(DATA_DIR, content.backChat),
+});
+if (!loadFamily(DATA_DIR, content.backChat)) console.warn('[back chat] data/private/back-chat-family.json is missing or invalid — the live show would use stand-in names');
+const HTTPS_PORT = Number(process.env.QB_HTTPS_PORT ?? PORT + 443);
+const HTTPS_ON = process.env.QB_HTTPS !== '0';
 const MEDIA_REFS = Object.entries(modules).flatMap(([gameId, m]) => (m.media?.() ?? []).map((r) => ({ gameId, ...r })));
 const WHOLE = loadWholeShow(ROOT, TEST_TIMINGS);
 const COPY = loadProductionCopy(ROOT);
@@ -182,6 +194,7 @@ function sendState(c: Conn, e = env()) {
     connected: connectedContestants(),
     devices: devices(),
     lanAddresses: lanAddresses(),
+    httpsPort: tlsReady ? HTTPS_PORT : null,
   };
   send(c, { t: 'state', view: buildView(state, viewerFor(c), e, extras) });
 }
@@ -191,9 +204,25 @@ function broadcast(filter?: (c: Conn) => boolean) {
   for (const c of conns) if (!filter || filter(c)) sendState(c, e);
 }
 
+/** Back Chat recordings are temporary: once Game 09 isn't running (finished, jumped away, reset, new session) they go. */
+const BC_INDEX = SHOW_CONFIG.lineup.findIndex((g) => g.id === 'back-chat');
+const backChatState = (s: ShowState) => (s.phase === 'game' && s.gameIndex === BC_INDEX ? (s.game as BcState | null) : null);
+const bcClipsHeld: Record<ShowMode, boolean> = { live: true, rehearsal: true };
+function cleanBackChatClips() {
+  const g = backChatState(state);
+  if (g) {
+    bcClipsHeld[mode] = true;
+    return;
+  }
+  if (!bcClipsHeld[mode]) return;
+  bcClipsHeld[mode] = false;
+  clearClips(DATA_DIR, mode);
+}
+
 function setState(next: ShowState, silent = false, privateTo?: string) {
   state = next;
   states[mode] = next;
+  cleanBackChatClips();
   writeJsonAtomic(STATE_FILES[mode], state);
   // Silent changes (e.g. typing drafts) only matter to the host's "typing…" indicator.
   // Private changes (e.g. a Blind Bet lock) reach the host and the acting contestant only.
@@ -358,6 +387,7 @@ function handle(c: Conn, msg: ClientMessage) {
           broadcast((x) => x.role === 'host');
           return;
         }
+        if (c.role === 'host' && msg.action?.type === 'game' && (msg.action.action as { type?: unknown })?.type === 'recorded') throw new ActionError('Not allowed');
         if (c.role === 'host') outcome = hostAction(state, msg.action, env());
         else if (c.role === 'tv' && (msg.action?.type === 'tv.mediaEnded' || msg.action?.type === 'tv.introCue')) outcome = tvAction(state, msg.action, env());
         else if (c.role === 'player' && c.contestantId && msg.action?.type === 'profile') {
@@ -365,8 +395,11 @@ function handle(c: Conn, msg: ClientMessage) {
           const a = msg.action.action as { type: string; portrait?: unknown };
           if (a?.type === 'submit' && typeof a.portrait === 'string' && a.portrait && !resolvePortraitFile(DATA_DIR, a.portrait)) throw new ActionError('That photo did not upload — try again');
           outcome = playerAction(state, c.contestantId, msg.action.action as { type: string }, env(), 'profile');
-        } else if (c.role === 'player' && c.contestantId && (msg.action?.type === 'game' || msg.action?.type === 'social' || msg.action?.type === 'ceremony'))
+        } else if (c.role === 'player' && c.contestantId && (msg.action?.type === 'game' || msg.action?.type === 'social' || msg.action?.type === 'ceremony')) {
+          // Back Chat recordings only arrive through the audio upload (which checks and stores the file).
+          if (msg.action.type === 'game' && ['recorded', 'submitImitation'].includes(String((msg.action.action as { type?: unknown })?.type))) throw new ActionError('Not allowed');
           outcome = playerAction(state, c.contestantId, msg.action.action, env(), msg.action.type);
+        }
         else throw new ActionError('Not allowed');
         send(c, { t: 'ack', id });
         setState(outcome.state, outcome.silent, outcome.privateTo);
@@ -401,11 +434,82 @@ const MIME: Record<string, string> = {
   '.ico': 'image/x-icon',
 };
 
-const server = http.createServer((req, res) => {
+/** Role of an HTTP request's token for the active mode (host/TV auth token, or a contestant token). */
+function roleOfToken(token: string): { role: 'host' } | { role: 'tv' } | { role: 'player'; contestantId: string } | null {
+  if (!token) return null;
+  const authRole = auth.tokens[token];
+  if (authRole === 'host' || authRole === 'tv') return { role: authRole };
+  const who = state.contestants.find((x) => x.token === token);
+  return who ? { role: 'player', contestantId: who.id } : null;
+}
+
+const jsonReply = (res: http.ServerResponse, code: number, body: unknown) => {
+  res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(body));
+};
+
+/** Phase 3.1 Back Chat: a champion recording or an imitation, as 16-bit PCM WAV. */
+async function backChatUpload(req: http.IncomingMessage, res: http.ServerResponse, url: URL) {
+  const who = roleOfToken(String(req.headers['x-qb-token'] ?? ''));
+  if (!who || who.role === 'tv') return jsonReply(res, 403, { error: 'Not allowed' });
+  const kind = url.searchParams.get('kind');
+  const turn = Number(url.searchParams.get('turn'));
+  if ((kind !== 'champion' && kind !== 'imitation') || !Number.isInteger(turn)) return jsonReply(res, 400, { error: 'Bad request' });
+  if (who.role === 'host' && kind !== 'champion') return jsonReply(res, 403, { error: 'Not allowed' });
+  if (!backChatState(state)) return jsonReply(res, 409, { error: 'Back Chat isn’t running' });
+  let stored: { clipId: string; durationMs: number } | null = null;
+  try {
+    const body = await readBody(req, MAX_UPLOAD_BYTES);
+    stored = storeRecording(DATA_DIR, mode, body);
+    const gameAction = { type: kind === 'champion' ? 'recorded' : 'submitImitation', turn, clipId: stored.clipId, durationMs: stored.durationMs };
+    const outcome = who.role === 'host' ? hostAction(state, { type: 'game', action: gameAction }, env()) : playerAction(state, who.contestantId, gameAction, env(), 'game');
+    setState(outcome.state, outcome.silent, outcome.privateTo);
+    jsonReply(res, 200, { ok: true, clipId: stored.clipId, durationMs: stored.durationMs });
+  } catch (err) {
+    if (stored) deleteClip(DATA_DIR, mode, stored.clipId);
+    const message = err instanceof ActionError || err instanceof Error ? err.message : 'Upload failed';
+    if (!(err instanceof ActionError) && !(err instanceof Error)) console.error('[back chat] upload error', err);
+    jsonReply(res, 422, { error: message });
+  }
+}
+
+/** Phase 3.1 Back Chat: one recording, only for a device the game currently lets hear it. */
+function backChatAudio(req: http.IncomingMessage, res: http.ServerResponse, url: URL) {
+  const who = roleOfToken(String(req.headers['x-qb-token'] ?? url.searchParams.get('t') ?? ''));
+  const clipId = String(url.searchParams.get('clip') ?? '');
+  const kind = String(url.searchParams.get('kind') ?? '') as BcClipKind;
+  if (!who || !['original', 'originalRev', 'imitation', 'imitationRev'].includes(kind)) return jsonReply(res, 403, { error: 'Not allowed' });
+  if (!canHear(backChatState(state), who, clipId, kind)) return jsonReply(res, 403, { error: 'Not allowed' });
+  const file = clipPath(DATA_DIR, MEDIA_DIR, mode, clipId, kind.endsWith('Rev'));
+  if (!file) return jsonReply(res, 404, { error: 'Not found' });
+  res.writeHead(200, { 'content-type': 'audio/wav', 'cache-control': 'private, no-store', 'content-length': fs.statSync(file).size });
+  fs.createReadStream(file).pipe(res);
+}
+
+function app(req: http.IncomingMessage, res: http.ServerResponse) {
   const url = new URL(req.url ?? '/', 'http://x');
+  if (url.pathname === '/api/backchat/upload' && req.method === 'POST') {
+    void backChatUpload(req, res, url);
+    return;
+  }
+  if (url.pathname === '/api/backchat/audio') {
+    backChatAudio(req, res, url);
+    return;
+  }
+  if (url.pathname === '/ca' || url.pathname === '/ca.crt') {
+    // The show laptop's own certificate authority, for trusting HTTPS on the iPhones/iPad (microphones).
+    if (!tls) {
+      res.writeHead(404, { 'content-type': 'text/plain' });
+      res.end('HTTPS is off');
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'application/x-x509-ca-cert', 'content-disposition': 'attachment; filename="bfqoty26-show-laptop.crt"', 'cache-control': 'no-store' });
+    res.end(fs.readFileSync(tls.caPath));
+    return;
+  }
   if (url.pathname === '/api/health') {
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    res.end(JSON.stringify({ ok: true, serverNow: Date.now(), lan: lanAddresses(), port: PORT }));
+    res.end(JSON.stringify({ ok: true, serverNow: Date.now(), lan: lanAddresses(), port: PORT, httpsPort: tlsReady ? HTTPS_PORT : null, secure: !!(req.socket as { encrypted?: boolean }).encrypted }));
     return;
   }
   if (url.pathname === '/api/portrait' && req.method === 'POST') {
@@ -472,11 +576,19 @@ const server = http.createServer((req, res) => {
     'cache-control': ext === '.html' ? 'no-store' : 'public, max-age=31536000, immutable',
   });
   fs.createReadStream(file).pipe(res);
-});
+}
+
+const server = http.createServer(app);
+// Phase 3.1: the same app over HTTPS (microphones need a secure page on phones).
+const tls = HTTPS_ON ? ensureTls(DATA_DIR, lanAddresses()) : null;
+const secureServer = tls ? https.createServer({ key: tls.key, cert: tls.cert }, app) : null;
+let tlsReady = false;
+ensureSimFixtures(MEDIA_DIR);
 
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 128 * 1024 });
+const wssSecure = secureServer ? new WebSocketServer({ server: secureServer, path: '/ws', maxPayload: 128 * 1024 }) : null;
 
-wss.on('connection', (ws, req) => {
+function onConnection(ws: WebSocket, req: http.IncomingMessage) {
   const c: Conn = {
     id: crypto.randomBytes(4).toString('hex'),
     ws,
@@ -505,7 +617,9 @@ wss.on('connection', (ws, req) => {
     conns.delete(c);
     broadcast();
   });
-});
+}
+wss.on('connection', onConnection);
+wssSecure?.on('connection', onConnection);
 
 // Heartbeat: drop connections that stopped answering (phone locked, Wi-Fi gone).
 setInterval(() => {
@@ -573,6 +687,18 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('');
   preventSleep();
 });
+
+if (secureServer) {
+  secureServer.on('error', (e) => console.warn(`[https] port ${HTTPS_PORT} unavailable (${(e as Error).message}) — microphones won't work on phones`));
+  secureServer.listen(HTTPS_PORT, '0.0.0.0', () => {
+    tlsReady = true;
+    const lan = lanAddresses();
+    console.log('🔒 HTTPS (needed for Back Chat microphones on iPhones/iPad):');
+    for (const ip of lan) console.log(`   Phones & iPad: https://${ip}:${HTTPS_PORT}/   (trust once: http://${ip}:${PORT}/ca)`);
+    console.log('');
+    broadcast();
+  });
+}
 
 function shutdown() {
   writeJsonAtomic(STATE_FILES[mode], state);

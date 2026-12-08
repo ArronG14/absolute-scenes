@@ -55,8 +55,12 @@ export function chooseBed(view: TvView, now: number): BedChoice | null {
     case 'gameIntro':
     case 'houseRulesIntro':
       return { key: 'demoBed', name: 'demoBed', gain: 0.75 };
-    case 'game':
+    case 'game': {
+      // Phase 3.1 Back Chat: escalating tension under the casino's 20 seconds (silence for recordings).
+      const g = view.game as { turn?: { stage: string; betting?: { closedAt: number | null } | null } } | null;
+      if (view.lineup[view.gameIndex]?.id === 'back-chat' && g?.turn?.stage === 'betting' && g.turn.betting?.closedAt === null) return { key: 'bc-casino', name: 'suspenseLoop', gain: 0.55 };
       return null; // the game's own sounds and music
+    }
     case 'roundEnd': {
       const r = view.social.round;
       if (!r || r.stage === 'holding') return { key: 'suspense', name: 'suspenseLoop' };

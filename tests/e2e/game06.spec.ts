@@ -53,9 +53,9 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
   await prepTv(show);
   await hostBtn(host, 'host-start-game').click();
 
-  // Readiness: the TV decoded the placeholder for track 1 (during the intro).
-  await expect(host.getByTestId('media-badge-ntt-01')).toHaveAttribute('data-state', 'placeholder');
-  await expect(host.getByTestId('media-badge-ntt-01')).toContainText('TV ✓ 8.0s');
+  // Readiness: the TV decoded the owner's real recording for track 1 (Phase 3.1: 14.16 s excerpt).
+  await expect(host.getByTestId('media-badge-ntt-01')).toHaveAttribute('data-state', 'real');
+  await expect(host.getByTestId('media-badge-ntt-01')).toContainText('TV ✓ 14.');
   await hostBtn(host, 'host-media-toggle').click();
   await expect(host.getByTestId('host-media-list')).toContainText('ntt-10');
   await show.shot(host, 'g06a-02-host-ready');
@@ -72,10 +72,10 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
   await expect(tv.getByTestId('ntt-stage')).toHaveAttribute('data-points', '7');
   await tv.waitForTimeout(500);
   await show.shot(tv, 'g06a-04-playing');
-  await expectClip(tv, 'placeholder/ntt-01.wav', 0, 2);
+  await expectClip(tv, 'ntt-01.m4a', 0, 2);
   // Shorter replay: value stays 7; a new clip replaces the old one (never layered).
   await hostBtn(host, 'host-ntt-play-1').click();
-  await expectClip(tv, 'placeholder/ntt-01.wav', 0, 1);
+  await expectClip(tv, 'ntt-01.m4a', 0, 1);
   await expect(tv.getByTestId('ntt-stage')).toHaveAttribute('data-points', '7');
   await expect(tv.getByTestId('ntt-tier-1')).toHaveAttribute('data-state', 'passed');
 

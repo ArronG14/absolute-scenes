@@ -15,6 +15,8 @@ import nttJson from '../../content/games/06a-name-that-tune.json';
 import type { NttContent } from '../../src/engine/games/nameThatTune/content';
 import ftlJson from '../../content/games/06b-finish-that-lyric.json';
 import type { FtlContent } from '../../src/engine/games/finishThatLyric/content';
+import bcJson from '../../content/games/09-back-chat.json';
+import type { BcContent } from '../../src/engine/games/backChat/content';
 import wholeJson from '../../content/show/whole-show.json';
 import type { WholeShowConfig } from '../../src/shared/social';
 import type { BfqContent } from '../../src/engine/games/bigFatQuiz/content';
@@ -43,6 +45,9 @@ export const specContent = specJson as SpecContent;
 export const bbContent = bbJson as BbContent;
 export const nttContent = nttJson as NttContent;
 export const ftlContent = ftlJson as FtlContent;
+export const bcContent = bcJson as unknown as BcContent;
+/** Test-only family names (the real ones live in data/private, never in the repository). */
+export const TEST_FAMILY = ['Fam Test Alpha', 'Fam Test Bravo', 'Fam Test Charlie'];
 export const wholeShow = wholeJson as unknown as WholeShowConfig;
 const COPY = loadProductionCopy(process.cwd());
 
@@ -57,6 +62,8 @@ export interface HarnessOptions {
   whole?: WholeShowConfig;
   /** Deterministic draws for tied rounds (default 0 → first tied winner). */
   random?: () => number;
+  /** Back Chat family names for the live show (default TEST_FAMILY; null → stand-ins). */
+  family?: string[] | null;
   /** Start time (default 1_000_000; use a real epoch for code that only shifts real timestamps). */
   startNow?: number;
 }
@@ -73,7 +80,8 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
     blindBet: opts.bb ?? bbContent,
     nameThatTune: nttContent,
     finishThatLyric: ftlContent,
-  }, { getPrivateGuestBank: opts.privateGuestBank });
+    backChat: bcContent,
+  }, { getPrivateGuestBank: opts.privateGuestBank, getBackChatFamily: () => (opts.family === undefined ? TEST_FAMILY : opts.family) });
   let n = 0;
   let now = opts.startNow ?? 1_000_000;
   const env = (): EngineEnv => ({

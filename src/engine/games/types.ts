@@ -17,6 +17,13 @@ export interface GameContext {
    * is ignored). Undone together with the host action that recorded it.
    */
   track(key: string, contestantId: string, kind: 'correct' | 'incorrect' | 'pass' | 'steal' | 'buzz'): boolean;
+  /**
+   * Phase 3.1: a championship-only adjustment (never round scores, winners or rule privileges),
+   * exactly once per key. Undone together with the host action that made it. Used by Back Chat bets.
+   */
+  adjust(key: string, contestantId: string, amount: number, reason: string): boolean;
+  /** Phase 3.1: the show's random source (seedable in tests). */
+  random(): number;
   /** Display name for host-facing labels (e.g. undo descriptions). */
   nameOf(contestantId: string): string;
   /** Session profiles (identity + colour), in join order. */

@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 8 December 2026, night — Phase 2.1 + 2.2 + the producer's rehearsal-round changes pushed to `main`; **Phase 3 (The Chaos Expansion, `docs/14-phase-3.md`) accepted on automated evidence, committed locally (tag `phase3-baseline`), not pushed.** **In progress: physical rehearsals.** Show date: **Saturday 12 December 2026**.
+Last updated: 9 December 2026 — **Phase 3.1 (Back Chat, 06A real media, 06B off) delivered: `docs/15-phase-3-1.md`.** Previously: Phase 2.1 + 2.2 + the producer's rehearsal-round changes pushed to `main`; **Phase 3 (The Chaos Expansion, `docs/14-phase-3.md`) accepted on automated evidence, committed locally (tag `phase3-baseline`), not pushed.** **In progress: physical rehearsals.** Show date: **Saturday 12 December 2026**.
 
 Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` implemented and verified by automated tests · `[M]` manually verified by the producer · `[?]` outstanding decision/dependency · `[D]` deferred.
 **Automated ≠ physical.** `[x]` means verified in automated browsers (Chromium; WebKit for phone controls) on one machine. Real phones/TV have only been used by the producer for a manual run of Game 01.
@@ -38,6 +38,7 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 - [x] Show name: **The Big Fam Quiz of the Year 2026** (`src/config/brand.ts`).
 - [x] Host discretionary points (championship only), scheduled leaderboards, awards, final podium (Phase 2)
 - [D] Smart lighting
+- [x] Phase 3.1 (automated only): Game 09 Back Chat (`docs/games/09-back-chat.md`), 06B off by default, ten real 06A recordings + full clip, HTTPS microphones. [?] Real-device microphone/certificate test; [?] 06A credits unverified.
 - [x] Phase 3 — The Chaos Expansion (automated only; checklist and producer decisions in `docs/14-phase-3.md`): reports + verdicts, bounty, Wheel of Chaos, seven powers, banners, tutorials, 2-rule cap, eight awards. Forfeits stay a shot (producer decision, 8 Dec, overriding Section 15's optional forfeits).
 
 ## Games
@@ -56,6 +57,8 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 | 9 | Game 9 (to be announced) | — | [D] Separate future package (personalised finale); slot kept and skipped. Don't implement or revive the old Final Gamble. |
 
 ## Verification log
+
+- 2026-12-09 (Phase 3.1 — Back Chat, real 06A media, 06B off) — typecheck clean; **278 unit tests**; production build OK; **full Playwright run 50/50 passed** (Chromium + WebKit, 29.1 min) incl. new `phase31.spec.ts` (default lineup, HTTPS, Back Chat end to end on both engines with a real AAC recording, Chromium fake-microphone reversal check, 06A real media + full clip). Screenshots `test-screens/p31-*` reviewed; fixed on the way: rules-card visuals, demo/ready-card capture timing. **Not run on the physical iPhones/iPad/TV; certificate install and microphones untested on devices.**
 
 - 2026-12-08 night (Phase 3 — The Chaos Expansion, local only) — typecheck clean; **253 unit tests** (17 in `chaos.test.ts`); production build OK; **full Playwright run 45/45 passed** (Chromium + WebKit, 29.7 min) incl. new `phase3.spec.ts` on both engines. Fixed on the way: the iPad thumb bar's main button was ~280 px tall (flex-basis in a column) and squeezed to nothing on 320 px phone hosts (narrow-screen sizes added) — this also caused the earlier 320 px hangs in the 6A/6B and Game 08 tests; a rule-break freeze could outlive a rehearsal jump (freeze now dropped when the game is gone, and never applied in 6A/6B); phone chaos sheets covered the strip and the powers sheet stayed open after use; the wheel's "?" hub spun with the wheel; the verdict caption split names; TV corner banners made compact; older tests updated for the wheel step and the held new-rule proclamation; a stale test server from an interrupted run was found on :3203 and killed. Screenshots `test-screens/p3-*` reviewed. **Not run on the physical kit.**
 

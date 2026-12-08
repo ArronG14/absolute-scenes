@@ -29,12 +29,14 @@ function duration(file: string): number | null {
 }
 
 let problems = 0;
-function row(id: string, src: string, placeholder: boolean, needs: number, extra = '') {
+function row(id: string, src: string, placeholder: boolean, needs: number, extra = '', shortOk = false) {
   const file = path.join(media, src);
   const exists = fs.existsSync(file);
   const dur = exists ? duration(file) : null;
-  const short = dur !== null && dur < needs;
+  // Phase 3.1: a real 06A excerpt may be shorter than 5 s (the 5-second tier then plays all of it) — a note, not a problem.
+  const short = dur !== null && dur < needs && !shortOk;
   if (!exists || short) problems++;
+  if (dur !== null && dur < needs && shortOk) extra += `  (shorter than ${needs}s: the ${needs}s tier plays all ${dur.toFixed(2)}s)`;
   const status = !exists ? 'MISSING    ' : placeholder ? 'PLACEHOLDER' : 'REAL       ';
   console.log(
     `${id.padEnd(7)} ${status} ${src.padEnd(32)} ${exists ? `${(fs.statSync(file).size / 1024).toFixed(0).padStart(6)} KB` : '         '} ${dur !== null ? `${dur.toFixed(1).padStart(6)} s` : '       '}${short ? `  ✗ needs ≥ ${needs}s` : ''}${extra}`,
@@ -42,7 +44,7 @@ function row(id: string, src: string, placeholder: boolean, needs: number, extra
 }
 
 console.log('\nGame 06A — Name That Tune');
-for (const t of ntt.tracks) row(t.id, t.media.src, t.media.placeholder, t.media.startSeconds + Math.max(...ntt.settings.durations), `  start ${t.media.startSeconds}s`);
+for (const t of ntt.tracks) row(t.id, t.media.src, t.media.placeholder, t.media.startSeconds + Math.max(...ntt.settings.durations), `  start ${t.media.startSeconds}s${t.media.durationSeconds && t.media.durationSeconds > 5 ? ` · full clip ${Math.min(20, t.media.durationSeconds).toFixed(1)}s` : ''}`, !t.media.placeholder);
 console.log('\nGame 06B — Finish That Lyric');
 for (const c of ftl.challenges) row(c.id, c.media.src, c.media.placeholder, c.revealEndSeconds, `  ${c.contestantName}: cue ${c.cueStartSeconds}–${c.cuePauseSeconds}s, reveal to ${c.revealEndSeconds}s`);
 

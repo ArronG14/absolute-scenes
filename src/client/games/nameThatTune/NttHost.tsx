@@ -133,7 +133,7 @@ function Clips({ g, playing, busy, game, compact = false }: { g: NttHostView; pl
     <section className="card stack" style={{ padding: 12 }} data-testid="host-ntt-clips">
       <div className="label">
         {compact ? 'Clips (the guess keeps its value)' : `Clips · longest so far: ${g.maxRevealed ? `${g.maxRevealed}s` : 'none'}`}
-        {playing && g.playback ? ` · ▶ playing ${g.playback.seconds}s` : ''}
+        {playing && g.playback ? ` · ▶ playing ${g.playback.full ? `full clip (${Math.round(g.playback.seconds)}s)` : `${g.playback.seconds}s`}` : ''}
       </div>
       <div className="ntt-clips">
         {g.durations.map((d) => (
@@ -142,6 +142,12 @@ function Clips({ g, playing, busy, game, compact = false }: { g: NttHostView; pl
             <small>{g.tierPoints[String(d)]} pts</small>
           </button>
         ))}
+        {g.fullSeconds && (
+          <button className={`ntt-clip ntt-clip-full${g.playback?.full && playing ? ' heard' : ''}`} data-testid="host-ntt-play-full" disabled={busy} onClick={() => game({ type: 'playFull' })} title="The whole recording — no new scoring tier">
+            <span className="display">Full</span>
+            <small>{Math.round(g.fullSeconds)}s · {g.tierPoints[String(Math.max(...g.durations))]} pts</small>
+          </button>
+        )}
       </div>
       {playing && <button className="btn btn-small btn-ghost" data-testid="host-ntt-stop" onClick={() => game({ type: 'stop' })}>■ Stop</button>}
     </section>

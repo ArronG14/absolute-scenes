@@ -34,7 +34,7 @@ describe('Game 06A — content', () => {
     expect(nttContent.tracks[3].clue1).toBe('This duet won Song of the Year at the 2026 BRIT Awards.');
     for (const t of nttContent.tracks) {
       expect(t.clue2.toLowerCase()).not.toContain(t.title.toLowerCase());
-      expect(t.media).toMatchObject({ src: `placeholder/${t.id}.wav`, placeholder: true, startSeconds: 0 });
+      expect(t.media).toMatchObject({ src: `${t.id}.m4a`, placeholder: false, startSeconds: 0 }); // Phase 3.1: the owner's real recordings
     }
   });
 
@@ -51,7 +51,7 @@ describe('Game 06A — clips and points', () => {
     expect(tv()).toMatchObject({ points: 10, maxRevealed: 0, playback: null });
     play(1);
     expect(tv().points).toBe(10);
-    expect(tv().playback).toMatchObject({ kind: 'play', src: 'placeholder/ntt-01.wav', from: 0, to: 1, seconds: 1 });
+    expect(tv().playback).toMatchObject({ kind: 'play', src: 'ntt-01.m4a', from: 0, to: 1, seconds: 1 });
     play(3);
     expect(tv().points).toBe(5);
     play(1);
@@ -270,7 +270,7 @@ describe('Game 06A — progression, undo, privacy', () => {
     h.host({ type: 'show.revealRound' });
     expect(h.state.phase).toBe('roundEnd'); // round-winner celebration first
     h.host({ type: 'show.endRound' });
-    expect(h.state).toMatchObject({ phase: 'transition', gameIndex: 6 });
+    expect(h.state).toMatchObject({ phase: 'transition', gameIndex: 7 }); // 06B is switched off by default: straight to Game 07
   });
 
   it('state survives a JSON round-trip (restart) with a pending guess and its captured value', () => {
@@ -282,5 +282,54 @@ describe('Game 06A — progression, undo, privacy', () => {
     expect(g().buzz).toMatchObject({ pid: a, points: 7 });
     submit();
     expect(totals(h.state)[a]).toBe(7);
+  });
+});
+
+describe('Game 06A — Phase 3.1 real media: full clip', () => {
+  it('full-clip playback only when the recording is longer than 5 s, capped at 20 s, never a new tier; clue still means 1', async () => {
+    const { fullClipSeconds } = await import('../../src/engine/games/nameThatTune/content');
+    const base = { id: 'x', title: 't', mainArtist: 'a', features: [], clue1: '', clue1Source: '', clue2: '' };
+    const d = [1, 2, 3, 5];
+    expect(fullClipSeconds({ ...base, media: { src: 'a.m4a', startSeconds: 0, durationSeconds: 5.0, placeholder: false } }, d)).toBeNull();
+    expect(fullClipSeconds({ ...base, media: { src: 'a.m4a', startSeconds: 0, durationSeconds: 4.57, placeholder: false } }, d)).toBeNull();
+    expect(fullClipSeconds({ ...base, media: { src: 'a.m4a', startSeconds: 0, durationSeconds: 12.49, placeholder: false } }, d)).toBe(12.49);
+    expect(fullClipSeconds({ ...base, media: { src: 'a.m4a', startSeconds: 0, durationSeconds: 31, placeholder: false } }, d)).toBe(20);
+    expect(fullClipSeconds({ ...base, media: { src: 'a.wav', startSeconds: 0, durationSeconds: 31, placeholder: true } }, d)).toBeNull();
+  });
+
+  it('the locked mapping: ten real files in order, start at 0, durations recorded', async () => {
+    const real = (await import('../../content/games/06a-name-that-tune.json')).default as { tracks: { id: string; title: string; media: { src: string; startSeconds: number; durationSeconds?: number; placeholder: boolean } }[] };
+    expect(real.tracks.map((t) => `${t.id}:${t.media.src}`)).toEqual(Array.from({ length: 10 }, (_, i) => `ntt-${String(i + 1).padStart(2, '0')}:ntt-${String(i + 1).padStart(2, '0')}.m4a`));
+    expect(real.tracks.map((t) => t.title)).toEqual(['Flower in a Hurricane', 'Raindance', 'Man I Need', 'Rein Me In', 'WHERE IS MY HUSBAND!', 'Stateside (Remix)', 'good girl', 'Go Girl', 'Folded', 'iloveitiloveitiloveit']);
+    for (const t of real.tracks) expect(t.media).toMatchObject({ startSeconds: 0, placeholder: false });
+    for (const t of real.tracks) expect(t.media.durationSeconds).toBeGreaterThan(4);
+  });
+});
+
+describe('Game 06A — Phase 3.1 full clip in play', () => {
+  it('Flower in a Hurricane (14.16 s) offers the full clip worth the 5-second value; Raindance (4.57 s) does not; a clue still makes it 1; a buzz stops it', () => {
+    const x = setup();
+    expect(x.g().fullSeconds).toBeCloseTo(14.16, 1);
+    x.act('playFull');
+    expect(x.g().playback).toMatchObject({ kind: 'play', full: true, from: 0 });
+    expect(x.g().playback.seconds).toBeCloseTo(14.16, 1);
+    expect(x.g().points).toBe(2);
+    expect(x.pv(x.a).playing).toMatchObject({ full: true });
+    expect(JSON.stringify(x.pv(x.a))).not.toContain('.m4a'); // phones never get media paths
+    x.act('openBuzzers');
+    x.buzz(x.a);
+    expect(x.g().playback.kind).toBe('stop'); // an accepted buzz stops playback at once
+    x.act('wrong', { seq: x.seq() });
+    x.act('playFull'); // reopen and replay
+    x.act('clue1');
+    expect(x.g().points).toBe(1);
+    x.act('playFull');
+    expect(x.g().points).toBe(1); // never restored by more playback
+    x.buzz(x.b);
+    x.submit({ artist: true });
+    expect(x.score()[x.b]).toBe(1 + 2);
+    x.act('next');
+    expect(x.g().fullSeconds).toBeNull(); // Raindance is shorter than five seconds
+    expect(() => x.act('playFull')).toThrow(/no longer than/);
   });
 });

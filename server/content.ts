@@ -20,6 +20,8 @@ export function loadWholeShow(root: string, testTimings = false): WholeShowConfi
       whole.media.introCues[id] = { duration: 3, build: [0.5], spotlights: 1, converge: c.converge === undefined ? undefined : 1.5, reveal: 2, nameEnd: 3, applause: 1.5 };
     }
   }
+  // Phase 3.1: QB_DISABLED_GAMES overrides whole-show.json → disabledGames (comma-separated lineup ids; empty = none).
+  if (process.env.QB_DISABLED_GAMES !== undefined) whole.disabledGames = process.env.QB_DISABLED_GAMES.split(',').map((x) => x.trim()).filter(Boolean);
   return whole;
 }
 
@@ -36,6 +38,7 @@ export function loadAllContent(root: string, testTimings: boolean): GameContentB
     blindBet: read(root, '08-the-blind-bet.json'),
     nameThatTune: read(root, '06a-name-that-tune.json'),
     finishThatLyric: read(root, '06b-finish-that-lyric.json'),
+    backChat: read(root, '09-back-chat.json'),
   };
   if (testTimings) {
     Object.assign(bundle.bigFatQuiz.settings, { revealMsPerWord: 50, typedSeconds: 6, multipleChoiceSeconds: 4, trueFalseSeconds: 4 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { harness, specContent } from './helpers';
+import { wholeShow } from './helpers';
 import { totals } from '../../src/engine/show';
 import { GUEST_ID, performanceTitle, rankRows, summarise } from '../../src/engine/games/specialistRound/engine';
 import { parseGuestBank, validateSpecContent, type SpecQuestion } from '../../src/engine/games/specialistRound/content';
@@ -359,26 +360,19 @@ describe('Game 07 — private guest bank', () => {
   });
 });
 
-describe('Show lineup: Jeopardy replaced by 06A/06B', () => {
-  it('Game 06 is now two separate games with display codes; Game 07+ keep their codes', () => {
+describe('Show lineup: 06A/06B, 06B off by default, Game 09 Back Chat (Phase 3.1)', () => {
+  it('Game 06 is two separate games with display codes; Game 07+ keep their codes; 06B disabled, Back Chat playable', () => {
     const h = harness();
-    const lineup = h.view({ role: 'host' }).lineup as { id: string; code: string; implemented: boolean }[];
+    const lineup = h.view({ role: 'host' }).lineup as { id: string; code: string; implemented: boolean; disabled: boolean }[];
     expect(lineup.map((g) => `${g.code}:${g.id}`)).toEqual([
       '1:big-fat-quiz', '2:bullshit-or-britain', '3:out-of-order', '4:shot-in-the-dark', '5:the-connection',
-      '6A:name-that-tune', '6B:finish-that-lyric', '7:specialist-round', '8:blind-bet', '9:final-gamble',
+      '6A:name-that-tune', '6B:finish-that-lyric', '7:specialist-round', '8:blind-bet', '9:back-chat',
     ]);
     expect(lineup.some((g) => g.id === 'jeopardy')).toBe(false);
-    expect(lineup.filter((g) => g.implemented).map((g) => g.code)).toEqual(['1', '2', '3', '4', '5', '6A', '6B', '7', '8']);
-  });
-  it('the host explicitly skips an unbuilt game (Game 9); it is never introduced', () => {
-    const h = harness();
-    h.startAt(8);
-    h.state = { ...h.state, phase: 'transition', gameIndex: 9, game: null };
-    expect(() => h.host({ type: 'show.introduceGame' })).toThrow(/parked/);
-    h.host({ type: 'show.skipGame' });
-    expect(h.state.gameIndex).toBe(10); // past the end: the awards come next
-    expect(() => h.host({ type: 'show.skipGame' })).toThrow();
-    h.state = { ...h.state, gameIndex: 7 };
-    expect(() => h.host({ type: 'show.skipGame' })).toThrow(/introduce it instead/);
+    expect(lineup.filter((g) => g.implemented).map((g) => g.code)).toEqual(['1', '2', '3', '4', '5', '6A', '7', '8', '9']);
+    expect(lineup.find((g) => g.id === 'finish-that-lyric')).toMatchObject({ disabled: true, implemented: false });
+    // Restoring 06B is configuration only.
+    const on = harness({}, { whole: { ...wholeShow, disabledGames: [] } });
+    expect((on.view({ role: 'host' }).lineup as { implemented: boolean; code: string }[]).filter((g) => g.implemented).map((g) => g.code)).toEqual(['1', '2', '3', '4', '5', '6A', '6B', '7', '8', '9']);
   });
 });

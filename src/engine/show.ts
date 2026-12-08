@@ -58,6 +58,7 @@ import {
 } from './production';
 import { deskFor, type ProductionCopy } from './desk';
 import { ceremonyHost, ceremonyPlayer, ceremonyTvCue, startIntro } from './ceremony';
+import { actGames, disabledGames, leaderboardGames, skipDisabled } from './lineup';
 import { bountyMax, bountyView, effectViews, ensureChaos, finishWheel, hasUnused, openSpins, playerChaos, startWheel, stepEffects } from './chaos';
 import { seedSims, simSeats } from './sims';
 
@@ -89,6 +90,8 @@ export interface ViewExtras {
   connected: Set<string>;
   devices: DeviceInfo[];
   lanAddresses: string[];
+  /** Phase 3.1: HTTPS port (microphones on phones), or null when HTTPS is off. */
+  httpsPort?: number | null;
   /** Live immunity designations that match no known question. */
   immunityWarnings?: string[];
 }
@@ -115,7 +118,11 @@ const capacity = () => ROSTER.length;
 const rosterIndex = (id: string) => ROSTER.findIndex((r) => r.id === id);
 
 function lineup(env: EngineEnv): LineupView[] {
-  return LINEUP.map((g, index) => ({ index, id: g.id, title: g.title, code: g.code, implemented: !!env.modules[g.id] }));
+  const off = disabledGames(env.whole);
+  return LINEUP.map((g, index) => {
+    const disabled = off.includes(g.id);
+    return { index, id: g.id, title: g.title, code: g.code, implemented: !!env.modules[g.id] && !disabled, disabled };
+  });
 }
 
 function gameContext(s: ShowState, env: EngineEnv): GameContext {
@@ -135,6 +142,15 @@ function gameContext(s: ShowState, env: EngineEnv): GameContext {
     track(key, contestantId, kind) {
       return track(s, gameId, key, contestantId, kind, env.now);
     },
+    adjust(key, contestantId, amount, reason) {
+      const p = ensureProduction(s, env.now);
+      const id = `${gameId}:${key}`;
+      if (p.adjustments.some((a) => a.id === id)) return false;
+      if (!s.contestants.some((c) => c.id === contestantId)) return false;
+      p.adjustments.push({ id, contestantId, amount, reason, at: env.now });
+      return true;
+    },
+    random: () => (env.random ?? Math.random)(),
   };
 }
 
@@ -581,8 +597,8 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       setPhase(s, 'transition', now);
       p.roundStartedAt = null;
       p.roundReplayAt = null;
-      s.gameIndex += 1;
-      if (done && (SHOW_CONFIG.leaderboardAfter as readonly string[]).includes(done) && !p.leaderboardDone.includes(done)) p.leaderboardDue = done;
+      s.gameIndex = skipDisabled(env.whole, s.gameIndex + 1);
+      if (done && leaderboardGames(env.whole).includes(done) && !p.leaderboardDone.includes(done)) p.leaderboardDue = done;
       break;
     }
 
@@ -708,6 +724,7 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       s.game = u.game;
       s.ledger = s.ledger.slice(0, u.ledgerLength);
       if (u.eventsLength !== undefined) p.events = p.events.slice(0, u.eventsLength);
+      if (u.adjustmentsLength !== undefined) p.adjustments = p.adjustments.slice(0, u.adjustmentsLength);
       break;
     }
 
@@ -733,6 +750,7 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       }
       const entry = lineupNow[action.gameIndex];
       if (!entry) reject('No such game');
+      if (entry.disabled) reject(`${entry.title} is switched off for this show`);
       if (!entry.implemented) reject(`${entry.title} is not implemented yet`);
       setPhase(s, 'gameIntro', now);
       s.gameIndex = action.gameIndex;
@@ -815,9 +833,10 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       const before = structuredClone(s.game);
       const ledgerLength = s.ledger.length;
       const eventsLength = p.events.length;
+      const adjustmentsLength = p.adjustments.length;
       const result = mod.host(s.game, action.action, gameContext(s, env));
       if (result?.undoLabel) {
-        s.undo = { label: result.undoLabel, gameIndex: s.gameIndex, game: before, ledgerLength, eventsLength, rev: 0 };
+        s.undo = { label: result.undoLabel, gameIndex: s.gameIndex, game: before, ledgerLength, eventsLength, adjustmentsLength, rev: 0 };
         return { state: commit(s, true), silent: false };
       }
       break;
@@ -1092,6 +1111,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
         ledger: state.ledger,
         devices: extras.devices,
         lanAddresses: extras.lanAddresses,
+        httpsPort: extras.httpsPort ?? null,
         contestantCount: capacity(),
         privateGuestBank: extras.privateGuestBank ?? { loaded: false, count: 0, importedAt: null },
         undo: state.undo && state.undo.rev === state.rev ? { label: state.undo.label, rev: state.undo.rev } : null,
@@ -1135,6 +1155,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
         ...base,
         role: 'tv',
         lanAddresses: extras.lanAddresses,
+        httpsPort: extras.httpsPort ?? null,
         // Preload the current game's music during its intro and while it runs.
         media: state.phase === 'gameIntro' || state.phase === 'game' ? (activeModule(state, env)?.media?.().map((m) => m.src) ?? []) : [],
         totals: null,
@@ -1172,7 +1193,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
           hostEntranceAt: prod.hostEntranceAt,
           ceremony: tvCeremony(state, env, extras),
           logo: env.whole.media?.logo ? `/media/${env.whole.media.logo}` : null,
-          act: act ? { id: act.id, numeral: act.numeral, title: act.title, subtitle: act.subtitle, at: prod.phaseAt, games: act.games.map((g) => LINEUP.find((x) => x.id === g)!).map((g) => ({ code: g.code, title: g.title })) } : null,
+          act: act ? { id: act.id, numeral: act.numeral, title: act.title, subtitle: act.subtitle, at: prod.phaseAt, games: actGames(env.whole, act.games).map((g) => LINEUP.find((x) => x.id === g)!).map((g) => ({ code: g.code, title: g.title })) } : null,
           gameIntro: state.phase === 'gameIntro' ? prod.gameIntro : null,
           roundReplayAt: prod.roundReplayAt,
           intermissionReason: intermission ? ((intermission.data.reason as string | null) ?? null) : null,
@@ -1209,6 +1230,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
       return {
         ...base,
         role: 'player',
+        httpsPort: extras.httpsPort ?? null,
         me: publicContestant(state, me, extras, true),
         profile: { actualName: me.actualName, name: me.name, colour: me.colour, quote: me.quote, portrait: me.portrait, submitted: !!me.profileAt, card: null }, // introductions stay a surprise (producer, 8 Dec)
         ceremony: playerCeremony(state, me.id),
@@ -1216,6 +1238,8 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
         social: {
           rules: soc.rules,
           maxRules: env.whole.maxRules,
+          hostName: env.whole.hostName,
+          hostPortrait: hostPortraitUrl(env.whole),
           immunity: immunityBalances(state, env.whole, !!env.rehearsal)[me.id]?.balance ?? 0,
           // A privilege only appears once the host has moved the round on to it (never before the reveal/spin).
           privilege: mine,

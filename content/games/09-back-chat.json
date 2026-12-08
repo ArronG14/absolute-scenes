@@ -1,0 +1,25 @@
+{
+  "gameTitle": "Back Chat",
+  "tagline": "Say it. Reverse it. Guess it.",
+  "settings": {
+    "turnsPerContestant": 4,
+    "ordinaryPoints": 10,
+    "familyPoints": 20,
+    "betSeconds": 20,
+    "maxStake": 20,
+    "stakePresets": [5, 10, 15, 20],
+    "maxRecordSeconds": 8
+  },
+  "names": {
+    "easy": ["SZA", "The Weeknd", "Lil Baby"],
+    "medium": ["Bad Bunny", "Justin Bieber", "Summer Walker"],
+    "hard": ["Michael Jackson", "Kim Kardashian", "D-Block Europe"]
+  },
+  "pronunciations": { "SZA": "said like a name: \"sizz-uh\" — not S-Z-A" },
+  "family": {
+    "_note": "The three secret 20-point names are PRIVATE: they live only in data/private/back-chat-family.json on the show laptop (git-ignored; this repository is public). Rehearsal always uses the stand-ins below.",
+    "count": 3,
+    "rehearsalStandIns": ["Rehearsal Name One", "Rehearsal Name Two", "Rehearsal Name Three"]
+  },
+  "demoExample": { "name": "Taylor Swift", "reversed": "Rolyat Tfiws" }
+}

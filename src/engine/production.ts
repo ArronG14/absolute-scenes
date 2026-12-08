@@ -240,7 +240,13 @@ export function computeRetro(s: ShowState, now: number, cfg: WholeShowConfig): R
   const used = soc?.redemptions.length ?? 0;
   const vars = (soc?.varLog ?? []).filter((v) => v.outcome && v.outcome !== 'cancelled');
   const overturned = vars.filter((v) => v.outcome === 'overturned').length;
-  const adjust = p.adjustments;
+  // Phase 3.1 Back Chat: wagers are championship adjustments keyed back-chat:bet:… (not host decisions).
+  const bcBets = p.adjustments.filter((a) => a.id.startsWith('back-chat:bet:'));
+  const bcWon = bcBets.filter((a) => a.amount > 0);
+  const bcGain = bcWon.reduce((x, a) => x + a.amount, 0);
+  const bcLoss = bcBets.filter((a) => a.amount < 0).reduce((x, a) => x - a.amount, 0);
+  const bcCracked = p.events.filter((e) => e.gameId === 'back-chat' && e.kind === 'correct').length;
+  const adjust = p.adjustments.filter((a) => !a.id.startsWith('back-chat:'));
   const minutes = p.showStartedAt ? Math.round((now - p.showStartedAt) / 60000) : 0;
   const breakMin = Math.round(p.intermission.totalMs / 60000);
   const rulesBroken = new Set(incidents.map((i) => i.ruleId)).size;
@@ -254,6 +260,10 @@ export function computeRetro(s: ShowState, now: number, cfg: WholeShowConfig): R
     { id: 'earned', value: String(earned), label: 'points won' },
     { id: 'lost', value: String(lost), label: 'points thrown away' },
     { id: 'gambled', value: String(gambled), label: 'points gambled on The Blind Bet' },
+    { id: 'backchat-cracked', value: String(bcCracked), label: bcCracked === 1 ? 'name cracked backwards' : 'names cracked backwards' },
+    { id: 'backchat-bets', value: String(bcBets.length), label: `bets at the Back Chat tables${bcBets.length ? ` · ${bcWon.length} came in` : ''}` },
+    { id: 'backchat-won', value: String(bcGain), label: 'points won betting on Back Chat' },
+    { id: 'backchat-lost', value: String(bcLoss), label: 'points lost to the Back Chat house' },
     { id: 'rules-made', value: String(rulesMade), label: rulesMade === 1 ? 'House Rule passed into law' : 'House Rules passed into law' },
     { id: 'repealed', value: String(repealed), label: 'laws repealed' },
     { id: 'offences', value: String(incidents.length), label: `rule breaks${rulesBroken > 1 ? ` across ${rulesBroken} different laws` : ''}` },

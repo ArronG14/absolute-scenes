@@ -178,7 +178,7 @@ describe('Rehearsal: jump to game', () => {
   it('rejects unimplemented or unknown games', () => {
     const h = harness({}, { rehearsal: true });
     h.startGame();
-    expect(() => h.host({ type: 'show.jumpToGame', gameIndex: 9 })).toThrow(/not implemented/);
+    expect(() => h.host({ type: 'show.jumpToGame', gameIndex: 6 })).toThrow(/switched off/); // 06B is off by default (Phase 3.1)
     expect(() => h.host({ type: 'show.jumpToGame', gameIndex: 99 })).toThrow(/No such game/);
     expect(h.state.phase).toBe('game');
   });

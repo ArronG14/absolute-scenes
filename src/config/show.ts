@@ -50,16 +50,19 @@ export const SHOW_CONFIG = {
     { id: 'finish-that-lyric', title: 'Finish That Lyric', code: '6B' },
     { id: 'specialist-round', title: 'The Specialist Round', code: '7' },
     { id: 'blind-bet', title: 'The Blind Bet', code: '8' },
-    // Game 09 is PARKED (separate spec pending): the slot stays in the running order and is skipped by the host.
-    { id: 'final-gamble', title: 'Game 9 (to be announced)', code: '9' },
+    // Game 09 — Back Chat (Phase 3.1, docs/15-phase-3-1.md).
+    { id: 'back-chat', title: 'Back Chat', code: '9' },
   ] satisfies LineupEntry[],
   /** Phase 2 §3: three on-screen acts. Subtitles are creative copy (delegated). */
   acts: [
     { id: 'act1', numeral: 'I', title: 'Act One', subtitle: 'Questionable Beginnings', games: ['big-fat-quiz', 'bullshit-or-britain', 'out-of-order'] },
     { id: 'act2', numeral: 'II', title: 'Act Two', subtitle: 'Things Get Personal', games: ['shot-in-the-dark', 'the-connection', 'name-that-tune', 'finish-that-lyric'] },
-    { id: 'act3', numeral: 'III', title: 'Act Three', subtitle: 'No Way Back', games: ['specialist-round', 'blind-bet', 'final-gamble'] },
+    { id: 'act3', numeral: 'III', title: 'Act Three', subtitle: 'No Way Back', games: ['specialist-round', 'blind-bet', 'back-chat'] },
   ] satisfies ActConfig[],
-  /** Phase 2 §6: exactly two scheduled overall leaderboard reveals, after these games' round-end workflow. */
+  /**
+   * Phase 2 §6: exactly two scheduled overall leaderboard reveals, after these games' round-end workflow.
+   * A disabled game hands its leaderboard to the previous enabled game (06B off → after 06A).
+   */
   leaderboardAfter: ['out-of-order', 'finish-that-lyric'],
 } as const;
 

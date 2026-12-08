@@ -12,7 +12,7 @@
  */
 import { reject } from '../../errors';
 import type { GameModule } from '../types';
-import { NTT_TRACK_COUNT, type NttContent, type NttTrack } from './content';
+import { NTT_TRACK_COUNT, fullClipSeconds, type NttContent, type NttTrack } from './content';
 
 export const NTT_ID = 'name-that-tune';
 
@@ -23,8 +23,10 @@ export interface NttPlayback {
   from: number;
   to: number;
   at: number;
-  /** Clip length for 'play' (1/2/3/5). */
+  /** Clip length for 'play' (1/2/3/5, or the full clip's length). */
   seconds: number;
+  /** Phase 3.1: the optional full-clip playback (no new scoring tier). */
+  full?: boolean;
 }
 
 export interface NttBuzz {
@@ -79,6 +81,8 @@ interface Base {
   number: number;
   complete: boolean;
   durations: number[];
+  /** Phase 3.1: seconds of the optional full clip for this track (null: not longer than 5 s). */
+  fullSeconds: number | null;
   tierPoints: Record<string, number>;
   maxRevealed: number;
   /** Title points available right now. */
@@ -112,7 +116,7 @@ export interface NttPlayerView extends Base {
   viewer: 'player';
   me: string;
   /** Players get timing only (no file paths). */
-  playing: { seconds: number; at: number; until: number } | null;
+  playing: { seconds: number; at: number; until: number; full?: boolean } | null;
 }
 export type NttView = NttHostView | NttTvView | NttPlayerView;
 
@@ -198,6 +202,17 @@ export function createNameThatTune(content: NttContent): GameModule<NttState> {
           r.maxRevealed = Math.max(r.maxRevealed, seconds);
           const from = t.media.startSeconds;
           r.playback = { seq: (r.playback?.seq ?? 0) + 1, kind: 'play', src: t.media.src, from, to: from + seconds, at: now, seconds };
+          return;
+        }
+        case 'playFull': {
+          // Phase 3.1: the whole supplied excerpt (when longer than 5 s, max 20 s). No new tier: the title is
+          // worth at most the 5-second value from now on (a clue still takes it to 1).
+          if (r.result) reject('This track is finished');
+          const full = fullClipSeconds(t, s.durations);
+          if (!full) reject('This recording is no longer than the 5-second clip');
+          r.maxRevealed = Math.max(r.maxRevealed, maxDuration);
+          const from = t.media.startSeconds;
+          r.playback = { seq: (r.playback?.seq ?? 0) + 1, kind: 'play', src: t.media.src, from, to: from + full, at: now, seconds: full, full: true };
           return;
         }
         case 'stop':
@@ -290,6 +305,7 @@ export function createNameThatTune(content: NttContent): GameModule<NttState> {
         number: r.index,
         complete: st.complete,
         durations: s.durations,
+        fullSeconds: fullClipSeconds(t, s.durations),
         tierPoints: s.tierPoints,
         maxRevealed: r.maxRevealed,
         points: points(r),
@@ -312,7 +328,7 @@ export function createNameThatTune(content: NttContent): GameModule<NttState> {
         ...base,
         viewer: 'player',
         me: viewer.contestantId,
-        playing: p && p.kind === 'play' ? { seconds: p.seconds, at: p.at, until: p.at + p.seconds * 1000 } : null,
+        playing: p && p.kind === 'play' ? { seconds: p.seconds, at: p.at, until: p.at + p.seconds * 1000, full: !!p.full } : null,
       } satisfies NttPlayerView;
     },
   };

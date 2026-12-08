@@ -4,7 +4,7 @@ import { hostBtn, hostScore, openShow, startGame01, type Show, finishRound, intr
 import { scoreShot } from '../../src/engine/games/shotInTheDark/engine';
 
 /**
- * One continuous show session: lobby → trailer → Games 1–5, 6A, 6B, 7, 8 → Game 9
+ * One continuous show session: lobby → trailer → Games 1–5, 6A, 6B, 7, 8 → Game 09 Back Chat next
  * placeholder. Contestants join once and never rejoin; scores accumulate.
  */
 const read = (f: string) => JSON.parse(fs.readFileSync(`content/games/${f}`, 'utf8'));
@@ -205,8 +205,8 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
   }
   await expect(tv.getByTestId('bb-recap')).toBeVisible();
   await finishRound(host);
-  await expect(tv.getByTestId('next-game-title')).toHaveText('Game 9 (to be announced)');
-  await expect(tv.getByTestId('transition-placeholder')).toBeVisible();
+  await expect(tv.getByTestId('next-game-title')).toHaveText('Back Chat'); // Phase 3.1: Game 09 is playable
+  await expect(tv.getByTestId('transition-placeholder')).toHaveCount(0);
   for (const [i, p] of players.entries()) {
     expect(p.page.url()).toBe(playerUrls[i]);
     await expect(p.page.getByTestId('player-name')).toHaveText(p.name);

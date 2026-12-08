@@ -648,6 +648,139 @@ function CountDown({ from }: { from: number }) {
   );
 }
 
+
+// ---------------------------------------------------------------- Game 09 Back Chat (Phase 3.1)
+// Example name only ("Taylor Swift" — not in the bank). Never mentions any hidden/bonus names.
+const BC_COL = { bg: '#1c1238', coral: '#ff5a5f', yellow: '#ffd23f', mint: '#3ee6b0', felt: '#0d5a3c', gold: '#e8b84a' };
+const DemoWave = ({ x, y, w = 520, active = true, colour = BC_COL.mint, delay = 0 }: { x: number; y: number; w?: number; active?: boolean; colour?: string; delay?: number }) => (
+  <div style={{ position: 'absolute', left: x, top: y, display: 'flex', gap: 10, alignItems: 'center', height: 120 }}>
+    {Array.from({ length: Math.floor(w / 26) }, (_, i) => (
+      <motion.div key={i} initial={{ scaleY: 0.2 }} animate={active ? { scaleY: [0.3, 0.3 + ((i * 37) % 70) / 100, 0.3] } : { scaleY: 0.3 }} transition={{ duration: 0.5 + (i % 4) * 0.1, repeat: Infinity, delay: delay + i * 0.02 }} style={{ width: 16, height: 110, background: colour, border: `3px solid ${INK}`, borderRadius: 6 }} />
+    ))}
+  </div>
+);
+const Mirror = ({ children }: { children: string }) => <span style={{ display: 'inline-block', transform: 'scaleX(-1)' }}>{children}</span>;
+
+const bc: GameDemo = {
+  motif: '◀◀',
+  tagline: 'Say it. Reverse it. Guess it.',
+  steps: [
+    {
+      caption: <>On your turn, <b>pick a champion</b> — another player or the host. Then head to the <b>guessing seat</b> and put the <b>headphones</b> on.</>,
+      Scene: ({ people }) => {
+        const ps = fallbackPeople(people);
+        return (
+          <>
+            <MockPhone person={ps[0]} x={140} y={40} scale={1.05}>
+              <div className="display" style={{ position: 'absolute', left: 0, right: 0, top: 24, textAlign: 'center', fontSize: 34 }}>PICK YOUR CHAMPION</div>
+              {[ps[1].name, ps[2].name, 'Host'].map((n, i) => (
+                <PhoneBtn key={n} y={100 + i * 100} h={80} selectedAt={i === 1 ? 1.6 : undefined}>{n}</PhoneBtn>
+              ))}
+            </MockPhone>
+            <Tap x={300} y={360} delay={1.4} />
+            <motion.div initial={{ x: 400, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ ...spring.soft, delay: 2.2 }} style={{ position: 'absolute', left: 900, top: 160, width: 820, background: BC_COL.yellow, border: `8px solid ${INK}`, boxShadow: `14px 14px 0 ${INK}`, padding: '30px 34px', transform: 'rotate(-1.5deg)' }}>
+              <div className="display" style={{ fontSize: 80, lineHeight: 1 }}>🎧 TO THE GUESSING SEAT</div>
+              <div style={{ fontSize: 34, fontWeight: 750, marginTop: 10 }}>Headphones on — you mustn’t hear the name.</div>
+            </motion.div>
+          </>
+        );
+      },
+    },
+    {
+      caption: <>Your champion secretly <b>records the name</b>. You hear it <b>backwards</b> — as many times as you like.</>,
+      Scene: ({ people }) => {
+        const ps = fallbackPeople(people);
+        return (
+          <>
+            <MockPhone person={ps[2]} x={140} y={40} scale={1.05}>
+              <div style={{ position: 'absolute', left: 0, right: 0, top: 30, textAlign: 'center', fontSize: 22, fontWeight: 800 }}>SECRET NAME</div>
+              <div className="display" style={{ position: 'absolute', left: 20, right: 20, top: 80, textAlign: 'center', fontSize: 48, background: CREAM, border: `5px solid ${INK}`, padding: '8px 0 12px' }}>TAYLOR SWIFT</div>
+              <PhoneBtn y={300} h={90} colour={BC_COL.coral} selectedAt={0.8}>🎙️ Record</PhoneBtn>
+            </MockPhone>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.6 }}>
+              <div className="display" style={{ position: 'absolute', left: 820, top: 120, fontSize: 120, color: BC_COL.yellow, textShadow: inkOutline(5, INK, 10) }}>◀◀ REVERSED</div>
+              <DemoWave x={820} y={300} w={900} delay={1.8} />
+              <div className="display" style={{ position: 'absolute', left: 820, top: 470, fontSize: 96, color: '#fff', textShadow: inkOutline(4, INK, 8) }}><Mirror>TAYLOR SWIFT</Mirror></div>
+              <div style={{ position: 'absolute', left: 820, top: 600, fontSize: 40, fontWeight: 800, color: '#fff' }}>“Tfiws rolyat…?” Listen again. And again.</div>
+            </motion.div>
+          </>
+        );
+      },
+    },
+    {
+      caption: <>Back in your seat: record <b>one attempt</b> at saying what you heard. We reverse <b>your attempt</b> — will it sound like the real name?</>,
+      Scene: ({ people }) => {
+        const ps = fallbackPeople(people);
+        return (
+          <>
+            <MockPhone person={ps[0]} x={140} y={40} scale={1.05}>
+              <PhoneBtn y={60} h={90} colour={BC_COL.mint}>◀◀ Listen</PhoneBtn>
+              <PhoneBtn y={180} h={90} colour={BC_COL.coral} selectedAt={1}>🎙️ Record my attempt</PhoneBtn>
+              <PhoneBtn y={300} h={90} selectedAt={2.4}>Submit ▶</PhoneBtn>
+            </MockPhone>
+            <div className="display" style={{ position: 'absolute', left: 820, top: 110, fontSize: 96, color: '#fff', textShadow: inkOutline(4, INK, 8) }}>ONE GO ONLY</div>
+            <After delay={2.8}>
+              <DemoWave x={820} y={260} w={900} colour={BC_COL.coral} />
+              <div className="display" style={{ position: 'absolute', left: 820, top: 420, fontSize: 110, color: BC_COL.mint, textShadow: inkOutline(5, INK, 10) }}>🔁 REVERSED BACK</div>
+              <div style={{ position: 'absolute', left: 820, top: 560, fontSize: 40, fontWeight: 800, color: '#fff' }}>You can listen to it privately. Keep your answer to yourself!</div>
+            </After>
+          </>
+        );
+      },
+    },
+    {
+      caption: <>Meanwhile <b>bets are open</b> for <b>20 seconds</b>: the other two predict <b>Correct</b> or <b>Incorrect</b> and stake <b>1–20</b> points. Right: <b>win</b> the stake. Wrong: <b>lose</b> it.</>,
+      Scene: ({ people }) => {
+        const ps = fallbackPeople(people);
+        return (
+          <>
+            <div style={{ position: 'absolute', inset: 0, background: BC_COL.felt }} />
+            <div className="display" style={{ position: 'absolute', left: 0, right: 0, top: 30, textAlign: 'center', fontSize: 110, color: BC_COL.gold, textShadow: inkOutline(5, INK, 10) }}>BETS ARE OPEN · 20</div>
+            <MockPhone person={ps[1]} x={220} y={190} scale={0.95}>
+              <PhoneBtn y={40} h={80} colour={BC_COL.mint} selectedAt={1}>✓ Correct</PhoneBtn>
+              <PhoneBtn y={140} h={80} colour={BC_COL.gold} selectedAt={1.8}>15</PhoneBtn>
+              <PhoneBtn y={240} h={80} selectedAt={2.6}>🔒 Lock bet</PhoneBtn>
+            </MockPhone>
+            <MockPhone person={ps[2]} x={1360} y={190} scale={0.95} delay={0.2}>
+              <PhoneBtn y={40} h={80} colour={BC_COL.coral} selectedAt={1.3}>✗ Incorrect</PhoneBtn>
+              <PhoneBtn y={140} h={80} colour={BC_COL.gold} selectedAt={2}>20</PhoneBtn>
+              <PhoneBtn y={240} h={80} selectedAt={2.9}>🔒 Lock bet</PhoneBtn>
+            </MockPhone>
+            <After delay={3.4}>
+              <div style={{ position: 'absolute', left: 700, top: 300, width: 520, textAlign: 'center' }}>
+                <div className="display" style={{ fontSize: 60, color: '#fff', textShadow: inkOutline(3, INK, 6) }}>RIGHT</div>
+                <div className="display" style={{ fontSize: 120, color: BC_COL.gold, textShadow: inkOutline(5, INK, 10) }}>+15</div>
+                <div className="display" style={{ fontSize: 60, color: '#fff', textShadow: inkOutline(3, INK, 6) }}>WRONG</div>
+                <div className="display" style={{ fontSize: 120, color: BC_COL.coral, textShadow: inkOutline(5, INK, 10) }}>−20</div>
+              </div>
+            </After>
+          </>
+        );
+      },
+    },
+    {
+      caption: <>Bets closed? The room hears your reconstruction — then <b>one answer</b>. Name it and score <b>10 points</b>. (Bets are championship points only.)</>,
+      Scene: ({ people }) => {
+        const ps = fallbackPeople(people);
+        return (
+          <>
+            <MiniTv x={140} y={40} w={900} h={460} bg={BC_COL.bg}>
+              <div className="display" style={{ position: 'absolute', left: 0, right: 0, top: 40, textAlign: 'center', fontSize: 64, color: BC_COL.yellow }}>THE RECONSTRUCTION</div>
+              <DemoWave x={90} y={170} w={720} />
+            </MiniTv>
+            <After delay={2}>
+              <motion.div initial={{ scale: 2, opacity: 0, rotate: -8 }} animate={{ scale: 1, opacity: 1, rotate: -3 }} transition={spring.slam} className="display" style={{ position: 'absolute', left: 1120, top: 100, fontSize: 90, background: CREAM, border: `8px solid ${INK}`, boxShadow: `12px 12px 0 ${INK}`, padding: '10px 30px 18px' }}>TAYLOR SWIFT</motion.div>
+              <Mark ok x={1160} y={320} />
+              <PointsPop value={10} x={1400} y={330} delay={0.4} size={130} />
+              <div style={{ position: 'absolute', left: 1120, top: 520, fontSize: 36, fontWeight: 800, color: '#fff' }}>{ps[0].name} names it!</div>
+            </After>
+          </>
+        );
+      },
+    },
+  ],
+};
+
 export const GAME_DEMOS: Record<string, GameDemo> = {
   'big-fat-quiz': bfq,
   'bullshit-or-britain': bob,
@@ -658,6 +791,7 @@ export const GAME_DEMOS: Record<string, GameDemo> = {
   'finish-that-lyric': ftl,
   'specialist-round': spec,
   'blind-bet': bb,
+  'back-chat': bc,
 };
 
 export type { DemoProps };

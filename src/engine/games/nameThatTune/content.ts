@@ -18,7 +18,22 @@ export interface NttTrack {
   clue1Source: string;
   /** Clue 2: the artist reveal text shown on TV (never contains the title). */
   clue2: string;
-  media: MusicMedia & { startSeconds: number };
+  /**
+   * startSeconds: where every tier starts. durationSeconds (Phase 3.1): the real file's length — a track
+   * longer than the longest tier gets an optional full-clip button (capped at FULL_CLIP_MAX_SECONDS).
+   */
+  media: MusicMedia & { startSeconds: number; durationSeconds?: number };
+}
+
+/** Phase 3.1: the optional full-clip playback never runs longer than this. */
+export const FULL_CLIP_MAX_SECONDS = 20;
+
+/** Seconds the optional full clip plays (null when the recording isn't longer than the longest tier). */
+export function fullClipSeconds(t: NttTrack, durations: number[]): number | null {
+  const d = t.media.durationSeconds;
+  if (typeof d !== 'number' || t.media.placeholder) return null;
+  const available = d - t.media.startSeconds;
+  return available > Math.max(...durations) + 0.05 ? Math.min(available, FULL_CLIP_MAX_SECONDS) : null;
 }
 
 export interface NttContent {
@@ -46,6 +61,7 @@ export function validateMedia(m: unknown, label: string, needStart = false): str
   if (typeof x.src !== 'string' || !x.src.trim() || x.src.includes('..') || x.src.startsWith('/')) errors.push(`${label}: media.src must be a relative path under /media`);
   if (typeof x.placeholder !== 'boolean') errors.push(`${label}: media.placeholder must be true or false`);
   if (needStart && !(typeof x.startSeconds === 'number' && x.startSeconds >= 0)) errors.push(`${label}: media.startSeconds must be ≥ 0`);
+  if (x.durationSeconds !== undefined && !(typeof x.durationSeconds === 'number' && x.durationSeconds > 0)) errors.push(`${label}: media.durationSeconds must be a positive number`);
   return errors;
 }
 

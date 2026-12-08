@@ -268,8 +268,8 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   await show.shot(tv, 'g08-18-recap');
   for (const p of players) expect(await hostScore(host, p.name)).toBe(score[p.name]);
   await finishRound(host);
-  await expect(tv.getByTestId('next-game-title')).toHaveText('Game 9 (to be announced)');
-  await expect(tv.getByTestId('transition-placeholder')).toBeVisible();
+  await expect(tv.getByTestId('next-game-title')).toHaveText('Back Chat'); // Phase 3.1: Game 09 is playable
+  await expect(tv.getByTestId('transition-placeholder')).toHaveCount(0);
   await show.close();
 });
 

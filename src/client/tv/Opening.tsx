@@ -20,9 +20,11 @@ import { mediaUrl } from '../media/clips';
 import { useShowCue } from './AudioDirector';
 import { Big, Bulbs, COBALT, CREAM, GOLD, Halftone, INK, NamePlate, PINK, RED, Spotlights, Stamp, Sunburst, YELLOW, full } from './kit';
 
-export function joinUrl(view: { lanAddresses: string[]; sessionId: string }): string {
+export function joinUrl(view: { lanAddresses: string[]; sessionId: string; httpsPort?: number | null }): string {
   const isLocal = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname);
   const host = isLocal ? (view.lanAddresses[0] ?? location.hostname) : location.hostname;
+  // Phase 3.1: phones join over HTTPS when the laptop offers it (Back Chat needs their microphones).
+  if (view.httpsPort) return `https://${host}:${view.httpsPort}/play?s=${view.sessionId}`;
   const port = location.port ? `:${location.port}` : '';
   return `${location.protocol}//${host}${port}/play?s=${view.sessionId}`;
 }

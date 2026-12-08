@@ -16,9 +16,10 @@
     "media:placeholders": "tsx scripts/make-placeholder-audio.ts",
     "media:check": "tsx scripts/media-check.ts",
     "media:extract": "tsx scripts/extract-audio.ts",
-    "audio:build": "tsx scripts/make-show-audio.ts"
+    "audio:build": "tsx scripts/make-show-audio.ts",
+    "media:import-06a": "tsx scripts/import-06a.ts"
   },
-  "description": "Questionable Behaviour — live gameshow app",
+  "description": "Questionable Behaviour \u2014 live gameshow app",
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.1",
     "@fontsource/dm-serif-display": "^5.3.1",

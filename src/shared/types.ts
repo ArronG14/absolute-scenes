@@ -83,6 +83,8 @@ export interface UndoEntry {
   ledgerLength: number;
   /** Stat-event count before the action (removed with it on undo). */
   eventsLength?: number;
+  /** Phase 3.1: championship-adjustment count before the action (Back Chat bet settlements are undone with it). */
+  adjustmentsLength?: number;
   /** State revision right after the action. Undo is only allowed while rev still matches. */
   rev: number;
 }
@@ -113,7 +115,10 @@ export interface LineupView {
   title: string;
   /** Display number, e.g. "6A". */
   code: string;
+  /** Playable in this show: a module exists and the game isn't disabled (whole-show.json → disabledGames). */
   implemented: boolean;
+  /** Phase 3.1: left out of this show by configuration (e.g. 06B). Never offered, introduced or counted. */
+  disabled?: boolean;
 }
 
 /** What the TV's browser found when it decoded a music file. */
@@ -164,6 +169,8 @@ export interface HostView extends BaseView {
   ledger: LedgerEntry[];
   devices: DeviceInfo[];
   lanAddresses: string[];
+  /** Phase 3.1: HTTPS port on the laptop (Back Chat microphones), or null. */
+  httpsPort: number | null;
   contestantCount: number;
   /** Status of the privately imported guest (Arsenal) bank — never its content. */
   privateGuestBank: { loaded: boolean; count: number; importedAt: number | null };
@@ -328,6 +335,9 @@ export interface PhoneForfeit {
 export interface PlayerSocialView {
   rules: HouseRule[];
   maxRules: number;
+  /** Phase 3.1: the host's name and portrait (Back Chat: the host can be your champion). */
+  hostName: string;
+  hostPortrait: string | null;
   immunity: number;
   privilege: RulePrivilege | null;
   paused: boolean;
@@ -347,6 +357,8 @@ export type { HouseRule, Incident, Overlay, RoundResult, RulePrivilege, SocialSt
 export interface TvView extends BaseView {
   role: 'tv';
   lanAddresses: string[];
+  /** Phase 3.1: HTTPS port on the laptop (Back Chat microphones), or null. */
+  httpsPort: number | null;
   /** Media files the TV should preload (and report on) for the current game. */
   media: string[];
   social: TvSocialView;
@@ -357,6 +369,8 @@ export interface TvView extends BaseView {
 
 export interface PlayerView extends BaseView {
   role: 'player';
+  /** Phase 3.1: HTTPS port on the laptop (a phone on plain http is offered the secure link for its microphone). */
+  httpsPort: number | null;
   me: ContestantPublic;
   /** Own profile (the phone that owns it always sees it; nobody else does until the intro). */
   profile: { actualName: string; name: string; colour: string; quote: string; portrait: string | null; submitted: boolean; card: PersonCard | null };

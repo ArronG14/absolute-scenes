@@ -3,6 +3,7 @@
   "hostFullName": "Arron Gill",
   "maxRules": 2,
   "bountyMax": 200,
+  "disabledGames": ["finish-that-lyric"],
   "firstRule": {
     "title": "LEFT HAND ONLY",
     "text": "You may hold your drink in either hand, but when taking a sip your right hand cannot be touching the glass."

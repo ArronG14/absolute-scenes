@@ -39,6 +39,9 @@ export default defineConfig({
       QB_NO_CAFFEINATE: '1',
       // Owner trailers/narrations stay out of the shared e2e server (fallback paths); phase21.spec spawns its own with real-format test media.
       QB_SHOW_MEDIA_DIR: 'data/e2e-show-media',
+      // Phase 3.1: the shared server keeps 06B switched on (its tests) and HTTP only; phase31.spec spawns the default show (06B off, HTTPS on).
+      QB_DISABLED_GAMES: '',
+      QB_HTTPS: '0',
     },
   },
 });

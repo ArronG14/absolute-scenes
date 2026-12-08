@@ -921,3 +921,239 @@
 }
 .power-row-head { display: flex; align-items: center; gap: 8px; font-size: 18px; }
 .power-armed { font-weight: 800; font-size: 14px; color: #5a3b7a; }
+
+/* ===================================================================== */
+/* Phase 3.1: Game 09 Back Chat on the phone                             */
+/* ===================================================================== */
+.bc-phone {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px 24px;
+}
+.bc-phone-head {
+  text-align: center;
+}
+.bc-phone-head p {
+  margin: 6px 0 0;
+  font-weight: 650;
+}
+.bc-phone-title {
+  font-size: 40px;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.bc-card {
+  border: 5px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 6px 6px 0 var(--ink);
+  padding: 18px 16px 20px;
+  margin: 12px 14px;
+  color: #140c26;
+  text-align: center;
+}
+.bc-phone .bc-card {
+  margin: 0;
+}
+.bc-card-big {
+  font-size: 34px;
+  line-height: 1.02;
+  text-transform: uppercase;
+}
+.bc-card-small {
+  margin: 8px 0 0;
+  font-weight: 700;
+  font-size: 17px;
+}
+.bc-champions {
+  display: grid;
+  gap: 10px;
+}
+.bc-champion {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 96px;
+  border: 5px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 5px 5px 0 var(--ink);
+  padding: 6px 14px;
+  font: inherit;
+  text-align: left;
+  touch-action: manipulation;
+}
+.bc-champion .display {
+  font-size: 34px;
+  text-transform: uppercase;
+}
+.bc-mic-warn {
+  background: #fff1c2;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-weight: 700;
+  font-size: 15px;
+}
+.bc-recorder {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bc-rec-status {
+  text-align: center;
+  font-weight: 800;
+  font-size: 18px;
+  min-height: 26px;
+}
+.bc-btn-rec {
+  background: #ff5a5f !important;
+  color: #fff !important;
+}
+.bc-btn-stop {
+  background: #140c26 !important;
+  color: #fff !important;
+}
+.bc-btn-listen {
+  background: #3ee6b0 !important;
+  color: #140c26 !important;
+  min-height: 84px;
+}
+.bc-btn-listen.on {
+  background: #140c26 !important;
+  color: #3ee6b0 !important;
+}
+.bc-banner {
+  background: #ffd23f;
+  color: #140c26;
+  border: 4px solid var(--ink);
+  border-radius: 14px;
+  padding: 10px 12px;
+  font-weight: 800;
+  text-align: center;
+}
+.bc-secret {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 46px;
+  line-height: 1;
+  background: #fff6e5;
+  color: #140c26;
+  border: 6px solid var(--ink);
+  box-shadow: 7px 7px 0 var(--ink);
+  padding: 10px 18px 14px;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.bc-pron {
+  font-style: italic;
+}
+.bc-note {
+  text-align: center;
+  font-weight: 750;
+}
+/* The private casino (20 seconds, thumb-sized). */
+.bc-casino {
+  background: #0d5a3c;
+  color: #fff6e5;
+  border-radius: 18px;
+  margin: 8px;
+  border: 5px solid var(--ink);
+}
+.bc-bet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.bc-bet-head .display {
+  font-size: 30px;
+  color: #e8b84a;
+}
+.bc-bet-clock {
+  font-size: 44px !important;
+  color: #fff6e5 !important;
+  background: #140c26;
+  border-radius: 50%;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+}
+.bc-bet-clock.hot {
+  color: #ff5a5f !important;
+}
+.bc-bet-q {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  text-align: center;
+}
+.bc-pred {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.bc-pred-btn {
+  min-height: 72px;
+  border: 5px solid var(--ink);
+  border-radius: 16px;
+  font: inherit;
+  font-weight: 900;
+  font-size: 22px;
+  background: #fff6e5;
+  color: #140c26;
+  touch-action: manipulation;
+}
+.bc-pred-btn.yes.on {
+  background: #3ee6b0;
+  box-shadow: inset 0 0 0 4px #140c26;
+}
+.bc-pred-btn.no.on {
+  background: #ff5a5f;
+  color: #fff;
+  box-shadow: inset 0 0 0 4px #140c26;
+}
+.bc-stakes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.bc-chip {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 5px dashed #140c26;
+  background: #e8b84a;
+  color: #140c26;
+  font: inherit;
+  font-weight: 900;
+  font-size: 24px;
+  touch-action: manipulation;
+}
+.bc-chip.on {
+  background: #fff6e5;
+  border-style: solid;
+  box-shadow: 0 0 0 4px #ffd23f;
+}
+.bc-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+.bc-stepper .btn {
+  width: 64px;
+  min-height: 56px;
+  font-size: 30px;
+}
+.bc-stepper .display {
+  font-size: 54px;
+  min-width: 70px;
+  text-align: center;
+}
+.bc-odds {
+  text-align: center;
+  font-weight: 750;
+}
+.bc-casino .btn-ghost {
+  color: #fff6e5;
+  border-color: #fff6e5;
+}

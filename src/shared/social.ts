@@ -14,6 +14,12 @@ export interface WholeShowConfig {
   hostFullName: string;
   /** Ordinary House Rules active at once (Phase 3: two; the Headmaster is separate). */
   maxRules: number;
+  /**
+   * Phase 3.1: lineup ids left out of this show (the game stays in the code, content and tests).
+   * Default: ["finish-that-lyric"] (06B off). Remove it to restore 06B after 06A. Env override for tests:
+   * QB_DISABLED_GAMES (comma-separated; empty = none).
+   */
+  disabledGames?: string[];
   /** Phase 3: largest reward the host may put on a bounty (whole points). Optional; default 200. */
   bountyMax?: number;
   firstRule: { title: string; text: string };

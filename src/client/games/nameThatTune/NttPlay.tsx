@@ -41,7 +41,7 @@ export function NttPlay({ view, client }: Props) {
       <div className="ntt-phone" data-testid="ntt-phone" data-state="waiting">
         <div className="ntt-phone-card">
           <div className="label" style={{ color: 'inherit' }}>Track {g.index + 1} of {g.total} · worth {g.points}</div>
-          <div className="display" style={{ fontSize: 40, lineHeight: 1 }}>{playing ? `🎵 ${g.playing!.seconds}-second clip…` : 'Listen…'}</div>
+          <div className="display" style={{ fontSize: 40, lineHeight: 1 }}>{playing ? (g.playing!.full ? '🎵 The full clip…' : `🎵 ${g.playing!.seconds}-second clip…`) : 'Listen…'}</div>
           <div style={{ fontWeight: 700 }}>Buzzers open when the host says.</div>
         </div>
       </div>

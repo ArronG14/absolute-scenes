@@ -32,9 +32,10 @@
       "clue1Source": "https://au.variety.com/2026/music/news/gta-vi-trailer-justice-original-score-song-sza-tame-impala-41354",
       "clue2": "ARTIST: Justice",
       "media": {
-        "src": "placeholder/ntt-01.wav",
+        "src": "ntt-01.m4a",
         "startSeconds": 0,
-        "placeholder": true
+        "durationSeconds": 14.16,
+        "placeholder": false
       }
     },
     {
@@ -48,9 +49,10 @@
       "clue1Source": "https://www.universalmusic.ca/press-releases/dave-shares-official-video-for-raindance-ft-tems/",
       "clue2": "ARTIST: Dave",
       "media": {
-        "src": "placeholder/ntt-02.wav",
+        "src": "ntt-02.m4a",
         "startSeconds": 0,
-        "placeholder": true
+        "durationSeconds": 4.57,
+        "placeholder": false
       }
     },
     {
@@ -62,9 +64,10 @@
       "clue1Source": "https://www.thetimes.com/uk/media/article/spotify-wrapped-2026-comedy-podcasts-drake-taylors-swift-olivia-dean-uk-20drqk99x",
       "clue2": "ARTIST: Olivia Dean",
       "media": {
-        "src": "placeholder/ntt-03.wav",
+        "src": "ntt-03.m4a",
         "startSeconds": 0,
-        "placeholder": true
+        "durationSeconds": 6.52,
+        "placeholder": false
       }
     },
     {
@@ -78,9 +81,10 @@
       "clue1Source": "https://www.brits.co.uk/news/2026/rein-me-in-wins-song-of-the-year/",
       "clue2": "ARTISTS: Sam Fender & Olivia Dean",
       "media": {
-        "src": "placeholder/ntt-04.wav",
+        "src": "ntt-04.m4a",
         "startSeconds": 0,
-        "placeholder": true
+        "durationSeconds": 12.49,
+        "placeholder": false
       }
     },
     {
@@ -92,9 +96,10 @@
       "clue1Source": "https://people.com/raye-says-all-the-brides-are-ignoring-the-lyrics-to-where-is-my-husband-it-s-really-a-single-person-s-perspective-12293240",
       "clue2": "ARTIST: RAYE",
       "media": {
-        "src": "placeholder/ntt-05.wav",
+        "src": "ntt-05.m4a",
         "startSeconds": 0,
-        "placeholder": true
+        "durationSeconds": 7.04,
+        "placeholder": false
       }
     },
     {
@@ -108,9 +113,10 @@
       "clue1Source": "https://www.jambase.com/article/zara-larsson-pinkpantheress-stateside-all-points-east",
       "clue2": "ARTISTS: PinkPantheress & Zara Larsson",
       "media": {
-        "src": "placeholder/ntt-06.wav",
+        "src": "ntt-06.m4a",
         "startSeconds": 0,
-        "placeholder": true
+        "durationSeconds": 6.43,
+        "placeholder": false
       }
     },
     {
@@ -122,9 +128,10 @@
       "clue1Source": "https://www.sonymusic.ca/press_release/rb-breakout-star-kwn-releases-anticipated-new-ep-and-all-pride-aside",
       "clue2": "ARTIST: kwn",
       "media": {
-        "src": "placeholder/ntt-07.wav",
+        "src": "ntt-07.m4a",
         "startSeconds": 0,
-        "placeholder": true
+        "durationSeconds": 5.74,
+        "placeholder": false
       }
     },
     {
@@ -139,9 +146,10 @@
       "clue1Source": "https://www.universalmusic.ca/2025/11/14/summer-walker-releases-her-highly-anticipated-third-studio-album-finally-over-it/",
       "clue2": "ARTISTS: Summer Walker, Latto & Doja Cat",
       "media": {
-        "src": "placeholder/ntt-08.wav",
+        "src": "ntt-08.m4a",
         "startSeconds": 0,
-        "placeholder": true
+        "durationSeconds": 5.43,
+        "placeholder": false
       }
     },
     {
@@ -153,9 +161,10 @@
       "clue1Source": "https://pitchfork.com/news/kehlani-wins-best-randb-performance-for-folded-at-2026-grammys/",
       "clue2": "ARTIST: Kehlani",
       "media": {
-        "src": "placeholder/ntt-09.wav",
+        "src": "ntt-09.m4a",
         "startSeconds": 0,
-        "placeholder": true
+        "durationSeconds": 5.18,
+        "placeholder": false
       }
     },
     {
@@ -167,9 +176,10 @@
       "clue1Source": "https://newsroom.tiktok.com/tiktok-goes-behind-the-breakthrough-with-bella-kay?lang=en",
       "clue2": "ARTIST: Bella Kay",
       "media": {
-        "src": "placeholder/ntt-10.wav",
+        "src": "ntt-10.m4a",
         "startSeconds": 0,
-        "placeholder": true
+        "durationSeconds": 5.29,
+        "placeholder": false
       }
     }
   ]

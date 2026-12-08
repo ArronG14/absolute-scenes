@@ -124,7 +124,7 @@ function TrackBoard({ g, playing, now }: { g: NttTvView; playing: boolean; now: 
           <div>
             {playing && p ? (
               <>
-                <div className="display" data-testid="ntt-playing" style={{ fontSize: 60, textTransform: 'uppercase', lineHeight: 1 }}>{p.seconds}-second clip</div>
+                <div className="display" data-testid="ntt-playing" style={{ fontSize: 60, textTransform: 'uppercase', lineHeight: 1 }}>{p.full ? 'The full clip' : `${p.seconds}-second clip`}</div>
                 <div style={{ width: 300, height: 22, border: `5px solid ${INK}`, marginTop: 10, background: MUSIC.paper }}>
                   <div style={{ width: `${frac * 100}%`, height: '100%', background: MUSIC.blue }} />
                 </div>

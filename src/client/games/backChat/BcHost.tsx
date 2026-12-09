@@ -188,7 +188,13 @@ function HostRecorder({ g, view, client }: { g: G; view: HostView; client: ShowC
     <section className="card stack" data-testid="host-bc-recorder" data-state={rec.state}>
       <div className="label">You’re the champion · say it clearly</div>
       <div className="display" style={{ fontSize: 40 }}>{g.answer}</div>
-      {problem && <div className="error-text">This page can’t use the microphone — open the host panel on https://…:{view.httpsPort ?? 3443} (see docs).</div>}
+      {problem && (
+        <div className="error-text" data-testid="host-bc-mic-warn">
+          This page can’t use the microphone. Open the secure host panel:{' '}
+          <a href={`https://${view.lanAddresses[0] ?? location.hostname}:${view.httpsPort ?? 3443}/host`}>https://{view.lanAddresses[0] ?? location.hostname}:{view.httpsPort ?? 3443}/host</a>
+          {' '}(first time on this iPad: trust the certificate from <a href={`http://${view.lanAddresses[0] ?? location.hostname}:3000/ca`}>this link</a> → Settings → Profile Downloaded → Install → General → About → Certificate Trust Settings).
+        </div>
+      )}
       <div className="row" style={{ gap: 10 }}>
         {rec.state === 'recording' ? (
           <button className="btn btn-xl" style={{ flex: 1 }} data-testid="host-bc-rec-stop" onClick={() => rec.stop()}>■ Stop</button>

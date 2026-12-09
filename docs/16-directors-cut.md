@@ -1492,3 +1492,11 @@ Game 01 Q01 wording · Game 02 Q01 explanation (theft Aug 2025 vs sentencing Dec
 
 ## Tests
 Unit (`npm test`): `directorsCut.test.ts` (forfeits & host-only completion, Buy Your Freedom atomic/once/exclusions/toast, freedom on shared forfeits, power freeze → Resume with time handed back, between-question auto clear, the ten statistics, rehearsal recovery, terminology guard), `chaos.test.ts` (seven demos before spins, no acquisition announcements, one-way Partners, Bonnie & Clyde pairs, Snitches on the Host), `wholeShow.test.ts` (new opening order, Q01 bug, private acquisitions, 11 designations), `production.test.ts` (nine awards, ten stats). Browser: `phase3.spec.ts` (the whole new opening incl. seven demos, animated phone wheel, POWERS SEALED), `directorsCut.spec.ts` (Partners banner, Host caught out, badge/panel, freedom confirm + toast over a live question, Resume, shots owed, Most Wanted / Worst Student / Bonnie & Clyde, all ten retro screens → "And it all comes down to this"). Screenshots `test-screens/p3-*`, `test-screens/dc-*`.
+
+
+## Producer follow-ups after delivery (9 Dec 2026, pushed)
+- Partners in Crime runs **5 minutes** (`PARTNERS_MS`; Silence stays at `EFFECT_MS` = 3 min). Descriptions, demo, announcement and banner follow.
+- The seven power demos keep every explanation on screen; each new bubble appears underneath (~3 s per step), with the phone mock beside them.
+- Game 06A: **playing any clip (or the full clip) opens the buzzers** unless someone is mid-answer; the manual Open buzzers button still works; wrong answers still reopen.
+- Back Chat host recorder: the microphone warning links straight to the secure host page and the certificate download.
+- Microphone/HTTPS on real iPhones: not yet confirmed. Option A — tap through Safari's warning (may record; the live socket may not survive); Option B — install the CA profile (reliable). The join QR already points phones at https.

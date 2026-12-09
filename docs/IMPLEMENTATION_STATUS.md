@@ -59,6 +59,8 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 
 ## Verification log
 
+- 2026-12-09 late (follow-ups: 5-minute Partners, stacked demos, 6A clips open buzzers, mic-warning links) — typecheck clean; **290 unit tests** (6A and Partners tests updated). Browser suite not re-run for these small changes.
+
 - 2026-12-09 (Director's Cut, local only — not pushed) — typecheck clean; **290 unit tests**; production build OK; **full Playwright run 51/52** (Chromium + WebKit, 34.8 min) on the delivered build; the one failure (WebKit Game 08 crash/restart) was a test race — the host tapped Pass while its socket was still reconnecting after the second restart (the app correctly answered "try again") — the test now waits for the host as well and passes on both engines; `directorsCut.spec.ts` re-run green on both engines after the final host-drawer tweak. Found and fixed on the way: the Q01 immunity (rehearsal-only TEST designation), a third Game 01 immunity slot (Q17), Game 03 Set 5's answer order, and Buy Your Freedom wrongly clearing a partner's shared forfeit. Screenshots `test-screens/p3-*`, `dc-*` reviewed. **Not run on the physical kit.**
 
 - 2026-12-09 (Phase 3.1 — Back Chat, real 06A media, 06B off) — typecheck clean; **278 unit tests**; production build OK; **full Playwright run 50/50 passed** (Chromium + WebKit, 29.1 min) incl. new `phase31.spec.ts` (default lineup, HTTPS, Back Chat end to end on both engines with a real AAC recording, Chromium fake-microphone reversal check, 06A real media + full clip). Screenshots `test-screens/p31-*` reviewed; fixed on the way: rules-card visuals, demo/ready-card capture timing. **Not run on the physical iPhones/iPad/TV; certificate install and microphones untested on devices.**

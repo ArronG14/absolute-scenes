@@ -345,7 +345,7 @@ export function BountyTutorial({ d }: { d: D }) {
 
 const POWER_DEMO: Record<PowerKind, { beats: { title: string; text: string; phone?: ReactNode }[] }> = {
   immunity: { beats: [{ title: 'Caught? That’s a shot…', text: 'Caught breaking a House Rule = a forfeit.' }, { title: 'Tap 🛡 on your forfeit', text: 'Shot cancelled. The offence still counts.', phone: <PhoneButton>🛡 Use Diplomatic Immunity</PhoneButton> }, { title: 'One shield, one shot', text: 'They stack. Yours only. Gone at the end of the night.' }] },
-  partners: { beats: [{ title: 'Pick a partner in crime', text: 'Chain a rival to YOU for 3 minutes of play.', phone: <PhoneButton bg="#6b2bb8" fg="#fff">⛓ Partner up with…</PhoneButton> }, { title: 'You get caught…', text: '…your partner takes the forfeit too. Their own slips never touch you.' }, { title: 'One way only', text: 'Only you get the offence. A purple banner shows who’s chained to whom.' }] },
+  partners: { beats: [{ title: 'Pick a partner in crime', text: 'Chain a rival to YOU for 5 minutes of play.', phone: <PhoneButton bg="#6b2bb8" fg="#fff">⛓ Partner up with…</PhoneButton> }, { title: 'You get caught…', text: '…your partner takes the forfeit too. Their own slips never touch you.' }, { title: 'One way only', text: 'Only you get the offence. A purple banner shows who’s chained to whom.' }] },
   aboveLaw: { beats: [{ title: 'Secretly mark a rival', text: 'Nobody — not even them — knows.', phone: <PhoneButton bg="#b8860b" fg="#fff">⚖ Mark a rival</PhoneButton> }, { title: 'Their next rule break…', text: '…carries a DOUBLE forfeit.' }, { title: 'Then it’s revealed', text: 'Once only. You can’t stack two on the same person.' }] },
   snitches: { beats: [{ title: 'Somebody caught you…', text: 'A player’s report, a bounty claim — or the Host himself.' }, { title: 'Snitches get stitches', text: 'Tap 🐀 on your forfeit: whoever caught you takes it. Catch you yourself, Host? DOUBLE.', phone: <PhoneButton bg="#2f8a4e" fg="#fff">🐀 Snitches Get Stitches</PhoneButton> }, { title: 'The offence stays yours', text: 'They keep their reward. Never for Headmaster detentions.' }] },
   executive: { beats: [{ title: 'Make the law', text: 'Write a new House Rule — no round win needed.', phone: <PhoneButton bg="#7a1f3d" fg="#fff">📜 Write a House Rule</PhoneButton> }, { title: 'The Host approves it', text: 'Same as a round winner’s rule.' }, { title: 'Slots full?', text: 'You choose which rule it replaces. The Headmaster Rule is untouchable.' }] },
@@ -362,11 +362,12 @@ export function PowerTutorial({ d }: { d: D }) {
   const info = POWERS[kind];
   const demo = POWER_DEMO[kind];
   const t = useClock();
-  const beat = Math.min(demo.beats.length - 1, Math.floor(t / 2.4));
+  const beat = Math.min(demo.beats.length - 1, Math.floor(t / 3));
   useEffect(() => {
     playCue(beat === 0 ? 'immunityUnlock' : 'whooshUp');
   }, [beat]);
-  const b = demo.beats[beat];
+  // The phone mock follows the latest explanation that has one (and stays up).
+  const phoneBeat = [...demo.beats.slice(0, beat + 1)].reverse().find((x) => x.phone) ?? null;
   return (
     <div style={{ ...full, background: info.colour }} data-testid="ov-power-tutorial" data-power={kind} data-beat={beat}>
       <Sunburst colour="rgba(255,255,255,0.07)" speed={60} />
@@ -381,18 +382,23 @@ export function PowerTutorial({ d }: { d: D }) {
           <div className="serif" style={{ fontSize: 36, color: CREAM, marginTop: 8 }}>{info.how}</div>
         </div>
       </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 380, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 60 }}>
-        {b.phone && (
-          <MockPhone key={`p${beat}`}>
+      {/* Producer, 9 Dec: each explanation stays on screen and the next one appears underneath. */}
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 300, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', gap: 50 }}>
+        {phoneBeat && (
+          <MockPhone key={`p${demo.beats.indexOf(phoneBeat)}`}>
             <div className="display" style={{ fontSize: 26, textTransform: 'uppercase' }}>🎁 Your powers</div>
-            {b.phone}
+            {phoneBeat.phone}
             <Tap />
           </MockPhone>
         )}
-        <motion.div key={beat} initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring.pop} style={{ ...card, maxWidth: b.phone ? 880 : 1300 }}>
-          <div className="display" style={{ fontSize: 80, lineHeight: 0.95, textTransform: 'uppercase' }}>{b.title}</div>
-          <div className="serif" style={{ fontSize: 44, lineHeight: 1.2, marginTop: 12 }}>{b.text}</div>
-        </motion.div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 22, maxWidth: phoneBeat ? 1000 : 1400 }}>
+          {demo.beats.slice(0, beat + 1).map((x, i) => (
+            <motion.div key={i} initial={{ y: 50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring.pop} style={{ ...card, padding: '18px 30px 22px' }}>
+              <div className="display" style={{ fontSize: 54, lineHeight: 0.95, textTransform: 'uppercase' }}>{x.title}</div>
+              <div className="serif" style={{ fontSize: 34, lineHeight: 1.2, marginTop: 8 }}>{x.text}</div>
+            </motion.div>
+          ))}
+        </div>
       </div>
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 44, display: 'flex', justifyContent: 'center', gap: 16 }}>
         {demo.beats.map((_, i) => (
@@ -404,7 +410,7 @@ export function PowerTutorial({ d }: { d: D }) {
 }
 
 const ACTIVATED: Record<string, { title: string; line: (d: D) => string; colour: string; emoji: string }> = {
-  partners: { title: 'Partners in crime!', line: (d) => `${d.owner.name} has chained ${d.target.name} to them for 3 minutes. If ${d.owner.name} gets caught, ${d.target.name} takes the forfeit too.`, colour: '#6b2bb8', emoji: '⛓' },
+  partners: { title: 'Partners in crime!', line: (d) => `${d.owner.name} has chained ${d.target.name} to them for 5 minutes. If ${d.owner.name} gets caught, ${d.target.name} takes the forfeit too.`, colour: '#6b2bb8', emoji: '⛓' },
   silence: { title: 'Silence, peasant!', line: (d) => `${d.target.name} has been silenced by ${d.owner.name}. Any unnecessary talking is reportable.`, colour: '#1f4fd8', emoji: '🤫' },
   aboveLaw: { title: 'Above the law!', line: (d) => `${d.owner.name} had ${d.target.name} marked all along. Double forfeit!`, colour: '#b8860b', emoji: '⚖' },
   snitches: { title: 'Snitches get stitches!', line: (d) => `${d.owner.name} sends the forfeit straight back to ${d.target.name}.`, colour: '#2f8a4e', emoji: '🐀' },

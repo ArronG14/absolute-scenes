@@ -14,7 +14,7 @@
  */
 import type { ShowState } from '../shared/types';
 import { HOST_ID, type Incident, type SocialState, type WholeShowConfig } from '../shared/social';
-import { EFFECT_MS, POWERS, POWER_KINDS, emptyChaos, type BountyView, type Case, type ChaosEffect, type ChaosState, type EffectView, type PowerKind, type PowerToken, type WheelState } from '../shared/chaos';
+import { EFFECT_MS, PARTNERS_MS, POWERS, POWER_KINDS, emptyChaos, type BountyView, type Case, type ChaosEffect, type ChaosState, type EffectView, type PowerKind, type PowerToken, type WheelState } from '../shared/chaos';
 import { reject } from './errors';
 import { enqueue, newId, personOf } from './social';
 
@@ -324,7 +324,7 @@ export function usePower(s: ShowState, soc: SocialState, ownerId: string, action
       // One-way partners: A→B and B→A are different effects; the same owner→partner twice is a duplicate.
       const dup = activeEffects(c).some((e) => e.kind === t.kind && e.ids.length === ids.length && ids.every((x, i) => e.ids[i] === x));
       if (dup) reject(t.kind === 'silence' ? 'They’re already silenced' : 'You’re already partners in crime');
-      const e: ChaosEffect = { id: newId(soc, 'e'), kind: t.kind, ownerId, ids, startedAt: now, remainingMs: EFFECT_MS, runningSince: soc.paused ? null : now, endedAt: null };
+      const e: ChaosEffect = { id: newId(soc, 'e'), kind: t.kind, ownerId, ids, startedAt: now, remainingMs: t.kind === 'partners' ? PARTNERS_MS : EFFECT_MS, runningSince: soc.paused ? null : now, endedAt: null };
       c.effects.push(e);
       t.usedAt = now;
       t.targetId = targetId;

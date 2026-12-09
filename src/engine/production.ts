@@ -154,8 +154,8 @@ export function computeAwards(s: ShowState, cfg: WholeShowConfig): { list: Award
     else list.push({ id, title, citation, trophy, winners: r.winners.map(winnerOut), stat: stat(r.value) });
   };
 
-  // Director's Cut: the final nine awards (Most Wanted, Worst Student, Bonnie & Clyde, Above the Law, Sniper,
-  // Mastermind, Wooden Spoon, Biggest Snitch, Serial Accuser). No championship points; no standings.
+  // The final EIGHT awards (Director's Cut nine, minus The Wooden Spoon — producer, 9 Dec): Most Wanted, Worst
+  // Student, Bonnie & Clyde, Above the Law, Sniper, Mastermind, Biggest Snitch, Serial Accuser. No championship points.
   add('most-wanted', 'Most Wanted', 'For an extraordinary inability to follow basic instructions.', 'wanted',
     topBy(withHost, (p) => incidents.filter((i) => i.offenderId === p.id).length), (v) => plural(v, 'House Rule offence'), 'Nobody broke a House Rule');
 
@@ -219,17 +219,7 @@ export function computeAwards(s: ShowState, cfg: WholeShowConfig): { list: Award
 
   // Phase 3: The High Roller and Financial Ruin left the ceremony (their wager stats stay in the Night in Numbers).
 
-  // The Wooden Spoon: outright last among the three contestants in a round (ties for last don't count; the guest is excluded).
-  const lasts: Record<string, number> = {};
-  for (const r of soc?.rounds ?? []) {
-    const main = r.scores.filter((x) => !x.guest);
-    if (main.length < 2) continue;
-    const low = Math.min(...main.map((x) => x.score));
-    const at = main.filter((x) => x.score === low);
-    if (at.length === 1) lasts[at[0].id] = (lasts[at[0].id] ?? 0) + 1;
-  }
-  add('wooden-spoon', 'The Wooden Spoon', 'For consistently making everyone else look intelligent.', 'spoon',
-    topBy(contestants, (p) => lasts[p.id] ?? 0), (v) => `Outright last in ${plural(v, 'round')}`, 'Nobody finished outright last in a round');
+  // Producer, 9 Dec: The Wooden Spoon is removed from the ceremony.
 
   // Phase 3: contestant reports (bounty claims included). Contestants only — never the host or host-originated offences.
   const reports = accusationStats(s);

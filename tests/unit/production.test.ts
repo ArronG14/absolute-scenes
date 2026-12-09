@@ -288,11 +288,11 @@ describe('Awards from genuine statistics (Phase 2 §7)', () => {
     // Phase 3: High Roller and Financial Ruin are no longer ceremony awards.
     expect(list.map((x) => x.id)).not.toContain('high-roller');
     expect(list.map((x) => x.id)).not.toContain('financial-ruin');
-    // Keisha outright last in Game 1, Keira in the Specialist Round (guest excluded); Game 2 was a tie for last.
-    expect(by('wooden-spoon').winners.map((w) => w.id)).toEqual(['keisha', 'keira']);
+    // Producer, 9 Dec: The Wooden Spoon is gone, however the rounds went.
+    expect([...list, ...skipped].map((x) => x.id)).not.toContain('wooden-spoon');
     expect(skipped.map((x) => x.id)).toEqual(['bonnie-clyde', 'above-the-law', 'biggest-snitch', 'serial-accuser']);
-    // Director's Cut: exactly these nine, in this order.
-    expect([...list, ...skipped].map((x) => x.id).sort()).toEqual(['above-the-law', 'biggest-snitch', 'bonnie-clyde', 'mastermind', 'most-wanted', 'serial-accuser', 'sniper', 'wooden-spoon', 'worst-student']);
+    // Exactly these eight (the Director's Cut nine minus The Wooden Spoon).
+    expect([...list, ...skipped].map((x) => x.id).sort()).toEqual(['above-the-law', 'biggest-snitch', 'bonnie-clyde', 'mastermind', 'most-wanted', 'serial-accuser', 'sniper', 'worst-student']);
   });
 
   it('finale: retrospective → TV trailer report → podium hidden until each reveal; ties resolved only by reordering', () => {

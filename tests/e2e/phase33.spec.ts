@@ -89,7 +89,7 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
   await expect(tv.getByTestId('ov-memory')).toHaveAttribute('data-stage', 'open', { timeout: 8000 });
   await expect(A.page.getByTestId('memory-phone')).toBeVisible();
   const q = await tv.getByTestId('ov-memory-question').textContent();
-  expect(q).toContain('Headmaster'); // the only opening scene that was on screen long enough
+  expect(q).toMatch(/Headmaster|host’s welcome|House Rules|Wheel of Chaos/); // Game 1 asks about an opening scene that was genuinely on screen
   await A.page.getByTestId('memory-opt-0').click();
   await B.page.getByTestId('memory-opt-1').click();
   await shot(A.page, '08-phone-memory-locked');

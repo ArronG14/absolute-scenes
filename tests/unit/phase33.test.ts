@@ -332,6 +332,9 @@ describe('Were You Paying Attention?', () => {
     t.h.host({ type: 'show.introduceGame' });
     t.h.host({ type: 'show.startGame' });
     t.h.advance(301_000);
+    // Amendment (9 Dec): never by itself — however long the round runs.
+    expect(t.h.state.social!.memory!.challenges).toHaveLength(0);
+    if (seenOpening) t.host({ type: 'memoryLaunch' });
     return t;
   }
 
@@ -374,11 +377,30 @@ describe('Were You Paying Attention?', () => {
     expect(t.h.state.social!.memory!.challenges).toHaveLength(1); // one per round
   });
 
-  it('skipped screens never produce a question: nothing seen → the round’s challenge is skipped safely', () => {
+  it('skipped screens never produce a question: nothing seen → Trigger now explains why, nothing fires', () => {
     const t = toChallenge(false);
+    expect(t.h.view({ role: 'host' }).secret.memoryPlan).toMatchObject({ status: 'armed', eligible: 0, reason: expect.stringMatching(/opening was on the TV long enough/) });
+    expect(() => t.host({ type: 'memoryLaunch' })).toThrow(/No question available: Nothing from the opening/);
     expect(t.h.state.social!.memory!.challenges).toHaveLength(0);
-    expect(t.h.state.social!.memory!.plan[0]).toMatchObject({ status: 'skipped' });
     expect(t.shown()).toBeNull();
+  });
+
+  it('17-second window; closes early straight to the verdict once everyone (not excused) has answered', () => {
+    const t = toChallenge();
+    const ch = t.h.state.social!.memory!.challenges[0];
+    t.h.advance(MEMORY.introMs);
+    expect(ch.closesAt! - ch.openAt!).toBe(17_000);
+    expect(MEMORY.answerMs).toBe(17_000);
+    t.host({ type: 'memoryExcuse', challengeId: ch.id, contestantId: t.d });
+    t.phone(t.a, { type: 'memoryAnswer', challengeId: ch.id, option: ch.answer });
+    expect(t.h.state.social!.memory!.challenges[0].closedAt).toBeNull();
+    t.phone(t.b, { type: 'memoryAnswer', challengeId: ch.id, option: ch.answer });
+    t.h.advance(150);
+    const c2 = t.h.state.social!.memory!.challenges[0];
+    expect(c2.closedAt).not.toBeNull();
+    expect(c2.closedAt! - c2.openAt!).toBeLessThan(1000);
+    expect(t.tv().social.overlay.data.results[t.a]).toMatchObject({ points: 15 });
+    expect(t.tv().social.overlay.data.results[t.d]).toMatchObject({ excused: true, points: 0 });
   });
 
   it('never fires over a live question; void removes every point', () => {
@@ -393,10 +415,15 @@ describe('Were You Paying Attention?', () => {
     t.h.game({ type: 'startQuestion', qid: g().question.id });
     expect(t.h.view({ role: 'host' }).social.safe).toBe(false);
     t.h.advance(301_000);
-    expect(t.h.state.social!.memory!.challenges).toHaveLength(0); // a live question is never interrupted
-    expect(() => t.host({ type: 'memoryLaunch' })).toThrow(/clear moment/);
+    expect(t.h.state.social!.memory!.challenges).toHaveLength(0); // never by itself
+    // Triggered mid-question: queued (and the host is told), never over the live question.
+    t.host({ type: 'memoryLaunch' });
+    expect(t.h.view({ role: 'host' }).secret.memoryPlan).toMatchObject({ queued: true });
+    expect(() => t.host({ type: 'memoryLaunch' })).toThrow(/Already queued/);
+    t.h.advance(30_000);
+    expect(t.h.state.social!.memory!.challenges).toHaveLength(0);
     t.h.game({ type: 'revealAnswer', qid: g().question.id });
-    t.h.advance(MEMORY.quietMs + 100); // reveals play out, then it fires
+    t.h.advance(MEMORY.quietMs + 100); // reveals play out, then the queued challenge fires
     const ch = t.h.state.social!.memory!.challenges[0];
     t.h.advance(MEMORY.introMs + MEMORY.answerMs + 100);
     expect(t.h.state.production!.adjustments.some((x) => x.id.startsWith('memory:'))).toBe(true);

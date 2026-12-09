@@ -465,3 +465,10 @@ Status:
 ## Production Acceptance — Correction Batch 04 (producer, 9 Dec 2026): Game 01 automatic buzzer reopening
 - Fastest Finger only (Game 01). Buzz: atomic lock, all buzzers closed while answering (unchanged). Incorrect: that contestant is locked out of the current attempt cycle and the buzzers reopen immediately for the others (word reveal resumes where it froze); the TV still plays INCORRECT. All three wrong: lockouts clear and all three reopen. Repeats until Correct or the Host's Reveal answer (available whenever buzzers are live).
 - Activate Steal removed from the desk (the engine keeps it only for a question saved mid-steal before this change). Phone: "Wrong — you're locked out. If everyone gets it wrong, you're back in"; TV slab "✗ Locked out". Scoring, undo, progression and other games unchanged.
+
+## Amendment (producer, 9 Dec 2026): Were You Paying Attention? — Host-triggered only, 17-second window
+- No automatic timing. Each played round has at most one challenge, available on the Secret desk as **Trigger now**. Safe → it goes up at once; unsafe → **queued** (desk says so; Cancel available) and fires at the first safe, quiet checkpoint (same rules as before). Never triggered = skipped for that round.
+- The desk shows how many questions are possible, or why none are (nothing from the reference round was on the TV for 2.5 s, or all were already asked); Trigger now is disabled then and the server refuses with the same reason.
+- Random selection from eligible props when fired, scoring, THE VERDICT, the evidence reveal and excuse/void unchanged.
+- Answer window **17 s** (was 10); it closes as soon as every contestant who isn't excused has answered, straight to the verdict.
+- `QB_MEMORY_AUTO` / `memoryAuto` no longer has any effect.

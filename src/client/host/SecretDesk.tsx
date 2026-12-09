@@ -93,10 +93,16 @@ export function SecretDesk({ view, client }: { view: HostView; client: ShowClien
 
       {!memOn && plan && plan.status === 'armed' && view.phase === 'game' && (
         <div className="chaos-recent-row" data-testid="host-memory-armed">
-          <span>🧠 This round’s <i>Were You Paying Attention?</i> is armed — it pops up by itself at a quiet, safe moment.</span>
+          {plan.queued ? (
+            <span data-testid="host-memory-queued">🧠 <i>Were You Paying Attention?</i> is <b>queued</b> — it goes up at the next safe moment (when nothing is live on the TV).</span>
+          ) : plan.eligible ? (
+            <span>🧠 <i>Were You Paying Attention?</i> — one per round, only when you trigger it ({plan.eligible} possible question{plan.eligible === 1 ? '' : 's'}). Not triggered = skipped.</span>
+          ) : (
+            <span data-testid="host-memory-none">🧠 <i>Were You Paying Attention?</i> — no question available this round: {plan.reason}.</span>
+          )}
           <span className="row" style={{ gap: 6 }}>
-            <button className="btn btn-small" data-testid="host-memory-launch" disabled={busy} onClick={() => social({ type: 'memoryLaunch' })}>Now</button>
-            <button className="btn btn-small btn-ghost" data-testid="host-memory-skip" disabled={busy} onClick={() => social({ type: 'memorySkip' })}>Skip</button>
+            {!plan.queued && <button className="btn btn-small" data-testid="host-memory-launch" disabled={busy || !plan.eligible} onClick={() => social({ type: 'memoryLaunch' })}>Trigger now</button>}
+            <button className="btn btn-small btn-ghost" data-testid="host-memory-skip" disabled={busy} onClick={() => social({ type: 'memorySkip' })}>{plan.queued ? 'Cancel' : 'Skip'}</button>
           </span>
         </div>
       )}
@@ -198,7 +204,7 @@ function MemoryControls({ view, client }: { view: HostView; client: ShowClient }
           </span>
         ))}
       </div>
-      <small>{c.closedAt ? '+15 correct · −5 wrong or no answer · excused 0 (championship only). The TV shows THE VERDICT, then IT WAS RIGHT THERE… and holds — Continue clears it.' : 'Ten seconds, then it scores itself.'}</small>
+      <small>{c.closedAt ? '+15 correct · −5 wrong or no answer · excused 0 (championship only). The TV shows THE VERDICT, then IT WAS RIGHT THERE… and holds — Continue clears it.' : '17 seconds (or until everyone has answered), then it scores itself.'}</small>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <button className="btn btn-small btn-ghost" data-testid="host-memory-excuse" disabled={busy} onClick={() => setExcuse(!excuse)}>Technical problem…</button>
         {excuse && view.contestants.filter((x) => !c.excused.includes(x.id)).map((x) => (

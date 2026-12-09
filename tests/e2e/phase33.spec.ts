@@ -80,7 +80,7 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
   await pad.getByTestId('host-start-game').click();
   await expect(tv.getByTestId('stage-intro')).toBeVisible();
 
-  // ---- Were You Paying Attention? (the browser-test server only fires it on the host's "Now").
+  // ---- Were You Paying Attention? (only ever on the host's "Trigger now").
   await expect(pad.getByTestId('host-memory-armed')).toBeVisible();
   await pad.getByTestId('host-memory-launch').click();
   await expect(tv.getByTestId('ov-memory')).toHaveAttribute('data-stage', 'intro');
@@ -95,7 +95,7 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
   await shot(A.page, '08-phone-memory-locked');
   await shot(tv, '09-tv-memory-open');
   await shot(pad, '10-ipad-memory');
-  await expect(tv.getByTestId('ov-memory')).toHaveAttribute('data-stage', 'results', { timeout: 14_000 });
+  await expect(tv.getByTestId('ov-memory')).toHaveAttribute('data-stage', 'results', { timeout: 22_000 }); // 17-s window (not everyone answers)
   await settle(tv, 1200);
   await shot(tv, '11-tv-memory-results');
   await expect(A.page.getByTestId('memory-result')).toBeVisible();

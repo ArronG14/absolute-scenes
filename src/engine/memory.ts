@@ -3,11 +3,11 @@
  *
  *  - Scenes: the server records which planted-detail scenes were GENUINELY on the TV (≥ MEMORY.seenMs,
  *    not covered by a takeover). Only those details can be asked about; skipped screens never count.
- *  - One challenge per played round, at a random moment: armed when the game starts, it fires at the
- *    first safe, quiet checkpoint after its planned time (never over a live question, clock, music,
- *    recording, reveal, VAR, meeting or any other takeover). If the game finishes first, it fires on the
- *    game's own recap; if nothing is eligible it is skipped. Approved exception to "no auto-advance": it
- *    never moves the show on — the host continues afterwards.
+ *  - At most one challenge per played round, ONLY when the Host presses Trigger now (amendment, 9 Dec: no
+ *    automatic timing). Pressed at an unsafe moment it is queued and fires at the first safe, quiet checkpoint
+ *    (never over a live question, clock, music, recording, reveal, VAR, meeting or any other takeover). Never
+ *    triggered = skipped for that round. It never moves the show on — the host continues afterwards.
+ *  - 17-second answer window; closes early once every contestant who isn't excused has answered.
  *  - Points are ordinary CHAMPIONSHIP points only (production.adjustments `memory:<challenge>:<cid>`):
  *    never the ledger, round scores, round winners, House Rule privileges or game statistics.
  */
@@ -74,11 +74,24 @@ export function stepScenes(s: ShowState, now: number, gameId: (i: number) => str
   return changed;
 }
 
-/** When a round starts: plan its challenge for a random moment (kept if the round is re-entered). */
-export function armMemory(soc: SocialState, gameIndex: number, now: number, random: () => number) {
+/** When a round starts: make its one challenge available to the Host (kept if the round is re-entered). */
+export function armMemory(soc: SocialState, gameIndex: number, now: number, _random?: () => number) {
   const m = ensureMemory(soc);
   if (m.plan[gameIndex]) return;
-  m.plan[gameIndex] = { at: now + 60_000 + Math.floor(random() * 240_000), status: 'armed', note: null };
+  m.plan[gameIndex] = { at: now, status: 'armed', note: null, requestedAt: null };
+}
+
+/** What the Host could be asked about right now in this round (count + why not, for the host panel). */
+export function memoryEligibility(s: ShowState, gameId: (i: number) => string): { eligible: number; reason: string | null } {
+  const soc = s.social;
+  const m = soc?.memory;
+  const ref = referenceRound(s, s.gameIndex, gameId);
+  const of = MEMORY_DETAILS.filter((d) => d.round === ref);
+  const seen = of.filter((d) => m && d.scene in m.seen);
+  const pool = seen.filter((d) => !m!.usedDetails.includes(d.id));
+  if (pool.length) return { eligible: pool.length, reason: null };
+  const from = ref === 'opening' ? 'the opening' : 'the previous round';
+  return { eligible: 0, reason: seen.length ? `Every question from ${from} has already been asked` : `Nothing from ${from} was on the TV long enough (2.5 s) to ask about — e.g. those screens were skipped` };
 }
 
 export const currentChallenge = (soc: SocialState): MemoryChallenge | null => {
@@ -113,17 +126,15 @@ export function stepMemory(s: ShowState, env: MemoryEnv): boolean {
   if (!soc || s.phase !== 'game') return false;
   const m = ensureMemory(soc);
   const plan = m.plan[s.gameIndex];
-  if (!plan || plan.status !== 'armed') return false;
-  if (!env.force && env.auto === false) return false;
+  if (!plan || plan.status !== 'armed' || !plan.requestedAt) return false; // only ever when the Host asked
   const now = env.now;
   const quiet = now - (m.lastGameActionAt ?? 0) >= MEMORY.quietMs;
-  if (!env.force && now < plan.at && !env.complete) return false;
   if (!env.safe || soc.paused || soc.freeze || soc.overlays.length || (!quiet && !env.force)) return false;
   const ref = referenceRound(s, s.gameIndex, env.gameId);
   const pool = MEMORY_DETAILS.filter((d) => d.round === ref && d.scene in m.seen && !m.usedDetails.includes(d.id));
   if (!pool.length) {
     plan.status = 'skipped';
-    plan.note = `Nothing eligible from ${ref === 'opening' ? 'the opening' : 'the previous round'} was on screen long enough`;
+    plan.note = memoryEligibility(s, env.gameId).reason;
     return true;
   }
   const d = pool[Math.min(pool.length - 1, Math.floor(env.random() * pool.length))];
@@ -151,7 +162,9 @@ export function stepChallenge(s: ShowState, now: number): boolean {
     o.data = { ...o.data, openAt: c.openAt, closesAt: c.closesAt };
     changed = true;
   }
-  if (c.closesAt !== null && !c.closedAt && now >= c.closesAt) {
+  // Closes at 17 s, or as soon as everyone who isn't excused has answered (straight to the verdict).
+  const allIn = c.openAt !== null && now >= c.openAt && s.contestants.every((x) => c.excused.includes(x.id) || !!c.answers[x.id]);
+  if (c.closesAt !== null && !c.closedAt && (now >= c.closesAt || allIn)) {
     c.closedAt = now;
     scoreChallenge(s, c, now);
     changed = true;
@@ -205,8 +218,12 @@ export function memoryHost(s: ShowState, soc: SocialState, action: Record<string
       if (s.phase !== 'game') reject('Only during a round');
       const plan = m.plan[s.gameIndex];
       if (!plan || plan.status !== 'armed') reject('This round’s challenge has already happened (or was skipped)');
-      if (!env.safe || soc.overlays.length || soc.paused) reject('Wait for a clear moment (nothing live or on the TV)');
-      if (!stepMemory(s, { ...env, force: true })) reject('Not possible right now');
+      if (plan.requestedAt) reject('Already queued — it goes up at the next safe moment');
+      const el = memoryEligibility(s, env.gameId);
+      if (!el.eligible) reject(`No question available: ${el.reason}`);
+      plan.requestedAt = env.now;
+      // Safe now → straight up; otherwise queued for the first safe, quiet moment (stepMemory on each tick).
+      stepMemory(s, { ...env, force: true });
       return;
     }
     case 'memorySkip': {
@@ -214,6 +231,7 @@ export function memoryHost(s: ShowState, soc: SocialState, action: Record<string
       if (!plan || plan.status !== 'armed') reject('Nothing armed for this round');
       plan.status = 'skipped';
       plan.note = 'Skipped by the Host';
+      plan.requestedAt = null;
       return;
     }
     case 'memoryVoid': {

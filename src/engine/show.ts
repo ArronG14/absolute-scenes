@@ -63,7 +63,7 @@ import { actGames, disabledGames, leaderboardGames, skipDisabled } from './lineu
 import { bountyMax, wheelDemo, bountyView, effectViews, ensureChaos, finishWheel, hasUnused, openSpins, playerChaos, startWheel, stepEffects } from './chaos';
 import { seedSims, simSeats } from './sims';
 import { allocateMissions, canPresent, defaultOnboarding, callMeeting, claimMission, closeMissions, declassified, ensureMissions, forceReady, missionStats, MISSIONS, onboardAction, pendingEvents, playerMissions, publicReadiness, readiness, secretTotals, settleSecret, stepMissions } from './missions';
-import { armMemory, currentChallenge, ensureMemory, memoryHost, playerMemory, stepChallenge, stepMemory, stepScenes, type MemoryEnv } from './memory';
+import { armMemory, memoryEligibility, currentChallenge, ensureMemory, memoryHost, playerMemory, stepChallenge, stepMemory, stepScenes, type MemoryEnv } from './memory';
 
 export interface EngineEnv {
   now: number;
@@ -1404,7 +1404,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
           readiness: readiness(state),
           secretTotals: secretTotals(state),
           stats: missionStats(state),
-          memoryPlan: state.phase === 'game' ? (soc.memory?.plan[state.gameIndex] ? { status: soc.memory.plan[state.gameIndex].status, note: soc.memory.plan[state.gameIndex].note } : null) : null,
+          memoryPlan: state.phase === 'game' && soc.memory?.plan[state.gameIndex] ? { status: soc.memory.plan[state.gameIndex].status, note: soc.memory.plan[state.gameIndex].note, queued: !!soc.memory.plan[state.gameIndex].requestedAt, ...memoryEligibility(state, (i) => LINEUP[i]?.id ?? '') } : null,
           presentable: canPresent(state, isSafe(state, env), env.now),
         },
         game: gameView(viewer),

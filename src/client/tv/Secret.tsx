@@ -1,6 +1,6 @@
 /**
  * Phase 3.3 on the TV (docs/17-phase-3-3.md):
- *   - MemoryChallenge: WERE YOU PAYING ATTENTION? — title, question, four options, 10-second clock, lock-ins,
+ *   - MemoryChallenge: WERE YOU PAYING ATTENTION? — title, question, four options, 17-second clock (ends early once all have answered), lock-ins,
  *     the answer, then THE VERDICT (+15 / −5 / excused 0) and IT WAS RIGHT THERE… (the original scene rebuilt,
  *     the detail circled), held for the Host's Continue. Driven by server timestamps (reconnect-safe).
  *   - MissionClaim: MISSION COMPLETED? → the Host's verdict (objective revealed only when approved; never the
@@ -43,7 +43,7 @@ export function MemoryChallenge({ d, shownAt, view, client }: { d: D; shownAt: n
   const closesAt: number | null = d.closesAt ?? null;
   const intro = !openAt || now < openAt;
   const closed = !!d.results;
-  const left = closesAt ? Math.max(0, (closesAt - now) / 1000) : 10;
+  const left = closesAt ? Math.max(0, (closesAt - now) / 1000) : 17;
   const locked: string[] = d.locked ?? [];
   useOnce(`${d.challengeId}:in`, shownAt, view.serverNow, () => playCue('airHorn', { duck: true }));
   useOnce(closed ? `${d.challengeId}:out` : null, d.closedAt, view.serverNow, () => playCue('gavel', { duck: true }));
@@ -73,7 +73,7 @@ export function MemoryChallenge({ d, shownAt, view, client }: { d: D; shownAt: n
             <Big size={200} colour="#fff" from="none" delay={0.15}>paying attention?</Big>
           </motion.div>
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.6 }} className="serif" style={{ textAlign: 'center', fontSize: 52, color: CREAM, marginTop: 30 }}>
-            Something you saw earlier. Ten seconds. Phones ready.
+            Something you saw earlier. 17 seconds. Phones ready.
           </motion.div>
         </div>
       ) : (

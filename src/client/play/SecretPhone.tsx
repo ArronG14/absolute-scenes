@@ -344,7 +344,7 @@ export function MemoryPhone({ view, client }: { view: PlayerView; client: ShowCl
   const act = useAction(client);
   const now = useServerNow(client, 200);
   if (!q) return null;
-  const left = q.closesAt ? Math.max(0, Math.ceil((q.closesAt - now) / 1000)) : 10;
+  const left = q.closesAt ? Math.max(0, Math.ceil((q.closesAt - now) / 1000)) : 17;
   const open = !q.closed && q.openAt !== null && now >= q.openAt;
   return (
     <div className="memory-phone" data-testid="memory-phone" data-closed={q.closed ? 'true' : 'false'}>

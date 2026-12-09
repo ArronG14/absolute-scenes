@@ -228,7 +228,7 @@ export interface HostSecretView {
   secretTotals: Record<string, number>;
   stats: Record<string, unknown>;
   /** The scene on the TV now and the round's challenge plan (for the host's queue). */
-  memoryPlan: { status: 'armed' | 'fired' | 'skipped'; note: string | null } | null;
+  memoryPlan: { status: 'armed' | 'fired' | 'skipped'; note: string | null; queued: boolean; eligible: number; reason: string | null } | null;
   /** Can the next queued mission event be presented now? */
   presentable: boolean;
 }

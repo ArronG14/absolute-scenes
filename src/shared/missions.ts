@@ -187,7 +187,8 @@ export interface MemoryChallenge {
 
 export interface MemoryState {
   /** gameIndex → planned trigger time (ms epoch) for that round's challenge. */
-  plan: Record<string, { at: number; status: 'armed' | 'fired' | 'skipped'; note: string | null }>;
+  /** One per round. Amendment (producer, 9 Dec): only the Host triggers it; requestedAt = Trigger now pressed (queued until safe). */
+  plan: Record<string, { at: number; status: 'armed' | 'fired' | 'skipped'; note: string | null; requestedAt?: number | null }>;
   challenges: MemoryChallenge[];
   /** Scenes genuinely displayed (≥ 2.5 s on the TV): key → first time it counted. */
   seen: Record<string, number>;
@@ -216,7 +217,7 @@ export const MEMORY = {
   none: -5,
   /** Title card on the TV before the options appear. */
   introMs: 5000,
-  answerMs: 10_000,
+  answerMs: 17_000, // amendment (producer, 9 Dec): was 10 s; closes early once everyone has answered
   /** A scene must be on screen this long to count as "displayed". */
   seenMs: 2500,
   /** The game must have been quiet this long (no host/player game action) before a challenge may fire. */

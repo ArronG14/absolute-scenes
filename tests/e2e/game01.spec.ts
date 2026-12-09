@@ -46,7 +46,7 @@ test('Game 01: all 20 questions, four stages, host-controlled, correct points', 
   await next(show);
 
   // ---------------------------------------------------------------- Stage 1
-  // Q1: simultaneous presses → exactly one winner; incorrect → locked until steal; excluded can't steal.
+  // Q1: simultaneous presses → exactly one winner; incorrect → buzzers reopen at once for the others (Correction 04).
   await expect(tv.getByTestId('question-ready')).toBeVisible();
   for (const p of players) await expectBuzzer(p, 'locked');
   await startQ(show);
@@ -63,10 +63,7 @@ test('Game 01: all 20 questions, four stages, host-controlled, correct points', 
   await hostBtn(host, 'host-incorrect').click();
   await expect(tv.getByTestId('judgement-incorrect')).toBeVisible();
   await show.shot(tv, '04-tv-incorrect');
-  await tv.waitForTimeout(1200);
-  // Never reopened automatically.
-  for (const p of players) await expectBuzzer(p, p === winner ? 'excluded' : 'locked');
-  await hostBtn(host, 'host-activate-steal').click();
+  await expect(hostBtn(host, 'host-activate-steal')).toHaveCount(0);
   const stealers = players.filter((p) => p !== winner);
   for (const p of stealers) await expectBuzzer(p, 'active');
   await expectBuzzer(winner, 'excluded');
@@ -98,19 +95,18 @@ test('Game 01: all 20 questions, four stages, host-controlled, correct points', 
   pts[A.name] += 10;
   await next(show);
 
-  // Q3: everyone wrong → answer revealed, no points; steals resume the reveal.
+  // Q3: everyone wrong → the lockouts clear and all three can buzz again; the Host ends it with Reveal (no points).
   await startQ(show);
   for (const [i, p] of [A, B, D].entries()) {
-    if (i > 0) await hostBtn(host, 'host-activate-steal').click();
     await expectBuzzer(p, 'active');
     await buzz(p);
     await expectBuzzer(p, 'won');
     await hostBtn(host, 'host-incorrect').click();
     if (i < 2) await expectBuzzer(p, 'excluded');
   }
-  await expect(hostBtn(host, 'host-activate-steal')).toHaveCount(0);
-  // Agreed: the answer is revealed automatically after the final incorrect attempt.
   await expect(tv.getByTestId('judgement-incorrect')).toBeVisible();
+  for (const p of [A, B, D]) await expectBuzzer(p, 'active');
+  await hostBtn(host, 'host-reveal-answer').click();
   await expect(tv.getByTestId('answer-banner')).toContainText('Bad Bunny');
   await expect(hostBtn(host, 'host-next')).toBeVisible();
   await show.shot(tv, '06-tv-nobody');

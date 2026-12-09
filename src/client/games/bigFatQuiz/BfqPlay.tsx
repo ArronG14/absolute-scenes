@@ -45,7 +45,7 @@ function Buzzer({ control, view, client, qid }: { control: Extract<PlayerControl
     active: 'Buzz the moment you know it!',
     won: "You're first! Answer out loud.",
     lost: `${winner?.name ?? 'Someone'} got there first`,
-    excluded: "You're out for this question",
+    excluded: "Wrong — you're locked out. If everyone gets it wrong, you're back in",
     done: 'Eyes on the TV',
   };
   const label = active ? 'Buzz!' : control.state === 'won' ? '!!!' : control.state === 'excluded' ? 'Out' : '🔒';

@@ -261,16 +261,18 @@ export function createBigFatQuiz(content: BfqContent): GameModule<BfqState> {
               }
               return { undoLabel: `Marked ${ctx.nameOf(winner)} correct` };
             }
+            // Correction 04 (producer): no Activate Steal. The wrong contestant is locked out of this attempt
+            // cycle and the buzzers reopen at once for everyone still eligible; once all three have been wrong,
+            // the lockouts clear and everyone can buzz again. Repeats until a correct answer or the Host reveals.
             excludeWinner(run.buzzer);
-            run.status = 'incorrect';
-            if (run.buzzer.eligible.length === 0) {
-              // Agreed: after the final incorrect attempt the answer is revealed automatically.
-              run.reveal = completeReveal(run.reveal);
-              run.status = 'unanswered';
-            }
+            if (run.buzzer.eligible.length === 0) run.buzzer.eligible = [...ctx.contestantIds];
+            openBuzzers(run.buzzer);
+            run.reveal = startReveal(run.reveal, now);
+            run.status = 'live';
             return { undoLabel: `Marked ${ctx.nameOf(winner)} incorrect` };
           }
           case 'activateSteal': {
+            // Legacy only (a question saved mid-steal before Correction 04); the host desk no longer offers it.
             if (run.status !== 'incorrect') reject('Steal is not available now');
             if (run.buzzer.eligible.length === 0) reject('Nobody is left to steal');
             openBuzzers(run.buzzer);

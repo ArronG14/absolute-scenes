@@ -187,9 +187,9 @@ All 20 answers supported by retrieved web source extracts; source URLs retained 
 - [~] Buzzer sound (synthesised placeholder; plays in code paths but has not been listened to on the TV).
 - [x] Correct: large animated green CORRECT ([~] sound not yet heard on real speakers); full question revealed; configured points awarded exactly once.
 - [x] Incorrect: large animated red INCORRECT ([~] sound not yet heard on real speakers); contestant excluded for this question.
-- [x] Buzzers stay locked until host taps Activate Steal; never reactivated automatically.
-- [x] Steal: remaining eligible contestants can buzz; reveal resumes from where it froze; excluded contestants cannot steal.
-- [x] Judgement/steal sequence repeats as necessary.
+- [x] **Superseded by Correction 04 (producer, 9 Dec 2026):** a wrong answer locks that contestant out of the current attempt cycle and the buzzers reopen at once for the rest (no Activate Steal on the desk); once all three have been wrong the lockouts clear and all three can buzz again. Repeats until a correct answer or the Host's Reveal answer (available at any point while live). Verified: unit tests + `game01.spec` (chromium).
+- [x] Steal: remaining eligible contestants can buzz; reveal resumes from where it froze; locked-out contestants cannot buzz until the cycle clears.
+- [x] Judgement/reopen sequence repeats as necessary (the old automatic reveal after the third wrong answer is gone).
 - [x] Everyone incorrect: correct answer revealed automatically after the final incorrect attempt, no points. *(Decided 7 Dec 2026 — supersedes the earlier host-tap behaviour.)*
 - [x] Host advances manually; eligibility and buzzer state reset for the next question.
 - [?] Verbal answer timer: none agreed — none implemented.

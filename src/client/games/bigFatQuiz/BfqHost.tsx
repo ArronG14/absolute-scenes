@@ -194,7 +194,7 @@ function FffPanel({ run, contestants }: { run: FffRun; contestants: ContestantPu
           <span className="tag">word {run.reveal.base}/{run.reveal.totalWords}</span>
         </div>
       )}
-      {run.status === 'live' && <div className="host-status">🔔 Buzzers live — read along with the TV</div>}
+      {run.status === 'live' && <div className="host-status">🔔 Buzzers live — read along with the TV{run.attempts.length ? ' (reopened automatically after the wrong answer)' : ''}</div>}
       {run.status === 'incorrect' && (
         <div className="host-status">
           Buzzers locked. {run.buzzer.eligible.length ? `${run.buzzer.eligible.length} can steal.` : 'Nobody left to steal.'}
@@ -207,7 +207,7 @@ function FffPanel({ run, contestants }: { run: FffRun; contestants: ContestantPu
           <div key={c.id} className="host-status">
             <Name c={c} />
             <span className="answer">
-              {tries.map((t) => (t.correct ? '✓ correct' : '✗ wrong')).join(', ') || (out ? 'out' : run.status === 'live' ? 'can buzz' : '—')}
+              {[tries.map((t) => (t.correct ? '✓ correct' : '✗ wrong')).join(', '), out && run.status === 'live' ? 'locked out' : run.status === 'live' ? 'can buzz' : ''].filter(Boolean).join(' · ') || '—'}
             </span>
             {run.awarded[c.id] ? <span className="tag">+{run.awarded[c.id]}</span> : null}
           </div>
@@ -228,7 +228,7 @@ function fffActions(
     case 'live':
       return (
         <button className="btn btn-small btn-block btn-ghost" data-testid="host-reveal-answer" disabled={busy} onClick={() => game({ type: 'revealAnswer' })}>
-          Nobody's buzzing — reveal answer (no points)
+          End question — reveal answer (no points)
         </button>
       );
     case 'buzzed': {
@@ -248,10 +248,11 @@ function fffActions(
       return run.buzzer.eligible.length ? (
         <>
           <button className="btn btn-small btn-block btn-ghost" data-testid="host-reveal-answer" disabled={busy} onClick={() => game({ type: 'revealAnswer' })}>
-            Skip steal — reveal answer (no points)
+            Reveal answer (no points)
           </button>
+          {/* Legacy only: a question saved mid-steal before Correction 04. */}
           <button className="btn btn-primary btn-block btn-xl" data-testid="host-activate-steal" disabled={busy} onClick={() => game({ type: 'activateSteal' })}>
-            Activate steal ({run.buzzer.eligible.length} left) 🔔
+            Reopen buzzers 🔔
           </button>
         </>
       ) : (

@@ -201,17 +201,20 @@ function FffTv({ g, run, view, client }: { g: TvGameView; run: TvRun; view: TvVi
   const judgedCorrect = run.status === 'correct';
   // The final incorrect attempt reveals the answer automatically (status 'unanswered', judged at the attempt time).
   const finalWrong = run.status === 'unanswered' && !!lastAttempt && !lastAttempt.correct && run.judgedAt === lastAttempt.at;
-  const showJudgement = run.status === 'correct' || finalWrong || (run.status === 'incorrect' && !!lastAttempt && !lastAttempt.correct);
+  // Correction 04: a wrong answer reopens the buzzers at once (status back to 'live'); the INCORRECT still plays.
+  const wrongReopened = run.status === 'live' && !!lastAttempt && !lastAttempt.correct && run.judgedAt === lastAttempt.at;
+  const showJudgement = run.status === 'correct' || finalWrong || wrongReopened || (run.status === 'incorrect' && !!lastAttempt && !lastAttempt.correct);
 
   useCue('buzz', run.buzzedAt, run.status === 'buzzed', now, run.buzzedAt);
-  useCue(judgedCorrect ? 'correct' : 'incorrect', run.judgedAt, run.status === 'correct' || run.status === 'incorrect' || finalWrong, now, run.judgedAt);
-  useCue('whoosh', run.status === 'live' ? `${run.reveal.startedAt}` : null, run.status === 'live', now, run.reveal.startedAt);
+  useCue(judgedCorrect ? 'correct' : 'incorrect', run.judgedAt, run.status === 'correct' || run.status === 'incorrect' || finalWrong || wrongReopened, now, run.judgedAt);
+  useCue('whoosh', run.status === 'live' && !wrongReopened ? `${run.reveal.startedAt}` : null, run.status === 'live' && !wrongReopened, now, run.reveal.startedAt);
 
   const statusFor = (c: ContestantPublic): { text: ReactNode; dim: boolean; hi: boolean } => {
     const out = !run.eligible.includes(c.id) && run.status !== 'correct';
     if (run.status === 'correct' && c.id === run.winner) return { text: '✓ Got it!', dim: false, hi: true };
     if (run.status === 'buzzed' && c.id === run.winner) return { text: 'Answering…', dim: false, hi: true };
-    if (out || run.attempts.some((a) => a.contestantId === c.id && !a.correct)) return { text: '✗ Out', dim: true, hi: false };
+    // Correction 04: out = locked out of the current attempt cycle (cleared when all three have been wrong).
+    if (out && run.status !== 'unanswered') return { text: '✗ Locked out', dim: true, hi: false };
     if (run.status === 'live') return { text: 'Buzzer live', dim: false, hi: false };
     if (run.status === 'buzzed') return { text: '', dim: true, hi: false };
     return { text: '', dim: false, hi: false };

@@ -141,7 +141,7 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
   for (let i = 0; i < 10; i++) {
     const p = players[i % 3];
     await hostBtn(host, 'host-ntt-play-1').click();
-    await hostBtn(host, 'host-ntt-open').click();
+    await expect(host.getByTestId('host-ntt-close')).toBeVisible(); // playing a clip opens the buzzers (producer, 9 Dec)
     await expect(p.page.getByTestId('ntt-phone')).toHaveAttribute('data-state', 'ready');
     await p.page.getByTestId('buzzer').dispatchEvent('pointerdown');
     await host.getByTestId('host-ntt-song').click();

@@ -80,7 +80,7 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
   await expect(tv.getByTestId('ntt-tier-1')).toHaveAttribute('data-state', 'passed');
 
   // Buzz: first wins, others locked, TV name flash; wrong → zero, reopen.
-  await hostBtn(host, 'host-ntt-open').click();
+  await expect(host.getByTestId('host-ntt-close')).toBeVisible(); // playing a clip opens the buzzers (producer, 9 Dec)
   await expect(tv.getByTestId('ntt-buzzers-open')).toBeVisible();
   await buzz(A);
   await expect(tv.getByTestId('ntt-buzz-name')).toHaveText(A.name);
@@ -140,7 +140,7 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
   await expect(tv.getByTestId('ntt-artist-revealed')).toHaveCount(0, { timeout: 6000 });
   await show.shot(tv, 'g06a-10-clues');
   expect(tvFrames.join('')).not.toContain('Raindance');
-  await hostBtn(host, 'host-ntt-open').click();
+  await expect(host.getByTestId('host-ntt-close')).toBeVisible(); // playing a clip opens the buzzers (producer, 9 Dec)
   await buzz(D);
   await expect(tv.getByTestId('ntt-buzz-worth')).toHaveText('1');
   await host.getByTestId('host-ntt-song').click();
@@ -170,7 +170,7 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
       expect(before).toBeGreaterThan(0);
       expect(await clips(tv)).toHaveLength(0); // the old clip is not replayed after a reconnect
     }
-    await hostBtn(host, 'host-ntt-open').click();
+    await expect(host.getByTestId('host-ntt-close')).toBeVisible(); // playing a clip opens the buzzers (producer, 9 Dec)
     await buzz(A);
     await host.getByTestId('host-ntt-song').click();
     await hostBtn(host, 'host-ntt-submit').click();
@@ -339,7 +339,7 @@ test('Games 06A/06B: phones at 320 px, WebKit decodes the audio, restart keeps a
     await jumpToGame(show, NTT);
     await expect(host.getByTestId('media-badge-ntt-01')).toContainText('TV ✓', { timeout: 15_000 });
     await hostBtn(host, 'host-ntt-play-2').click();
-    await hostBtn(host, 'host-ntt-open').click();
+    await expect(host.getByTestId('host-ntt-close')).toBeVisible(); // playing a clip opens the buzzers (producer, 9 Dec)
     await show.shot(A.page, `g06a-320-phone-buzzer-${engine}`);
     await show.shot(host, `g06a-320-host-${engine}`);
     for (const p of [host, A.page]) await noSideScroll(p);

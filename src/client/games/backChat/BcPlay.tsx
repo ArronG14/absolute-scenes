@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { BcBet, BcPublicTurn } from '../../../engine/games/backChat/engine';
 import { colourById } from '../../../shared/palette';
 import type { PlayerView } from '../../../shared/types';
@@ -14,8 +14,8 @@ import { BC, Backwards, usePeople, type Person } from './BcTv';
 
 /**
  * Game 09 Back Chat — the phones. Efficient, one job per screen:
- * guesser (pick a champion → seat → listen backwards → one attempt → listen
- * to the reconstruction → ready), champion (the secret name + record),
+ * guesser (pick a champion → seat with headphones → back to the seat, headphones
+ * off → play it backwards on the TV → ONE recording, sent on stop), champion (the secret name + record),
  * bettors (20-second private casino: Correct/Incorrect, 1–20, lock or skip).
  */
 type Clip = { id: string; durationMs: number } | null;
@@ -28,7 +28,7 @@ type G = {
   turn: BcPublicTurn;
   complete: boolean;
   secret: { name: string; pronunciation: string | null } | null;
-  clips: { original: Clip; originalRev: Clip; imitationRev: Clip };
+  clips: { original: Clip };
   myBet: BcBet | null;
   canBet: boolean;
 };
@@ -124,8 +124,9 @@ function MicCheck({ view }: { view: PlayerView }) {
   );
 }
 
-function Recorder({ g, view, client, kind, label, onDone }: { g: G; view: PlayerView; client: ShowClient; kind: 'champion' | 'imitation'; label: string; onDone?: () => void }) {
+function Recorder({ g, view, client, kind, label, onDone, oneTake = false, blocked = false, onRecording }: { g: G; view: PlayerView; client: ShowClient; kind: 'champion' | 'imitation'; label: string; onDone?: () => void; oneTake?: boolean; blocked?: boolean; onRecording?: (on: boolean) => void }) {
   const rec = useRecorder(g.settings.maxRecordSeconds);
+  useEffect(() => onRecording?.(rec.state === 'asking' || rec.state === 'recording' || rec.state === 'processing'), [rec.state]); // eslint-disable-line react-hooks/exhaustive-deps
   const now = useServerNow(client, 200);
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -140,6 +141,13 @@ function Recorder({ g, view, client, kind, label, onDone }: { g: G; view: Player
     if (e) setErr(e);
     else onDone?.();
   };
+  // One take: the attempt is sent the moment they stop (no listen-back, no retake).
+  const sentFor = useRef<Uint8Array | null>(null);
+  useEffect(() => {
+    if (!oneTake || rec.state !== 'ready' || !rec.wav || sentFor.current === rec.wav) return;
+    sentFor.current = rec.wav;
+    void submit();
+  }, [oneTake, rec.state, rec.wav]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="bc-recorder" data-testid={`bc-recorder-${kind}`} data-state={rec.state}>
       <div className="bc-rec-status" data-testid="bc-rec-status">
@@ -151,17 +159,22 @@ function Recorder({ g, view, client, kind, label, onDone }: { g: G; view: Player
           </>
         )}
         {rec.state === 'processing' && 'Processing…'}
-        {rec.state === 'ready' && '✓ Got it — submit, or record again'}
+        {rec.state === 'ready' && (oneTake ? (sending ? 'Sending…' : err ? 'Not sent yet' : '✓ Sent') : '✓ Got it — submit, or record again')}
         {rec.state === 'error' && <span className="error-text">{rec.error}</span>}
       </div>
       {rec.state === 'recording' ? (
         <button className="btn btn-block btn-xl bc-btn-stop" data-testid="bc-rec-stop" onClick={() => rec.stop()}>■ Stop</button>
-      ) : (
-        <button className="btn btn-block btn-xl bc-btn-rec" data-testid="bc-rec-start" disabled={rec.state === 'asking' || rec.state === 'processing' || sending} onClick={() => void rec.start()}>
-          🎙️ {rec.state === 'ready' || rec.state === 'error' ? 'Record again' : label}
+      ) : oneTake && rec.state === 'ready' ? null : (
+        <button className="btn btn-block btn-xl bc-btn-rec" data-testid="bc-rec-start" disabled={rec.state === 'asking' || rec.state === 'processing' || sending || blocked} onClick={() => void rec.start()}>
+          🎙️ {!oneTake && (rec.state === 'ready' || rec.state === 'error') ? 'Record again' : rec.state === 'error' ? 'Try the microphone again' : blocked ? 'Wait for the TV to finish…' : label}
         </button>
       )}
-      {rec.state === 'ready' && (
+      {oneTake && rec.state === 'ready' && err && (
+        <button className="btn btn-primary btn-block btn-xl" data-testid="bc-rec-submit" disabled={sending} onClick={() => void submit()}>
+          {sending ? 'Sending…' : 'Send it again ▶'}
+        </button>
+      )}
+      {!oneTake && rec.state === 'ready' && (
         <button className="btn btn-primary btn-block btn-xl" data-testid="bc-rec-submit" disabled={sending} onClick={() => void submit()}>
           {sending ? 'Sending…' : kind === 'imitation' ? 'Submit my attempt ▶' : 'Submit ▶'}
         </button>
@@ -223,45 +236,49 @@ function ListenButton({ client, view, clip, kind, label, testid }: { client: Sho
   );
 }
 
+/**
+ * The guesser back in their seat, headphones off (producer's flow, 9 Dec): ▶ plays the backwards clip out of the
+ * TV for the whole room, as often as they like; then ONE recording — sent the moment they stop, which opens the bets.
+ */
 function GuesserListen({ g, view, client }: { g: G; view: PlayerView; client: ShowClient }) {
   const act = useAction(client);
   const now = useServerNow(client, 250);
   const t = g.turn;
   const submitted = t.hasImitation;
   const left = t.betting && t.betting.closedAt === null ? Math.max(0, Math.ceil((t.betting.deadline - now) / 1000)) : 0;
+  const tvPlaying = !!t.tvPlay && t.tvPlay.kind === 'play' && t.tvPlay.clip === 'originalRev' && now < t.tvPlay.at + t.tvPlay.durationMs + 200;
+  const [recording, setRecording] = useState(false);
   useEffect(() => {
     if (t.stage === 'listen') buzzHaptic([60, 40, 60]);
   }, [t.stage]);
+  if (submitted)
+    return (
+      <div className="bc-phone" data-testid="bc-phone-guesser" data-stage={t.stage}>
+        <Card big="✓ Recorded" small={t.betting?.closedAt == null ? `The others are betting on you… ${left}s. Then the host plays your attempt to the room — say your answer out loud!` : 'The host plays your attempt to the room — then say your answer out loud!'} bg={BC.mint} testid="bc-ready-done" />
+      </div>
+    );
   return (
     <div className="bc-phone" data-testid="bc-phone-guesser" data-stage={t.stage}>
-      {t.stage === 'listen' && (
-        <div className="bc-banner" data-testid="bc-back-to-seat">
-          ↩ Back to your seat · keep the headphones on
-        </div>
-      )}
-      <div className="bc-phone-head">
-        <div className="display bc-phone-title">{submitted ? 'Your attempt, reversed' : <Backwards>Listen backwards</Backwards>}</div>
-        <p>{submitted ? 'Listen privately as often as you like. Don’t say your answer yet!' : 'As many times as you like. Then record ONE attempt at saying it backwards.'}</p>
+      <div className="bc-banner" data-testid="bc-back-to-seat">
+        ↩ Headphones off · back to your seat
       </div>
-      {!submitted ? (
-        <>
-          <ListenButton client={client} view={view} clip={g.clips.originalRev} kind="originalRev" label="◀◀ Listen to the reversed sound" testid="bc-listen-reversed" />
-          <Recorder g={g} view={view} client={client} kind="imitation" label="Record my attempt" />
-        </>
-      ) : (
-        <>
-          <ListenButton client={client} view={view} clip={g.clips.imitationRev} kind="imitationRev" label="▶ Hear my reconstruction" testid="bc-listen-reconstruction" />
-          {t.guesserReady ? (
-            <Card big="✓ Ready" small={t.betting?.closedAt == null ? `Bets close in ${left}s — then the room hears it.` : 'The host plays it to the room — then say your answer!'} bg={BC.mint} testid="bc-ready-done" />
-          ) : (
-            <button className="btn btn-primary btn-block btn-xl" data-testid="bc-ready" disabled={act.busy} onClick={() => void act.run({ type: 'game', action: { type: 'ready', turn: t.index } })}>
-              I’m ready to guess ✋
-            </button>
-          )}
-          {t.betting?.closedAt == null && <div className="bc-note">🎰 The others are betting on you… {left}s</div>}
-        </>
-      )}
+      <div className="bc-phone-head">
+        <div className="display bc-phone-title">
+          <Backwards>Listen backwards</Backwards>
+        </div>
+        <p>Play it on the TV as many times as you like. When you’re ready, you get <b>ONE</b> recording — it’s sent as soon as you stop.</p>
+      </div>
+      <button
+        className={`btn btn-block btn-xl bc-btn-listen${tvPlaying ? ' on' : ''}`}
+        data-testid="bc-play-backwards"
+        data-playing={tvPlaying ? 'yes' : 'no'}
+        disabled={act.busy || recording || tvPlaying}
+        onClick={() => void act.run({ type: 'game', action: { type: 'playBackwards', turn: t.index } })}
+      >
+        {tvPlaying ? '🔊 Playing on the TV…' : '▶ Play it backwards on the TV'}
+      </button>
       {act.err && <div className="error-text">{act.err}</div>}
+      <Recorder g={g} view={view} client={client} kind="imitation" label="Record my ONE attempt" oneTake blocked={tvPlaying} onRecording={setRecording} />
     </div>
   );
 }

@@ -108,7 +108,7 @@ function useTvAudio(tvPlay: BcTvPlay | null, client: ShowClient, mode: 'live' | 
     }
     const late = Math.max(0, (client.now() - tvPlay.at) / 1000);
     if (late * 1000 > tvPlay.durationMs - 50) return;
-    const kind = tvPlay.clip === 'original' ? 'original' : 'imitationRev';
+    const kind = tvPlay.clip;
     void fetchClip(client, mode, tvPlay.clipId, kind).then(
       (buf) => playBuffer(buf, `${tvPlay.clipId}:${kind}`, late + (client.now() - tvPlay.at) / 1000 - late, true),
       () => undefined,
@@ -138,7 +138,7 @@ export function BcTv({ view, client }: { view: TvView; client: ShowClient }) {
           {scene(t) === 'champion' && <ChampionScene guesser={guesser} />}
           {scene(t) === 'seat' && <SeatScene guesser={guesser} champion={champion!} />}
           {scene(t) === 'record' && <RecordScene guesser={guesser} champion={champion!} done={t.hasOriginal} />}
-          {scene(t) === 'listen' && <ListenScene guesser={guesser} />}
+          {scene(t) === 'listen' && <ListenScene guesser={guesser} playing={playing} />}
           {scene(t) === 'casino' && <Casino g={g} t={t} now={now} person={person} />}
           {scene(t) === 'reveal' && <RevealScene guesser={guesser} playing={playing} revealed={t.revealedAt !== null} />}
           {scene(t) === 'verdict' && <VerdictScene t={t} guesser={guesser} person={person} now={now} playing={playing} />}
@@ -217,18 +217,18 @@ function RecordScene({ guesser, champion, done }: { guesser: Person; champion: P
   );
 }
 
-function ListenScene({ guesser }: { guesser: Person }) {
+function ListenScene({ guesser, playing }: { guesser: Person; playing: boolean }) {
   return (
     <>
       <div style={{ position: 'absolute', left: 0, right: 0, top: 170, display: 'flex', justifyContent: 'center' }}>
         <Who p={guesser} size={280} label="Back in their seat" />
       </div>
       <div style={{ position: 'absolute', left: 0, right: 0, top: 640, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 30 }}>
-        <Wave active width={1300} height={120} colour={BC.mint} reverse />
+        <Wave active={playing} width={1300} height={120} colour={BC.mint} reverse />
         <Big size={80} colour={BC.mint}>
-          <Backwards>Listening backwards</Backwards>
+          <Backwards>{playing ? 'Playing backwards' : 'Listen backwards'}</Backwards>
         </Big>
-        <div style={{ fontSize: 36, fontWeight: 750 }}>As many times as they like. Then one attempt to say it back.</div>
+        <div style={{ fontSize: 36, fontWeight: 750 }}>Headphones off. {guesser.name} plays it as many times as they like — then one attempt to say it back.</div>
       </div>
     </>
   );

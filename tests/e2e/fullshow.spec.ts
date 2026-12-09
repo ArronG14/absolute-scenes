@@ -49,6 +49,13 @@ async function record(page: Page) {
   await page.getByTestId('bc-rec-submit').click();
 }
 
+/** Back Chat guesser: ONE attempt, sent automatically on stop. */
+async function attempt(page: Page) {
+  await page.getByTestId('bc-rec-start').click();
+  await page.waitForTimeout(300);
+  await page.getByTestId('bc-rec-stop').click();
+}
+
 /** The Wheel of Chaos on the phones (the spin button appears by itself, on screen), then sealed. */
 async function spinWheel(show: Show) {
   for (const p of show.players) await expect(p.page.getByTestId('wheel-spin')).toBeInViewport();
@@ -101,9 +108,8 @@ async function backChatTurn(show: Show, correct: boolean) {
   await G.page.getByTestId(`bc-champion-${['alise', 'keisha', 'keira'][players.indexOf(others[0])]}`).click();
   await host.getByTestId('host-bc-seat-ready').click();
   await record(others[0].page);
-  await record(G.page);
+  await attempt(G.page);
   for (const o of others) await o.page.getByTestId('bc-skip-bet').click();
-  await G.page.getByTestId('bc-ready').click();
   await host.getByTestId('host-bc-play-reveal').click();
   await host.getByTestId(correct ? 'host-bc-correct' : 'host-bc-incorrect').click();
   await host.getByTestId('host-bc-next').click();

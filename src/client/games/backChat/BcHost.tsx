@@ -94,7 +94,7 @@ export function BcHost({ view, client, children, undo }: Props) {
       body = t.championId === 'host' ? <HostRecorder g={g} view={view} client={client} /> : <p className="bc-host-cue">{name(t.championId)} is recording the name on their phone.</p>;
       break;
     case 'listen':
-      body = <p className="bc-host-cue">Tell {name(t.guesserId)} to come back to their seat. They’re listening backwards, then record one attempt.</p>;
+      body = <p className="bc-host-cue">Headphones off — {name(t.guesserId)} back to their seat. They play it backwards on the TV as often as they like, then record one attempt.</p>;
       break;
     case 'betting':
       body = <Bets g={g} name={name} dot={dot} left={left} />;
@@ -265,6 +265,7 @@ function Recovery({ g, t, game, busy, name, view }: { g: G; t: BcPublicTurn; gam
               ))}
             </div>
           )}
+          {t.stage === 'listen' && t.hasOriginal && <button className="btn btn-small" data-testid="host-bc-play-backwards" disabled={busy} onClick={() => game({ type: 'playBackwards' })}>◀◀ Play it backwards on the TV</button>}
           {(t.stage === 'listen' || t.stage === 'record') && t.hasOriginal && <button className="btn btn-small" data-testid="host-bc-rerecord" disabled={busy} onClick={() => game({ type: 'rerecord' })}>↺ Champion records again</button>}
           {(t.stage === 'betting' || t.stage === 'reveal') && !t.revealedAt && <button className="btn btn-small" data-testid="host-bc-reset-imitation" disabled={busy} onClick={() => game({ type: 'resetImitation' })}>↺ Guesser records again (bets void)</button>}
           {t.stage === 'betting' && t.betting?.closedAt === null && <button className="btn btn-small" data-testid="host-bc-close-betting" disabled={busy} onClick={() => game({ type: 'closeBetting' })}>Close betting now</button>}

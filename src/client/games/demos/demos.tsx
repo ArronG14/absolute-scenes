@@ -687,7 +687,7 @@ const bc: GameDemo = {
       },
     },
     {
-      caption: <>Your champion secretly <b>records the name</b>. You hear it <b>backwards</b> — as many times as you like.</>,
+      caption: <>Your champion secretly <b>records the name</b>. Then headphones off: you play it <b>backwards on the TV</b> — as many times as you like.</>,
       Scene: ({ people }) => {
         const ps = fallbackPeople(people);
         return (
@@ -708,21 +708,21 @@ const bc: GameDemo = {
       },
     },
     {
-      caption: <>Back in your seat: record <b>one attempt</b> at saying what you heard. We reverse <b>your attempt</b> — will it sound like the real name?</>,
+      caption: <>When you’re ready: <b>one recording</b> of you saying what you heard. It’s sent the moment you stop, and we reverse <b>your attempt</b> — will it sound like the real name?</>,
       Scene: ({ people }) => {
         const ps = fallbackPeople(people);
         return (
           <>
             <MockPhone person={ps[0]} x={140} y={40} scale={1.05}>
-              <PhoneBtn y={60} h={90} colour={BC_COL.mint}>◀◀ Listen</PhoneBtn>
-              <PhoneBtn y={180} h={90} colour={BC_COL.coral} selectedAt={1}>🎙️ Record my attempt</PhoneBtn>
-              <PhoneBtn y={300} h={90} selectedAt={2.4}>Submit ▶</PhoneBtn>
+              <PhoneBtn y={60} h={90} colour={BC_COL.mint}>▶ Play it on the TV</PhoneBtn>
+              <PhoneBtn y={180} h={90} colour={BC_COL.coral} selectedAt={1}>🎙️ Record my ONE attempt</PhoneBtn>
+              <PhoneBtn y={300} h={90} selectedAt={2.4}>■ Stop · sent</PhoneBtn>
             </MockPhone>
             <div className="display" style={{ position: 'absolute', left: 820, top: 110, fontSize: 96, color: '#fff', textShadow: inkOutline(4, INK, 8) }}>ONE GO ONLY</div>
             <After delay={2.8}>
               <DemoWave x={820} y={260} w={900} colour={BC_COL.coral} />
               <div className="display" style={{ position: 'absolute', left: 820, top: 420, fontSize: 110, color: BC_COL.mint, textShadow: inkOutline(5, INK, 10) }}>🔁 REVERSED BACK</div>
-              <div style={{ position: 'absolute', left: 820, top: 560, fontSize: 40, fontWeight: 800, color: '#fff' }}>You can listen to it privately. Keep your answer to yourself!</div>
+              <div style={{ position: 'absolute', left: 820, top: 560, fontSize: 40, fontWeight: 800, color: '#fff' }}>Keep your answer to yourself until the room hears it!</div>
             </After>
           </>
         );

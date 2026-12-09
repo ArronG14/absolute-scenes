@@ -88,6 +88,14 @@ async function record(page: Page, prefix = 'bc-rec') {
   await page.getByTestId(`${prefix}-submit`).click();
 }
 
+/** The guesser's ONE attempt: start, stop — it's sent automatically (no submit, no retake). */
+async function attempt(page: Page) {
+  await page.getByTestId('bc-rec-start').click();
+  await page.waitForTimeout(300);
+  await page.getByTestId('bc-rec-stop').click();
+  await expect(page.getByTestId('bc-ready-done')).toBeVisible();
+}
+
 /** Which phone is guessing (its champion picker is showing). */
 async function guesserIndex(show: Show) {
   for (let tries = 0; tries < 40; tries++) {
@@ -186,15 +194,23 @@ test('Phase 3.1 Back Chat: demo, champion, seat, secret recording, reversal, one
   await expect(G.page.getByTestId('bc-back-to-seat')).toBeVisible();
   await settle(tv, 700);
   await shot(tv, '10-tv-listening');
-  // Privacy on the wire: the guesser can fetch the reversal, never the original (before the verdict); the TV neither.
+  // Privacy on the wire: the backwards clip plays on the TV (producer's flow, 9 Dec); nobody gets the original before the verdict.
   const orig = (await hostView(host)).game.clips.original.id as string;
   expect((await fetchSamples(G.page, 'qb.token.player', orig, 'original')).status).toBe(403);
-  expect((await fetchSamples(G.page, 'qb.token.player', orig, 'originalRev')).status).toBe(200);
+  expect((await fetchSamples(G.page, 'qb.token.player', orig, 'originalRev')).status).toBe(403);
   expect((await fetchSamples(tv, 'qb.token.tv', orig, 'original')).status).toBe(403);
+  expect((await fetchSamples(tv, 'qb.token.tv', orig, 'originalRev')).status).toBe(200);
   expect((await fetchSamples(others[1].page, 'qb.token.player', orig, 'originalRev')).status).toBe(403);
-  await G.page.getByTestId('bc-listen-reversed').click();
+  await expect(G.page.getByTestId('bc-back-to-seat')).toContainText('Headphones off');
+  await G.page.getByTestId('bc-play-backwards').click();
+  await expect.poll(async () => (await hostView(host)).game.turn.tvPlay?.clip).toBe('originalRev');
   await shot(G.page, '11-phone-guesser-listen');
-  await record(G.page);
+  await expect(G.page.getByTestId('bc-play-backwards')).toHaveAttribute('data-playing', 'no', { timeout: 10_000 });
+  await G.page.getByTestId('bc-play-backwards').click(); // as many times as they like
+  await expect.poll(async () => (await hostView(host)).game.turn.tvPlay?.seq).toBe(2);
+  await expect(G.page.getByTestId('bc-play-backwards')).toHaveAttribute('data-playing', 'no', { timeout: 10_000 });
+  await attempt(G.page);
+  await expect(G.page.getByTestId('bc-rec-start')).toHaveCount(0); // one take only
   // Betting opens the instant the attempt lands.
   await expect(tv.getByTestId('bc-casino')).toBeVisible();
   await settle(tv, 1600);
@@ -212,9 +228,7 @@ test('Phase 3.1 Back Chat: demo, champion, seat, secret recording, reversal, one
   await others[1].page.getByTestId('bc-lock-bet').click();
   await expect(tv.getByTestId('bc-bets-closed')).toBeVisible();
   await shot(tv, '14-tv-bets-closed');
-  await G.page.getByTestId('bc-listen-reconstruction').click();
-  await G.page.getByTestId('bc-ready').click();
-  await expect(host.getByTestId('host-bc-play-reveal')).toBeVisible();
+  await expect(host.getByTestId('host-bc-play-reveal')).toBeVisible(); // bets in → the host's controls, no extra step
   await shot(host, '15-ipad-play-reveal');
   await host.getByTestId('host-bc-play-reveal').click();
   await expect(tv.getByTestId('bc-reveal')).toBeVisible();
@@ -238,9 +252,8 @@ test('Phase 3.1 Back Chat: demo, champion, seat, secret recording, reversal, one
   await expect(host.getByTestId('host-bc-recorder')).toBeVisible();
   await shot(host, '19-ipad-host-champion-recorder');
   await record(host, 'host-bc-rec');
-  await record(G.page);
+  await attempt(G.page);
   for (const o of others) await o.page.getByTestId('bc-skip-bet').click();
-  await G.page.getByTestId('bc-ready').click();
   await host.getByTestId('host-bc-play-reveal').click();
   await host.getByTestId('host-bc-incorrect').click();
   await expect(tv.getByTestId('bc-verdict')).toHaveAttribute('data-correct', 'no');
@@ -273,12 +286,11 @@ test('Phase 3.1 Back Chat: demo, champion, seat, secret recording, reversal, one
   await G.page.getByTestId(`bc-champion-${['alise', 'keisha', 'keira'][players.indexOf(others[1])]}`).click();
   await host.getByTestId('host-bc-seat-ready').click();
   await record(others[1].page);
-  await record(G.page);
+  await attempt(G.page);
   await others[0].page.getByTestId('bc-predict-correct').click();
   await others[0].page.getByTestId('bc-stake-20').click();
   await others[0].page.getByTestId('bc-lock-bet').click();
   await others[1].page.getByTestId('bc-skip-bet').click();
-  await G.page.getByTestId('bc-ready').click();
   await host.getByTestId('host-bc-play-reveal').click();
   await host.getByTestId('host-bc-correct').click();
   await expect(tv.getByTestId('bc-verdict')).toHaveAttribute('data-points', '20');
@@ -290,7 +302,7 @@ test('Phase 3.1 Back Chat: demo, champion, seat, secret recording, reversal, one
 });
 
 test('Phase 3.1 06A with the real recordings: tiers and the optional full clip', async ({ browser, browserName }) => {
-  test.skip(!fs.existsSync('media/ntt-01.m4a'), 'real 06A recordings are local to the show laptop');
+  test.skip(!fs.existsSync('media/ntt-15.m4a'), 'real 06A recordings are local to the show laptop');
   const show = await openShow(browser, undefined, { baseURL: BASE });
   const { tv, host } = show;
   await host.setViewportSize({ width: 1133, height: 744 });
@@ -298,7 +310,8 @@ test('Phase 3.1 06A with the real recordings: tiers and the optional full clip',
   const enable = tv.getByTestId('enable-sound');
   if (await enable.isVisible()) await enable.click();
   await jumpToGame(show, 5);
-  await expect(host.getByTestId('media-badge-ntt-01')).toHaveAttribute('data-state', 'real', { timeout: 15_000 });
+  // Curated order (final pass): Work It (ntt-15, 5.6 s) opens the round.
+  await expect(host.getByTestId('media-badge-ntt-15')).toHaveAttribute('data-state', 'real', { timeout: 15_000 });
   await host.getByTestId('host-ntt-play-2').click();
   await tv.waitForTimeout(600);
   await expect(host.getByTestId('host-ntt-play-full')).toBeVisible();
@@ -310,7 +323,7 @@ test('Phase 3.1 06A with the real recordings: tiers and the optional full clip',
   await expect
     .poll(async () => {
       const c = ((await tv.evaluate(() => (globalThis as { __qbClips?: { src: string; from: number; to: number }[] }).__qbClips)) ?? []).at(-1);
-      return !!c && c.src === 'ntt-01.m4a' && c.from < 0.4 && c.to > 14;
+      return !!c && c.src === 'ntt-15.m4a' && c.from < 0.4 && c.to > 5.4;
     })
     .toBe(true);
   await show.close();

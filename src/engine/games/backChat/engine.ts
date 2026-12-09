@@ -51,7 +51,7 @@ export type BcClipKind = 'original' | 'originalRev' | 'imitation' | 'imitationRe
 export interface BcTvPlay {
   seq: number;
   kind: 'play' | 'stop';
-  clip: 'imitationRev' | 'original' | null;
+  clip: 'imitationRev' | 'original' | 'originalRev' | null;
   clipId: string | null;
   at: number;
   durationMs: number;
@@ -140,8 +140,11 @@ const playing = (p: BcTvPlay | null, now: number) => !!p && p.kind === 'play' &&
 
 /**
  * Who may fetch which recording, right now (the server enforces this on every
- * audio request). The guesser never gets the original before the verdict;
- * the TV gets the reconstruction only once it is played to the room.
+ * audio request). Producer's flow (9 Dec): the backwards original plays to the
+ * whole room on the TV (the guesser presses Play on their phone, headphones off);
+ * nothing is listened to privately on the guesser's phone. The guesser never gets
+ * the original before the verdict; the TV gets the reconstruction only once the
+ * host plays it to the room.
  */
 export function canHear(st: BcState | null | undefined, viewer: Viewer, clipId: string, kind: BcClipKind): boolean {
   const t = st?.turn;
@@ -152,16 +155,13 @@ export function canHear(st: BcState | null | undefined, viewer: Viewer, clipId: 
   const slot = st.slots[t.index];
   const decided = t.stage === 'verdict';
   if (viewer.role === 'tv') {
+    if (kind === 'originalRev') return true; // the room hears it backwards (the recording exists from 'listen' on)
     if (kind === 'imitationRev') return t.revealedAt !== null || decided;
     return decided;
   }
   if (viewer.role !== 'player') return false;
   const me = viewer.contestantId;
-  if (me === slot.guesserId) {
-    if (kind === 'originalRev') return true; // the whole point: listen backwards
-    if (kind === 'imitation' || kind === 'imitationRev') return true; // their own attempt
-    return decided; // the original only after the verdict
-  }
+  if (me === slot.guesserId) return kind === 'original' && decided; // the original only after the verdict
   if (me === t.championId) return kind === 'original';
   return false;
 }
@@ -212,8 +212,8 @@ export function createBackChat(content: BcContent, getFamily: () => string[] | n
     if (t.stage === 'betting' && t.betting?.closedAt !== null && t.betting && t.guesserReady) setStage(t, 'reveal', now);
   }
 
-  function play(t: BcTurn, clip: 'imitationRev' | 'original', now: number) {
-    const c = clip === 'original' ? t.original : t.imitation;
+  function play(t: BcTurn, clip: 'imitationRev' | 'original' | 'originalRev', now: number) {
+    const c = clip === 'imitationRev' ? t.imitation : t.original;
     if (!c) reject('That recording is missing');
     t.tvPlay = { seq: (t.tvPlay?.seq ?? 0) + 1, kind: 'play', clip, clipId: c.id, at: now, durationMs: c.durationMs };
   }
@@ -307,6 +307,11 @@ export function createBackChat(content: BcContent, getFamily: () => string[] | n
           if (t.stage !== 'listen' && t.stage !== 'record') reject('Too late to re-record');
           t.original = null;
           setStage(t, 'record', now);
+          return;
+        case 'playBackwards':
+          // Recovery: the guesser's phone can't press Play — the host plays the backwards clip to the room.
+          if (t.stage !== 'listen' || !t.original) reject('Nothing to play backwards yet');
+          play(t, 'originalRev', now);
           return;
         case 'resetImitation':
           // Recovery: a technical failure on the imitation — try again. Any bets are void (nothing settled yet).
@@ -402,16 +407,24 @@ export function createBackChat(content: BcContent, getFamily: () => string[] | n
         case 'recorded':
           recorded(st, cid, action, ctx);
           return;
+        case 'playBackwards':
+          // The guesser, back in their seat (headphones off), plays the backwards clip to the room — as often as they like.
+          if (cid !== slot.guesserId) reject('It’s not your turn');
+          if (t.stage !== 'listen' || !t.original) reject(t.imitation ? 'You’ve already recorded your attempt' : 'Not yet');
+          play(t, 'originalRev', now);
+          return;
         case 'submitImitation': {
           if (cid !== slot.guesserId) reject('It’s not your turn');
           if (t.stage !== 'listen') reject(t.imitation ? 'You’ve already recorded your attempt' : 'Not yet');
           if (t.imitation) reject('You’ve already recorded your attempt');
           t.imitation = validClip(action, ctx);
+          stop(t, now);
           // The reversal is ready the moment it arrives; betting opens at the same instant.
           const bets: Record<string, BcBet> = {};
           for (const id of bettorsOf(st, ctx)) bets[id] = { status: 'deciding', prediction: null, stake: null, at: null };
           t.betting = { openedAt: now, deadline: now + s.betSeconds * 1000, closedAt: null, bets };
-          t.guesserReady = false;
+          // They're already in the seat with nothing to listen to privately: ready as soon as the attempt is in.
+          t.guesserReady = true;
           setStage(t, 'betting', now);
           return;
         }
@@ -505,8 +518,6 @@ export function createBackChat(content: BcContent, getFamily: () => string[] | n
         secret: champion && (t.stage === 'record' || t.stage === 'listen') ? { name: slot.name, pronunciation: content.pronunciations[slot.name] ?? null } : null,
         clips: {
           original: (champion || (guesser && t.stage === 'verdict')) && t.original ? { id: t.original.id, durationMs: t.original.durationMs } : null,
-          originalRev: guesser && t.original ? { id: t.original.id, durationMs: t.original.durationMs } : null,
-          imitationRev: guesser && t.imitation ? { id: t.imitation.id, durationMs: t.imitation.durationMs } : null,
         },
         myBet: t.betting?.bets[me] ?? null,
         canBet: !!t.betting && !!t.betting.bets[me],

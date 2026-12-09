@@ -102,9 +102,18 @@ describe('Back Chat — a turn', () => {
     expect(() => x.p(x.others()[0], { type: 'recorded', clipId: 'clip-zz-0', durationMs: 900 })).toThrow(/Only the champion/);
     x.p(champ, { type: 'recorded', clipId: 'clip-o-0', durationMs: 1200 });
     expect(x.t().stage).toBe('listen');
-    expect(x.h.view({ role: 'player', contestantId: gz }).game.clips.originalRev.id).toBe('clip-o-0');
-    expect(x.h.view({ role: 'player', contestantId: gz }).game.clips.original).toBeNull();
+    expect(x.h.view({ role: 'player', contestantId: gz }).game.clips).toEqual({ original: null }); // nothing private on the guesser's phone
+    // Producer's flow (9 Dec): the guesser plays it backwards out of the TV, as often as they like; only the guesser (or the host).
+    expect(() => x.p(x.others()[0], { type: 'playBackwards' })).toThrow(/not your turn/);
+    x.p(gz, { type: 'playBackwards' });
+    expect(x.h.view({ role: 'tv' }).game.turn.tvPlay).toMatchObject({ kind: 'play', clip: 'originalRev', clipId: 'clip-o-0' });
+    x.p(gz, { type: 'playBackwards' });
+    x.g({ type: 'playBackwards' });
+    expect(x.t().tvPlay!.seq).toBe(3);
     x.p(gz, { type: 'submitImitation', clipId: 'clip-i-0', durationMs: 1300 });
+    expect(x.t().tvPlay!.kind).toBe('stop'); // the attempt stops any backwards playback
+    expect(x.t().guesserReady).toBe(true); // already in the seat: no separate "ready" step
+    expect(() => x.p(gz, { type: 'playBackwards' })).toThrow(/already recorded/);
     expect(() => x.p(gz, { type: 'submitImitation', clipId: 'clip-j-0', durationMs: 1300 })).toThrow(/already recorded/);
     expect(x.t().stage).toBe('betting');
     expect(x.t().betting!.deadline - x.t().betting!.openedAt).toBe(20_000);
@@ -234,9 +243,9 @@ describe('Back Chat — betting', () => {
     x.p(x.guesser(), { type: 'submitImitation', clipId: 'clip-i', durationMs: 1000 });
     expect(() => x.g({ type: 'playReveal' })).toThrow(/still open/);
     expect(canHear(x.st(), { role: 'tv' }, 'clip-i', 'imitationRev')).toBe(false);
-    expect(canHear(x.st(), { role: 'player', contestantId: x.guesser() }, 'clip-i', 'imitationRev')).toBe(true); // private listening while bets run
-    x.p(x.guesser(), { type: 'ready' });
+    expect(canHear(x.st(), { role: 'player', contestantId: x.guesser() }, 'clip-i', 'imitationRev')).toBe(false); // no private listening
     for (const o of x.others()) x.p(o, { type: 'skipBet' });
+    expect(x.t().stage).toBe('reveal'); // bets in → straight back to the game screen for the host
     expect(() => x.g({ type: 'verdict', correct: true })).toThrow(/Play the reconstruction/);
     x.g({ type: 'playReveal' });
     expect(canHear(x.st(), { role: 'tv' }, 'clip-i', 'imitationRev')).toBe(true);
@@ -253,7 +262,8 @@ describe('Back Chat — audio access, recovery, rehearsal', () => {
     x.p(c1, { type: 'recorded', clipId: 'clip-o', durationMs: 1000 });
     const gz = { role: 'player' as const, contestantId: x.guesser() };
     expect(canHear(x.st(), gz, 'clip-o', 'original')).toBe(false);
-    expect(canHear(x.st(), gz, 'clip-o', 'originalRev')).toBe(true);
+    expect(canHear(x.st(), gz, 'clip-o', 'originalRev')).toBe(false); // it plays on the TV, not privately
+    expect(canHear(x.st(), { role: 'tv' }, 'clip-o', 'originalRev')).toBe(true);
     expect(canHear(x.st(), { role: 'player', contestantId: c1 }, 'clip-o', 'original')).toBe(true);
     expect(canHear(x.st(), { role: 'player', contestantId: c1 }, 'clip-o', 'originalRev')).toBe(false);
     expect(canHear(x.st(), { role: 'player', contestantId: c2 }, 'clip-o', 'originalRev')).toBe(false);

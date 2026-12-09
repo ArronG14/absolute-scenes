@@ -1,7 +1,8 @@
 /**
  * Phase 3.3 on the TV (docs/17-phase-3-3.md):
  *   - MemoryChallenge: WERE YOU PAYING ATTENTION? — title, question, four options, 10-second clock, lock-ins,
- *     the reveal and individual results (+20 / −5). Driven by server timestamps (reconnect-safe).
+ *     the answer, then THE VERDICT (+15 / −5 / excused 0) and IT WAS RIGHT THERE… (the original scene rebuilt,
+ *     the detail circled), held for the Host's Continue. Driven by server timestamps (reconnect-safe).
  *   - MissionClaim: MISSION COMPLETED? → the Host's verdict (objective revealed only when approved; never the
  *     difficulty, points or anyone's secret total).
  *   - Emergency: EMERGENCY MEETING (A VS B) → contextual VAR → EXPOSED / ACCUSATION FAILED.
@@ -9,7 +10,7 @@
  *   - PlantedProp: the small production details the memory questions ask about.
  */
 import { motion } from 'motion/react';
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { TvView } from '../../shared/types';
 import { plantedFor } from '../../shared/memoryBank';
 import { playCue } from '../audio/showAudio';
@@ -19,6 +20,7 @@ import { inkOutline } from '../design/outline';
 import { useServerNow, type ShowClient } from '../net/client';
 import { Big, CREAM, GOLD, INK, MINT, NamePlate, RED, Stamp, Stripes, Sunburst, YELLOW, full } from './kit';
 import { Var } from './Overlays';
+import { EvidenceScene, type Evidence } from './TvApp';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type D = Record<string, any>;
@@ -53,6 +55,13 @@ export function MemoryChallenge({ d, shownAt, view, client }: { d: D; shownAt: n
     }
   }, [Math.ceil(left), intro, closed]); // eslint-disable-line react-hooks/exhaustive-deps
   const people = view.contestants;
+  // Correction 03: answer (3 s) → THE VERDICT → IT WAS RIGHT THERE… (held until the Host's Continue).
+  const since = closed && d.closedAt ? now - d.closedAt : 0;
+  const evidence = (d.evidence ?? null) as Evidence | null;
+  if (closed && since >= ANSWER_MS) {
+    if (evidence && since >= ANSWER_MS + VERDICT_MS) return <ItWasRightThere d={d} evidence={evidence} startAt={d.closedAt + ANSWER_MS + VERDICT_MS} view={view} client={client} />;
+    return <TheVerdict d={d} startAt={d.closedAt + ANSWER_MS} view={view} />;
+  }
   return (
     <div style={{ ...full, background: '#141a3a' }} data-testid="ov-memory" data-stage={closed ? 'results' : intro ? 'intro' : 'open'}>
       <Sunburst colour="rgba(247,205,104,0.08)" rays={28} speed={90} />
@@ -106,6 +115,129 @@ export function MemoryChallenge({ d, shownAt, view, client }: { d: D; shownAt: n
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+const ANSWER_MS = 3000;
+const VERDICT_MS = 7000;
+const LIME = '#3fae5a';
+const BLUSH = '#d8443a';
+
+type MemResult = { option: number | null; correct: boolean; points: number; excused: boolean };
+
+/** THE VERDICT — every contestant's outcome: PAYING ATTENTION +15 / NOT PAYING ATTENTION −5 / TECHNICAL EXCUSE 0. */
+function TheVerdict({ d, startAt, view }: { d: D; startAt: number; view: TvView }) {
+  const fresh = isRecent(startAt, view.serverNow, 4000);
+  const results = (d.results ?? {}) as Record<string, MemResult>;
+  const people = view.contestants;
+  const anyRight = people.some((c) => results[c.id] && !results[c.id].excused && results[c.id].points > 0);
+  const anyWrong = people.some((c) => results[c.id] && !results[c.id].excused && results[c.id].points < 0);
+  useOnce(`${d.challengeId}:verdict`, startAt, view.serverNow, () => {
+    playCue('bassImpact', { duck: true });
+    setTimeout(() => playCue(anyRight ? 'applause' : 'sadTrombone', { duck: true }), 1500);
+    if (anyRight && anyWrong) setTimeout(() => playCue('sadTrombone', { duck: true }), 4200);
+  });
+  return (
+    <div style={{ ...full, background: '#141a3a' }} data-testid="ov-memory" data-stage="verdict">
+      <Sunburst colour="rgba(247,205,104,0.08)" rays={28} speed={90} />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 56, borderBottom: `8px solid ${INK}`, overflow: 'hidden' }}><Stripes a={YELLOW} b={INK} animate={false} /></div>
+      <motion.div initial={fresh ? { scale: 2.6, rotate: -10, opacity: 0 } : false} animate={{ scale: 1, rotate: -2, opacity: 1 }} transition={spring.slam} style={{ position: 'absolute', left: 0, right: 0, top: 100 }}>
+        <Big size={170} colour={YELLOW} from="none">The verdict</Big>
+      </motion.div>
+      <div style={{ position: 'absolute', left: 70, right: 70, top: 380, display: 'grid', gridTemplateColumns: `repeat(${Math.max(1, people.length)}, 1fr)`, gap: 44 }}>
+        {people.map((c, i) => {
+          const r = results[c.id];
+          const kind = !r ? 'none' : r.excused ? 'excused' : r.points > 0 ? 'right' : 'wrong';
+          const bg = kind === 'right' ? LIME : kind === 'wrong' ? BLUSH : CREAM;
+          const label = kind === 'right' ? 'Paying attention' : kind === 'wrong' ? 'Not paying attention' : kind === 'excused' ? 'Technical excuse' : '';
+          const pts = kind === 'right' ? `+${r!.points}` : kind === 'wrong' ? `−${Math.abs(r!.points)}` : '0';
+          const delay = fresh ? 0.9 + i * 0.9 : 0;
+          return (
+            <motion.div key={c.id} data-testid={`ov-verdict-${c.id}`} data-outcome={kind} initial={fresh ? { y: 260, opacity: 0, rotate: i % 2 ? 6 : -6 } : false} animate={{ y: 0, opacity: 1, rotate: kind === 'wrong' ? (i % 2 ? 3 : -3) : 0 }} transition={{ delay, ...spring.pop }}
+              style={{ position: 'relative', background: bg, color: INK, border: `8px solid ${INK}`, borderRadius: 26, boxShadow: `12px 12px 0 ${INK}`, padding: '30px 24px 34px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+              <motion.div animate={kind === 'wrong' && fresh ? { x: [0, -14, 12, -8, 6, 0] } : {}} transition={{ delay: delay + 0.6, duration: 0.6 }}>
+                <Portrait src={c.portrait} name={c.name} colour={c.colour} size={210} />
+              </motion.div>
+              <div className="display" style={{ fontSize: 54, textTransform: 'uppercase', textAlign: 'center', lineHeight: 1 }}>{c.name}</div>
+              <motion.div initial={fresh ? { scale: 2.2, opacity: 0 } : false} animate={{ scale: 1, opacity: 1 }} transition={{ delay: delay + 0.45, ...spring.slam }} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                <div className="display" style={{ fontSize: 38, textTransform: 'uppercase', textAlign: 'center', lineHeight: 1, background: INK, color: kind === 'right' ? '#b9f5c4' : kind === 'wrong' ? '#ffc2b8' : CREAM, padding: '8px 16px', borderRadius: 10, transform: 'rotate(-2deg)' }}>{kind === 'right' ? '✓ ' : kind === 'wrong' ? '✗ ' : ''}{label}</div>
+                <div className="display" style={{ fontSize: 120, lineHeight: 1, color: kind === 'right' ? '#fff' : kind === 'wrong' ? '#fff' : INK, textShadow: kind === 'excused' ? 'none' : inkOutline(5, INK, 10) }}>{pts}</div>
+              </motion.div>
+              {kind === 'wrong' && <div style={{ position: 'absolute', right: -12, top: -24, fontSize: 80, transform: 'rotate(14deg)' }}>🙈</div>}
+              {kind === 'right' && <div style={{ position: 'absolute', right: -12, top: -24, fontSize: 80, transform: 'rotate(14deg)' }}>👀</div>}
+            </motion.div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * IT WAS RIGHT THERE… — the original scene (rebuilt from what the server recorded when it was on the TV), shown whole,
+ * then the surroundings dim, the camera pushes in and a hand-drawn red circle is drawn around the detail. Holds until the
+ * Host continues (the overlay is the existing memory hold).
+ */
+function ItWasRightThere({ d, evidence, startAt, view, client }: { d: D; evidence: Evidence; startAt: number; view: TvView; client: ShowClient }) {
+  const now = useServerNow(client, 200);
+  const t = now - startAt;
+  const fresh = isRecent(startAt, view.serverNow, 4000);
+  const WHOLE = 3200; // the scene in full, so they recognise it
+  const focus = !fresh || t >= WHOLE;
+  const host = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = host.current?.querySelector<HTMLElement>('[data-testid="planted"]');
+    if (el) setBox({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
+  }, [evidence.scene]);
+  useOnce(`${d.challengeId}:evidence`, startAt, view.serverNow, () => playCue('spotlightOn', { duck: true }));
+  useOnce(focus ? `${d.challengeId}:circle` : null, startAt + WHOLE, view.serverNow, () => playCue('clack', { duck: true }));
+  const pad = 46;
+  const cx = box ? box.x + box.w / 2 : 960;
+  const cy = box ? box.y + box.h / 2 : 540;
+  const rx = box ? box.w / 2 + pad : 200;
+  const ry = box ? box.h / 2 + pad : 200;
+  // Gentle push-in towards the detail (kept on screen; no zoom if it would crop the circle).
+  const zoom = box ? Math.min(1.22, 1920 / (2 * (rx + 60)), 1080 / (2 * (ry + 60))) : 1;
+  // Centre on the detail, but never past the scene's edges (the frame stays filled).
+  const ox = Math.min(Math.max(cx, 960 / zoom), 1920 - 960 / zoom);
+  const oy = Math.min(Math.max(cy, 540 / zoom), 1080 - 540 / zoom);
+  const tx = 960 - ox;
+  const ty = 540 - oy;
+  // Where the detail lands on screen once focused — the caption goes on the other half so it never covers it.
+  const detailLow = 540 + (cy - oy) * zoom > 560;
+  // A slightly wobbly, overshooting loop (hand-drawn), drawn on with pathLength.
+  const pts: string[] = [];
+  for (let k = 0; k <= 96; k++) {
+    const f = k / 84; // a little over one full turn: the pen overshoots its start
+    const a = -Math.PI / 2 - 0.3 + f * Math.PI * 2;
+    const wob = 1 + 0.035 * Math.sin(a * 2 + 0.6) + 0.02 * Math.sin(a * 3) + 0.09 * f;
+    pts.push(`${(cx + Math.cos(a) * rx * wob).toFixed(1)},${(cy + Math.sin(a) * ry * wob).toFixed(1)}`);
+  }
+  const path = `M${pts.join(' L')}`;
+  return (
+    <div style={{ ...full, background: INK, overflow: 'hidden' }} data-testid="ov-memory" data-stage="evidence">
+      <motion.div ref={host} initial={false} animate={focus ? { scale: zoom, x: tx * zoom, y: ty * zoom } : { scale: 1, x: 0, y: 0 }} transition={{ duration: fresh ? 1.6 : 0, ease: [0.4, 0, 0.2, 1] }} style={{ position: 'absolute', inset: 0, transformOrigin: '960px 540px' }}>
+        <EvidenceScene evidence={evidence} view={view} client={client} />
+        {box && (
+          <>
+            {/* Dim everything but the detail. */}
+            <motion.div aria-hidden initial={false} animate={{ opacity: focus ? 1 : 0 }} transition={{ duration: fresh ? 1.2 : 0 }} style={{ position: 'absolute', left: cx - rx, top: cy - ry, width: rx * 2, height: ry * 2, borderRadius: '50%', boxShadow: '0 0 0 3000px rgba(20,18,16,0.62)', zIndex: 6, pointerEvents: 'none' }} />
+            <svg viewBox="0 0 1920 1080" style={{ position: 'absolute', inset: 0, width: 1920, height: 1080, zIndex: 7, pointerEvents: 'none', overflow: 'visible' }}>
+              {focus && <motion.path data-testid="ov-evidence-circle" d={path} fill="none" stroke="#e0241b" strokeWidth={14} strokeLinecap="round" strokeLinejoin="round" initial={fresh ? { pathLength: 0 } : false} animate={{ pathLength: 1 }} transition={{ delay: fresh ? 1.3 : 0, duration: 0.9, ease: 'easeInOut' }} />}
+            </svg>
+          </>
+        )}
+      </motion.div>
+      <motion.div initial={fresh ? { y: -160, opacity: 0 } : false} animate={{ y: 0, opacity: 1 }} transition={{ delay: fresh ? 0.3 : 0, ...spring.pop }} style={{ position: 'absolute', left: 0, right: 0, top: 26, display: 'flex', justifyContent: 'center', zIndex: 20 }}>
+        <div className="display" style={{ background: YELLOW, color: INK, border: `7px solid ${INK}`, boxShadow: `9px 9px 0 ${INK}`, borderRadius: 16, padding: '6px 34px', fontSize: 76, textTransform: 'uppercase', transform: 'rotate(-2deg)' }}>It was right there…</div>
+      </motion.div>
+      <motion.div initial={fresh ? { opacity: 0, y: 40 } : false} animate={{ opacity: focus ? 1 : 0, y: 0 }} transition={{ delay: fresh ? 2.2 : 0 }} style={{ position: 'absolute', left: 0, right: 0, ...(detailLow ? { top: 150 } : { bottom: 34 }), display: 'flex', justifyContent: 'center', zIndex: 20 }}>
+        <div style={{ background: CREAM, color: INK, border: `6px solid ${INK}`, boxShadow: `7px 7px 0 ${INK}`, borderRadius: 14, padding: '10px 28px', fontSize: 40, fontWeight: 800, maxWidth: 1500, textAlign: 'center' }}>
+          {d.question} <span style={{ background: MINT, padding: '0 10px', borderRadius: 8 }}>{(d.options as string[])[d.answer]}</span>
+        </div>
+      </motion.div>
     </div>
   );
 }

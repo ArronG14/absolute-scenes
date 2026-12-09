@@ -54,8 +54,12 @@ export function stepScenes(s: ShowState, now: number, gameId: (i: number) => str
   const key = sceneKey(s, gameId);
   let changed = false;
   const cur = m.scene;
+  const snap = () => ({ at: m.scene!.at, gameIndex: s.gameIndex, demoStep: s.production?.gameIntro.demoStep ?? 0, rules: structuredClone(soc.rules) });
   if (cur && cur.key !== key) {
-    if (now - cur.at >= MEMORY.seenMs && !(cur.key in m.seen)) m.seen[cur.key] = cur.at;
+    if (now - cur.at >= MEMORY.seenMs && !(cur.key in m.seen)) {
+      m.seen[cur.key] = cur.at;
+      (m.sceneData ??= {})[cur.key] = snap();
+    }
     m.scene = null;
     changed = true;
   }
@@ -64,6 +68,7 @@ export function stepScenes(s: ShowState, now: number, gameId: (i: number) => str
     changed = true;
   } else if (key && m.scene && now - m.scene.at >= MEMORY.seenMs && !(key in m.seen)) {
     m.seen[key] = m.scene.at;
+    (m.sceneData ??= {})[key] = snap();
     changed = true;
   }
   return changed;
@@ -170,7 +175,11 @@ function scoreChallenge(s: ShowState, c: MemoryChallenge, now: number) {
   }
   c.scored = true;
   const o = soc.overlays.find((x) => x.id === c.overlayId);
-  if (o) o.data = { ...o.data, answer: c.answer, results, closedAt: now };
+  // Correction 03: the evidence — the scene the question came from, exactly as recorded when it was on the TV.
+  const scene = MEMORY_DETAILS.find((x) => x.id === c.detailId)?.scene ?? null;
+  const snap = scene ? soc.memory?.sceneData?.[scene] : undefined;
+  const evidence = scene ? { scene, ...(snap ?? { at: soc.memory?.seen[scene] ?? 0, gameIndex: s.gameIndex, demoStep: 0, rules: [] }) } : null;
+  if (o) o.data = { ...o.data, answer: c.answer, results, closedAt: now, evidence };
 }
 
 export function answerChallenge(s: ShowState, soc: SocialState, cid: string, action: Record<string, unknown>, now: number) {

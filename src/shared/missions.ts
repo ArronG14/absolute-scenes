@@ -196,12 +196,22 @@ export interface MemoryState {
   usedDetails: string[];
   /** Last host/player game action (a challenge only fires after a quiet spell, so reveals have played). */
   lastGameActionAt?: number;
+  /** Correction 03: what each scene actually showed when it counted (the evidence reveal rebuilds it exactly). */
+  sceneData?: Record<string, SceneSnapshot>;
+}
+
+/** The recorded state of a planted-detail scene at the moment it counted as seen. */
+export interface SceneSnapshot {
+  at: number;
+  gameIndex: number;
+  demoStep: number;
+  rules: import('./social').HouseRule[];
 }
 
 export const emptyMemory = (): MemoryState => ({ plan: {}, challenges: [], seen: {}, scene: null, usedDetails: [] });
 
 export const MEMORY = {
-  correct: 20,
+  correct: 15, // Correction 03 (producer): was 20
   wrong: -5,
   none: -5,
   /** Title card on the TV before the options appear. */

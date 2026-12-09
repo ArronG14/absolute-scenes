@@ -198,7 +198,7 @@ function MemoryControls({ view, client }: { view: HostView; client: ShowClient }
           </span>
         ))}
       </div>
-      <small>{c.closedAt ? '+20 correct · −5 wrong or no answer (championship only). Continue clears the TV.' : 'Ten seconds, then it scores itself.'}</small>
+      <small>{c.closedAt ? '+15 correct · −5 wrong or no answer · excused 0 (championship only). The TV shows THE VERDICT, then IT WAS RIGHT THERE… and holds — Continue clears it.' : 'Ten seconds, then it scores itself.'}</small>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <button className="btn btn-small btn-ghost" data-testid="host-memory-excuse" disabled={busy} onClick={() => setExcuse(!excuse)}>Technical problem…</button>
         {excuse && view.contestants.filter((x) => !c.excused.includes(x.id)).map((x) => (

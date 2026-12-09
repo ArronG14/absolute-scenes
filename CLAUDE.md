@@ -61,6 +61,7 @@ Self-hosted Node `ws` server (agreed deviation from Supabase) holds authoritativ
 
 **Not done / open:**
 - (Decided 9 Dec: a successful ordinary report = **+5** championship points; failed −5; failed emergency meeting = −5 secret points or a shot.)
+- (Decided 9 Dec: Were You Paying Attention? correct **+15**, wrong/no answer −5, excused 0; TV: THE VERDICT → IT WAS RIGHT THERE… evidence, held for the Host — docs/19 Correction 03.)
 - (Decided 9 Dec: **The Wooden Spoon award is removed** — the ceremony has EIGHT awards. Don't reinstate it.)
 - (Decided 8 Dec: **forfeits stay a shot** — the producer overrides Section 15's optional/non-drinking forfeits. Above the Law = 2 shots; Partners in Crime = the partner takes one too. Don't reopen.)
 - Physical rehearsal still in progress — nothing is "show-ready" from automated tests. Not yet heard: narration vs music/applause levels, all generated audio on the TV speakers.

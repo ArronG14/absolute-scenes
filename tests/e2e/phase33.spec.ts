@@ -100,6 +100,17 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
   await shot(tv, '11-tv-memory-results');
   await expect(A.page.getByTestId('memory-result')).toBeVisible();
   await shot(A.page, '12-phone-memory-result');
+  // Correction 03: THE VERDICT, then IT WAS RIGHT THERE… (the recorded scene, the detail circled) — held for the Host.
+  await expect(tv.getByTestId('ov-memory')).toHaveAttribute('data-stage', 'verdict', { timeout: 6000 });
+  await expect(tv.locator('[data-testid^="ov-verdict-"]')).toHaveCount(3);
+  await settle(tv, 4000);
+  await shot(tv, '12a-tv-memory-verdict');
+  await expect(tv.getByTestId('ov-memory')).toHaveAttribute('data-stage', 'evidence', { timeout: 10_000 });
+  await expect(tv.getByTestId('tv-evidence-scene').getByTestId('planted')).toBeVisible();
+  await expect(tv.getByTestId('ov-evidence-circle')).toBeVisible({ timeout: 6000 });
+  await settle(tv, 2500);
+  await shot(tv, '12b-tv-memory-evidence');
+  await expect(tv.getByTestId('ov-memory')).toHaveAttribute('data-stage', 'evidence'); // holds until Continue
   await primary(pad, /Continue/);
   await expect(tv.getByTestId('ov-memory')).toHaveCount(0);
 

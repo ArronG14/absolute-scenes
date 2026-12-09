@@ -335,7 +335,7 @@ describe('Were You Paying Attention?', () => {
     return t;
   }
 
-  it('fires once in the round at a safe moment, about a scene genuinely displayed; scores +20 / −5 / −5, championship only', () => {
+  it('fires once in the round at a safe moment, about a scene genuinely displayed; scores +15 / −5 / −5, championship only; THE VERDICT then the recorded evidence, held for the Host', () => {
     const t = toChallenge();
     const ch = t.h.state.social!.memory!.challenges[0];
     expect(ch).toBeTruthy();
@@ -353,11 +353,18 @@ describe('Were You Paying Attention?', () => {
     t.h.advance(MEMORY.answerMs + 200);
     expect(() => t.phone(t.d, { type: 'memoryAnswer', challengeId: ch.id, option: 0 })).toThrow();
     const adj = t.h.state.production!.adjustments.filter((x) => x.id.startsWith('memory:'));
-    expect(Object.fromEntries(adj.map((x) => [x.contestantId, x.amount]))).toEqual({ [t.a]: 20, [t.b]: -5, [t.d]: -5 });
+    expect(Object.fromEntries(adj.map((x) => [x.contestantId, x.amount]))).toEqual({ [t.a]: 15, [t.b]: -5, [t.d]: -5 });
     expect(t.h.state.ledger.length).toBe(ledger); // never round points
     t.h.advance(5000);
     expect(t.h.state.production!.adjustments.filter((x) => x.id.startsWith('memory:'))).toHaveLength(3); // exactly once
-    expect(t.pv(t.a).social.memory).toMatchObject({ closed: true, result: 20, answer: ch.answer });
+    expect(t.pv(t.a).social.memory).toMatchObject({ closed: true, result: 15, answer: ch.answer });
+    // Correction 03: the evidence is the scene as the server recorded it when it counted as seen — and it holds.
+    const scene = MEMORY_DETAILS.find((x) => x.id === ch.detailId)!.scene;
+    const recorded = t.h.state.social!.memory!.sceneData![scene];
+    expect(recorded.at).toBe(t.h.state.social!.memory!.seen[scene]);
+    expect(t.tv().social.overlay.data.evidence).toEqual({ scene, ...recorded });
+    expect(t.tv().social.overlay.data.results[t.a]).toMatchObject({ correct: true, points: 15 });
+    expect(t.shown()?.kind).toBe('memory'); // never auto-clears: the Host continues
     // Excuse a genuine technical failure: the penalty goes.
     t.host({ type: 'memoryExcuse', challengeId: ch.id, contestantId: t.d });
     expect(t.h.state.production!.adjustments.filter((x) => x.id.startsWith('memory:'))).toHaveLength(2);

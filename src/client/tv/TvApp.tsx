@@ -90,28 +90,73 @@ function SoundPrompt() {
 }
 
 /** Where each planted detail sits — corners the compositions leave free (checked on screenshots). */
+export function plantedPlacement(scene: string): React.CSSProperties {
+  if (scene === 'opening:welcome') return { right: 70, bottom: 70 };
+  if (scene === 'opening:headmaster') return { right: 120, bottom: 70 };
+  if (scene === 'opening:houseRules') return { right: 60, bottom: 50 };
+  if (scene === 'opening:wheel') return { left: 60, bottom: 60 };
+  if (scene.startsWith('title:')) return { right: 80, bottom: 70 };
+  if (scene.startsWith('demo:')) return { right: 60, top: 40 };
+  return { left: 50, bottom: 50 }; // ready:
+}
+
 function plantedScene(view: TvView): { scene: string; style: React.CSSProperties } | null {
   const id = view.lineup[view.gameIndex]?.id ?? '';
+  const at = (scene: string) => ({ scene, style: plantedPlacement(scene) });
   switch (view.phase) {
     case 'hostEntrance':
-      return { scene: 'opening:welcome', style: { right: 70, bottom: 70 } };
+      return at('opening:welcome');
     case 'headmaster':
-      return { scene: 'opening:headmaster', style: { right: 120, bottom: 70 } };
+      return at('opening:headmaster');
     case 'houseRulesIntro':
-      return { scene: 'opening:houseRules', style: { right: 60, bottom: 50 } };
+      return at('opening:houseRules');
     case 'wheel': {
       const w = view.social?.chaos.wheel;
-      return w && w.first && (w.stage === 'intro' || w.stage === 'demos') ? { scene: 'opening:wheel', style: { left: 60, bottom: 60 } } : null;
+      return w && w.first && (w.stage === 'intro' || w.stage === 'demos') ? at('opening:wheel') : null;
     }
     case 'gameIntro': {
       const st = view.production.gameIntro?.stage;
-      if (st === 'title') return { scene: `title:${id}`, style: { right: 80, bottom: 70 } };
-      if (st === 'demo') return { scene: `demo:${id}`, style: { right: 60, top: 40 } };
-      if (st === 'ready') return { scene: `ready:${id}`, style: { left: 50, bottom: 50 } };
-      return null;
+      return st === 'title' || st === 'demo' || st === 'ready' ? at(`${st}:${id}`) : null;
     }
   }
   return null;
+}
+
+/** Evidence recorded by the server when the scene counted (memory.sceneData) — Correction 03. */
+export interface Evidence {
+  scene: string;
+  at: number;
+  gameIndex: number;
+  demoStep: number;
+  rules: TvView['social']['rules'];
+}
+
+/**
+ * Correction 03 — IT WAS RIGHT THERE…: the original scene rebuilt with the SAME components and the state recorded
+ * when it was on the TV (old timestamps, so it renders settled and silent), plus its planted detail in the same spot.
+ */
+export function EvidenceScene({ evidence, view, client }: { evidence: Evidence; view: TvView; client: ShowClient }) {
+  const old = evidence.at;
+  const [kind, gameId] = evidence.scene.split(':');
+  let v: TvView = { ...view, serverNow: view.serverNow, social: { ...view.social, overlay: null, rules: evidence.rules }, production: { ...view.production, phaseAt: old, hostEntranceAt: old } };
+  let scene: ReactNode = null;
+  if (evidence.scene === 'opening:welcome') scene = <TvHostEntrance view={{ ...v, phase: 'hostEntrance' }} client={client} />;
+  else if (evidence.scene === 'opening:headmaster') scene = <TvHeadmasterIntro view={{ ...v, phase: 'headmaster' }} />;
+  else if (evidence.scene === 'opening:houseRules') scene = <TvHouseRulesIntro view={{ ...v, phase: 'houseRulesIntro' }} />;
+  else if (evidence.scene === 'opening:wheel') {
+    v = { ...v, phase: 'wheel', social: { ...v.social, chaos: { ...v.social.chaos, wheel: { gameIndex: evidence.gameIndex, stage: 'intro', at: old, first: true, spun: [], demo: null, spunAt: {} } } } };
+    scene = <TvWheel view={v} />;
+  } else {
+    const stage = kind as 'title' | 'demo' | 'ready';
+    v = { ...v, phase: 'gameIntro', gameIndex: evidence.gameIndex, production: { ...v.production, gameIntro: { stage, at: old, demoStep: evidence.demoStep, demoAt: old } } };
+    scene = <div style={{ position: 'absolute', inset: 0, ...themeStyle(gameId) }}><TvGameIntro view={v} /></div>;
+  }
+  return (
+    <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }} data-testid="tv-evidence-scene" data-scene={evidence.scene}>
+      {scene}
+      <PlantedProp scene={evidence.scene} style={plantedPlacement(evidence.scene)} />
+    </div>
+  );
 }
 
 function sceneKey(view: TvView): string {

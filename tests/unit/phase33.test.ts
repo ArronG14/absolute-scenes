@@ -109,6 +109,24 @@ describe('Onboarding and readiness', () => {
     t.h.host({ type: 'show.startTrailer' });
     expect(t.h.state.phase).toBe('trailer');
   });
+  it('final onboarding: SHHH shows both rivals from the briefing on — public roster names only, no colour — but nothing can be submitted', () => {
+    const t = show({ noOnboarding: true });
+    const pv = t.h.view({ role: 'player', contestantId: t.a }).social.missions;
+    expect(pv.rivals.map((r: { id: string }) => r.id).sort()).toEqual([t.b, t.d].sort());
+    for (const r of pv.rivals as { id: string; name: string; colour: string }[]) {
+      const c = t.h.state.contestants.find((x) => x.id === r.id)!;
+      expect(r.name).toBe(c.actualName); // the public roster name, never the chosen display name before the intros
+      expect(r.name).not.toBe(c.name);
+      expect(r.colour).toBe('');
+    }
+    expect(pv.open).toBe(false);
+    expect(pv.cards).toHaveLength(4);
+    expect(() => t.phone(t.a, { type: 'callMeeting', accusedId: t.b })).toThrow(/Game 01/);
+    expect(() => t.phone(t.a, { type: 'missionClaim', missionId: pv.cards[0].id })).toThrow(/Game 01/);
+    expect(t.m().events).toHaveLength(0);
+    // The TV never gets anyone's dossier or the briefing.
+    for (const c of pv.cards) expect(JSON.stringify(t.tv())).not.toContain(c.objective);
+  });
 });
 
 describe('Onboarding in rehearsal', () => {

@@ -604,6 +604,11 @@ export function playerMissions(s: ShowState, soc: SocialState, me: string): Play
     consequence: cons ? { eventId: cons.id, accusedName: nm(cons.accusedId) } : null,
     nickname: nick ? { name: nick.name, status: nick.status } : null,
     // Rivals by public name only once the introductions have revealed everyone.
-    rivals: s.production?.introsDone && (missionsOpen(s) || inPractice(s)) ? s.contestants.filter((x) => x.id !== me).map((x) => ({ id: x.id, name: x.name, colour: x.colour })) : [],
+    // Final onboarding: always both rivals so the expose section is visible from the briefing on (its buttons stay
+    // disabled until `open`; callMeeting still validates). Before the intros: the fixed roster (so the first phone to
+    // join still sees both), public real names only, no colour (profiles stay a surprise).
+    rivals: s.production?.introsDone
+      ? s.contestants.filter((x) => x.id !== me).map((x) => ({ id: x.id, name: x.name, colour: x.colour }))
+      : SHOW_CONFIG.roster.filter((r) => r.id !== me).map((r) => ({ id: r.id, name: r.name, colour: '' })),
   };
 }

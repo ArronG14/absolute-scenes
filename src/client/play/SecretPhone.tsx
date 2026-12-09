@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { PlayerView } from '../../shared/types';
 import type { PlayerMissionCard } from '../../shared/missions';
 import { colourById } from '../../shared/palette';
@@ -92,7 +92,7 @@ const SLIDES: Slide[] = [
 ];
 
 /** Lobby, after the profile: tour → confidential briefing → I'M READY. Progress lives on the server. */
-export function Onboarding({ view, client }: { view: PlayerView; client: ShowClient }) {
+export function Onboarding({ view, client, shhhOpen = false }: { view: PlayerView; client: ShowClient; shhhOpen?: boolean }) {
   const act = useAction(client);
   const ob = view.social?.missions?.onboarding;
   const [i, setI] = useState(0);
@@ -126,45 +126,72 @@ export function Onboarding({ view, client }: { view: PlayerView; client: ShowCli
       </div>
     );
   }
-  const cards = view.social.missions?.cards ?? [];
-  if (!ob.briefingAckAt) {
-    return (
-      <div className="dossier-page" data-testid="briefing">
-        <motion.div className="dossier-stamp" initial={{ scale: 2.2, rotate: -18, opacity: 0 }} animate={{ scale: 1, rotate: -8, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 16 }}>STRICTLY CONFIDENTIAL</motion.div>
-        <div className="dossier-hush display">SHHHHH…</div>
-        <div className="dossier-sub">Your secret missions. Trust nobody.</div>
-        <div className="dossier-cards">
-          {cards.map((c, n) => <MissionCard key={c.id} card={c} delay={0.25 + n * 0.18} />)}
-        </div>
-        <div className="dossier-rules" data-testid="briefing-rules">
-          <p><b>Completing your missions — or exposing someone else’s — earns secret points towards the final championship result.</b></p>
-          <ol className="dossier-how" data-testid="briefing-how">
-            <li><b>Do it quietly.</b> Work it into the evening naturally — every condition met, nothing partial — without anyone clocking it.</li>
-            <li><b>Claim it:</b> tap 🤫 at the top → <i>Claim completion</i>. The Host reviews it and approves or denies.</li>
-            <li><b>Rumbled someone?</b> Tap 🤫 → their name. At the emergency meeting, <b>say out loud which mission you think they’re on</b>.</li>
-            <li><b>Right:</b> you take that mission’s points. <b>Wrong:</b> you choose −5 secret points or a shot.</li>
-          </ol>
-          <ul>
-            <li>🔒 Missions become active when <b>Game 01</b> starts — your 🤫 menu is open now so you can have a look.</li>
-            <li>Never disclose an objective to get help. No mission collusion or trading assistance.</li>
-            <li>Don’t sabotage or deliberately interrupt the quiz.</li>
-            <li>You may ask people directly — unless your mission says otherwise.</li>
-            <li>Taking part is always voluntary. Respect a no.</li>
-          </ul>
-        </div>
-        <button className="btn btn-primary btn-block btn-xl" data-testid="briefing-ack" disabled={act.busy} onClick={() => void send('briefing')}>I understand — trust nobody 🤫</button>
-        {act.err && <div className="error-text">{act.err}</div>}
-      </div>
-    );
-  }
+  // Final onboarding (producer, 9 Dec): one classified briefing → the real 🤫 menu (arrow) → I'M READY once it has
+  // been opened (server: the 'briefing' step) and closed again.
+  const opened = !!ob.briefingAckAt;
+  const canReady = opened && !shhhOpen;
   return (
-    <motion.div className="play-waiting" initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} data-testid="ready-step">
-      <div className="display" style={{ fontSize: 40, textTransform: 'uppercase' }}>Briefing received</div>
-      <p style={{ fontSize: 18, fontWeight: 650 }}>Your dossier is under 🤫 at the top of your screen whenever you need it.</p>
-      <button className="btn btn-primary btn-block btn-xl ready-btn" data-testid="player-ready" disabled={act.busy} onClick={() => void send('ready')}>I’M READY</button>
-      <button className="btn btn-small" data-testid="onboard-guide" style={{ marginTop: 12 }} onClick={() => setGuide(true)}>Show me round my phone again</button>
+    <div className="dossier-page brief" data-testid="briefing" data-opened={opened ? 'yes' : 'no'}>
+      <motion.div className="dossier-stamp" initial={{ scale: 2.4, rotate: -18, opacity: 0 }} animate={{ scale: 1, rotate: -6, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 15 }}>STRICTLY CONFIDENTIAL</motion.div>
+      <Reveal d={0.35}><h1 className="brief-head display">You have secret missions.</h1></Reveal>
+      <Reveal d={0.6}><p className="brief-lead">Throughout tonight’s show, you have <b>four secret missions</b> to complete without arousing suspicion.</p></Reveal>
+      <Reveal d={0.8}><p className="brief-p">Successfully complete your missions to earn up to <span className="brief-pts">100</span> additional points.</p></Reveal>
+      <Reveal d={1.0}><p className="brief-p">Once you’ve completed a mission, submit a completion claim through your <b>🤫 SHHH menu</b> for the host to approve.</p></Reveal>
+      <Reveal d={1.3}><div className="brief-catch display">But here’s the catch…</div></Reveal>
+      <Reveal d={1.55}><p className="brief-p brief-redacted">Other contestants may have secret missions of their own.</p></Reveal>
+      <Reveal d={1.75}><p className="brief-p">If you think you’ve discovered another contestant’s mission, report them through your <b>🤫 SHHH menu</b>.</p></Reveal>
+      <Reveal d={1.95}>
+        <ul className="brief-odds">
+          <li className="win">Get it right and their mission points become yours.</li>
+          <li className="lose">Get it wrong and you’ll lose 5 secret points or take a shot.</li>
+        </ul>
+      </Reveal>
+      <Reveal d={2.2}><p className="brief-motto serif">Keep your eyes open. Act naturally. Trust nobody.</p></Reveal>
+      <Reveal d={2.45}>
+        <div className={`brief-cta${opened ? ' done' : ''}`} data-testid="briefing-cta">
+          {opened ? (shhhOpen ? 'Have a good look — close it when you’re done.' : '✓ Missions discovered. They’re in 🤫 whenever you need them.') : <>Open your <b>🤫 SHHH</b> menu now to discover your missions.</>}
+        </div>
+      </Reveal>
+      <button className="btn btn-primary btn-block btn-xl ready-btn" data-testid="player-ready" disabled={act.busy || !canReady} onClick={() => void send('ready')}>
+        {canReady ? 'I’M READY' : '🔒 I’M READY'}
+      </button>
+      <button className="btn btn-small" data-testid="onboard-guide" style={{ alignSelf: 'center' }} onClick={() => setGuide(true)}>Show me round my phone again</button>
       {act.err && <div className="error-text">{act.err}</div>}
-    </motion.div>
+    </div>
+  );
+}
+
+function Reveal({ d, children }: { d: number; children: ReactNode }) {
+  return <motion.div initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: d, duration: 0.45, ease: 'easeOut' }}>{children}</motion.div>;
+}
+
+/**
+ * Final onboarding: a gently bouncing arrow under the REAL 🤫 icon (measured from the DOM, so it follows the icon on any
+ * phone size), shown until the contestant taps it.
+ */
+export function ShhhGuide() {
+  const [box, setBox] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    let raf = 0;
+    const measure = () => {
+      const el = document.querySelector<HTMLElement>('[data-testid="shhh-button"]');
+      if (el) {
+        const r = el.getBoundingClientRect();
+        setBox((b) => (b && Math.abs(b.x - (r.left + r.width / 2)) < 0.5 && Math.abs(b.y - r.bottom) < 0.5 ? b : { x: r.left + r.width / 2, y: r.bottom }));
+      }
+      raf = requestAnimationFrame(measure);
+    };
+    measure();
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  if (!box) return null;
+  return (
+    <div className="shhh-guide" data-testid="shhh-guide" style={{ left: box.x, top: box.y + 4 }} aria-hidden>
+      <motion.div animate={{ y: [0, 10, 0] }} transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }} className="shhh-guide-arrow">
+        <svg width="34" height="40" viewBox="0 0 34 40"><path d="M17 3 L31 19 H22 V37 H12 V19 H3 Z" fill="#e23b2e" stroke="#1a1714" strokeWidth="3" strokeLinejoin="round" /></svg>
+      </motion.div>
+      <div className="shhh-guide-label">Tap 🤫</div>
+    </div>
   );
 }
 
@@ -209,13 +236,13 @@ function MissionCard({ card, delay = 0, children }: { card: PlayerMissionCard; d
 
 // ---------------------------------------------------------------- the 🤫 control
 
-export function ShhhButton({ view, onOpen }: { view: PlayerView; onOpen: () => void }) {
+export function ShhhButton({ view, onOpen, guide = false }: { view: PlayerView; onOpen: () => void; guide?: boolean }) {
   const m = view.social?.missions;
   // Onboarding refinement: available from the confidential briefing on (read-only until Game 01).
   if (!m || !(onboardingDone(view) || !!m.onboarding.orientationAt)) return null;
   const alert = !!m.consequence;
   return (
-    <button className={`shhh-btn${alert ? ' alert' : ''}`} data-testid="shhh-button" aria-label="Secret missions" onClick={onOpen}>
+    <button className={`shhh-btn${alert ? ' alert' : ''}${guide ? ' guide' : ''}`} data-testid="shhh-button" aria-label="Secret missions" onClick={onOpen}>
       🤫
     </button>
   );
@@ -245,17 +272,18 @@ export function ShhhSheet({ view, client, onClose }: { view: PlayerView; client:
         {m.pendingExposure ? (
           <div className="mission-wait" data-testid="meeting-pending">🚨 Meeting requested against {m.pendingExposure.accusedName} — it comes up on the telly at the next safe moment. Get your accusation ready!</div>
         ) : m.rivals.length ? (
-          <>
-            <div className="label">🚨 Expose a contestant — tap who:</div>
+          <div className={m.open ? '' : 'shhh-hl'}>
+            <div className="label">🚨 Expose a contestant{m.open ? ' — tap who:' : ''}</div>
+            {!m.open && <div className="shhh-help" data-testid="expose-help">Suspect someone has a secret mission? Select their name to request an emergency meeting.</div>}
             <div className="chaos-grid-phone">
               {m.rivals.map((r) => (
-                <button key={r.id} className="chaos-person-phone" data-testid={`expose-who-${r.id}`} disabled={act.busy || !m.open} style={{ background: colourById(r.colour).hex, color: colourById(r.colour).ink, opacity: m.open ? 1 : 0.45 }} onClick={() => void run({ type: 'callMeeting', accusedId: r.id })}>{r.name}</button>
+                <button key={r.id} className="chaos-person-phone" data-testid={`expose-who-${r.id}`} disabled={act.busy || !m.open} style={r.colour ? { background: colourById(r.colour).hex, color: colourById(r.colour).ink } : { background: 'var(--paper)', color: 'var(--ink)' }} onClick={() => void run({ type: 'callMeeting', accusedId: r.id })}>{m.open ? '' : '🔒 '}{r.name}</button>
               ))}
             </div>
-          </>
+          </div>
         ) : null}
       </div>
-      {!m.open && <div className="shhh-note" data-testid="shhh-closed">🔒 Missions become active when <b>Game 01</b> starts. Have a look round — claims and emergency meetings unlock then.</div>}
+      {!m.open && <div className="shhh-note" data-testid="shhh-closed">🔒 Exposing and claiming become available when <b>Game 01</b> starts.</div>}
       {m.cards.map((c) => (
         <MissionCard key={c.id} card={c}>
           {c.nickname && c.status !== 'exposed' && c.status !== 'completed' && (
@@ -269,7 +297,12 @@ export function ShhhSheet({ view, client, onClose }: { view: PlayerView; client:
               )}
             </div>
           )}
-          {c.status === 'active' && !m.open && <button className="btn btn-small mission-claim" data-testid={`claim-${c.id}`} disabled>🔒 Claim completion (from Game 01)</button>}
+          {c.status === 'active' && !m.open && (
+            <div className="shhh-hl shhh-hl-claim">
+              <button className="btn btn-small mission-claim" data-testid={`claim-${c.id}`} disabled>🔒 Claim completion</button>
+              {c === m.cards.find((x) => x.status === 'active') && <div className="shhh-help" data-testid="claim-help">Completed your mission? Submit a claim for the host to approve. (From Game 01.)</div>}
+            </div>
+          )}
           {c.status === 'active' && m.open && (confirm === c.id ? (
             <div className="mission-confirm">
               <b>Every condition met? The Host decides.</b>

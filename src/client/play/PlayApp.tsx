@@ -13,7 +13,8 @@ import { PickIdentity, ProfileForm, Registered } from './Register';
 import { CeremonyPhone } from './CeremonyPhone';
 import { ChaosStrip, WheelPhone } from './ChaosPhone';
 import { Portrait } from '../components/Portrait';
-import { ConsequenceCard, MemoryPhone, MissionMoment, Onboarding, ShhhButton, ShhhSheet, onboardingDone } from './SecretPhone';
+import { ConsequenceCard, MemoryPhone, MissionMoment, Onboarding, ShhhButton, ShhhGuide, ShhhSheet, onboardingDone } from './SecretPhone';
+import { useAction } from '../host/shared';
 
 export function PlayApp() {
   const { client, status, view, error } = useShowClient('play', 'qb.token.player');
@@ -40,6 +41,22 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
   const col = colourById(view.me.colour);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [shhhOpen, setShhhOpen] = useState(false);
+  const [tapped, setTapped] = useState(false);
+  const onboardAct = useAction(client);
+  const ob = view.social?.missions?.onboarding;
+  // Final onboarding: on the briefing (tour done, menu not yet opened) an arrow points at the real 🤫 icon.
+  const briefing = view.phase === 'lobby' && view.profile.submitted && !!ob && !onboardingDone(view) && !!ob.orientationAt;
+  const guiding = briefing && !ob!.briefingAckAt && !tapped;
+  const toggleShhh = () => {
+    const opening = !shhhOpen;
+    setShhhOpen(opening);
+    setRulesOpen(false);
+    // Opening the menu during the briefing is the 'briefing' step (enables I'M READY once it's closed again).
+    if (opening && briefing && !ob!.briefingAckAt) {
+      setTapped(true);
+      void onboardAct.run({ type: 'profile', action: { type: 'onboard', step: 'briefing' } });
+    }
+  };
   const entry = view.lineup[view.gameIndex];
   // Registration: the profile form takes the whole phone until submitted.
   if (view.phase === 'lobby' && !view.profile.submitted) return <ProfileForm view={view} client={client} />;
@@ -47,7 +64,7 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
   switch (view.phase) {
     case 'lobby':
       // Phase 3.3: phone tour → confidential briefing → I'M READY, then the registered hold.
-      content = onboardingDone(view) || !view.social?.missions ? <Registered view={view} client={client} /> : <Onboarding view={view} client={client} />;
+      content = onboardingDone(view) || !view.social?.missions ? <Registered view={view} client={client} /> : <Onboarding view={view} client={client} shhhOpen={shhhOpen} />;
       break;
     case 'trailer':
       content = <Waiting big="Eyes on the telly" small="The show is about to begin…" />;
@@ -106,7 +123,7 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
         <Portrait src={view.me.portrait} name={view.me.name} colour={view.me.colour} size={34} border={3} shadow={false} />
         <span className="play-name" data-testid="player-name">{view.me.name}</span>
         <Shield count={view.social?.immunity ?? 0} />
-        <ShhhButton view={view} onOpen={() => { setShhhOpen(!shhhOpen); setRulesOpen(false); }} />
+        <ShhhButton view={view} onOpen={toggleShhh} guide={guiding} />
         <RulesButton view={view} onOpen={() => { setRulesOpen(!rulesOpen); setShhhOpen(false); }} />
         {view.mode === 'rehearsal' && <span className="tag">🎭 Rehearsal</span>}
         {view.phase === 'practice' && <span className="tag" data-testid="player-practice-tag">🧪 Practice</span>}
@@ -114,6 +131,7 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
       {/* The sheet floats over the game; the game screen stays mounted (no lost lock-ins or buzzes). */}
       {rulesOpen && <RulesSheet view={view} onClose={() => setRulesOpen(false)} />}
       {shhhOpen && <ShhhSheet view={view} client={client} onClose={() => setShhhOpen(false)} />}
+      {guiding && !shhhOpen && <ShhhGuide />}
       <ChaosStrip view={view} client={client} />
       {view.social?.paused && view.phase === 'game' && !view.social.intermission && <div className="paused-strip" data-testid="player-paused">⏸ Paused — hang tight</div>}
       <PhoneMoment view={view} />

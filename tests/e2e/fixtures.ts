@@ -137,7 +137,7 @@ export async function register(page: Page, rosterId: string, name: string, colou
   await completeOnboarding(page, shots);
 }
 
-/** Phase 3.3: the phone tour (six cards), the confidential briefing and I'M READY. */
+/** Phase 3.3 + final onboarding: the phone tour (six cards), the classified briefing → 🤫 open/close → I'M READY. */
 export async function completeOnboarding(page: Page, shots?: (page: Page, step: string) => Promise<void>) {
   await expect(page.getByTestId('onboarding')).toBeVisible();
   for (let i = 0; i < 6; i++) {
@@ -152,8 +152,15 @@ export async function completeOnboarding(page: Page, shots?: (page: Page, step: 
     await page.waitForTimeout(1400);
     await shots(page, 'briefing');
   }
-  await page.getByTestId('briefing-ack').click();
-  if (shots) await shots(page, 'ready-step');
+  // Final onboarding: the arrow points at the real 🤫; open it, close it, then I'M READY unlocks.
+  await expect(page.getByTestId('player-ready')).toBeDisabled();
+  await expect(page.getByTestId('shhh-guide')).toBeVisible();
+  await page.getByTestId('shhh-button').click();
+  await expect(page.getByTestId('shhh-sheet')).toBeVisible();
+  await expect(page.getByTestId('shhh-guide')).toHaveCount(0);
+  if (shots) await shots(page, 'briefing-shhh');
+  await page.getByTestId('shhh-close').click();
+  await expect(page.getByTestId('player-ready')).toBeEnabled();
   await page.getByTestId('player-ready').click();
   await expect(page.getByTestId('player-registered')).toBeVisible();
 }

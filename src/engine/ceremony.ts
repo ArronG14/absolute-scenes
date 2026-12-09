@@ -127,9 +127,9 @@ export function ceremonyHost(s: ShowState, p: ProductionState, action: { type: s
   reject('Unknown action');
 }
 
-/** Whether `contestantId` may react right now: someone else's card is revealed (contestant or host). */
+/** Whether `contestantId` may react right now: another contestant's card is revealed (not the host's entrance). */
 export function canReact(s: ShowState, c: CeremonyState | null | undefined, contestantId: string): boolean {
-  if (s.phase !== 'contestantIntros' || !c || c.step === 'hostReady') return false;
+  if (s.phase !== 'contestantIntros' || !c || c.step === 'hostReady' || c.index >= CEREMONY_HOST_INDEX) return false;
   const revealed = !!c.revealedAt || c.step === 'live' || c.step === 'hold';
   if (!revealed) return false;
   return s.contestants[c.index]?.id !== contestantId;

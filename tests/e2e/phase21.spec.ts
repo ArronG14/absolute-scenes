@@ -202,10 +202,28 @@ test('Phase 2.1: contestant-led opening ceremony, three phones, no host action u
     // Intro reactions (9 Dec): the others get buttons once the card is revealed, the active phone doesn't; a tap bursts on the TV.
     await expect(A.page.getByTestId('ceremony-reactions')).toHaveCount(0);
     await expect(A.page.getByTestId('ceremony-your-moment')).toHaveCSS('color', 'rgb(26, 23, 20)');
-    await D.page.getByTestId('react-confetti').click();
-    await B.page.getByTestId('react-heart').click();
-    await expect(tv.getByTestId('tv-reaction-confetti')).toHaveCount(1);
+    await expect(B.page.locator('[data-testid^="react-"]')).toHaveCount(3);
+    const card = await tv.getByTestId('intro-portrait').boundingBox();
+    await D.page.getByTestId('react-heart').click();
+    await expect(D.page.getByTestId('ceremony-reactions')).toHaveAttribute('data-cooling', 'yes'); // sender feedback + cooldown
     await expect(tv.getByTestId('tv-reaction-heart')).toHaveCount(1);
+    await tv.waitForTimeout(900);
+    await shot(tv, '10a-reaction-hearts');
+    await B.page.getByTestId('react-clap').click();
+    await expect(tv.getByTestId('tv-reaction-clap')).toHaveCount(1);
+    await tv.waitForTimeout(900);
+    await shot(tv, '10b-reaction-applause');
+    await expect(D.page.getByTestId('ceremony-reactions')).toHaveAttribute('data-cooling', 'no');
+    await expect(B.page.getByTestId('ceremony-reactions')).toHaveAttribute('data-cooling', 'no');
+    await D.page.getByTestId('react-confetti').click();
+    await B.page.getByTestId('react-heart').click(); // both phones at once: they coexist
+    await expect(tv.getByTestId('tv-reaction-confetti')).toHaveCount(1);
+    await expect(tv.getByTestId('tv-reaction-heart').first()).toBeAttached();
+    await tv.waitForTimeout(500);
+    await shot(tv, '10c-reaction-confetti');
+    // The card itself is never moved by the overlay.
+    expect(await tv.getByTestId('intro-portrait').boundingBox()).toEqual(card);
+    expect(Number(await tv.getByTestId('tv-reactions').getAttribute('data-particles'))).toBeLessThanOrEqual(90);
     await settle(tv, 1500);
     await shot(tv, '10-card-alise-expensive-chaos');
     await shot(A.page, '04-phone-your-moment');

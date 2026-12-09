@@ -146,7 +146,9 @@ export class ShowClient {
     this.ws = ws;
     this.update({ status: this.snap.view ? 'reconnecting' : 'connecting' });
 
+    const reconnecting = !!this.snap.view;
     ws.onopen = () => {
+      if (reconnecting) void reloadIfStale();
       this.retry = 0;
       this.lastMessageAt = Date.now();
       this.send({ t: 'hello', token: this.memToken, rehearsalToken: this.memRehearsalToken, page: this.page });
@@ -324,4 +326,21 @@ export function useServerNow(client: ShowClient, intervalMs = 0): number {
     [client, intervalMs],
   );
   return useSyncExternalStore(subscribe, () => ref.current);
+}
+
+/**
+ * After a reconnect (e.g. the server restarted with a new build), a page still running the previous client
+ * bundle reloads itself, so a TV or phone left open never misses new screens. State is server-side, so a
+ * reload resumes exactly where it was. No-op in development (no hashed bundle) or if the check fails.
+ */
+async function reloadIfStale() {
+  const mine = /\/assets\/(index-[\w-]+\.js)/.exec([...document.scripts].map((x) => x.src).join(' '))?.[1];
+  if (!mine) return;
+  try {
+    const r = await fetch('/api/build', { cache: 'no-store' });
+    const { build } = (await r.json()) as { build: string | null };
+    if (build && build !== mine) location.reload();
+  } catch {
+    /* offline or older server: keep running */
+  }
 }

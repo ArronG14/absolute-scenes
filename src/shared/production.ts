@@ -172,12 +172,12 @@ export interface CeremonyState {
   reactions?: IntroReactionEvent[];
 }
 
-/** Intro reactions (rehearsal round, 9 Dec): FaceTime-style bursts the other contestants send to someone's introduction. */
-export const INTRO_REACTIONS = ['heart', 'confetti', 'clap', 'laugh', 'fire'] as const;
+/** Intro reactions (9 Dec): FaceTime-style bursts the other contestants send during a contestant's card reveal (not the host's). */
+export const INTRO_REACTIONS = ['heart', 'confetti', 'clap'] as const;
 export type IntroReaction = (typeof INTRO_REACTIONS)[number];
-export const INTRO_REACTION_EMOJI: Record<IntroReaction, string> = { heart: '❤️', confetti: '🎉', clap: '👏', laugh: '😂', fire: '🔥' };
+export const INTRO_REACTION_EMOJI: Record<IntroReaction, string> = { heart: '❤️', confetti: '🎉', clap: '👏' };
 /** One phone can send at most one reaction per this many ms (server-enforced). */
-export const INTRO_REACTION_GAP_MS = 250;
+export const INTRO_REACTION_GAP_MS = 1000;
 export const INTRO_REACTION_KEEP = 40;
 export interface IntroReactionEvent {
   id: number;

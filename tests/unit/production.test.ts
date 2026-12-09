@@ -477,20 +477,32 @@ describe('Phase 2.1 contestant-led opening ceremony', () => {
     react(t.b, 'heart');
     expect(() => react(t.b, 'confetti')).toThrow(/Slow down/);
     react(t.d, 'confetti'); // a different phone is not rate-limited by Keisha's tap
-    t.h.advance(300);
+    t.h.advance(500);
+    expect(() => react(t.b, 'confetti')).toThrow(/Slow down/); // one-second cooldown per phone
+    t.h.advance(600);
     react(t.b, 'confetti');
-    expect(() => react(t.b, 'balloon')).toThrow(/Unknown reaction/);
+    t.h.advance(1100);
+    for (const k of ['fire', 'laugh', 'balloon']) expect(() => react(t.b, k)).toThrow(/Unknown reaction/);
     expect(() => react(t.b, 'heart', t.h.instance - 1)).toThrow(/Stale/);
     const tv = t.h.view({ role: 'tv' }) as { production: { ceremony: { reactions: { cid: string; kind: string }[] } } };
     expect(tv.production.ceremony.reactions.map((r) => [r.cid, r.kind])).toEqual([[t.b, 'heart'], [t.d, 'confetti'], [t.b, 'confetti']]);
     // Live speech: still open; the next person starts with a clean slate.
     cue(t, 'applauseDone');
-    t.h.advance(300);
-    react(t.d, 'fire');
+    t.h.advance(1100);
+    react(t.d, 'clap');
     handover(t, t.a);
     expect(t.h.state.production!.ceremony!.reactions ?? []).toEqual([]);
     expect(t.pv(t.a).ceremony!.canReact).toBe(false); // Keisha's card isn't revealed yet
     expect(JSON.stringify(t.h.state.ledger) + JSON.stringify(t.h.state.production!.adjustments)).toBe(before);
+    // Not during the host's own entrance: contestant intros only.
+    cue(t, 'applauseDone');
+    handover(t, t.b);
+    cue(t, 'applauseDone');
+    handover(t, t.d);
+    t.h.host({ type: 'show.startHostIntro' });
+    cue(t, 'reveal');
+    for (const id of [t.a, t.b, t.d]) expect(t.pv(id).ceremony!.canReact).toBe(false);
+    expect(() => react(t.a)).toThrow(/once the card is revealed/);
   });
 });
 

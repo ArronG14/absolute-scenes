@@ -17,9 +17,8 @@
  */
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
-import { INTRO_REACTION_EMOJI, type IntroCueSheet, type IntroReactionEvent } from '../../shared/production';
-import { colourById } from '../../shared/palette';
-import type { ContestantPublic, TvCeremonyView, TvView } from '../../shared/types';
+import type { IntroCueSheet, IntroReactionEvent } from '../../shared/production';
+import type { TvCeremonyView, TvView } from '../../shared/types';
 import { playCue, playVoice, stopVoice, voiceClock } from '../audio/showAudio';
 import { Particles } from '../components/Particles';
 import { mediaUrl } from '../media/clips';
@@ -218,61 +217,124 @@ export function TvCeremony({ view, client }: { view: TvView; client: ShowClient 
       )}
       {revealed && !celebrate && <Particles preset="gold" intensity={host ? 0.5 : 0.3} />}
       {c.step === 'live' && c.number !== null && c.liveAt !== null && <HandoverReminder key={c.instance} number={c.number} liveAt={c.liveAt} client={client} />}
-      {revealed && <IntroReactions key={`react-${c.instance}`} reactions={c.reactions} contestants={view.contestants} client={client} />}
+      {revealed && c.number !== null && <IntroReactions key={`react-${c.instance}`} reactions={c.reactions} client={client} />}
     </div>
   );
 }
 
-type LiveReaction = IntroReactionEvent & { x: number; drift: number; hex: string; ink: string };
-
 /**
- * Reactions from the other contestants' phones (FaceTime-style): each one floats up from the bottom in the
- * sender's colour; 🎉 also fires a small confetti burst. Recent-only: a reconnecting TV never replays old ones.
+ * Intro reactions (9 Dec): broadcast overlays fired from the other contestants' phones. A transparent layer above
+ * the card that never dims, blurs or moves it: hearts and applause rise up the outer edges (left/right gutters),
+ * confetti fires from the bottom corners and briefly arcs across. Particles are capped so repeated taps can't take
+ * over the moment. Recent-only (a reconnecting TV never replays old ones); keyed per person, so moving on clears it.
  */
-function IntroReactions({ reactions, contestants, client }: { reactions: IntroReactionEvent[]; contestants: ContestantPublic[]; client: ShowClient }) {
+const MAX_PARTICLES = 90;
+const HEART_COLOURS = ['#e8333a', '#ff4f8b', '#ff7eb6', '#d81b4a', '#ffb3d1'];
+const CONFETTI_COLOURS = ['#ff5a5f', '#ffc93c', '#36c28a', '#3d7dff', '#b46cff', '#ff8fc7'];
+const HEART_PATH = 'M50 88 C20 66 4 50 4 30 C4 15 16 4 30 4 C39 4 46 9 50 17 C54 9 61 4 70 4 C84 4 96 15 96 30 C96 50 80 66 50 88 Z';
+
+type Part = { key: string; x: number; delay: number; dur: number; size: number; colour: string; tx: number; peak: number; spin: number; round?: boolean };
+type Burst = { id: number; kind: IntroReactionEvent['kind']; parts: Part[]; until: number };
+
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+/** A lane in the outer gutters, clear of the card's photo, name and profile text. */
+const edgeX = () => (Math.random() < 0.5 ? rnd(34, 86) : rnd(1834, 1886));
+
+function makeParts(r: IntroReactionEvent, budget: number): Part[] {
+  const out: Part[] = [];
+  const n = (want: number) => Math.min(want, budget);
+  if (r.kind === 'heart') {
+    for (let i = 0; i < n(7); i++) out.push({ key: `h${i}`, x: edgeX(), delay: i * 0.12 + rnd(0, 0.15), dur: rnd(2.4, 3.2), size: rnd(40, 66), colour: HEART_COLOURS[i % HEART_COLOURS.length], tx: rnd(-14, 14), peak: rnd(160, 380), spin: rnd(-16, 16) });
+  } else if (r.kind === 'clap') {
+    for (let i = 0; i < n(5); i++) out.push({ key: `c${i}`, x: edgeX(), delay: i * 0.16 + rnd(0, 0.1), dur: rnd(2.2, 2.8), size: rnd(50, 66), colour: '', tx: rnd(-10, 10), peak: rnd(300, 520), spin: rnd(-10, 10) });
+  } else {
+    const per = Math.floor(n(32) / 2);
+    for (const side of [0, 1])
+      for (let i = 0; i < per; i++) {
+        const dir = side === 0 ? 1 : -1;
+        out.push({ key: `f${side}-${i}`, x: side === 0 ? 30 : 1890, delay: rnd(0, 0.18), dur: rnd(2.0, 2.8), size: rnd(12, 22), colour: CONFETTI_COLOURS[(i + side) % CONFETTI_COLOURS.length], tx: dir * rnd(120, 640), peak: rnd(220, 620), spin: rnd(360, 900) * dir, round: i % 4 === 0 });
+      }
+  }
+  return out;
+}
+
+function IntroReactions({ reactions, client }: { reactions: IntroReactionEvent[]; client: ShowClient }) {
   const seen = useRef(new Set<number>());
-  const [live, setLive] = useState<LiveReaction[]>([]);
+  const [bursts, setBursts] = useState<Burst[]>([]);
+  const live = useRef<Burst[]>([]);
+  live.current = bursts;
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => {
-    const fresh: LiveReaction[] = [];
+    const now = Date.now();
+    let current = live.current.filter((b) => b.until > now);
+    let used = current.reduce((n, b) => n + b.parts.length, 0);
+    const added: Burst[] = [];
     for (const r of reactions) {
       if (seen.current.has(r.id)) continue;
       seen.current.add(r.id);
       if (client.now() - r.at > 2500) continue;
-      const col = colourById(contestants.find((x) => x.id === r.cid)?.colour);
-      fresh.push({ ...r, x: 140 + Math.random() * 1640, drift: (Math.random() - 0.5) * 220, hex: col.hex, ink: col.ink });
+      const parts = makeParts(r, MAX_PARTICLES - used);
+      if (!parts.length) continue;
+      used += parts.length;
+      added.push({ id: r.id, kind: r.kind, parts, until: now + Math.max(...parts.map((p) => (p.delay + p.dur) * 1000)) + 100 });
     }
-    if (!fresh.length) return;
-    setLive((l) => [...l.slice(-30), ...fresh]);
-    const ids = new Set(fresh.map((f) => f.id));
-    setTimeout(() => setLive((l) => l.filter((x) => !ids.has(x.id))), 3600);
+    if (!added.length) return;
+    current = [...current, ...added];
+    setBursts(current);
+    // Not cleared on the next view update (that would strand finished bursts); the timers go with the component.
+    timers.current.push(setTimeout(() => setBursts((b) => b.filter((x) => x.until > Date.now())), Math.max(...added.map((b) => b.until)) - now + 50));
   }, [reactions]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
   return (
-    <div data-testid="tv-reactions" data-count={live.length} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 40 }}>
-      {live.map((r) => (
-        <div key={r.id}>
-          <motion.div
-            data-testid={`tv-reaction-${r.kind}`}
-            initial={{ x: r.x, y: 1120, scale: 0.4, rotate: 0, opacity: 1 }}
-            animate={{ x: r.x + r.drift, y: 260, scale: [0.4, 1.15, 1], rotate: r.drift / 12, opacity: [1, 1, 0] }}
-            transition={{ duration: 3.2, ease: 'easeOut', opacity: { times: [0, 0.75, 1], duration: 3.2 } }}
-            style={{ position: 'absolute', left: -65, top: 0, width: 130, height: 130, borderRadius: '50%', background: r.hex, border: '6px solid #1a1714', boxShadow: '8px 8px 0 #1a1714', display: 'grid', placeItems: 'center', fontSize: 74, lineHeight: 1 }}
-          >
-            {INTRO_REACTION_EMOJI[r.kind]}
-          </motion.div>
-          {r.kind === 'confetti' &&
-            Array.from({ length: 18 }, (_, i) => {
-              const a = (i / 18) * Math.PI * 2;
-              return (
+    <div data-testid="tv-reactions" data-particles={bursts.reduce((n, b) => n + b.parts.length, 0)} aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 40, overflow: 'hidden' }}>
+      {bursts.map((b) => (
+        <div key={b.id} data-testid={`tv-reaction-${b.kind}`}>
+          {b.kind === 'heart' &&
+            b.parts.map((p) => (
+              <motion.svg
+                key={p.key}
+                viewBox="0 0 100 92"
+                width={p.size}
+                height={p.size * 0.92}
+                initial={{ x: p.x - p.size / 2, y: 1100, scale: 0.5, rotate: 0, opacity: 0 }}
+                animate={{ x: [p.x - p.size / 2, p.x - p.size / 2 + p.tx * 0.5, p.x - p.size / 2 - p.tx * 0.3, p.x - p.size / 2 + p.tx], y: [1100, 760, 520, p.peak], scale: [0.5, 1, 1, 0.9], rotate: [0, p.spin, -p.spin, p.spin / 2], opacity: [0, 1, 0.85, 0] }}
+                transition={{ duration: p.dur, delay: p.delay, ease: 'easeOut', times: [0, 0.3, 0.62, 1] }}
+                style={{ position: 'absolute', left: 0, top: 0 }}
+              >
+                <path d={HEART_PATH} fill={p.colour} stroke="#1a1714" strokeWidth={6} strokeLinejoin="round" />
+                <path d="M24 22 C18 26 16 32 17 38" fill="none" stroke="#fff" strokeOpacity={0.7} strokeWidth={6} strokeLinecap="round" />
+              </motion.svg>
+            ))}
+          {b.kind === 'clap' &&
+            b.parts.map((p) => (
+              <motion.div
+                key={p.key}
+                initial={{ x: p.x - p.size / 2, y: 1100, opacity: 0 }}
+                animate={{ x: p.x - p.size / 2 + p.tx, y: [1100, 880, p.peak], opacity: [0, 1, 1, 0] }}
+                transition={{ duration: p.dur, delay: p.delay, ease: 'easeOut', opacity: { duration: p.dur, delay: p.delay, times: [0, 0.15, 0.7, 1] } }}
+                style={{ position: 'absolute', left: 0, top: 0, width: p.size, height: p.size }}
+              >
+                <motion.div animate={{ scale: [1, 1.22, 0.94, 1.22, 1], rotate: [p.spin, -p.spin, p.spin, -p.spin, p.spin] }} transition={{ duration: 0.55, repeat: Infinity, ease: 'easeInOut', delay: p.delay }} style={{ fontSize: p.size, lineHeight: 1, filter: 'drop-shadow(4px 5px 0 rgba(26,23,20,0.55))' }}>
+                  👏
+                </motion.div>
+              </motion.div>
+            ))}
+          {b.kind === 'confetti' && (
+            <>
+              {[30, 1890].map((cx) => (
+                <motion.div key={`puff${cx}`} initial={{ scale: 0.2, opacity: 0.9 }} animate={{ scale: 2.6, opacity: 0 }} transition={{ duration: 0.6, ease: 'easeOut' }} style={{ position: 'absolute', left: cx - 70, top: 1010, width: 140, height: 140, borderRadius: '50%', border: '6px solid #fff4dc' }} />
+              ))}
+              {b.parts.map((p) => (
                 <motion.span
-                  key={i}
-                  aria-hidden
-                  initial={{ x: r.x, y: 900, rotate: 0, opacity: 1 }}
-                  animate={{ x: r.x + Math.cos(a) * (220 + (i % 3) * 70), y: [900, 900 + Math.sin(a) * 260 - 220, 1150], rotate: 540, opacity: [1, 1, 0] }}
-                  transition={{ duration: 1.8, ease: 'easeOut' }}
-                  style={{ position: 'absolute', left: -12, top: 0, width: 24, height: 14, background: ['#ff5a5f', '#ffc93c', '#36c28a', '#3d7dff', '#b46cff'][i % 5], border: '3px solid #1a1714' }}
+                  key={p.key}
+                  initial={{ x: p.x, y: 1090, rotate: 0, opacity: 1 }}
+                  animate={{ x: [p.x, p.x + p.tx * 0.8, p.x + p.tx], y: [1090, p.peak, 1180], rotate: p.spin, opacity: [1, 1, 0.9] }}
+                  transition={{ duration: p.dur, delay: p.delay, times: [0, 0.32, 1], ease: ['easeOut', 'easeIn'] }}
+                  style={{ position: 'absolute', left: 0, top: 0, width: p.size, height: p.round ? p.size : p.size * 0.55, borderRadius: p.round ? '50%' : 2, background: p.colour, border: '2.5px solid #1a1714' }}
                 />
-              );
-            })}
+              ))}
+            </>
+          )}
         </div>
       ))}
     </div>

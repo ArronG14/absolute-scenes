@@ -516,6 +516,18 @@ function app(req: http.IncomingMessage, res: http.ServerResponse) {
     res.end(fs.readFileSync(tls.caPath));
     return;
   }
+  if (url.pathname === '/api/build') {
+    // The client bundle currently on disk: a page still running an older one reloads itself on reconnect.
+    let build: string | null = null;
+    try {
+      build = /\/assets\/(index-[\w-]+\.js)/.exec(fs.readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8'))?.[1] ?? null;
+    } catch {
+      /* no build (dev server) */
+    }
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({ build }));
+    return;
+  }
   if (url.pathname === '/api/health') {
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify({ ok: true, serverNow: Date.now(), lan: lanAddresses(), port: PORT, httpsPort: tlsReady ? HTTPS_PORT : null, secure: !!(req.socket as { encrypted?: boolean }).encrypted }));

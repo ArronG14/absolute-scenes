@@ -9,7 +9,7 @@
  */
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
-import { INTRO_REACTIONS, INTRO_REACTION_EMOJI, type IntroReaction } from '../../shared/production';
+import { INTRO_REACTIONS, INTRO_REACTION_EMOJI, INTRO_REACTION_GAP_MS, type IntroReaction } from '../../shared/production';
 import type { PlayerView } from '../../shared/types';
 import type { ShowClient } from '../net/client';
 
@@ -113,46 +113,60 @@ export function CeremonyPhone({ view, client }: { view: PlayerView; client: Show
   );
 }
 
-const REACTION_LABEL: Record<IntroReaction, string> = { heart: 'Love', confetti: 'Confetti', clap: 'Applause', laugh: 'Laugh', fire: 'Fire' };
+const REACTION_LABEL: Record<IntroReaction, string> = { heart: 'Love hearts', confetti: 'Confetti', clap: 'Applause' };
 
-/** FaceTime-style reactions to someone else's introduction: each tap pops on this phone and bursts on the TV. */
+/** FaceTime-style reactions to someone else's introduction: a tap pops on this phone and fires on the TV. */
 function ReactionBar({ instance, client }: { instance: number; client: ShowClient }) {
   const [pops, setPops] = useState<{ id: number; kind: IntroReaction; x: number }[]>([]);
+  const [coolUntil, setCoolUntil] = useState(0);
   const seq = useRef(0);
+  useEffect(() => {
+    if (!coolUntil) return;
+    const t = setTimeout(() => setCoolUntil(0), Math.max(0, coolUntil - Date.now()));
+    return () => clearTimeout(t);
+  }, [coolUntil]);
+  const cooling = coolUntil > 0;
   const send = (kind: IntroReaction, i: number) => {
+    if (cooling) return;
     const id = ++seq.current;
-    setPops((p) => [...p.slice(-11), { id, kind, x: (i + 0.5) / INTRO_REACTIONS.length }]);
-    setTimeout(() => setPops((p) => p.filter((x) => x.id !== id)), 1200);
-    // Presentation only: a refusal (too fast, moved on) needs no message.
+    setCoolUntil(Date.now() + INTRO_REACTION_GAP_MS);
+    setPops((p) => [...p.slice(-5), { id, kind, x: (i + 0.5) / INTRO_REACTIONS.length }]);
+    setTimeout(() => setPops((p) => p.filter((x) => x.id !== id)), 1000);
+    // Presentation only: a refusal (moved on) needs no message.
     void client.act({ type: 'ceremony', action: { type: 'react', instance, kind } });
   };
   return (
-    <motion.div data-testid="ceremony-reactions" initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} style={{ position: 'relative', marginTop: 18, background: '#fff4dc', color: '#1a1714', border: '4px solid #1a1714', borderRadius: 20, boxShadow: '6px 6px 0 #1a1714', padding: '10px 10px 12px' }}>
-      <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 15, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>Send a reaction to the telly</div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+    <motion.div data-testid="ceremony-reactions" data-cooling={cooling ? 'yes' : 'no'} initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} style={{ position: 'relative', marginTop: 18, background: '#fff4dc', color: '#1a1714', border: '4px solid #1a1714', borderRadius: 20, boxShadow: '6px 6px 0 #1a1714', padding: '10px 12px 14px' }}>
+      <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 15, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 }}>React on the telly</div>
+      <div style={{ display: 'flex', gap: 10 }}>
         {INTRO_REACTIONS.map((k, i) => (
           <motion.button
             key={k}
             type="button"
             data-testid={`react-${k}`}
             aria-label={REACTION_LABEL[k]}
-            whileTap={{ scale: 0.8 }}
+            aria-disabled={cooling}
+            whileTap={cooling ? undefined : { scale: 0.86 }}
             onClick={() => send(k, i)}
-            style={{ flex: 1, minWidth: 0, height: 62, fontSize: 34, lineHeight: 1, background: '#fff', border: '3px solid #1a1714', borderRadius: 16, padding: 0, cursor: 'pointer', touchAction: 'manipulation' }}
+            style={{ flex: 1, minWidth: 0, height: 76, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, background: '#fff', color: '#1a1714', border: '3px solid #1a1714', borderRadius: 16, padding: 0, cursor: 'pointer', touchAction: 'manipulation', opacity: cooling ? 0.55 : 1, transition: 'opacity 160ms' }}
           >
-            {INTRO_REACTION_EMOJI[k]}
+            <span style={{ fontSize: 34, lineHeight: 1 }}>{INTRO_REACTION_EMOJI[k]}</span>
+            <span style={{ fontSize: 12, fontWeight: 800, textTransform: 'uppercase' }}>{REACTION_LABEL[k]}</span>
           </motion.button>
         ))}
       </div>
+      {cooling && (
+        <motion.div key={coolUntil} aria-hidden initial={{ scaleX: 1 }} animate={{ scaleX: 0 }} transition={{ duration: INTRO_REACTION_GAP_MS / 1000, ease: 'linear' }} style={{ position: 'absolute', left: 16, right: 16, bottom: 5, height: 4, borderRadius: 2, background: '#1a1714', transformOrigin: 'left' }} />
+      )}
       <AnimatePresence>
         {pops.map((p) => (
           <motion.span
             key={p.id}
             aria-hidden
             initial={{ y: 0, opacity: 1, scale: 0.6 }}
-            animate={{ y: -160, opacity: 0, scale: 1.5 }}
-            transition={{ duration: 1.1, ease: 'easeOut' }}
-            style={{ position: 'absolute', left: `${p.x * 100}%`, top: 30, marginLeft: -18, fontSize: 36, pointerEvents: 'none' }}
+            animate={{ y: -120, opacity: 0, scale: 1.4 }}
+            transition={{ duration: 0.9, ease: 'easeOut' }}
+            style={{ position: 'absolute', left: `${p.x * 100}%`, top: 34, marginLeft: -18, fontSize: 36, pointerEvents: 'none' }}
           >
             {INTRO_REACTION_EMOJI[p.kind]}
           </motion.span>

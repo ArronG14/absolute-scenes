@@ -57,6 +57,8 @@ import {
   track,
 } from './production';
 import { deskFor, type ProductionCopy } from './desk';
+import { cardShown, cardsOpen, stepCards } from './cards';
+import { CARD_OPTIONS } from '../shared/cards';
 import { canReact, ceremonyHost, ceremonyPlayer, ceremonyTvCue, startIntro } from './ceremony';
 import { reachedChallenges } from './challenges';
 import { actGames, disabledGames, leaderboardGames, skipDisabled } from './lineup';
@@ -169,6 +171,7 @@ function stepSecret(s: ShowState, env: EngineEnv): boolean {
   if (stepChallenge(s, env.now)) changed = true;
   if (stepMemory(s, memoryEnv(s, env))) changed = true;
   if (stepMissions(s, soc, env.whole, env.now, isSafe(s, env))) changed = true;
+  if (stepCards(s, soc, env.whole, env.now, isSafe(s, env))) changed = true;
   return changed;
 }
 
@@ -622,6 +625,15 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
     case 'show.announceFirstRule':
       if (s.phase !== 'houseRulesIntro') reject('Explain the House Rules first');
       announceFirstRule(s, socialEnv(s, env));
+      break;
+
+    case 'show.disciplinaryPowers':
+      // Straight after the House Rules: the yellow / red card explainer (held until the Host continues). Cards
+      // themselves can only be shown from Game 01 (cardsOpen); there is no practice exercise.
+      if (s.phase !== 'houseRulesIntro' || !soc.firstRuleAt) reject('Explain the House Rules first');
+      if (soc.overlays.some((o) => o.kind === 'cardsIntro')) reject('Already on the TV');
+      soc.cardsIntroAt = now;
+      enqueue(soc, 'cardsIntro', {}, now, null);
       break;
 
     case 'show.skipGame': {
@@ -1380,6 +1392,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
           designations: env.rehearsal ? env.whole.immunity.rehearsal : env.whole.immunity.live,
           safe: isSafe(state, env),
           round,
+          cardsOpen: cardsOpen(state),
         },
         production: {
           state: prod,
@@ -1496,7 +1509,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
         ...soc.headmaster.filter((h) => !h.voided && h.loserId === me.id && (h.forfeit ?? 'outstanding') === 'outstanding').map((h) => ({ id: h.id, kind: 'headmaster' as const, title: 'Headmaster detention', at: h.at, units: 1, reason: null, canSnitch: false, snitchTarget: null, canFrame: false, canBuy: false })),
         ...(soc.chaos?.extras ?? [])
           .filter((x) => x.holderId === me.id && x.status === 'outstanding')
-          .map((x) => ({ id: x.id, kind: 'extra' as const, title: x.reason === 'exposure' ? 'Failed emergency meeting' : (soc.incidents.find((i) => i.id === x.incidentId)?.ruleTitle ?? 'A forfeit'), at: x.at, units: x.units, reason: x.reason, canSnitch: false, snitchTarget: null, canFrame: false, canBuy: x.reason !== 'exposure', incidentId: x.incidentId })),
+          .map((x) => ({ id: x.id, kind: 'extra' as const, title: x.reason === 'exposure' ? 'Failed emergency meeting' : x.reason === 'card' ? `${(soc.cards ?? []).find((k) => k.id === x.incidentId)?.colour === 'red' ? 'Red' : 'Yellow'} card` : (soc.incidents.find((i) => i.id === x.incidentId)?.ruleTitle ?? 'A forfeit'), at: x.at, units: x.units, reason: x.reason, canSnitch: false, snitchTarget: null, canFrame: false, canBuy: x.reason !== 'exposure' && x.reason !== 'card', incidentId: x.incidentId })),
       ]
         // Only once the TV has called it out (a queued alarm must not tip anyone off early).
         .filter((f) => !soc.overlays.some((o) => o.shownAt === null && (o.data.incidentId === f.id || o.data.lossId === f.id || ('incidentId' in f && o.data.incidentId === f.incidentId))));
@@ -1535,6 +1548,17 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
           missions: playerMissions(state, soc, me.id),
           memory: playerMemory(soc, me.id),
           missionMoment: missionMoment(shown, me.id),
+          // Disciplinary card: only the offender, only once it has been on the TV, until they choose.
+          card: (() => {
+            const k = (soc.cards ?? []).find((x) => x.contestantId === me.id && !x.voided && cardShown(soc, x) && !x.choice);
+            return k ? { id: k.id, colour: k.colour, reason: k.reason, options: CARD_OPTIONS[k.colour] } : null;
+          })(),
+          // …and the last penalty they chose (the phone confirms it for a few seconds).
+          cardChosen: (() => {
+            const k = [...(soc.cards ?? [])].reverse().find((x) => x.contestantId === me.id && !x.voided && x.choice);
+            const o = k ? CARD_OPTIONS[k.colour].find((x) => x.id === k.choice) : null;
+            return k && o ? { id: k.id, colour: k.colour, label: o.label, at: k.choiceAt ?? 0 } : null;
+          })(),
         },
         game: gameView(viewer),
       };

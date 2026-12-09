@@ -113,8 +113,9 @@ export interface ExtraForfeit {
   id: string;
   holderId: string;
   incidentId: string;
-  /** 'exposure' (Phase 3.3): a failed emergency meeting's chosen forfeit — `incidentId` is then the meeting's event id, never an offence. */
-  reason: 'partner' | 'snitch' | 'framed' | 'exposure';
+  /** 'exposure' (Phase 3.3): a failed emergency meeting's chosen forfeit — `incidentId` is then the meeting's event id, never an offence.
+   *  'card': a disciplinary card's chosen shot — `incidentId` is the card id, never an offence. */
+  reason: 'partner' | 'snitch' | 'framed' | 'exposure' | 'card';
   units: number;
   /**
    * cleared = the host confirmed it done; waived = Diplomatic Immunity; bought = Buy Your Freedom (−15);

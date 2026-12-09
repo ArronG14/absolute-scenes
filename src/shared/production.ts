@@ -82,6 +82,8 @@ export interface RetroStat {
   id: string;
   value: string;
   label: string;
+  /** Person stats (disciplinary cards): everyone tied on the top count, with their imagery. */
+  people?: { id: string; name: string; colour: string; portrait: string | null }[];
 }
 
 export type FinaleStep = 'retro' | 'podium' | 'third' | 'champion' | 'standings';

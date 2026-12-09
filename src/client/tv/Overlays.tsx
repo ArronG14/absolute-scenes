@@ -21,6 +21,7 @@ import { play, type Cue } from '../design/sound';
 import { useServerNow, type ShowClient } from '../net/client';
 import { Accusation, BountyPoster, BountyTutorial, PowerActivated, PowerTutorial } from './Chaos';
 import { Emergency, MemoryChallenge, MissionClaim } from './Secret';
+import { CardTakeover, CardsIntro } from './Cards';
 import { Big, CREAM, GOLD, INK, MINT, NAVY, NamePlate, PINK, PURPLE, RED, Stamp, Stripes, Sunburst, YELLOW, full } from './kit';
 
 export const colourOf = (id: unknown) => colourOfId(String(id ?? ''));
@@ -170,6 +171,13 @@ function OverlayScreen({ o, view, client }: { o: Overlay; view: TvView; client: 
       break;
     case 'powerActivated':
       body = <PowerActivated d={d} />;
+      break;
+    // The Host's Disciplinary Powers (sounds are played by the components, timed to their beats)
+    case 'card':
+      body = <CardTakeover d={d} shownAt={o.shownAt} serverNow={view.serverNow} />;
+      break;
+    case 'cardsIntro':
+      body = <CardsIntro shownAt={o.shownAt} client={client} />;
       break;
   }
   return (

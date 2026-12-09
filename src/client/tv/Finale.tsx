@@ -103,7 +103,7 @@ const RETRO_LOOKS: { bg: string; fg: string; accent: string }[] = [
 ];
 
 /** Director's Cut: one motif per locked statistic. */
-const RETRO_MOTIF: Record<string, string> = { rounds: '🏁', challenges: '❓', correct: '✅', buzzes: '🔴', offences: '🚨', detentions: '🔔', accusations: '👉', bounties: '🎯', powers: '⚡', duration: '⏱' };
+const RETRO_MOTIF: Record<string, string> = { thinIce: '🟨', earlyBath: '🟥', rounds: '🏁', challenges: '❓', correct: '✅', buzzes: '🔴', offences: '🚨', detentions: '🔔', accusations: '👉', bounties: '🎯', powers: '⚡', duration: '⏱' };
 
 /** "2:14:05" / "48:12" → seconds (the duration counts up like the numbers do). */
 const clockSeconds = (v: string) => (/^\d+(:\d{2}){1,2}$/.test(v) ? v.split(':').reduce((a, x) => a * 60 + Number(x), 0) : null);
@@ -149,6 +149,16 @@ function RetroCard({ stat, index }: { stat: RetroStat; index: number }) {
         <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.6, duration: 0.8 }} className="display" style={{ fontSize: 80, lineHeight: 1, color: look.fg, textTransform: 'uppercase', marginTop: 20 }}>
           {stat.label}
         </motion.div>
+        {stat.people?.length ? (
+          <div data-testid="tv-retro-people" style={{ display: 'flex', justifyContent: 'center', gap: 40, marginTop: 30 }}>
+            {stat.people.map((p, i) => (
+              <motion.div key={p.id} initial={{ y: 60, opacity: 0, rotate: -6 }} animate={{ y: 0, opacity: 1, rotate: i % 2 ? 3 : -3 }} transition={{ type: 'spring', stiffness: 260, damping: 16, delay: 0.9 + i * 0.15 }} style={{ textAlign: 'center' }}>
+                <Portrait src={p.portrait} name={p.name} colour={p.colour} size={stat.people!.length > 2 ? 170 : 210} />
+                <div className="display" style={{ fontSize: 50, color: look.fg, textTransform: 'uppercase', marginTop: 8 }}>{p.name}</div>
+              </motion.div>
+            ))}
+          </div>
+        ) : null}
       </div>
     </div>
   );

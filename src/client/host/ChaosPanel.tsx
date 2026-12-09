@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { colourById } from '../../shared/palette';
 import { HOST_ID, SOUNDBOARD } from '../../shared/social';
 import { POWERS } from '../../shared/chaos';
+import { CARD_OPTIONS, type CardColour } from '../../shared/cards';
 import type { HostView, Incident, RulePrivilege } from '../../shared/types';
 import type { ShowClient } from '../net/client';
 import { useAction } from './shared';
@@ -173,7 +174,7 @@ function ShotsOwed({ view, client }: { view: HostView; client: ShowClient }) {
   if (!owed.length) return null;
   const rules = new Map(s.incidents.map((i) => [i.id, i.ruleTitle]));
   const titleOf = (o: (typeof owed)[number]) =>
-    o.kind === 'headmaster' ? 'Headmaster detention' : o.kind === 'rule' ? (rules.get(o.id) ?? 'House Rule') : (s.chaos?.extras ?? []).find((x) => x.id === o.id)?.reason === 'exposure' ? 'Failed emergency meeting' : (rules.get((s.chaos?.extras ?? []).find((x) => x.id === o.id)?.incidentId ?? '') ?? 'Shared forfeit');
+    o.kind === 'headmaster' ? 'Headmaster detention' : o.kind === 'rule' ? (rules.get(o.id) ?? 'House Rule') : (s.chaos?.extras ?? []).find((x) => x.id === o.id)?.reason === 'exposure' ? 'Failed emergency meeting' : (s.chaos?.extras ?? []).find((x) => x.id === o.id)?.reason === 'card' ? `${(s.cards ?? []).find((k) => k.id === (s.chaos?.extras ?? []).find((x) => x.id === o.id)?.incidentId)?.colour === 'red' ? '🟥 Red' : '🟨 Yellow'} card` : (rules.get((s.chaos?.extras ?? []).find((x) => x.id === o.id)?.incidentId ?? '') ?? 'Shared forfeit');
   const [confirmCancel, setConfirmCancel] = [cancelId, setCancelId];
   return (
     <section className="chaos-section" data-testid="host-shots-owed">
@@ -542,6 +543,88 @@ function IntermissionReason({ client, current }: { client: ShowClient; current: 
 
 const PRESETS = [1, 5, 10, 20];
 
+const CARD_REASONS = ['Questioning the Supreme Authority', 'Excessive attitude', 'Disrespecting the host', 'Unnecessary commentary', 'Bringing the game into disrepute'];
+
+/**
+ * The Host's Disciplinary Powers: card → contestant → (optional) reason → issue. No House Rule, report or VAR
+ * needed. It goes on the TV at the next safe moment; the contestant picks the penalty on their phone.
+ */
+function DisciplinaryCards({ view, client }: { view: HostView; client: ShowClient }) {
+  const s = view.social;
+  const { social, busy, err } = useSocial(client);
+  const [colour, setColour] = useState<CardColour>('yellow');
+  const [who, setWho] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const [undo, setUndo] = useState<string | null>(null);
+  const nameOf = (id: string) => view.contestants.find((c) => c.id === id)?.name ?? id;
+  const cards = (s.cards ?? []).filter((k) => !k.voided).slice(-4).reverse();
+  const open = s.cardsOpen;
+  return (
+    <section className="chaos-section" data-testid="host-cards" style={{ border: '4px solid #1a1714', background: colour === 'red' ? '#ffe3e0' : '#fff6cc' }}>
+      <div className="label">🟨🟥 Disciplinary cards · your decision is final</div>
+      {!open && <div className="note" data-testid="host-cards-closed">Cards can be shown once Game 01 starts.</div>}
+      <div className="chaos-row">
+        {(['yellow', 'red'] as const).map((c) => (
+          <button key={c} className="btn" aria-pressed={colour === c} data-testid={`host-card-${c}`} style={{ flex: 1, minHeight: 64, fontSize: 22, fontWeight: 900, background: c === 'red' ? '#e23b2e' : '#ffd23f', color: c === 'red' ? '#fff' : '#1a1714', outline: colour === c ? '5px solid #1a1714' : undefined, opacity: colour === c ? 1 : 0.55 }} onClick={() => setColour(c)}>
+            {c === 'red' ? '🟥 RED' : '🟨 YELLOW'}
+          </button>
+        ))}
+      </div>
+      <div className="chaos-grid">
+        {view.contestants.map((c) => (
+          <button key={c.id} className="chaos-person" aria-pressed={who === c.id} data-testid={`host-card-to-${c.name}`} style={{ background: colourById(c.colour).hex, color: colourById(c.colour).ink, outline: who === c.id ? '4px solid #1a1714' : undefined }} onClick={() => setWho(c.id)}>
+            {c.name}
+          </button>
+        ))}
+      </div>
+      <input className="field chaos-input" placeholder="Offence (optional — default: No explanation required.)" maxLength={90} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="host-card-reason" />
+      <div className="chaos-row" style={{ flexWrap: 'wrap', gap: 6 }}>
+        {CARD_REASONS.map((r) => (
+          <button key={r} className="btn btn-small btn-ghost" onClick={() => setReason(r)}>{r}</button>
+        ))}
+      </div>
+      <button
+        className="btn btn-primary btn-block btn-xl"
+        data-testid="host-card-issue"
+        disabled={busy || !who || !open}
+        style={{ background: colour === 'red' ? '#e23b2e' : '#ffd23f', color: colour === 'red' ? '#fff' : '#1a1714' }}
+        onClick={async () => {
+          const ok = await social({ type: 'issueCard', colour, contestantId: who, reason, requestId: rid() });
+          if (ok) {
+            setReason('');
+            setWho(null);
+          }
+        }}
+      >
+        Show {who ? nameOf(who) : '…'} a {colour === 'red' ? 'RED' : 'YELLOW'} card
+      </button>
+      <div className="note">Their choice: {CARD_OPTIONS[colour].map((o) => o.label).join(' · ')}</div>
+      {cards.map((k) => {
+        const queued = k.shownAt === null;
+        const status = queued ? 'waiting for a safe moment' : k.choice ? `chose ${CARD_OPTIONS[k.colour].find((o) => o.id === k.choice)?.label}${k.choiceBy === 'host' ? ' (you, for them)' : ''}` : 'choosing on their phone…';
+        return (
+          <div key={k.id} className="chaos-recent-row" data-testid={`host-card-row-${nameOf(k.contestantId)}`} data-card={k.id} data-status={queued ? 'queued' : k.choice ? 'chosen' : 'choosing'}>
+            <span>
+              {k.colour === 'red' ? '🟥' : '🟨'} <b>{nameOf(k.contestantId)}</b> · {k.reason} · <i>{status}</i>
+            </span>
+            <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              {!queued && !k.choice && CARD_OPTIONS[k.colour].map((o) => (
+                <button key={o.id} className="btn btn-small" data-testid={`host-card-choose-${o.id}`} disabled={busy} title="Backup: their phone can't choose" onClick={() => social({ type: 'cardPenalty', cardId: k.id, choice: o.id })}>{o.label}</button>
+              ))}
+              {undo === k.id ? (
+                <button className="btn btn-small" data-testid="host-card-void-confirm" disabled={busy} style={{ background: '#e23b2e', color: '#fff' }} onClick={async () => { await social({ type: 'voidCard', cardId: k.id }); setUndo(null); }}>Withdraw it?</button>
+              ) : (
+                <button className="btn btn-small btn-ghost" data-testid="host-card-void" disabled={busy} title="Shown by mistake: removes its points and cancels its shots" onClick={() => setUndo(k.id)}>✕</button>
+              )}
+            </span>
+          </div>
+        );
+      })}
+      {err && <div className="error-text">{err}</div>}
+    </section>
+  );
+}
+
 /** Discretionary points (Phase 2 §9.1): championship only. Reverse by applying the opposite amount. */
 function PointsAdjust({ view, client }: { view: HostView; client: ShowClient }) {
   const { social, busy, err } = useSocial(client);
@@ -590,6 +673,7 @@ export function ChaosPanel({ view, client, compact = false }: { view: HostView; 
       <BountyControl view={view} client={client} />
       <RecentIncidents view={view} client={client} />
       <RulesManager view={view} client={client} />
+      <DisciplinaryCards view={view} client={client} />
       <PointsAdjust view={view} client={client} />
       <Soundboard view={view} client={client} />
       <PowersOverview view={view} />

@@ -2,6 +2,7 @@ import type { BountyView, EffectView } from './chaos';
 import type { PlayerChaosView } from '../engine/chaos';
 /** Core show-level types shared by server and clients. */
 import type { HouseRule, ImmunityDesignation, Incident, Overlay, RoundResult, RulePrivilege, SocialState } from './social';
+import type { PlayerCardView } from './cards';
 import type { AwardResult, AwardWinner, CeremonyStep, IntroReactionEvent, FinaleStep, GameIntroState, IntroCueSheet, MediaRefView, PersonCard, PodiumEntry, ProductionState, RetroStat, ShowMediaStatus } from './production';
 import type { ShowAction } from './protocol';
 
@@ -196,6 +197,8 @@ export interface HostSocialView extends SocialState {
   designations: ImmunityDesignation[];
   safe: boolean;
   round: RoundResult | null;
+  /** Disciplinary cards can be issued now (Game 01 onwards). */
+  cardsOpen: boolean;
 }
 
 /** The host's production desk: what's on, what to say, what's next, the one primary action. */
@@ -248,7 +251,7 @@ export interface TvSocialView {
   /** Phase 3: the active bounty and timed powers (corner banners), and the wheel scene. */
   chaos: { bounty: BountyView | null; effects: EffectView[]; wheel: { gameIndex: number; stage: 'intro' | 'demos' | 'spinning' | 'done'; at: number; first: boolean; spun: string[]; demo: number | null; spunAt: Record<string, number> } | null };
   /** Director's Cut: small non-blocking toasts (Buy Your Freedom). */
-  toasts: { id: string; kind: 'freedom' | 'meetingPenalty'; at: number; data: Record<string, unknown> }[];
+  toasts: { id: string; kind: 'freedom' | 'meetingPenalty' | 'cardPenalty'; at: number; data: Record<string, unknown> }[];
 }
 
 /** TV production data for the current phase only (profiles only once revealed; podium masked until each reveal). */
@@ -350,7 +353,7 @@ export interface PhoneForfeit {
   title: string;
   at: number;
   units: number;
-  reason: 'partner' | 'snitch' | 'framed' | 'exposure' | null;
+  reason: 'partner' | 'snitch' | 'framed' | 'exposure' | 'card' | null;
   canSnitch: boolean;
   /** Director's Cut: who Snitches Get Stitches would hit (the reporter's name, or the Host's). */
   snitchTarget: string | null;
@@ -384,6 +387,9 @@ export interface PlayerSocialView {
   memory: import('./missions').PlayerMemoryView | null;
   /** Phase 3.3: the mission event on the TV right now (public names only), mirrored on the phone. */
   missionMoment: { kind: 'missionClaim' | 'emergency'; stage: string; verdict: string | null; title: string | null; objective: string | null; byName: string; accusedName: string | null; mine: boolean; againstMe: boolean } | null;
+  /** The Host's Disciplinary Powers: my card awaiting my penalty choice (after it was on the TV). */
+  card: PlayerCardView | null;
+  cardChosen: { id: string; colour: 'yellow' | 'red'; label: string; at: number } | null;
 }
 
 export type { HouseRule, Incident, Overlay, RoundResult, RulePrivilege, SocialState };

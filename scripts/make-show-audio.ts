@@ -382,6 +382,32 @@ function siren() {
   return save('siren', reverb(b, 0.15), 'sfx');
 }
 
+/** A referee's pea whistle: a ~2.9 kHz tone with the pea's fast rattle (FM + AM) and breath noise. */
+function whistleBlast(dur: number, pitch = 2900): Float32Array {
+  const tone = osc('sine', (t) => pitch + 140 * Math.sin(2 * Math.PI * 34 * t) + 60 * Math.sin(2 * Math.PI * 7 * t), dur);
+  const am = new Float32Array(tone.length);
+  for (let i = 0; i < am.length; i++) am[i] = 0.75 + 0.25 * Math.sin((2 * Math.PI * 34 * i) / SR);
+  const breath = biquad(noise(dur), 'bp', pitch, 2.5);
+  const over = osc('sine', (t) => 2 * pitch + 280 * Math.sin(2 * Math.PI * 34 * t), dur);
+  return mul(sum(mul(tone, am), gain(breath, 0.35), gain(over, 0.12)), env(dur, 0.015, 0.05, 0.9, 0.06));
+}
+
+/** Disciplinary cards: yellow = a sharp double blast; red = short-short-LONG with a low hit underneath. */
+function refWhistles() {
+  reseed(61);
+  const y = new Buf(1.6);
+  y.add(0, whistleBlast(0.22), 0.55);
+  y.add(0.34, whistleBlast(0.6), 0.6);
+  save('refWhistle', reverb(y, 0.18), 'sfx');
+  reseed(62);
+  const r = new Buf(2.9);
+  r.add(0, whistleBlast(0.18, 3000), 0.55);
+  r.add(0.28, whistleBlast(0.18, 3000), 0.55);
+  r.add(0.58, whistleBlast(1.35, 3050), 0.68);
+  r.add(0.58, impact(0.55, 1.6), 0.7);
+  save('refWhistleRed', reverb(r, 0.22), 'sfx');
+}
+
 function schoolBell() {
   reseed(32);
   const d = 2.2;
@@ -809,44 +835,50 @@ if (only) {
   console.log(`Done in ${((Date.now() - t0) / 1000).toFixed(1)}s — ${Object.keys(manifest).length} cues.`);
   process.exit(0);
 }
-lobbyLoop();
-introBed();
-demoBed();
-suspenseLoop();
-podiumSuspense();
-intermissionLoop();
-awardsLoop();
-creditsMusic();
-varLoop();
-newsLoop();
-entrance();
-introSting();
-actTitle();
-gameTitle();
-victory();
-leaderboardRace();
-retroMusic();
-championCrescendo();
-siren();
-schoolBell();
-guiltyStamp();
-royalFanfare();
-gavel();
-immunityUnlock();
-immunityRedeem();
-varSting();
-verdict('verdictOverturned', true);
-verdict('verdictStands', false);
-shotTime();
-newsSting();
-correctSfx();
-incorrectSfx();
-points('pointsUp', true);
-points('pointsDown', false);
-fireworks();
-soundboard();
-misc();
-CEREMONY();
+// `QB_AUDIO_ONLY=refWhistles` renders only the named new cues and merges them into the existing manifest (other files untouched).
+const ONLY = process.env.QB_AUDIO_ONLY ? new Set(process.env.QB_AUDIO_ONLY.split(',')) : null;
+if (!ONLY) {
+  lobbyLoop();
+  introBed();
+  demoBed();
+  suspenseLoop();
+  podiumSuspense();
+  intermissionLoop();
+  awardsLoop();
+  creditsMusic();
+  varLoop();
+  newsLoop();
+  entrance();
+  introSting();
+  actTitle();
+  gameTitle();
+  victory();
+  leaderboardRace();
+  retroMusic();
+  championCrescendo();
+  siren();
+  schoolBell();
+  guiltyStamp();
+  royalFanfare();
+  gavel();
+  immunityUnlock();
+  immunityRedeem();
+  varSting();
+  verdict('verdictOverturned', true);
+  verdict('verdictStands', false);
+  shotTime();
+  newsSting();
+  correctSfx();
+  incorrectSfx();
+  points('pointsUp', true);
+  points('pointsDown', false);
+  fireworks();
+  soundboard();
+  misc();
+  CEREMONY();
+}
+if (!ONLY || ONLY.has('refWhistles')) refWhistles();
+if (ONLY) Object.assign(manifest, { ...JSON.parse(fs.readFileSync(path.resolve('src/client/audio/manifest.json'), 'utf8')), ...manifest });
 fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2));
 // The client imports the manifest from src (Vite shouldn't import from public/).
 fs.writeFileSync(path.resolve('src/client/audio/manifest.json'), JSON.stringify(manifest, null, 2));

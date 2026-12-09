@@ -79,6 +79,10 @@ describe('Opening order and the first House Rule', () => {
     expect(tvSoc().overlay).toMatchObject({ kind: 'ruleAnnounce', data: { title: 'LEFT HAND ONLY' } });
     expect(() => h.host({ type: 'show.announceFirstRule' })).toThrow(/already in force/);
     h.host({ type: 'social', action: { type: 'dismissOverlay', overlayId: soc().overlays[0].id } } as never);
+    expect(h.view({ role: 'host' }).production.primary.testid).toBe('host-disciplinary-powers');
+    h.host({ type: 'show.disciplinaryPowers' });
+    expect(h.view({ role: 'tv' }).social.overlay).toMatchObject({ kind: 'cardsIntro' });
+    h.host({ type: 'social', action: { type: 'dismissOverlay', overlayId: soc().overlays[0].id } } as never);
     expect(h.view({ role: 'host' }).production.primary.testid).toBe('host-wheel');
     h.host({ type: 'show.wheel' });
     expect(h.view({ role: 'tv' }).social.chaos.wheel).toMatchObject({ stage: 'intro', first: true });

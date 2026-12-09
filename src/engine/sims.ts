@@ -142,6 +142,14 @@ export function simActions(s: ShowState, env: EngineEnv): SimAction[] {
     const p = plan(`${s.sessionId}:${c.id}:consequence:${e.id}`, now, rnd, { min: 2500, max: 5000 });
     if (due(p, now)) out.push({ contestantId: c.id, channel: 'social', action: { type: 'exposureConsequence', eventId: e.id, choice: p.n % 2 ? 'forfeit' : 'points' } });
   }
+  // Disciplinary cards: a sim takes the points option (never a drink) a few seconds after its card is shown.
+  for (const k of s.social?.cards ?? []) {
+    if (k.voided || k.shownAt === null || k.choice) continue;
+    const c = sims.find((x) => x.id === k.contestantId);
+    if (!c) continue;
+    const p = plan(`${s.sessionId}:${c.id}:card:${k.id}`, now, rnd, { min: 2500, max: 5000 });
+    if (due(p, now)) out.push({ contestantId: c.id, channel: 'social', action: { type: 'cardPenalty', cardId: k.id, choice: 'points' } });
+  }
   if (s.phase !== 'game' || s.social?.paused) return out;
   const gameId = SHOW_CONFIG.lineup[s.gameIndex]?.id;
   const extras = { connected: new Set<string>(), devices: [], lanAddresses: [] };

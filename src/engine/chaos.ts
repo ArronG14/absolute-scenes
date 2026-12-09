@@ -108,7 +108,7 @@ export function buyFreedom(s: ShowState, soc: SocialState, cid: string, action: 
     const x = c.extras.find((e) => e.id === id);
     if (!x || x.holderId !== cid) reject('That forfeit isn’t yours');
     if (x.status !== 'outstanding') reject('That forfeit is already resolved');
-    if (x.reason === 'exposure') reject('Buy Your Freedom is for House Rule forfeits');
+    if (x.reason === 'exposure' || x.reason === 'card') reject('Buy Your Freedom is for House Rule forfeits');
     x.status = 'bought';
     units = x.units;
     ruleTitle = soc.incidents.find((i) => i.id === x.incidentId)?.ruleTitle ?? '';

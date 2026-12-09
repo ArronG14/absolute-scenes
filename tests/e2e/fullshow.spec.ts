@@ -137,6 +137,10 @@ test('Phase 4.1 natural full show: nine rounds, every wheel spun, no optional so
   await expect(tv.getByTestId('tv-house-rules-intro')).toBeVisible();
   await host.getByTestId('host-first-rule').click();
   await hostAct(show, 'dismissFront');
+  // The Host's Disciplinary Powers explainer (holds until the Host continues).
+  await primary(host, /Disciplinary Powers/);
+  await expect(tv.getByTestId('ov-cards-intro')).toBeVisible();
+  await primary(host, /Continue/);
   await primary(host, /Wheel of Chaos/);
   await primary(host, /seven powers/);
   for (let i = 0; i < 7; i++) await primary(host, i < 6 ? /Next power/ : /Open the wheel/);

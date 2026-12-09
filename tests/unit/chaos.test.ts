@@ -179,7 +179,9 @@ describe('The Wheel of Chaos', () => {
     let n = 0;
     const seq = [0.0, 0.2, 0.2, 0.9];
     const t = show(() => seq[n++ % seq.length]);
-    expect(t.h.view({ role: 'host' }).production.primary).toMatchObject({ testid: 'host-wheel' });
+    // After the House Rules: the Host's Disciplinary Powers explainer is next; the wheel stays a secondary (skip).
+    expect(t.h.view({ role: 'host' }).production.primary).toMatchObject({ testid: 'host-disciplinary-powers' });
+    expect(t.h.view({ role: 'host' }).production.secondary).toContainEqual(expect.objectContaining({ testid: 'host-wheel' }));
     t.h.host({ type: 'show.wheel' });
     expect(t.h.state.phase).toBe('wheel');
     expect(() => t.phone(t.a, { type: 'spin' })).toThrow(/isn’t open/);

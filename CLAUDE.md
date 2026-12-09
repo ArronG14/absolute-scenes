@@ -75,6 +75,10 @@ Self-hosted Node `ws` server (agreed deviation from Supabase) holds authoritativ
 
 **Running the show on this laptop:** `npm start` (build + server) or `npm run show` (server only, uses the existing `dist/`); the client is served from `dist/`, so after client changes run `npx vite build` (no restart needed); engine/server changes need a server restart (state persists in `data/`). The PIN is printed on start (stored in `data/auth.json` — never write it into docs).
 
+## Disciplinary cards conventions (docs/20-disciplinary-cards.md)
+- Cards (`src/engine/cards.ts`) are never House Rule offences: no incident, case, report/bounty reward, rule stat or award. Shots are `chaos.extras` reason `'card'`; points are adjustment `card:<id>`; presentation only via `stepCards` + `canPresent` (and not while Back Chat may be recording). Issued only when `cardsOpen` (Game 01 onwards). The offender chooses (Host backup); never automatic.
+- The opening explainer (`show.disciplinaryPowers`) sits between LEFT HAND ONLY and the first wheel.
+
 ## Phase 4.1 / 4.2 conventions
 - `maxRules` is 3 (`whole-show.json`); never hard-code a rule count in UI text.
 - A credited call-out is the same Case a phone makes (`verbalReport` → `accuse(…, 'verbal')`); never add a parallel report path. Host-only offences stay `ruleBreak` (source 'host').
@@ -93,7 +97,7 @@ Self-hosted Node `ws` server (agreed deviation from Supabase) holds authoritativ
 - Arron is "the Host" in every user-facing string; "the Headmaster Rule"/"Headmaster detention" is the rule. `directorsCut.test.ts` guards the wording.
 - Power ACQUISITIONS are never public (no TV overlay, no tutorial, no kind in TV views); ACTIVATIONS go through `powerAnnouncement()` (priority overlay: freezes a live game and holds for the Host's Resume).
 - Obligation statuses: outstanding → cleared (Host: done) | waived (immunity) | bought (freedom) | transferred (reaction) | cancelled (Host safety cancel, never "done"). Only the Host can clear/cancel.
-- Night in Numbers is exactly ten stats (`computeRetro`); challenges come from `src/engine/challenges.ts` (add a case for any new game).
+- Night in Numbers is ten stats (`computeRetro`) plus, only when non-zero, the two card stats (Walking on Thin Ice / Early Bath) before the duration; challenges come from `src/engine/challenges.ts` (add a case for any new game).
 - Rehearsal designations mirror the live ones — never add a TEST slot on a real question.
 
 ## Phase 3.1 conventions (Back Chat, lineup, 06A media)

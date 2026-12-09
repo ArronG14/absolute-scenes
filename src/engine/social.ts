@@ -22,6 +22,7 @@ import {
 import { reject } from './errors';
 import { callMeeting, chooseConsequence, claimMission, claimVar, claimVerdict, correctMission, decideNickname, holdEvent, meetingSelect, meetingVar, meetingVerdict, requestNickname, voidEvent } from './missions';
 import { answerChallenge } from './memory';
+import { chooseCardPenalty, issueCard, voidCard } from './cards';
 import { accuse, buyFreedom, caseVar, cancelObligation, confirmOffence, dismissCase, verbalReport, ensureChaos, onIncidentWaived, placeBounty, react, reportableRules, settleExecutive, spin, usePower, verdict, voidOffenceConsequences, withdrawBounty } from './chaos';
 
 export interface SocialEnv {
@@ -285,6 +286,17 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
     soc.requestIds = [...soc.requestIds.slice(-49), action.requestId];
   }
   switch (action.type) {
+    // ---- The Host's Disciplinary Powers (cards are never House Rule offences)
+    case 'issueCard':
+      issueCard(s, soc, action, now);
+      return;
+    case 'cardPenalty':
+      // Backup: the offender's phone can't choose (the Host chooses what they say).
+      chooseCardPenalty(s, soc, action, 'host', null, now, cfg);
+      return;
+    case 'voidCard':
+      voidCard(soc, s, action);
+      return;
     case 'ruleBreak': {
       // Three taps: RULE BREAK → offender → rule. This is the third tap: record now, alarm when safe.
       const offenderId = String(action.offenderId ?? '');
@@ -613,7 +625,7 @@ function redeemExtra(s: ShowState, id: string, by: string, env: SocialEnv) {
   const x = ensureChaos(soc).extras.find((e) => e.id === id);
   if (!x || x.holderId !== by) reject('That forfeit is not yours');
   if (x.status !== 'outstanding') reject('That forfeit is already resolved');
-  if (x.reason === 'exposure') reject('Diplomatic Immunity is for House Rule forfeits');
+  if (x.reason === 'exposure' || x.reason === 'card') reject('Diplomatic Immunity is for House Rule forfeits');
   const bal = immunityBalances(s, env.config, env.rehearsal)[by]?.balance ?? 0;
   if (bal < 1) reject('No Diplomatic Immunity to use');
   x.status = 'waived';
@@ -662,6 +674,9 @@ export function socialPlayerAction(s: ShowState, cid: string, action: { type: st
       return;
     case 'exposureConsequence':
       chooseConsequence(s, soc, action.eventId, action.choice, 'contestant', cid, env.now, env.config);
+      return;
+    case 'cardPenalty':
+      chooseCardPenalty(s, soc, action, 'contestant', cid, env.now, env.config);
       return;
     case 'nickname':
       requestNickname(soc, cid, action.name, env.now);

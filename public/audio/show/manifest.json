@@ -1,4 +1,18 @@
 {
+  "refWhistle": {
+    "file": "refWhistle.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 1.6,
+    "gain": 1
+  },
+  "refWhistleRed": {
+    "file": "refWhistleRed.m4a",
+    "kind": "sfx",
+    "loop": false,
+    "seconds": 2.9,
+    "gain": 1
+  },
   "lobbyLoop": {
     "file": "lobbyLoop.m4a",
     "kind": "music",

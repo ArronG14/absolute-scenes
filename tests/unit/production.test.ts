@@ -514,8 +514,14 @@ describe('Desk: a held moment on the TV is the main button (never looks frozen)'
     t.h.host({ type: 'show.announceFirstRule' });
     const d = t.host().production;
     expect(d.primary).toMatchObject({ testid: 'host-overlay-continue', action: { type: 'social', action: { type: 'dismissOverlay' } } });
-    expect(d.secondary[0]).toMatchObject({ testid: 'host-wheel-after' });
+    expect(d.secondary[0]).toMatchObject({ testid: 'host-disciplinary-powers-after' });
     t.h.host(d.primary.action);
+    expect(t.host().production.primary).toMatchObject({ testid: 'host-disciplinary-powers' });
+    // The explainer holds on the TV until the Host continues; then the wheel.
+    t.h.host({ type: 'show.disciplinaryPowers' });
+    const d2 = t.host().production;
+    expect(d2.primary).toMatchObject({ testid: 'host-overlay-continue' });
+    t.h.host(d2.primary.action);
     expect(t.host().production.primary).toMatchObject({ testid: 'host-wheel' });
   });
 });

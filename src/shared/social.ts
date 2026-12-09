@@ -1,3 +1,4 @@
+import type { DisciplinaryCard } from './cards';
 import type { PersonCard, ShowMediaConfig } from './production';
 import type { ChaosState } from './chaos';
 import type { MemoryState, MissionsState } from './missions';
@@ -207,7 +208,10 @@ export type OverlayKind =
   // Phase 3.3
   | 'missionClaim'
   | 'emergency'
-  | 'memory';
+  | 'memory'
+  // The Host's Disciplinary Powers
+  | 'card'
+  | 'cardsIntro';
 
 export interface Overlay {
   id: string;
@@ -248,7 +252,7 @@ export interface SocialState {
   /** Phase 3: accusations, bounty, Wheel of Chaos, powers. Absent in older saves. */
   chaos?: ChaosState;
   /** Director's Cut: small non-blocking TV toasts (Buy Your Freedom), ~3 s each. */
-  toasts?: { id: string; kind: 'freedom' | 'meetingPenalty'; at: number; data: Record<string, unknown> }[];
+  toasts?: { id: string; kind: 'freedom' | 'meetingPenalty' | 'cardPenalty'; at: number; data: Record<string, unknown> }[];
   /** Director's Cut: private phone-only notices (question-based Diplomatic Immunity) — never on the TV. */
   privateMoments?: { id: string; contestantId: string; kind: 'immunityUnlocked'; at: number }[];
   /** Phase 3.3: secret missions, claims, emergency meetings, secret points, onboarding. */
@@ -259,6 +263,10 @@ export interface SocialState {
   practice?: { startedAt: number; endedAt: number | null; used: Record<string, string[]> } | null;
   /** Phase 4.2: competitive play has begun (Practice Mode ended, or Act I / a rehearsal jump) — genuine missions count. */
   competitiveAt?: number | null;
+  /** The Host's Disciplinary Powers: yellow / red cards (never House Rule offences). */
+  cards?: DisciplinaryCard[];
+  /** The opening explainer of the cards was shown (after the House Rules). */
+  cardsIntroAt?: number | null;
 }
 
 /** TV audio mix (host-controlled). `stopSeq` bumps to stop everything now. */

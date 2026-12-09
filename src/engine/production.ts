@@ -5,6 +5,7 @@
  * and the podium are DERIVED from the ledger, adjustments, stat events and the
  * social log — never invented.
  */
+import { cardCounts } from './cards';
 import { SHOW_CONFIG, actOf } from '../config/show';
 import { HOST_ID, type WholeShowConfig } from '../shared/social';
 import { accusationStats } from './chaos';
@@ -257,7 +258,8 @@ export function bonnieAndClyde(s: ShowState): Record<string, { ids: [string, str
 // ---------------------------------------------------------------- the night in numbers (finale retrospective)
 
 export function computeRetro(s: ShowState, now: number, cfg: WholeShowConfig): RetroStat[] {
-  // Director's Cut: exactly these ten, in this order, genuine values only (zero is shown, never substituted).
+  // Director's Cut: these ten, in this order, genuine values only (zero is shown, never substituted) — plus, only if
+  // any card of that colour was shown, Walking on Thin Ice (most yellows) and Early Bath (most reds), before the duration.
   void cfg;
   const p = ensureProduction(s);
   const soc = s.social;
@@ -278,6 +280,14 @@ export function computeRetro(s: ShowState, now: number, cfg: WholeShowConfig): R
   const m = Math.floor((ms % 3_600_000) / 60_000);
   const sec = Math.floor((ms % 60_000) / 1000);
   const two = (n: number) => String(n).padStart(2, '0');
+  // The Host's Disciplinary Powers: most cards of each colour (ties shared; omitted if none of that colour).
+  const cardStat = (colour: 'yellow' | 'red', id: string, title: string): RetroStat[] => {
+    const counts = cardCounts(soc, colour);
+    const top = Math.max(0, ...Object.values(counts));
+    if (!top) return [];
+    const people = s.contestants.filter((c) => counts[c.id] === top).map((c) => ({ id: c.id, name: c.name, colour: c.colour, portrait: c.portrait }));
+    return [{ id, value: String(top), label: `${title} · ${top === 1 ? `${colour} card` : `${colour} cards`}`, people }];
+  };
   return [
     { id: 'rounds', value: String(rounds), label: rounds === 1 ? 'round completed' : 'rounds completed' },
     { id: 'challenges', value: String(challenges), label: 'unique questions and challenges played' },
@@ -288,6 +298,8 @@ export function computeRetro(s: ShowState, now: number, cfg: WholeShowConfig): R
     { id: 'accusations', value: String(successful), label: successful === 1 ? 'successful accusation' : 'successful accusations' },
     { id: 'bounties', value: String(bounties), label: bounties === 1 ? 'bounty claimed' : 'bounties claimed' },
     { id: 'powers', value: String(powers), label: powers === 1 ? 'power activated' : 'powers activated' },
+    ...cardStat('yellow', 'thinIce', 'Walking on Thin Ice'),
+    ...cardStat('red', 'earlyBath', 'Early Bath'),
     { id: 'duration', value: h ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`, label: h ? 'hours · minutes · seconds of live show' : 'minutes · seconds of live show' },
   ];
 }

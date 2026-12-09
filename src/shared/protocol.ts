@@ -80,6 +80,8 @@ export type ShowAction =
   | { type: 'show.resetProfile'; contestantId: string }
   | { type: 'show.houseRules' }
   | { type: 'show.announceFirstRule' }
+  /** The Host's Disciplinary Powers explainer (after the House Rules, before the first wheel). */
+  | { type: 'show.disciplinaryPowers' }
   | { type: 'show.playTrailer' }
   | { type: 'show.roundDraw' }
   | { type: 'show.roundRule' }

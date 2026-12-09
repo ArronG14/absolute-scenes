@@ -13,6 +13,7 @@ import { PickIdentity, ProfileForm, Registered } from './Register';
 import { CeremonyPhone } from './CeremonyPhone';
 import { ChaosStrip, WheelPhone } from './ChaosPhone';
 import { Portrait } from '../components/Portrait';
+import { CardPenalty } from './CardPenalty';
 import { ConsequenceCard, MemoryPhone, MissionMoment, Onboarding, ShhhButton, ShhhGuide, ShhhSheet, onboardingDone } from './SecretPhone';
 import { useAction } from '../host/shared';
 
@@ -138,6 +139,7 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
       <MissionMoment view={view} />
       <ImmunityExplainer view={view} />
       <div className="play-body">
+        <CardPenalty view={view} client={client} />
         <ConsequenceCard view={view} client={client} />
         <ForfeitCard view={view} client={client} />
         <PrivilegeCard view={view} client={client} />

@@ -42,6 +42,8 @@ test('Phase 4.2: Practice Mode with real phones, then a genuine claim with optio
   await primary(pad, /House Rules/);
   await pad.getByTestId('host-first-rule').click();
   await hostAct(S, 'dismissFront');
+  await primary(pad, /Disciplinary Powers/);
+  await primary(pad, /Continue/);
   await primary(pad, /Wheel of Chaos/);
   await pad.getByTestId('host-wheel-open').click();
   for (const p of players) await p.page.getByTestId('wheel-spin').click();

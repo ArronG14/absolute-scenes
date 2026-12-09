@@ -54,6 +54,8 @@ test('Phase 3: wheel, reports and verdicts, bounty, powers and banners @webkit',
   await settle(tv, 2500);
   await shot(tv, '01b-tv-first-rule');
   await hostAct({ ...show, host: pad }, 'dismissFront');
+  await primary(pad, /Disciplinary Powers/);
+  await primary(pad, /Continue/);
   await primary(pad, /Wheel of Chaos/);
   await expect(tv.getByTestId('tv-wheel')).toHaveAttribute('data-stage', 'intro');
   await expect(tv.locator('[data-testid="tv-wheel-explainer"][data-beat="2"]')).toBeVisible({ timeout: 12_000 });

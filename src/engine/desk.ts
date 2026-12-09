@@ -23,6 +23,8 @@ export interface ProductionCopy {
 type Btn = { label: string; action: ShowAction; testid: string };
 
 const OVERLAY_NAMES: Record<string, string> = {
+  cardsIntro: 'the Host’s Disciplinary Powers',
+  card: 'a disciplinary card',
   powerActivated: 'a power going off',
   accusation: 'the report verdict',
   ruleAnnounce: 'the House Rule proclamation',
@@ -189,6 +191,17 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
       nowShowing = 'House Rules explained';
       cueText = soc.firstRuleAt ? cue('houseRulesAnnounced') : cue('houseRules');
       upNext = soc.firstRuleAt ? 'Ready to play Game 1' : 'LEFT HAND ONLY';
+      // Straight after the House Rules: the Host's Disciplinary Powers (yellow / red cards), explained once.
+      if (soc.firstRuleAt && !soc.cardsIntroAt) {
+        cueText = 'The House Rules are not a shield. Introduce your yellow and red cards — then on to the Wheel of Chaos.';
+        upNext = 'The Host’s Disciplinary Powers, then the Wheel of Chaos';
+        primary = btn('🟨🟥 The Host’s Disciplinary Powers ▶', { type: 'show.disciplinaryPowers' }, 'host-disciplinary-powers');
+        if (!wheelDone(s.gameIndex)) {
+          secondary.push(btn('Skip → 🎡 The Wheel of Chaos', { type: 'show.wheel' }, 'host-wheel'));
+          secondary.push(btn(`Skip the wheel → ${nextGameLabel()}`, { type: 'show.introduceGame' }, 'host-wheel-skip'));
+        }
+        break;
+      }
       if (soc.firstRuleAt && !wheelDone(s.gameIndex)) {
         upNext = 'The Wheel of Chaos: how it works, the seven powers, then everyone spins';
         primary = btn('🎡 The Wheel of Chaos ▶', { type: 'show.wheel' }, 'host-wheel');

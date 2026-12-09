@@ -413,15 +413,20 @@ export function meetingSelect(s: ShowState, soc: SocialState, action: Record<str
   void s;
 }
 
-/** Failed exposure: the accuser picks −10 secret points OR a forfeit (never both). The host can record it for them. */
-export function chooseConsequence(s: ShowState, soc: SocialState, eventId: unknown, choice: unknown, by: 'contestant' | 'host', actorId: string | null, now: number) {
+/** Failed exposure: the accuser picks −5 secret points OR a shot (never both). The host can record it for them. */
+export function chooseConsequence(s: ShowState, soc: SocialState, eventId: unknown, choice: unknown, by: 'contestant' | 'host', actorId: string | null, now: number, cfg: WholeShowConfig) {
   const m = ensureMissions(soc);
   const e = eventOf(m, eventId);
   if (e.kind !== 'exposure' || e.status !== 'denied' || !e.consequence) reject('No penalty to choose');
   if (actorId && e.by !== actorId) reject('That isn’t your meeting');
   if (e.consequence.choice) reject('Already chosen');
   if (choice !== 'points' && choice !== 'forfeit') reject('Choose the points or the forfeit');
-  if (choice === 'points') bank(m, `failed:${e.id}`, e.by, -FAILED_EXPOSURE_PENALTY, 'Failed emergency meeting', now, null);
+  if (choice === 'points') {
+    bank(m, `failed:${e.id}`, e.by, -FAILED_EXPOSURE_PENALTY, 'Failed emergency meeting', now, null);
+    // Correction 02: a small non-blocking TV toast (name and −5 only — never a balance), like Buy Your Freedom.
+    const who = personOf(s, e.by, cfg);
+    soc.toasts = [...(soc.toasts ?? []).filter((t) => now - t.at < 10_000), { id: newId(soc, 'z'), kind: 'meetingPenalty', at: now, data: { contestantId: e.by, name: who.name, colour: who.colour, portrait: who.portrait, amount: -FAILED_EXPOSURE_PENALTY } }];
+  }
   else {
     // Uses the existing host-confirmed obligations (Shots owed); never a House Rule offence.
     const c = ensureChaos(soc);

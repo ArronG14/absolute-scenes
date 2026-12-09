@@ -248,7 +248,7 @@ export interface SocialState {
   /** Phase 3: accusations, bounty, Wheel of Chaos, powers. Absent in older saves. */
   chaos?: ChaosState;
   /** Director's Cut: small non-blocking TV toasts (Buy Your Freedom), ~3 s each. */
-  toasts?: { id: string; kind: 'freedom'; at: number; data: Record<string, unknown> }[];
+  toasts?: { id: string; kind: 'freedom' | 'meetingPenalty'; at: number; data: Record<string, unknown> }[];
   /** Director's Cut: private phone-only notices (question-based Diplomatic Immunity) — never on the TV. */
   privateMoments?: { id: string; contestantId: string; kind: 'immunityUnlocked'; at: number }[];
   /** Phase 3.3: secret missions, claims, emergency meetings, secret points, onboarding. */

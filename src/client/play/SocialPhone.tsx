@@ -216,7 +216,7 @@ export function ForfeitCard({ view, client }: { view: PlayerView; client: ShowCl
     <div className="forfeit-wrap" data-testid="forfeit-card">
       <button className="forfeit-badge" data-testid="forfeit-badge" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span>🥃 Forfeits: <b data-testid="forfeit-count">{f.length}</b></span>
-        <span className="forfeit-badge-shots" data-testid="forfeit-shots">{shots === 1 ? '1 shot' : `${shots} shots`} owed {open ? '▴' : '▾'}</span>
+        <span className="forfeit-badge-shots" data-testid="forfeit-shots">{shots === 1 ? '1 shot' : `${shots} shots`} outstanding {open ? '▴' : '▾'}</span>
       </button>
       {open && (
         <div className="forfeit-panel" data-testid="forfeit-panel">

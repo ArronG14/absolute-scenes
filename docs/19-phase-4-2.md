@@ -449,3 +449,9 @@ Status:
 
 - 9 Dec (producer): LEFT HAND ONLY now reads "You can only hold and drink your drink with your left hand." (`whole-show.json → firstRule`).
 - **Open (test infrastructure, not the app):** `fullshow.spec.ts` fails under parallel load at the same step — detecting the Wheel of Chaos on the phones between rounds (its 8–10 s poll times out). Evidence at failure: the wheel is open ("0 of 3 spun"), the phone shows SPIN, the desk correctly has no primary — the app state is right. The spec passes alone (Chromium 4.2 min) and passed on WebKit in a 3-worker run. Not chased further on the producer's instruction; run it alone with `E2E_WORKERS=1 npx playwright test tests/e2e/fullshow.spec.ts`.
+
+## Production Acceptance — Correction Batch 02 (producer, 9 Dec 2026)
+- SHHHHH…: the two other contestants are shown at the very top; tapping one requests the emergency meeting (two taps: 🤫 → name). No Expose button, no confirm. Acknowledgement kept; server checks unchanged.
+- A failed emergency meeting now costs **−5** secret points (was −10) — or **Take a shot**. Choosing points shows a small non-blocking TV toast ("🚨 NAME · failed emergency meeting −5"; never a balance, no takeover, no host step); deducted once. Choosing the shot creates an ordinary outstanding shot (phone forfeit badge, the Host's Shots outstanding list; only the Host marks it completed or cancels it).
+- Terminology: "Take a shot", "shots outstanding", "Shot completed" (host), Shot Time unchanged; the soft-drinks line removed. The Host's waive/cancel discretion is unchanged.
+- Reporting rewards unchanged. Note for the producer: in the code a successful ordinary report earns **0** championship points (a Certified Grass statistic for the Biggest Snitch award); an unsuccessful one is −5; a successful bounty claim earns the bounty. The brief listed "+5" for a successful accusation — not changed pending confirmation.

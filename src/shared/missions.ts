@@ -112,7 +112,8 @@ export interface MissionsState {
   closedAt: number | null;
 }
 
-export const FAILED_EXPOSURE_PENALTY = 10;
+/** Correction 02 (producer): a failed emergency meeting costs 5 secret points (was 10) — or a shot. */
+export const FAILED_EXPOSURE_PENALTY = 5;
 
 export const emptyMissions = (): MissionsState => ({ assigned: {}, records: {}, events: [], ledger: [], nicknames: [], onboarding: {}, seq: 0, closedAt: null });
 

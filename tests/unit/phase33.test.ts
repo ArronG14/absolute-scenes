@@ -188,7 +188,7 @@ describe('Emergency meetings: mandatory contextual VAR', () => {
     expect(() => t.phone(t.b, { type: 'missionClaim', missionId: ext })).toThrow(/exposed/);
   });
 
-  it('denied: no objective revealed; the accuser chooses −10 secret points OR a forfeit, never both, exactly once', () => {
+  it('denied: no objective revealed; the accuser chooses −5 secret points (TV toast, no balance) OR a shot, never both, exactly once', () => {
     const t = show();
     t.toActI();
     t.phone(t.a, { type: 'callMeeting', accusedId: t.b });
@@ -201,7 +201,12 @@ describe('Emergency meetings: mandatory contextual VAR', () => {
     const champ = totals(t.h.state);
     t.phone(t.a, { type: 'exposureConsequence', eventId: e.id, choice: 'points' });
     expect(() => t.phone(t.a, { type: 'exposureConsequence', eventId: e.id, choice: 'forfeit' })).toThrow(/Already/);
-    expect(t.m().ledger).toEqual([expect.objectContaining({ key: `failed:${e.id}`, contestantId: t.a, amount: -10 })]);
+    expect(t.m().ledger).toEqual([expect.objectContaining({ key: `failed:${e.id}`, contestantId: t.a, amount: -5 })]);
+    // Correction 02: a small non-blocking TV toast — name and −5 only, never a balance, never a takeover.
+    const toasts = t.tv().social.toasts as { kind: string; data: Record<string, unknown> }[];
+    expect(toasts).toEqual([expect.objectContaining({ kind: 'meetingPenalty', data: expect.objectContaining({ name: 'Lisey', amount: -5 }) })]);
+    expect(JSON.stringify(toasts)).not.toMatch(/secretPoints|total|balance/);
+    expect(t.shown()?.kind).not.toBe('meetingPenalty');
     expect(totals(t.h.state)).toEqual(champ);
     expect(t.h.state.social!.incidents).toHaveLength(0); // never a House Rule offence
     // Second failed meeting → forfeit: a host-confirmed obligation (Shots owed), not an offence.

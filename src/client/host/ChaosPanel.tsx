@@ -143,7 +143,7 @@ function RecentIncidents({ view, client }: { view: HostView; client: ShowClient 
             {!x.waived && x.offenderId !== HOST_ID && (s.immunity[x.offenderId]?.balance ?? 0) > 0 && (
               <button className="btn btn-small" data-testid="host-use-immunity" disabled={busy} onClick={() => social({ type: 'redeemImmunity', incidentId: x.id })}>🛡 Use immunity ({s.immunity[x.offenderId].balance})</button>
             )}
-            {!x.waived && (x.forfeit ?? 'outstanding') === 'outstanding' && <button className="btn btn-small btn-ghost" data-testid="host-forfeit-clear" disabled={busy} onClick={() => social({ type: 'clearForfeit', kind: 'rule', id: x.id })}>Forfeit done</button>}
+            {!x.waived && (x.forfeit ?? 'outstanding') === 'outstanding' && <button className="btn btn-small btn-ghost" data-testid="host-forfeit-clear" disabled={busy} onClick={() => social({ type: 'clearForfeit', kind: 'rule', id: x.id })}>Shot completed</button>}
             {!x.waived && <button className="btn btn-small btn-ghost" data-testid="host-incident-undo" disabled={busy} onClick={() => social({ type: 'voidIncident', incidentId: x.id })}>Undo</button>}
           </div>
         ) : (
@@ -159,7 +159,7 @@ function RecentIncidents({ view, client }: { view: HostView; client: ShowClient 
   );
 }
 
-/** Everyone's outstanding forfeits as shots owed; tick one off when it's been drunk. */
+/** Everyone's outstanding shots; the Host marks each one completed (or cancels it). */
 function ShotsOwed({ view, client }: { view: HostView; client: ShowClient }) {
   const s = view.social;
   const { social, busy } = useSocial(client);
@@ -177,14 +177,14 @@ function ShotsOwed({ view, client }: { view: HostView; client: ShowClient }) {
   const [confirmCancel, setConfirmCancel] = [cancelId, setCancelId];
   return (
     <section className="chaos-section" data-testid="host-shots-owed">
-      <div className="label">🥃 Shots owed · only you tick them off</div>
+      <div className="label">🥃 Shots outstanding · only you mark them completed</div>
       {owed.map((o) => (
         <div key={o.id} className="chaos-recent-row owed-row" data-testid={`host-owed-${o.name}`} data-owed={o.id}>
           <span>
             <b>{o.who === HOST_ID ? `${s.hostName} (you)` : o.name}</b> · {titleOf(o)}{o.units > 1 ? ` · ×${o.units}` : ''}
           </span>
           <span className="row" style={{ gap: 6 }}>
-            <button className="btn btn-small" data-testid="host-shot-taken" disabled={busy} onClick={() => social({ type: 'clearForfeit', kind: o.kind, id: o.id })}>✓ Done</button>
+            <button className="btn btn-small" data-testid="host-shot-taken" disabled={busy} onClick={() => social({ type: 'clearForfeit', kind: o.kind, id: o.id })}>✓ Shot completed</button>
             {confirmCancel === o.id ? (
               <button className="btn btn-small" data-testid="host-shot-cancel-confirm" disabled={busy} style={{ background: '#e23b2e', color: '#fff' }} onClick={async () => { await social({ type: 'cancelForfeit', kind: o.kind, id: o.id }); setConfirmCancel(null); }}>Cancel it?</button>
             ) : (

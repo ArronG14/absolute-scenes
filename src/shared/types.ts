@@ -248,7 +248,7 @@ export interface TvSocialView {
   /** Phase 3: the active bounty and timed powers (corner banners), and the wheel scene. */
   chaos: { bounty: BountyView | null; effects: EffectView[]; wheel: { gameIndex: number; stage: 'intro' | 'demos' | 'spinning' | 'done'; at: number; first: boolean; spun: string[]; demo: number | null; spunAt: Record<string, number> } | null };
   /** Director's Cut: small non-blocking toasts (Buy Your Freedom). */
-  toasts: { id: string; kind: 'freedom'; at: number; data: Record<string, unknown> }[];
+  toasts: { id: string; kind: 'freedom' | 'meetingPenalty'; at: number; data: Record<string, unknown> }[];
 }
 
 /** TV production data for the current phase only (profiles only once revealed; podium masked until each reveal). */

@@ -125,7 +125,6 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
 
   // ---- EMERGENCY MEETING: K-Dawg exposes Lisey → mandatory VAR → Confirm → the host picks the mission privately.
   await B.page.getByTestId('shhh-button').click();
-  await B.page.getByTestId('expose-button').click();
   await B.page.getByTestId('expose-who-alise').click();
   await shot(B.page, '17-phone-expose-confirm');
   await B.page.getByTestId('shhh-close').click();
@@ -149,7 +148,6 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
 
   // ---- A failed meeting: Kiki → K-Dawg, denied → Kiki chooses her penalty (never both).
   await D.page.getByTestId('shhh-button').click();
-  await D.page.getByTestId('expose-button').click();
   await D.page.getByTestId('expose-who-keisha').click();
   await D.page.getByTestId('shhh-close').click();
   await pad.getByTestId('host-meeting-var').click();

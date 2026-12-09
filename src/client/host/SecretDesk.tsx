@@ -73,10 +73,10 @@ export function SecretDesk({ view, client }: { view: HostView; client: ShowClien
 
       {choosing.map((e) => (
         <div key={e.id} className="chaos-recent-row" data-testid="host-consequence-wait">
-          <span>⏳ {name(e.by)} is choosing their penalty (−10 secret or a forfeit)</span>
+          <span>⏳ {name(e.by)} is choosing their penalty (−5 secret points or take a shot)</span>
           <span className="row" style={{ gap: 6 }}>
-            <button className="btn btn-small" disabled={busy} onClick={() => social({ type: 'missionConsequence', eventId: e.id, choice: 'points' })}>−10 for them</button>
-            <button className="btn btn-small" disabled={busy} onClick={() => social({ type: 'missionConsequence', eventId: e.id, choice: 'forfeit' })}>Forfeit for them</button>
+            <button className="btn btn-small" disabled={busy} onClick={() => social({ type: 'missionConsequence', eventId: e.id, choice: 'points' })}>−5 for them</button>
+            <button className="btn btn-small" disabled={busy} onClick={() => social({ type: 'missionConsequence', eventId: e.id, choice: 'forfeit' })}>Shot for them</button>
           </span>
         </div>
       ))}

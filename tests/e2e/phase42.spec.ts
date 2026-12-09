@@ -76,7 +76,6 @@ test('Phase 4.2: Practice Mode with real phones, then a genuine claim with optio
 
   // ---- Practice emergency meeting → VAR (mandatory) → confirm: no mission chosen or revealed.
   await B.page.getByTestId('shhh-button').click();
-  await B.page.getByTestId('expose-button').click();
   await B.page.getByTestId('expose-who-keira').click();
   await B.page.getByTestId('shhh-close').click();
   await expect(tv.getByTestId('ov-emergency')).toHaveAttribute('data-stage', 'meeting');

@@ -72,7 +72,7 @@ test('Director’s Cut: powers, forfeits, Buy Your Freedom, Resume, nine awards,
   await settle(tv, 2600);
   await shot(tv, '02-tv-snitches-double');
   await expect(B.page.getByTestId('forfeit-count')).toHaveText('2');
-  await expect(D.page.getByTestId('forfeit-shots')).toHaveText(/2 shots owed/);
+  await expect(D.page.getByTestId('forfeit-shots')).toHaveText(/2 shots outstanding/);
   await expect(tv.getByTestId('ov-power-activated')).toHaveCount(0, { timeout: 12_000 });
 
   // ---- During a live question: the compact badge never covers the game; the panel; Buy Your Freedom; the toast.

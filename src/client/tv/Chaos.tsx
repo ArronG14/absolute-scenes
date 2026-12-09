@@ -485,9 +485,19 @@ export function FreedomToasts({ view }: { view: TvView }) {
         return (
           <motion.div key={t.id} initial={{ y: -120, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring.pop} data-testid="tv-freedom-toast" style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#e8b84a', color: INK, border: `3px solid ${INK}`, borderRadius: 12, boxShadow: `4px 4px 0 ${INK}`, padding: '2px 14px 2px 4px' }}>
             <Portrait src={d.portrait} name={d.name} colour={d.colour} size={34} border={3} shadow={false} />
-            <span className="display" style={{ fontSize: 24, textTransform: 'uppercase' }}>💸 {d.name} bought their freedom</span>
-            <span className="display" style={{ fontSize: 24, color: '#a01d14' }}>−15</span>
-            <span style={{ fontSize: 17, fontWeight: 800, opacity: 0.8 }}>· {d.ruleTitle}</span>
+            {t.kind === 'meetingPenalty' ? (
+              // Correction 02: a failed emergency meeting paid in secret points (name and −5 only — never a balance).
+              <>
+                <span className="display" data-testid="tv-meeting-penalty-toast" style={{ fontSize: 24, textTransform: 'uppercase' }}>🚨 {d.name} · failed emergency meeting</span>
+                <span className="display" style={{ fontSize: 24, color: '#a01d14' }}>{d.amount}</span>
+              </>
+            ) : (
+              <>
+                <span className="display" style={{ fontSize: 24, textTransform: 'uppercase' }}>💸 {d.name} bought their freedom</span>
+                <span className="display" style={{ fontSize: 24, color: '#a01d14' }}>−15</span>
+                <span style={{ fontSize: 17, fontWeight: 800, opacity: 0.8 }}>· {d.ruleTitle}</span>
+              </>
+            )}
           </motion.div>
         );
       })}

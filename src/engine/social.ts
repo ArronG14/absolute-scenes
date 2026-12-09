@@ -390,7 +390,7 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
       meetingSelect(s, soc, action, now);
       return;
     case 'missionConsequence':
-      chooseConsequence(s, soc, action.eventId, action.choice, 'host', null, now);
+      chooseConsequence(s, soc, action.eventId, action.choice, 'host', null, now, cfg);
       return;
     case 'missionHold':
       holdEvent(soc, action);
@@ -661,7 +661,7 @@ export function socialPlayerAction(s: ShowState, cid: string, action: { type: st
       callMeeting(s, soc, cid, action.accusedId, env.now);
       return;
     case 'exposureConsequence':
-      chooseConsequence(s, soc, action.eventId, action.choice, 'contestant', cid, env.now);
+      chooseConsequence(s, soc, action.eventId, action.choice, 'contestant', cid, env.now, env.config);
       return;
     case 'nickname':
       requestNickname(soc, cid, action.name, env.now);

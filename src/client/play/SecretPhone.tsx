@@ -219,14 +219,12 @@ export function ShhhSheet({ view, client, onClose }: { view: PlayerView; client:
   const m = view.social.missions;
   const act = useAction(client);
   const [confirm, setConfirm] = useState<string | null>(null);
-  const [expose, setExpose] = useState<'closed' | 'pick' | string>('closed');
   const [nick, setNick] = useState('');
   if (!m) return null;
   const run = async (action: Record<string, unknown>) => {
     const ok = await act.run({ type: 'social', action: action as never });
     if (ok) {
       setConfirm(null);
-      setExpose('closed');
     }
     return ok;
   };
@@ -236,23 +234,22 @@ export function ShhhSheet({ view, client, onClose }: { view: PlayerView; client:
         <b>🤫 SHHHHH… <span className="shhh-conf">CONFIDENTIAL</span></b>
         <button className="btn btn-small" data-testid="shhh-close" onClick={onClose}>Close ✕</button>
       </div>
-      {/* Correction 01: EXPOSE A CONTESTANT sits at the top; tapping a name calls the meeting at once (accuse out loud on the telly). */}
-      <div className="shhh-expose shhh-expose-top">
+      {/* Correction 02: two taps — open 🤫, tap a name. The meeting is requested at once (accuse out loud on the telly). */}
+      <div className="shhh-expose shhh-expose-top" data-testid="expose-section">
         {m.pendingExposure ? (
           <div className="mission-wait" data-testid="meeting-pending">🚨 Meeting requested against {m.pendingExposure.accusedName} — it comes up on the telly at the next safe moment. Get your accusation ready!</div>
-        ) : expose === 'closed' ? (
-          <button className="btn btn-block ob-pill-red" data-testid="expose-button" disabled={(!m.open && !m.practice.on) || !m.rivals.length || (m.practice.on && m.practice.used.includes('meeting'))} onClick={() => setExpose('pick')}>{m.practice.on ? (m.practice.used.includes('meeting') ? '✓ Practice meeting called' : '🚨 Expose a contestant (practice)') : '🚨 Expose a contestant'}</button>
-        ) : (
+        ) : (m.open || m.practice.on) && m.rivals.length && !(m.practice.on && m.practice.used.includes('meeting')) ? (
           <>
-            <div className="label">Whose secret mission have you uncovered? Tap to call the meeting.</div>
+            <div className="label">🚨 Expose a contestant{m.practice.on ? ' (practice)' : ''} — tap who:</div>
             <div className="chaos-grid-phone">
               {m.rivals.map((r) => (
                 <button key={r.id} className="chaos-person-phone" data-testid={`expose-who-${r.id}`} disabled={act.busy} style={{ background: colourById(r.colour).hex, color: colourById(r.colour).ink }} onClick={() => void run({ type: 'callMeeting', accusedId: r.id })}>{r.name}</button>
               ))}
             </div>
-            <button className="btn btn-small" data-testid="expose-cancel" onClick={() => setExpose('closed')}>Cancel</button>
           </>
-        )}
+        ) : m.practice.on ? (
+          <div className="mission-wait">✓ Practice meeting called</div>
+        ) : null}
       </div>
       {m.practice.on ? (
         <div className="shhh-note shhh-practice" data-testid="shhh-practice">
@@ -306,8 +303,8 @@ export function ConsequenceCard({ view, client }: { view: PlayerView; client: Sh
       <b>Your emergency meeting against {c.accusedName} failed.</b>
       <span>Choose your penalty:</span>
       <div className="row" style={{ gap: 8 }}>
-        <button className="btn" data-testid="consequence-points" disabled={act.busy} onClick={() => void choose('points')}>−10 secret points</button>
-        <button className="btn" data-testid="consequence-forfeit" disabled={act.busy} onClick={() => void choose('forfeit')}>🥃 A forfeit (a shot — soft drinks welcome)</button>
+        <button className="btn" data-testid="consequence-points" disabled={act.busy} onClick={() => void choose('points')}>−5 secret points</button>
+        <button className="btn" data-testid="consequence-forfeit" disabled={act.busy} onClick={() => void choose('forfeit')}>🥃 Take a shot</button>
       </div>
       {act.err && <div className="error-text">{act.err}</div>}
     </div>

@@ -2,6 +2,7 @@
   "gameTitle": "Name That Tune",
   "settings": {
     "durations": [
+      0.5,
       1,
       2,
       3,
@@ -11,13 +12,39 @@
       "1": 10,
       "2": 7,
       "3": 5,
-      "5": 2
+      "5": 2,
+      "0.5": 15
     },
     "cluePoints": 1,
     "artistBonus": 2,
-    "featureBonus": 2
+    "featureBonus": 2,
+    "order": [
+      "ntt-15",
+      "ntt-05",
+      "ntt-21",
+      "ntt-03",
+      "ntt-12",
+      "ntt-10",
+      "ntt-20",
+      "ntt-11",
+      "ntt-07",
+      "ntt-23",
+      "ntt-01",
+      "ntt-14",
+      "ntt-09",
+      "ntt-13",
+      "ntt-02",
+      "ntt-04",
+      "ntt-17",
+      "ntt-06",
+      "ntt-19",
+      "ntt-08",
+      "ntt-22",
+      "ntt-18",
+      "ntt-16"
+    ]
   },
-  "creditsStatus": "Locked bank (7 Dec 2026). Lead vs featured credits are provisional: check each against the actual recording before the final media swap (spec §2/§10). Duets (Rein Me In, Stateside Remix) list the second credited artist as a +2 credit slot.",
+  "creditsStatus": "Final bank (9 Dec 2026): 23 tracks, stable ids ntt-01…23 = the owner's files 06a_01…23 (06 good girl, 07 Stateside). Lead vs featured follows the official credits; joint leads and features are each a +2 credit (artist and feature bonuses are equal, so the split never changes a score). Apologize = the Timbaland remix (credited 'Timbaland ft. OneRepublic').",
   "tracks": [
     {
       "id": "ntt-01",
@@ -66,7 +93,7 @@
       "media": {
         "src": "ntt-03.m4a",
         "startSeconds": 0,
-        "durationSeconds": 6.52,
+        "durationSeconds": 4.34,
         "placeholder": false
       }
     },
@@ -104,14 +131,12 @@
     },
     {
       "id": "ntt-06",
-      "title": "Stateside (Remix)",
-      "mainArtist": "PinkPantheress",
-      "features": [
-        "Zara Larsson"
-      ],
-      "clue1": "A Swedish pop star joined a British singer for this remix, which they performed together at London's All Points East festival.",
-      "clue1Source": "https://www.jambase.com/article/zara-larsson-pinkpantheress-stateside-all-points-east",
-      "clue2": "ARTISTS: PinkPantheress & Zara Larsson",
+      "title": "good girl",
+      "mainArtist": "kwn",
+      "features": [],
+      "clue1": "This track appeared on the 2026 EP and all pride aside, released by an East London R&B singer.",
+      "clue1Source": "https://www.sonymusic.ca/press_release/rb-breakout-star-kwn-releases-anticipated-new-ep-and-all-pride-aside",
+      "clue2": "ARTIST: kwn",
       "media": {
         "src": "ntt-06.m4a",
         "startSeconds": 0,
@@ -121,16 +146,18 @@
     },
     {
       "id": "ntt-07",
-      "title": "good girl",
-      "mainArtist": "kwn",
-      "features": [],
-      "clue1": "This track appeared on the 2026 EP and all pride aside, released by an East London R&B singer.",
-      "clue1Source": "https://www.sonymusic.ca/press_release/rb-breakout-star-kwn-releases-anticipated-new-ep-and-all-pride-aside",
-      "clue2": "ARTIST: kwn",
+      "title": "Stateside (Remix)",
+      "mainArtist": "PinkPantheress",
+      "features": [
+        "Zara Larsson"
+      ],
+      "clue1": "A Swedish pop star joined a British singer for this remix, which they performed together at London's All Points East festival.",
+      "clue1Source": "https://www.jambase.com/article/zara-larsson-pinkpantheress-stateside-all-points-east",
+      "clue2": "ARTISTS: PinkPantheress & Zara Larsson",
       "media": {
         "src": "ntt-07.m4a",
         "startSeconds": 0,
-        "durationSeconds": 5.74,
+        "durationSeconds": 4.55,
         "placeholder": false
       }
     },
@@ -179,6 +206,214 @@
         "src": "ntt-10.m4a",
         "startSeconds": 0,
         "durationSeconds": 5.29,
+        "placeholder": false
+      }
+    },
+    {
+      "id": "ntt-11",
+      "title": "She Will",
+      "mainArtist": "Lil Wayne",
+      "features": [
+        "Drake"
+      ],
+      "clue1": "It debuted at No. 3 on the Billboard Hot 100 in 2011 — then topped TikTok's Billboard chart in 2025 thanks to a dance trend.",
+      "clue1Source": "https://www.billboard.com/music/chart-beat/lil-wayne-drake-she-will-number-1-tiktok-billboard-top-50-1235893118",
+      "clue2": "ARTIST: Lil Wayne",
+      "media": {
+        "src": "ntt-11.m4a",
+        "startSeconds": 0,
+        "durationSeconds": 6.9,
+        "placeholder": false
+      }
+    },
+    {
+      "id": "ntt-12",
+      "title": "Burn",
+      "mainArtist": "Usher",
+      "features": [],
+      "clue1": "In 2004 this break-up song knocked the singer's own previous single off No. 1 on the Billboard Hot 100.",
+      "clue1Source": "https://en.wikipedia.org/wiki/Burn_(Usher_song)",
+      "clue2": "ARTIST: Usher",
+      "media": {
+        "src": "ntt-12.m4a",
+        "startSeconds": 0,
+        "durationSeconds": 5.85,
+        "placeholder": false
+      }
+    },
+    {
+      "id": "ntt-13",
+      "title": "Apologize",
+      "mainArtist": "Timbaland",
+      "features": [
+        "OneRepublic"
+      ],
+      "clue1": "A producer's 2007 remix of a band's ballad, it broke the record for the most plays on US Top 40 radio in a single week.",
+      "clue1Source": "https://en.wikipedia.org/wiki/Apologize_(song)",
+      "clue2": "ARTIST: Timbaland",
+      "media": {
+        "src": "ntt-13.m4a",
+        "startSeconds": 0,
+        "durationSeconds": 5.46,
+        "placeholder": false
+      }
+    },
+    {
+      "id": "ntt-14",
+      "title": "Switch Lanes",
+      "mainArtist": "Tyga",
+      "features": [
+        "The Game"
+      ],
+      "clue1": "A 2012 collaboration from the mixtape Well Done 3, produced by Laze & Royal.",
+      "clue1Source": "https://djbooth.net/songs/tyga-switch-lanes/",
+      "clue2": "ARTIST: Tyga",
+      "media": {
+        "src": "ntt-14.m4a",
+        "startSeconds": 0,
+        "durationSeconds": 3.34,
+        "placeholder": false
+      }
+    },
+    {
+      "id": "ntt-15",
+      "title": "Work It",
+      "mainArtist": "Missy Elliott",
+      "features": [],
+      "clue1": "Famous for a line played backwards in its chorus, this 2002 hit won the Grammy for Best Female Rap Solo Performance.",
+      "clue1Source": "https://en.wikipedia.org/wiki/Work_It_(Missy_Elliott_song)",
+      "clue2": "ARTIST: Missy Elliott",
+      "media": {
+        "src": "ntt-15.m4a",
+        "startSeconds": 0,
+        "durationSeconds": 5.57,
+        "placeholder": false
+      }
+    },
+    {
+      "id": "ntt-16",
+      "title": "I Know What You Want",
+      "mainArtist": "Busta Rhymes",
+      "features": [
+        "Mariah Carey",
+        "Flipmode Squad"
+      ],
+      "clue1": "This 2003 rapper-and-diva duet peaked at No. 3 on both the Billboard Hot 100 and the UK Singles Chart.",
+      "clue1Source": "https://www.officialcharts.com/songs/busta-rhymes-and-mariah-carey-i-know-what-you-want/",
+      "clue2": "ARTISTS: Busta Rhymes & Mariah Carey",
+      "media": {
+        "src": "ntt-16.m4a",
+        "startSeconds": 0,
+        "durationSeconds": 5.06,
+        "placeholder": false
+      }
+    },
+    {
+      "id": "ntt-17",
+      "title": "BUTTERFLY EFFECT",
+      "mainArtist": "Travis Scott",
+      "features": [],
+      "clue1": "Released as a standalone single in 2017, it was later included on the rapper's 2018 album named after a closed Houston theme park.",
+      "clue1Source": "https://en.wikipedia.org/wiki/Butterfly_Effect_(Travis_Scott_song)",
+      "clue2": "ARTIST: Travis Scott",
+      "media": {
+        "src": "ntt-17.m4a",
+        "startSeconds": 0,
+        "durationSeconds": 3.41,
+        "placeholder": false
+      }
+    },
+    {
+      "id": "ntt-18",
+      "title": "Kill Bill",
+      "mainArtist": "SZA",
+      "features": [],
+      "clue1": "This 2022 album track spent eight weeks at No. 2 before finally topping the Billboard Hot 100 in April 2023 — the singer's first No. 1.",
+      "clue1Source": "https://www.billboard.com/video/sza-first-hot-100-no-1-with-kill-bill-billboard-news",
+      "clue2": "ARTIST: SZA",
+      "media": {
+        "src": "ntt-18.m4a",
+        "startSeconds": 0,
+        "durationSeconds": 3.13,
+        "placeholder": false
+      }
+    },
+    {
+      "id": "ntt-19",
+      "title": "Hold On, We're Going Home",
+      "mainArtist": "Drake",
+      "features": [
+        "Majid Jordan"
+      ],
+      "clue1": "Pitchfork named this the best song of 2013, and its 1985 Miami-set video won Best Hip Hop Video at the 2014 VMAs.",
+      "clue1Source": "https://en.wikipedia.org/wiki/Hold_On,_We%27re_Going_Home",
+      "clue2": "ARTIST: Drake",
+      "media": {
+        "src": "ntt-19.m4a",
+        "startSeconds": 0,
+        "durationSeconds": 20.2,
+        "placeholder": false
+      }
+    },
+    {
+      "id": "ntt-20",
+      "title": "On the Low",
+      "mainArtist": "Burna Boy",
+      "features": [],
+      "clue1": "Produced by Kel-P and released in November 2018, it later appeared on the 2019 album African Giant.",
+      "clue1Source": "https://en.wikipedia.org/wiki/On_the_Low_(Burna_Boy_song)",
+      "clue2": "ARTIST: Burna Boy",
+      "media": {
+        "src": "ntt-20.m4a",
+        "startSeconds": 0,
+        "durationSeconds": 4.9,
+        "placeholder": false
+      }
+    },
+    {
+      "id": "ntt-21",
+      "title": "Mask Off",
+      "mainArtist": "Future",
+      "features": [],
+      "clue1": "Its famous flute loop is sampled from a song in a 1970s musical tribute to Martin Luther King Jr.",
+      "clue1Source": "https://www.npr.org/2017/03/31/522232681/the-flute-enjoys-its-hip-hop-moment",
+      "clue2": "ARTIST: Future",
+      "media": {
+        "src": "ntt-21.m4a",
+        "startSeconds": 0,
+        "durationSeconds": 5.46,
+        "placeholder": false
+      }
+    },
+    {
+      "id": "ntt-22",
+      "title": "Show Me",
+      "mainArtist": "Kid Ink",
+      "features": [
+        "Chris Brown"
+      ],
+      "clue1": "A slow-burner produced by DJ Mustard: it took 20 weeks to reach its No. 13 peak on the Billboard Hot 100.",
+      "clue1Source": "https://en.wikipedia.org/wiki/Show_Me_(Kid_Ink_song)",
+      "clue2": "ARTIST: Kid Ink",
+      "media": {
+        "src": "ntt-22.m4a",
+        "startSeconds": 0,
+        "durationSeconds": 4.57,
+        "placeholder": false
+      }
+    },
+    {
+      "id": "ntt-23",
+      "title": "With You",
+      "mainArtist": "Chris Brown",
+      "features": [],
+      "clue1": "Produced by Stargate, this 2007 ballad spent four weeks at No. 2 on the Billboard Hot 100.",
+      "clue1Source": "https://en.wikipedia.org/wiki/With_You_(Chris_Brown_song)",
+      "clue2": "ARTIST: Chris Brown",
+      "media": {
+        "src": "ntt-23.m4a",
+        "startSeconds": 0,
+        "durationSeconds": 6.15,
         "placeholder": false
       }
     }

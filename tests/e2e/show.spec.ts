@@ -138,7 +138,7 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
   await introduceNext(show);
   await expect(tv.getByTestId('rules-screen')).toBeVisible();
   await host.getByTestId('host-start-game').click();
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 23; i++) { // Name That Tune: 23 tracks (final pass)
     const p = players[i % 3];
     await hostBtn(host, 'host-ntt-play-1').click();
     await expect(host.getByTestId('host-ntt-close')).toBeVisible(); // playing a clip opens the buzzers (producer, 9 Dec)

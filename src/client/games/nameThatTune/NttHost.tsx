@@ -41,7 +41,7 @@ export function NttHost({ view, client, children, undo }: Props) {
   if (g.complete) {
     return shell(
       <section className="card stack" data-testid="host-ntt-recap">
-        <h2 className="display" style={{ margin: 0, fontSize: 28 }}>All ten tracks played</h2>
+        <h2 className="display" style={{ margin: 0, fontSize: 28 }}>All {g.total} tracks played</h2>
         {g.recap.map((e) => (
           <div key={e.index} className="host-status">
             <span className="name">{e.index + 1}. {e.title}</span>
@@ -137,7 +137,7 @@ function Clips({ g, playing, busy, game, compact = false }: { g: NttHostView; pl
       </div>
       <div className="ntt-clips">
         {g.durations.map((d) => (
-          <button key={d} className={`ntt-clip${g.maxRevealed >= d ? ' heard' : ''}`} data-testid={`host-ntt-play-${d}`} disabled={busy} onClick={() => game({ type: 'play', seconds: d })}>
+          <button key={d} className={`ntt-clip${g.maxRevealed >= d ? ' heard' : ''}${d < 1 ? ' ntt-clip-half' : ''}`} data-testid={`host-ntt-play-${d}`} disabled={busy} onClick={() => game({ type: 'play', seconds: d })}>
             <span className="display">{d}s</span>
             <small>{g.tierPoints[String(d)]} pts</small>
           </button>

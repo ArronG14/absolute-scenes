@@ -7,7 +7,7 @@ export interface MusicMedia {
 }
 
 export interface NttTrack {
-  /** Stable id (ntt-01 … ntt-10) — real recordings are mapped onto these. */
+  /** Stable id (ntt-01 … ntt-23) = the owner's file 06a_NN. The playing order is settings.order, never the id. */
   id: string;
   title: string;
   mainArtist: string;
@@ -41,8 +41,10 @@ export interface NttContent {
   settings: {
     /** Locked clip lengths in seconds. */
     durations: number[];
-    /** Locked: longest clip revealed → title points (1:10, 2:7, 3:5, 5:2). */
+    /** Locked: longest clip revealed → title points (0.5:15, 1:10, 2:7, 3:5, 5:2 — final pass, 9 Dec). */
     tierPoints: Record<string, number>;
+    /** Final pass: the curated playing order (stable ids); defaults to the bank order. */
+    order?: string[];
     /** Locked: any clue → 1 point for the title. */
     cluePoints: number;
     artistBonus: number;
@@ -52,7 +54,20 @@ export interface NttContent {
   tracks: NttTrack[];
 }
 
-export const NTT_TRACK_COUNT = 10;
+export const NTT_TRACK_COUNT = 23;
+
+/** The tracks in playing order (settings.order), so reordering never touches audio, metadata or scoring. */
+export function orderedTracks(c: NttContent): NttTrack[] {
+  const order = c.settings.order;
+  if (!order?.length) return c.tracks;
+  return order.map((id) => c.tracks.find((t) => t.id === id)!);
+}
+
+/** Seconds of audio actually available from startSeconds (Infinity when unknown, e.g. placeholders). */
+export function availableSeconds(t: NttTrack): number {
+  const d = t.media.durationSeconds;
+  return typeof d === 'number' && !t.media.placeholder ? Math.max(0, d - t.media.startSeconds) : Infinity;
+}
 
 export function validateMedia(m: unknown, label: string, needStart = false): string[] {
   const errors: string[] = [];
@@ -74,6 +89,10 @@ export function validateNttContent(c: NttContent): string[] {
   if (!(s.cluePoints > 0)) errors.push('settings.cluePoints missing');
   if (!Array.isArray(c.tracks)) return [...errors, '"tracks" must be a list'];
   if (c.tracks.length !== NTT_TRACK_COUNT) errors.push(`Need exactly ${NTT_TRACK_COUNT} tracks (found ${c.tracks.length})`);
+  if (s.order !== undefined) {
+    const ids = c.tracks.map((t) => t.id);
+    if (!Array.isArray(s.order) || s.order.length !== ids.length || new Set(s.order).size !== ids.length || s.order.some((id) => !ids.includes(id))) errors.push('settings.order must list every track id exactly once');
+  }
   const ids = new Set<string>();
   c.tracks.forEach((t, i) => {
     const n = `Track ${i + 1}`;

@@ -280,21 +280,23 @@ function Confetti() {
 }
 
 function Recap({ g, contestants }: { g: NttTvView; contestants: ContestantPublic[] }) {
+  // Final pass: 23 songs fit as a compact three-column grid (the original two columns suit ten).
+  const tight = g.recap.length > 12;
   return (
     <div style={stage} data-testid="ntt-recap">
       <Header g={g} right={<span />} />
       <div className="display" style={{ position: 'absolute', left: 100, top: 120, fontSize: 110, textTransform: 'uppercase', color: MUSIC.pink, textShadow: inkOutline(4, INK, 10, 16) }}>That’s a wrap!</div>
-      <div style={{ position: 'absolute', left: 100, right: 100, top: 290, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px 40px' }}>
+      <div style={{ position: 'absolute', left: tight ? 60 : 100, right: tight ? 60 : 100, top: tight ? 260 : 290, display: 'grid', gridTemplateColumns: tight ? '1fr 1fr 1fr' : '1fr 1fr', gap: tight ? '10px 22px' : '16px 40px' }}>
         {g.recap.map((e, i) => {
           const w = e.pid ? whoOf(contestants, e.pid) : null;
           return (
-            <motion.div key={e.index} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ ...spring.soft, delay: i * 0.1 }} style={{ display: 'flex', alignItems: 'center', gap: 16, background: MUSIC.paper, border: `5px solid ${INK}`, boxShadow: `8px 8px 0 ${INK}`, padding: '8px 18px' }}>
-              <span className="display" style={{ fontSize: 44, width: 64, color: MUSIC.blue }}>{pad(e.index + 1)}</span>
-              <span style={{ flex: 1, fontSize: 26, fontWeight: 800, lineHeight: 1.1 }}>{e.title}<br /><span style={{ fontWeight: 600, fontSize: 22 }}>{e.artist}</span></span>
+            <motion.div key={e.index} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ ...spring.soft, delay: i * (tight ? 0.05 : 0.1) }} style={{ display: 'flex', alignItems: 'center', gap: tight ? 10 : 16, background: MUSIC.paper, border: `${tight ? 4 : 5}px solid ${INK}`, boxShadow: `${tight ? 5 : 8}px ${tight ? 5 : 8}px 0 ${INK}`, padding: tight ? '4px 10px' : '8px 18px', minWidth: 0 }}>
+              <span className="display" style={{ fontSize: tight ? 30 : 44, width: tight ? 42 : 64, color: MUSIC.blue, flex: 'none' }}>{pad(e.index + 1)}</span>
+              <span style={{ flex: 1, minWidth: 0, fontSize: tight ? 19 : 26, fontWeight: 800, lineHeight: 1.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: tight ? 'nowrap' : undefined }}>{e.title}{tight ? null : <br />}{tight ? <span style={{ display: 'block', fontWeight: 600, fontSize: 16, overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.artist}</span> : <span style={{ fontWeight: 600, fontSize: 22 }}>{e.artist}</span>}</span>
               {w ? (
-                <span className="display" style={{ background: w.hex, color: w.ink, border: `4px solid ${INK}`, padding: '0 12px 4px', fontSize: 30, whiteSpace: 'nowrap' }}>{w.name} +{e.total}</span>
+                <span className="display" style={{ background: w.hex, color: w.ink, border: `${tight ? 3 : 4}px solid ${INK}`, padding: tight ? '0 8px 2px' : '0 12px 4px', fontSize: tight ? 22 : 30, whiteSpace: 'nowrap', flex: 'none' }}>{w.name} +{e.total}</span>
               ) : (
-                <span style={{ fontSize: 24, fontWeight: 700 }}>unsolved</span>
+                <span style={{ fontSize: tight ? 18 : 24, fontWeight: 700, flex: 'none' }}>unsolved</span>
               )}
             </motion.div>
           );
@@ -307,8 +309,8 @@ function Recap({ g, contestants }: { g: NttTvView; contestants: ContestantPublic
 // ---------------------------------------------------------------- native rules screen
 
 function ClipExample() {
-  const n = useLoop([1, 2, 3, 5] as const, 1100);
-  const pts = { 1: 10, 2: 7, 3: 5, 5: 2 }[n];
+  const n = useLoop([0.5, 1, 2, 3, 5] as const, 1100);
+  const pts = { 0.5: 15, 1: 10, 2: 7, 3: 5, 5: 2 }[n];
   return (
     <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 26 }}>
       <Vinyl size={210} label={MUSIC.pink} spinning />
@@ -356,9 +358,9 @@ export function NttIntro({ number }: { number: string; title: string }) {
         </motion.div>
       }
       title={<>Name That <span className="serif" style={{ textTransform: 'none', color: MUSIC.pink, textShadow: 'none' }}>Tune</span></>}
-      tagline="Ten 2026 bangers. How fast can you name them?"
+      tagline="23 tunes — 2026 bangers and throwbacks. How fast can you name them?"
       steps={[
-        { heading: 'Listen', body: <>Hear 1, 2, 3 or 5 seconds. <b>The earlier you name it, the more it’s worth</b>: 10, 7, 5 or 2.</>, visual: <ClipExample /> },
+        { heading: 'Listen', body: <>Hear ½, 1, 2, 3 or 5 seconds. <b>The earlier you name it, the more it’s worth</b>: 15, 10, 7, 5 or 2.</>, visual: <ClipExample /> },
         { heading: 'Buzz & name it', body: <>Buzz, then say the <b>song title</b>. Wrong? No penalty — buzz again.</>, visual: <BuzzExample /> },
         { heading: 'Bonus credits', body: <>Song first, then <b>+2 for the artist</b> and +2 per featured artist.</>, visual: <BonusExample /> },
       ]}

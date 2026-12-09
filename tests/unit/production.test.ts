@@ -338,7 +338,7 @@ describe('Round reveal and privilege timing', () => {
     const t = atGame(NTT);
     const r = () => t.h.state.social!.rounds.at(-1)!;
     t.h.state.ledger.push({ key: 'name-that-tune:x', contestantId: t.a, points: 10, gameId: 'name-that-tune', reason: '', at: 1 });
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 23; i++) { // Name That Tune has 23 tracks (final pass)
       t.h.game({ type: 'unsolved', index: i });
       t.h.game({ type: 'next', index: i });
     }

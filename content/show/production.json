@@ -81,8 +81,8 @@
     "name-that-tune": {
       "tagline": "One second. Name that tune.",
       "talkingPoints": [
-        "A clip plays for 1 second, then 2, 3 and 5. Buzz the moment you know it.",
-        "Song title is worth 10 / 7 / 5 / 2 depending on when you buzzed. After a clue it's 1.",
+        "A clip plays for half a second, then 1, 2, 3 and 5. Buzz the moment you know it.",
+        "Song title is worth 15 / 10 / 7 / 5 / 2 depending on when you buzzed. After a clue it's 1.",
         "Get the title right and you can add the main artist (+2) and each featured artist (+2).",
         "Wrong guess costs nothing — the buzzers reopen."
       ]

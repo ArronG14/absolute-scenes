@@ -1,9 +1,9 @@
 /**
- * Phase 3.1: imports the owner's ten Game 06A recordings.
+ * Phase 3.1 (+ final pass, 9 Dec): imports the owner's 23 Game 06A recordings.
  *
  *   npm run media:import-06a -- "/Users/ag14/Desktop/bfqoty media/6a media"
  *
- * For each 06a_01 … 06a_10 (any extension macOS can read — .mov, .m4a, .mp3, .wav):
+ * For each 06a_01 … 06a_23 (stem NN always → stable id ntt-NN, whatever the playing order; any extension macOS can read — .mov, .m4a, .mp3, .wav):
  *  1. decodes it with macOS `afconvert` into a temporary 16-bit WAV (the source
  *     file is only ever READ — never modified, moved or deleted);
  *  2. measures its loudness (RMS) and peak, and applies one gain so every
@@ -24,7 +24,7 @@ import { encodeWav } from '../src/shared/wav';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const SRC = process.argv[2];
 if (!SRC || !fs.existsSync(SRC)) {
-  console.error('Usage: npm run media:import-06a -- "<folder containing 06a_01 … 06a_10>"');
+  console.error('Usage: npm run media:import-06a -- "<folder containing 06a_01 … 06a_23>"');
   process.exit(1);
 }
 const CONTENT = path.join(ROOT, 'content/games/06a-name-that-tune.json');
@@ -84,7 +84,10 @@ void encodeWav;
 
 const content = JSON.parse(fs.readFileSync(CONTENT, 'utf8'));
 const report: string[] = [];
-for (let n = 1; n <= 10; n++) {
+const COUNT = content.tracks.length;
+const problems: string[] = [];
+const maxTier = Math.max(...content.settings.durations);
+for (let n = 1; n <= COUNT; n++) {
   const stem = `06a_${String(n).padStart(2, '0')}`;
   const matches = fs.readdirSync(SRC).filter((f) => f.toLowerCase().startsWith(stem + '.'));
   if (matches.length !== 1) {
@@ -111,12 +114,16 @@ for (let n = 1; n <= 10; n++) {
   writeStereoWav(levelled, pcm.rate, pcm.channels, pcm.samples);
   execFileSync('afconvert', ['-f', 'm4af', '-d', 'aac', '-b', '256000', levelled, out], { stdio: 'pipe' });
   const seconds = pcm.samples.length / pcm.channels / pcm.rate;
-  const track = content.tracks[n - 1];
-  if (track.id !== id) throw new Error(`content order mismatch at ${id}`);
+  const track = content.tracks.find((x: { id: string }) => x.id === id);
+  if (!track) throw new Error(`no content entry for ${id}`);
+  // Health checks: silent, clipped-to-nothing or too short for the longest tier.
+  if (db(rms) < -50) problems.push(`${id}: nearly silent (rms ${db(rms).toFixed(1)} dB)`);
+  if (seconds < maxTier) problems.push(`${id}: only ${seconds.toFixed(2)} s — shorter than the ${maxTier}-second clip`);
   track.media = { src: `${id}.m4a`, startSeconds: 0, durationSeconds: Math.round(seconds * 100) / 100, placeholder: false };
   report.push(`${id} ← ${matches[0]}  ${seconds.toFixed(2)} s  ${track.title}  (rms ${db(rms).toFixed(1)} dB, peak ${db(pk).toFixed(1)} dB, gain ${gainDb >= 0 ? '+' : ''}${gainDb.toFixed(1)} dB)`);
 }
 fs.writeFileSync(CONTENT, JSON.stringify(content, null, 2) + '\n');
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(report.join('\n'));
-console.log(`\n✓ ten tracks → media/ntt-01…10.m4a; content updated (sources untouched in ${SRC})`);
+console.log(problems.length ? `\n⚠ ${problems.join('\n⚠ ')}` : '\n✓ no silent or too-short recordings');
+console.log(`\n✓ ${COUNT} tracks → media/ntt-01…${String(COUNT).padStart(2, '0')}.m4a; content updated (sources untouched in ${SRC})`);

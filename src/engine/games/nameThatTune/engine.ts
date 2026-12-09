@@ -1,9 +1,9 @@
 /**
  * Game 06A — Name That Tune. Implements docs/games/06-music-games.md (06A).
  *
- * Ten locked tracks. The host plays 1/2/3/5-second clips (repeatable, any
- * order) from one source file per track; the longest clip revealed sets the
- * title value (10/7/5/2), and any clue drops it to 1 — never back up. The host
+ * 23 locked tracks in a curated order (settings.order). The host plays 0.5/1/2/3/5-second clips (repeatable,
+ * any order) from one source file per track; the longest clip revealed sets the title value (15/10/7/5/2),
+ * and any clue drops it to 1 — never back up. A clip never runs past the end of the supplied excerpt. The host
  * opens buzzers; the first accepted buzz captures the value at that instant
  * (so a later clip or clue can't change a pending guess), stops the music,
  * and waits for the host. Wrong → zero, buzzers reopen, nobody eliminated.
@@ -12,7 +12,7 @@
  */
 import { reject } from '../../errors';
 import type { GameModule } from '../types';
-import { NTT_TRACK_COUNT, fullClipSeconds, type NttContent, type NttTrack } from './content';
+import { availableSeconds, fullClipSeconds, orderedTracks, type NttContent, type NttTrack } from './content';
 
 export const NTT_ID = 'name-that-tune';
 
@@ -23,7 +23,7 @@ export interface NttPlayback {
   from: number;
   to: number;
   at: number;
-  /** Clip length for 'play' (1/2/3/5, or the full clip's length). */
+  /** Seconds actually played (the tier length, cut short only if the excerpt ends sooner; or the full clip's length). */
   seconds: number;
   /** Phase 3.1: the optional full-clip playback (no new scoring tier). */
   full?: boolean;
@@ -131,7 +131,8 @@ export function availablePoints(c: NttContent['settings'], maxRevealed: number, 
 
 export function createNameThatTune(content: NttContent): GameModule<NttState> {
   const s = content.settings;
-  const tracks = content.tracks;
+  const tracks = orderedTracks(content);
+  const TOTAL = tracks.length;
   const maxDuration = Math.max(...s.durations);
 
   const fresh = (index: number): NttRound => ({
@@ -199,9 +200,10 @@ export function createNameThatTune(content: NttContent): GameModule<NttState> {
           if (r.result) reject('This track is finished');
           const seconds = action.seconds;
           if (typeof seconds !== 'number' || !s.durations.includes(seconds)) reject('Unknown clip length');
-          r.maxRevealed = Math.max(r.maxRevealed, seconds);
+          r.maxRevealed = Math.max(r.maxRevealed, seconds); // the tier pressed sets the value
           const from = t.media.startSeconds;
-          r.playback = { seq: (r.playback?.seq ?? 0) + 1, kind: 'play', src: t.media.src, from, to: from + seconds, at: now, seconds };
+          const len = Math.min(seconds, availableSeconds(t)); // a short excerpt simply plays to its end
+          r.playback = { seq: (r.playback?.seq ?? 0) + 1, kind: 'play', src: t.media.src, from, to: from + len, at: now, seconds: len };
           // Producer, 9 Dec: playing a clip opens the buzzers too (unless someone is mid-answer).
           if (!r.buzz) r.buzzOpen = true;
           return;
@@ -274,7 +276,7 @@ export function createNameThatTune(content: NttContent): GameModule<NttState> {
           return { undoLabel: 'Track ended unsolved' };
         case 'next':
           if (!r.result) reject('Resolve this track first');
-          if (r.index + 1 >= NTT_TRACK_COUNT) st.complete = true;
+          if (r.index + 1 >= TOTAL) st.complete = true;
           else st.round = fresh(r.index + 1);
           return;
       }
@@ -303,7 +305,7 @@ export function createNameThatTune(content: NttContent): GameModule<NttState> {
       const base: Base = {
         kind: 'ntt',
         gameTitle: content.gameTitle,
-        total: NTT_TRACK_COUNT,
+        total: TOTAL,
         index: r.index,
         number: r.index,
         complete: st.complete,

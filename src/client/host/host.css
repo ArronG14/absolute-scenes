@@ -512,6 +512,20 @@
   font-weight: 800;
   font-size: 13px;
 }
+/* Final pass: the half-second clip is the headline button — a full-width bar above the others. */
+.ntt-clip-half {
+  grid-column: 1 / -1;
+  min-height: 76px;
+  flex-direction: row;
+  gap: 14px;
+  background: #e8513a;
+}
+.ntt-clip-half .display {
+  font-size: 44px;
+}
+.ntt-clip-half small {
+  font-size: 18px;
+}
 .ntt-clip.heard {
   background: #2f4fd8;
 }

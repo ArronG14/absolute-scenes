@@ -34,7 +34,7 @@ async function buzz(p: Player, testid = 'ntt-phone') {
   await p.page.getByTestId('buzzer').dispatchEvent('pointerdown');
 }
 
-test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, clues, undo, ten tracks', async ({ browser }) => {
+test('Game 06A Name That Tune: rules, half-second tier, clip tiers, buzz/wrong/reopen, credits, clues, undo, all 23 tracks in the curated order', async ({ browser }) => {
   test.setTimeout(300_000);
   const show = await openShow(browser);
   const { tv, host, players } = show;
@@ -54,17 +54,22 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
   await hostBtn(host, 'host-start-game').click();
 
   // Readiness: the TV decoded the owner's real recording for track 1 (Phase 3.1: 14.16 s excerpt).
-  await expect(host.getByTestId('media-badge-ntt-01')).toHaveAttribute('data-state', 'real');
-  await expect(host.getByTestId('media-badge-ntt-01')).toContainText('TV ✓ 14.');
+  await expect(host.getByTestId('media-badge-ntt-15')).toHaveAttribute('data-state', 'real'); // the current (first) track: Work It
+  await expect(host.getByTestId('media-badge-ntt-15')).toContainText('TV ✓ 5.6');
   await hostBtn(host, 'host-media-toggle').click();
-  await expect(host.getByTestId('host-media-list')).toContainText('ntt-10');
+  await expect(host.getByTestId('host-media-list')).toContainText('ntt-23');
   await show.shot(host, 'g06a-02-host-ready');
   await hostBtn(host, 'host-media-toggle').click();
 
-  await expect(tv.getByTestId('ntt-stage')).toHaveAttribute('data-points', '10');
-  await expect(host.getByTestId('host-ntt-title')).toHaveText('Flower in a Hurricane');
+  // Final pass: the curated order opens with Work It (ntt-15); the half-second tier is worth 15.
+  await expect(tv.getByTestId('ntt-stage')).toHaveAttribute('data-points', '15');
+  await expect(host.getByTestId('host-ntt-title')).toHaveText('Work It');
+  await expect(tv.getByTestId('ntt-track-number')).toContainText('/23');
   await settle(tv, 1200);
   await show.shot(tv, 'g06a-03-ready');
+  await hostBtn(host, 'host-ntt-play-0.5').click();
+  await expectClip(tv, 'ntt-15.m4a', 0, 0.5);
+  await expect(tv.getByTestId('ntt-stage')).toHaveAttribute('data-points', '15');
 
   // 2-second clip: value 7, TV schedules exactly 0→2 s of the track-1 file.
   await hostBtn(host, 'host-ntt-play-2').click();
@@ -72,12 +77,13 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
   await expect(tv.getByTestId('ntt-stage')).toHaveAttribute('data-points', '7');
   await settle(tv, 500);
   await show.shot(tv, 'g06a-04-playing');
-  await expectClip(tv, 'ntt-01.m4a', 0, 2);
+  await expectClip(tv, 'ntt-15.m4a', 0, 2);
   // Shorter replay: value stays 7; a new clip replaces the old one (never layered).
   await hostBtn(host, 'host-ntt-play-1').click();
-  await expectClip(tv, 'ntt-01.m4a', 0, 1);
+  await expectClip(tv, 'ntt-15.m4a', 0, 1);
   await expect(tv.getByTestId('ntt-stage')).toHaveAttribute('data-points', '7');
   await expect(tv.getByTestId('ntt-tier-1')).toHaveAttribute('data-state', 'passed');
+  await expect(tv.getByTestId('ntt-tier-0.5')).toHaveAttribute('data-state', 'passed');
 
   // Buzz: first wins, others locked, TV name flash; wrong → zero, reopen.
   await expect(host.getByTestId('host-ntt-close')).toBeVisible(); // playing a clip opens the buzzers (producer, 9 Dec)
@@ -98,25 +104,25 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
   await buzz(B);
   await host.getByTestId('host-ntt-song').click();
   await host.getByTestId('host-ntt-artist').click();
-  await host.getByTestId('host-ntt-feature-2').click(); // SZA
-  await expect(hostBtn(host, 'host-ntt-submit')).toContainText('+11');
+  await expect(host.getByTestId('host-ntt-feature-1')).toHaveCount(0); // Work It has no featured artist
+  await expect(hostBtn(host, 'host-ntt-submit')).toContainText('+9');
   await show.shot(host, 'g06a-07-host-ticks');
   // Privacy: no title/credits on TV or phones before the track is resolved.
   for (const f of [tvFrames, ...players.map((p) => p.frames)]) {
     const j = f.join('');
-    expect(j).not.toContain('Flower in a Hurricane');
-    expect(j).not.toContain('Tame Impala');
-    expect(j).not.toContain('Grand Theft Auto');
+    expect(j).not.toContain('Work It');
+    expect(j).not.toContain('Missy Elliott');
+    expect(j).not.toContain('played backwards');
   }
-  expect(A.frames.join('')).not.toContain('ntt-01.wav');
+  expect(A.frames.join('')).not.toContain('ntt-15.m4a');
   await hostBtn(host, 'host-ntt-submit').click();
   await expect(tv.getByTestId('ntt-result')).toHaveAttribute('data-kind', 'won');
-  await expect(tv.getByTestId('ntt-answer-title')).toHaveText('Flower in a Hurricane');
-  await expect(tv.getByTestId('ntt-total')).toHaveText('+11');
-  await expect(tv.getByTestId('ntt-breakdown')).toContainText('Feature: SZA');
+  await expect(tv.getByTestId('ntt-answer-title')).toHaveText('Work It');
+  await expect(tv.getByTestId('ntt-total')).toHaveText('+9');
+  await expect(tv.getByTestId('ntt-breakdown')).toContainText('Missy Elliott');
   await settle(tv, 1500);
   await show.shot(tv, 'g06a-08-result');
-  expect(await hostScore(host, B.name)).toBe(11);
+  expect(await hostScore(host, B.name)).toBe(9);
   // Undo the award, re-judge as song only: exactly one award.
   await hostBtn(host, 'host-undo').click();
   await expect(host.getByTestId('host-ntt-judge')).toBeVisible();
@@ -131,15 +137,15 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
   await expect(hostBtn(host, 'host-ntt-clue1')).toBeDisabled();
   await hostBtn(host, 'host-ntt-play-5').click();
   await hostBtn(host, 'host-ntt-clue1').click();
-  await expect(tv.getByTestId('ntt-clue1')).toContainText('Lagos');
+  await expect(tv.getByTestId('ntt-clue1')).toContainText('wedding');
   await expect(tv.getByTestId('ntt-stage')).toHaveAttribute('data-points', '1');
   await hostBtn(host, 'host-ntt-clue2').click();
-  await expect(tv.getByTestId('ntt-artist-revealed')).toContainText('ARTIST: Dave');
+  await expect(tv.getByTestId('ntt-artist-revealed')).toContainText('ARTIST: RAYE');
   await settle(tv, 900);
   await show.shot(tv, 'g06a-09-artist-revealed');
   await expect(tv.getByTestId('ntt-artist-revealed')).toHaveCount(0, { timeout: 6000 });
   await show.shot(tv, 'g06a-10-clues');
-  expect(tvFrames.join('')).not.toContain('Raindance');
+  expect(tvFrames.join('')).not.toContain('WHERE IS MY HUSBAND');
   await expect(host.getByTestId('host-ntt-close')).toBeVisible(); // playing a clip opens the buzzers (producer, 9 Dec)
   await buzz(D);
   await expect(tv.getByTestId('ntt-buzz-worth')).toHaveText('1');
@@ -154,13 +160,13 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
   await hostBtn(host, 'host-ntt-play-5').click();
   await hostBtn(host, 'host-ntt-unsolved').click();
   await expect(tv.getByTestId('ntt-result')).toHaveAttribute('data-kind', 'unsolved');
-  await expect(tv.getByTestId('ntt-answer-title')).toHaveText('Man I Need');
+  await expect(tv.getByTestId('ntt-answer-title')).toHaveText('Mask Off');
   await settle(tv, 1200);
   await show.shot(tv, 'g06a-11-unsolved');
   await hostBtn(host, 'host-ntt-next').click();
 
-  // Tracks 4–10 quickly; TV reload mid-game shows the same state without replaying audio.
-  for (let i = 3; i < 10; i++) {
+  // Tracks 4–23 quickly; TV reload mid-game shows the same state without replaying audio.
+  for (let i = 3; i < 23; i++) {
     await hostBtn(host, 'host-ntt-play-3').click();
     if (i === 5) {
       const before = (await clips(tv)).length;
@@ -173,13 +179,20 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
     await expect(host.getByTestId('host-ntt-close')).toBeVisible(); // playing a clip opens the buzzers (producer, 9 Dec)
     await buzz(A);
     await host.getByTestId('host-ntt-song').click();
+    if (i === 7) {
+      // Track 8 is She Will (Lil Wayne ft. Drake): artist + the credited feature.
+      await expect(host.getByTestId('host-ntt-title')).toHaveText('She Will');
+      await host.getByTestId('host-ntt-artist').click();
+      await host.getByTestId('host-ntt-feature-1').click();
+      await expect(hostBtn(host, 'host-ntt-submit')).toContainText('+9');
+    }
     await hostBtn(host, 'host-ntt-submit').click();
     await hostBtn(host, 'host-ntt-next').click();
   }
   await expect(tv.getByTestId('ntt-recap')).toBeVisible();
   await settle(tv, 1500);
   await show.shot(tv, 'g06a-12-recap');
-  expect(await hostScore(host, A.name)).toBe(35);
+  expect(await hostScore(host, A.name)).toBe(20 * 5 + 4);
   expect(await hostScore(host, D.name)).toBe(3);
   await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('Finish That Lyric');
@@ -337,7 +350,7 @@ test('Games 06A/06B: phones at 320 px, WebKit decodes the audio, restart keeps a
 
     // 06A: this browser engine can decode the placeholder; buzz pending across a crash.
     await jumpToGame(show, NTT);
-    await expect(host.getByTestId('media-badge-ntt-01')).toContainText('TV ✓', { timeout: 15_000 });
+    await expect(host.getByTestId('media-badge-ntt-15')).toContainText('TV ✓', { timeout: 15_000 });
     await hostBtn(host, 'host-ntt-play-2').click();
     await expect(host.getByTestId('host-ntt-close')).toBeVisible(); // playing a clip opens the buzzers (producer, 9 Dec)
     await show.shot(A.page, `g06a-320-phone-buzzer-${engine}`);

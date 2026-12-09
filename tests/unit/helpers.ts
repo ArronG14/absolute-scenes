@@ -68,6 +68,8 @@ export interface HarnessOptions {
   startNow?: number;
   /** Phase 3.3: join() stops after the profile (no tour / briefing / ready). */
   noOnboarding?: boolean;
+  /** Game 06A bank override (e.g. without the curated order, so tests can address tracks by id order). */
+  ntt?: NttContent;
 }
 
 export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: HarnessOptions = {}) {
@@ -80,7 +82,7 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
     theConnection: connContent,
     specialistRound: specContent,
     blindBet: opts.bb ?? bbContent,
-    nameThatTune: nttContent,
+    nameThatTune: opts.ntt ?? nttContent,
     finishThatLyric: ftlContent,
     backChat: bcContent,
   }, { getPrivateGuestBank: opts.privateGuestBank, getBackChatFamily: () => (opts.family === undefined ? TEST_FAMILY : opts.family) });

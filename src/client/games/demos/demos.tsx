@@ -386,14 +386,14 @@ const ntt: GameDemo = {
   tagline: 'One second. Name that tune.',
   steps: [
     {
-      caption: <>A clip plays for <b>1 second</b>, then 2, 3 and 5. The earlier you buzz, the more it’s worth.</>,
+      caption: <>A clip plays for <b>half a second</b>, then 1, 2, 3 and 5. The earlier you buzz, the more it’s worth.</>,
       Scene: () => (
         <>
           <motion.div animate={{ rotate: 360 }} transition={{ duration: 2, repeat: Infinity, ease: 'linear' }} style={{ position: 'absolute', left: 140, top: 60, width: 520, height: 520, borderRadius: '50%', background: 'repeating-radial-gradient(#1a1714 0 6px, #2a2622 6px 10px)', border: `8px solid ${INK}` }}>
             <div style={{ position: 'absolute', left: 185, top: 185, width: 150, height: 150, borderRadius: '50%', background: '#ff4f8b', border: `6px solid ${INK}` }} />
           </motion.div>
-          {[['1s', 10], ['2s', 7], ['3s', 5], ['5s', 2]].map(([l, v], i) => (
-            <motion.div key={l as string} initial={{ x: 300, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.4 + i * 0.6 }} style={{ position: 'absolute', left: 820, top: 50 + i * 140, width: 900, height: 115, background: ['#f5b700', '#ff4f8b', '#2f4fd8', '#36c28a'][i], border: `6px solid ${INK}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 40px' }}>
+          {[['½s', 15], ['1s', 10], ['2s', 7], ['3s', 5], ['5s', 2]].map(([l, v], i) => (
+            <motion.div key={l as string} initial={{ x: 300, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.4 + i * 0.5 }} style={{ position: 'absolute', left: 820, top: 40 + i * 116, width: 900, height: 98, background: ['#e8513a', '#f5b700', '#ff4f8b', '#2f4fd8', '#36c28a'][i], border: `6px solid ${INK}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 40px' }}>
               <span className="display" style={{ fontSize: 76, color: '#fff', textShadow: inkOutline(3, INK, 5) }}>{l}</span>
               <span className="display" style={{ fontSize: 76, color: '#fff', textShadow: inkOutline(3, INK, 5) }}>{v} pts</span>
             </motion.div>

@@ -230,7 +230,7 @@ test('Phase 4.1 natural full show: nine rounds, every wheel spun, no optional so
 
   // ---- Game 6A (06B is off: next is the leaderboard and Act III)
   await nextRound(show);
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 23; i++) { // Name That Tune: 23 tracks (final pass)
     const p = players[i % 3];
     await hostBtn(host, 'host-ntt-play-1').click();
     await expect(p.page.getByTestId('ntt-phone')).toHaveAttribute('data-state', 'ready');

@@ -6,8 +6,12 @@ import { availablePoints } from '../../src/engine/games/nameThatTune/engine';
 
 const GAME_INDEX = 5; // 0-based lineup position of Game 06A
 
-function setup() {
-  const h = harness();
+/** Most tests address tracks in id order (ntt-01 Flower in a Hurricane first); `show` uses the curated order. */
+const idOrder = { ...nttContent, settings: { ...nttContent.settings, order: undefined } };
+const SHOW_ORDER = nttContent.settings.order!;
+
+function setup(order: 'ids' | 'show' = 'ids') {
+  const h = harness({}, order === 'ids' ? { ntt: idOrder } : {});
   const [a, b, d] = h.startAt(GAME_INDEX);
   const g = () => h.hostGame();
   const tv = () => h.view({ role: 'tv' }).game;
@@ -22,12 +26,21 @@ function setup() {
 }
 
 describe('Game 06A — content', () => {
-  it('the locked ten-track bank, credits and both clue stages load in order', () => {
+  it('the final 23-track bank (ids = the owner\'s files 06a_01…23), credits and both clue stages', () => {
     expect(validateNttContent(nttContent)).toEqual([]);
     expect(nttContent.tracks.map((t) => t.title)).toEqual([
       'Flower in a Hurricane', 'Raindance', 'Man I Need', 'Rein Me In', 'WHERE IS MY HUSBAND!',
-      'Stateside (Remix)', 'good girl', 'Go Girl', 'Folded', 'iloveitiloveitiloveit',
+      'good girl', 'Stateside (Remix)', 'Go Girl', 'Folded', 'iloveitiloveitiloveit',
+      'She Will', 'Burn', 'Apologize', 'Switch Lanes', 'Work It', 'I Know What You Want', 'BUTTERFLY EFFECT',
+      'Kill Bill', "Hold On, We're Going Home", 'On the Low', 'Mask Off', 'Show Me', 'With You',
     ]);
+    // The owner's folder has good girl at 06 and Stateside at 07 (earlier docs had them reversed).
+    expect(nttContent.tracks[5]).toMatchObject({ id: 'ntt-06', title: 'good girl', mainArtist: 'kwn' });
+    expect(nttContent.tracks[6]).toMatchObject({ id: 'ntt-07', title: 'Stateside (Remix)', mainArtist: 'PinkPantheress', features: ['Zara Larsson'] });
+    // Joint leads / features: each a +2 credit; clue 2 reveals only the lead (or joint leads).
+    expect(nttContent.tracks[15]).toMatchObject({ mainArtist: 'Busta Rhymes', features: ['Mariah Carey', 'Flipmode Squad'], clue2: 'ARTISTS: Busta Rhymes & Mariah Carey' });
+    expect(nttContent.tracks[12]).toMatchObject({ mainArtist: 'Timbaland', features: ['OneRepublic'], clue2: 'ARTIST: Timbaland' });
+    for (const t of nttContent.tracks) expect(t.clue1Source).toMatch(/^https:\/\//);
     expect(nttContent.tracks[0]).toMatchObject({ mainArtist: 'Justice', features: ['Tame Impala', 'SZA', 'King Gizzard & the Lizard Wizard'], clue2: 'ARTIST: Justice' });
     expect(nttContent.tracks[7]).toMatchObject({ mainArtist: 'Summer Walker', features: ['Latto', 'Doja Cat'], clue2: 'ARTISTS: Summer Walker, Latto & Doja Cat' });
     expect(nttContent.tracks[2].features).toEqual([]);
@@ -38,9 +51,9 @@ describe('Game 06A — content', () => {
     }
   });
 
-  it('tier table: 10/7/5/2 by longest clip, 1 after a clue', () => {
+  it('tier table: 15/10/7/5/2 by longest clip (half-second tier, final pass), 1 after a clue', () => {
     const s = nttContent.settings;
-    expect([0, 1, 2, 3, 5].map((m) => availablePoints(s, m, false))).toEqual([10, 10, 7, 5, 2]);
+    expect([0, 0.5, 1, 2, 3, 5].map((m) => availablePoints(s, m, false))).toEqual([15, 15, 10, 7, 5, 2]);
     expect(availablePoints(s, 5, true)).toBe(1);
   });
 });
@@ -48,7 +61,7 @@ describe('Game 06A — content', () => {
 describe('Game 06A — clips and points', () => {
   it('longest clip sets the value; shorter replays never raise it; clip plays from the configured offset', () => {
     const { g, tv, pv, a, play } = setup();
-    expect(tv()).toMatchObject({ points: 10, maxRevealed: 0, playback: null });
+    expect(tv()).toMatchObject({ points: 15, maxRevealed: 0, playback: null });
     play(1);
     expect(tv().points).toBe(10);
     expect(tv().playback).toMatchObject({ kind: 'play', src: 'ntt-01.m4a', from: 0, to: 1, seconds: 1 });
@@ -74,6 +87,51 @@ describe('Game 06A — clips and points', () => {
     expect(g().playback.seq).toBe(s1 + 1);
     act('stop');
     expect(g().playback.kind).toBe('stop');
+  });
+});
+
+describe('Game 06A — final pass: half-second tier and short excerpts', () => {
+  it('0.5 s is worth 15; a longer clip lowers it; replaying 0.5 s never restores it; a buzz keeps its captured value', () => {
+    const { a, b, g, tv, pv, play, buzz, seq, act, submit, score } = setup();
+    play(0.5);
+    expect(tv().playback).toMatchObject({ kind: 'play', from: 0, to: 0.5, seconds: 0.5 });
+    expect(pv(a).playing).toMatchObject({ seconds: 0.5 });
+    expect(g()).toMatchObject({ points: 15, buzzOpen: true }); // playing opens the buzzers, as before
+    buzz(a);
+    expect(g().buzz.points).toBe(15);
+    act('wrong', { seq: seq() }); // wrong → zero, buzzers reopen at the same value
+    play(1);
+    expect(tv().points).toBe(10);
+    play(0.5); // shorter replay
+    expect(tv().points).toBe(10);
+    expect(g().maxRevealed).toBe(1);
+    buzz(b);
+    submit({ artist: true });
+    expect(score()).toMatchObject({ [a]: 0, [b]: 10 + 2 });
+  });
+
+  it('a clue still takes it to 1, even from the half-second tier', () => {
+    const { a, g, play, buzz, act, submit, score } = setup();
+    play(0.5);
+    play(5);
+    act('clue1');
+    play(0.5);
+    expect(g().points).toBe(1);
+    buzz(a);
+    submit();
+    expect(score()[a]).toBe(1);
+  });
+
+  it('a recording shorter than the tier plays to its end; the tier pressed still sets the value', () => {
+    const { g, act, play } = setup();
+    while (g().track.id !== 'ntt-18') act('unsolved'), act('next'); // Kill Bill: a 3.13-second excerpt
+    play(5);
+    expect(g().playback.seconds).toBeCloseTo(3.13, 1);
+    expect(g().playback.to - g().playback.from).toBeCloseTo(3.13, 1);
+    expect(g().points).toBe(2);
+    expect(g().fullSeconds).toBeNull();
+    play(0.5);
+    expect(g().playback.seconds).toBe(0.5);
   });
 });
 
@@ -243,16 +301,18 @@ describe('Game 06A — progression, undo, privacy', () => {
     expect(g().buzzOpen).toBe(false);
   });
 
-  it('host-only progression through ten tracks; unsolved reveals with no points; then complete', () => {
-    const { h, a, g, tv, act, play, buzz, submit } = setup();
+  it('host-only progression through all 23 tracks in the curated order; unsolved reveals with no points; then complete', () => {
+    const { h, a, g, tv, act, play, buzz, submit } = setup('show');
     expect(() => act('next')).toThrow(/Resolve this track first/);
-    for (let i = 0; i < 10; i++) {
-      expect(g().track.id).toBe(`ntt-${String(i + 1).padStart(2, '0')}`);
-      if (i === 9) {
+    expect(tv().total).toBe(23);
+    for (let i = 0; i < 23; i++) {
+      expect(g().track.id).toBe(SHOW_ORDER[i]);
+      expect(tv().number).toBe(i);
+      if (i === 22) {
         play(5);
         act('unsolved');
         expect(tv().result).toMatchObject({ kind: 'unsolved', total: 0 });
-        expect(tv().answer.title).toBe('iloveitiloveitiloveit');
+        expect(tv().answer.title).toBe('I Know What You Want');
       } else {
         play(1);
         act('openBuzzers');
@@ -264,8 +324,8 @@ describe('Game 06A — progression, undo, privacy', () => {
       act('next');
     }
     expect(tv().complete).toBe(true);
-    expect(tv().recap).toHaveLength(10);
-    expect(totals(h.state)[a]).toBe(90);
+    expect(tv().recap).toHaveLength(23);
+    expect(totals(h.state)[a]).toBe(22 * 10);
     h.host({ type: 'show.finishGame' });
     h.host({ type: 'show.revealRound' });
     expect(h.state.phase).toBe('roundEnd'); // round-winner celebration first
@@ -297,12 +357,18 @@ describe('Game 06A — Phase 3.1 real media: full clip', () => {
     expect(fullClipSeconds({ ...base, media: { src: 'a.wav', startSeconds: 0, durationSeconds: 31, placeholder: true } }, d)).toBeNull();
   });
 
-  it('the locked mapping: ten real files in order, start at 0, durations recorded', async () => {
-    const real = (await import('../../content/games/06a-name-that-tune.json')).default as { tracks: { id: string; title: string; media: { src: string; startSeconds: number; durationSeconds?: number; placeholder: boolean } }[] };
-    expect(real.tracks.map((t) => `${t.id}:${t.media.src}`)).toEqual(Array.from({ length: 10 }, (_, i) => `ntt-${String(i + 1).padStart(2, '0')}:ntt-${String(i + 1).padStart(2, '0')}.m4a`));
-    expect(real.tracks.map((t) => t.title)).toEqual(['Flower in a Hurricane', 'Raindance', 'Man I Need', 'Rein Me In', 'WHERE IS MY HUSBAND!', 'Stateside (Remix)', 'good girl', 'Go Girl', 'Folded', 'iloveitiloveitiloveit']);
+  it('the final mapping: 23 real files (ntt-NN ← 06a_NN), start at 0, durations recorded; curated order covers each once', async () => {
+    const real = (await import('../../content/games/06a-name-that-tune.json')).default as { settings: { order: string[] }; tracks: { id: string; title: string; mainArtist: string; features: string[]; media: { src: string; startSeconds: number; durationSeconds?: number; placeholder: boolean } }[] };
+    expect(real.tracks.map((t) => `${t.id}:${t.media.src}`)).toEqual(Array.from({ length: 23 }, (_, i) => `ntt-${String(i + 1).padStart(2, '0')}:ntt-${String(i + 1).padStart(2, '0')}.m4a`));
     for (const t of real.tracks) expect(t.media).toMatchObject({ startSeconds: 0, placeholder: false });
-    for (const t of real.tracks) expect(t.media.durationSeconds).toBeGreaterThan(4);
+    for (const t of real.tracks) expect(t.media.durationSeconds).toBeGreaterThan(3);
+    expect([...real.settings.order].sort()).toEqual(real.tracks.map((t) => t.id));
+    // No artist twice in a row (by lead or credit) — e.g. the two Chris Brown songs are apart.
+    const by = (id: string) => { const t = real.tracks.find((x) => x.id === id)!; return [t.mainArtist, ...t.features]; };
+    for (let i = 1; i < real.settings.order.length; i++) {
+      const prev = by(real.settings.order[i - 1]);
+      expect(by(real.settings.order[i]).filter((x) => prev.includes(x))).toEqual([]);
+    }
   });
 });
 

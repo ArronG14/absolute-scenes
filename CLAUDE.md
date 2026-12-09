@@ -61,6 +61,7 @@ Self-hosted Node `ws` server (agreed deviation from Supabase) holds authoritativ
 
 **Not done / open:**
 - (Decided 9 Dec: a successful ordinary report = **+5** championship points; failed −5; failed emergency meeting = −5 secret points or a shot.)
+- (Decided 9 Dec: **Name That Tune final** — 23 tracks, ids = owner files 06a_NN (06 good girl, 07 Stateside), curated `settings.order`, ladder 0.5s 15 / 1s 10 / 2s 7 / 3s 5 / 5s 2 / full 2 / clue 1. Content-complete; don't reopen.)
 - (Decided 9 Dec: Were You Paying Attention? correct **+15**, wrong/no answer −5, excused 0; TV: THE VERDICT → IT WAS RIGHT THERE… evidence, held for the Host — docs/19 Correction 03.)
 - (Decided 9 Dec: **The Wooden Spoon award is removed** — the ceremony has EIGHT awards. Don't reinstate it.)
 - (Decided 8 Dec: **forfeits stay a shot** — the producer overrides Section 15's optional/non-drinking forfeits. Above the Law = 2 shots; Partners in Crime = the partner takes one too. Don't reopen.)
@@ -142,7 +143,7 @@ Self-hosted Node `ws` server (agreed deviation from Supabase) holds authoritativ
 
 ## Music games (6A/6B) conventions
 - Lineup entries carry a display `code` ("6A"); indexes are positional (6A = 5, 6B = 6, Game 7 = 7, Game 8 = 8). Update every hard-coded index in tests if the lineup changes.
-- Music: one local file per track/challenge under `media/`, referenced by stable id from content JSON; the TV plays clips from server `playback` commands via `src/client/media/clips.ts` (never layered, never replayed on reconnect). Phones never get media paths. Modules declare `media()` for TV preload + host readiness.
+- Music: one local file per track/challenge under `media/`, referenced by stable id from content JSON (06A plays in `settings.order`, never by id); the TV plays clips from server `playback` commands via `src/client/media/clips.ts` (never layered, never replayed on reconnect). Phones never get media paths. Modules declare `media()` for TV preload + host readiness.
 - 6A: the title value is captured when the buzz is accepted; Correct Song gates all bonuses; clues never auto-credit the artist. 6B: the expected next line is host-only until Reveal; the original performer can't steal; final chance has no buzzer; +5 per song, never negative.
 - Never write real song lyrics into the repo, tests or fixtures; lyric fields stay placeholders until the producer supplies them for the private content file.
 

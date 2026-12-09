@@ -286,7 +286,7 @@ export function CaseVerdicts({ view, client }: { view: HostView; client: ShowCli
             <button className="btn btn-xl" data-testid="host-verdict-not-guilty" disabled={busy} style={{ flex: 1, minHeight: 64 }} onClick={() => social({ type: 'verdict', caseId: k.id, guilty: false })}>Not guilty</button>
           </div>
           <button className="btn btn-small btn-ghost" data-testid="host-case-dismiss" disabled={busy} title="Same incident already dealt with — closed with no reward and no penalty" onClick={() => social({ type: 'dismissCase', caseId: k.id })}>Duplicate — dismiss (no penalty)</button>
-          <div style={{ fontSize: 13, opacity: 0.8 }}>{k.kind === 'bounty' ? `Guilty: +${k.reward} to ${name(k.reporterId)}. Not guilty: −${Math.ceil(k.reward / 2)}.` : `Guilty: offence + forfeit, ${name(k.reporterId)} Certified Grass. Not guilty: −5 to ${name(k.reporterId)}.`}</div>
+          <div style={{ fontSize: 13, opacity: 0.8 }}>{k.kind === 'bounty' ? `Guilty: +${k.reward} to ${name(k.reporterId)}. Not guilty: −${Math.ceil(k.reward / 2)}.` : `Guilty: offence + forfeit, +5 to ${name(k.reporterId)} (Certified Grass). Not guilty: −5 to ${name(k.reporterId)}.`}</div>
         </div>
       ))}
       {err && <div className="error-text">{err}</div>}

@@ -41,7 +41,7 @@ function show(random?: () => number) {
 }
 
 describe('Accusations and verdicts', () => {
-  it('guilty: one offence on the accused, forfeit, Certified Grass for the reporter, no points; duplicates refused', () => {
+  it('guilty: one offence on the accused, forfeit, Certified Grass +5 for the reporter (championship only); duplicates refused', () => {
     const t = show();
     t.h.state = { ...t.h.state, phase: 'transition' };
     const before = totals(t.h.state);
@@ -57,7 +57,8 @@ describe('Accusations and verdicts', () => {
     const offences = t.h.state.social!.incidents.filter((i) => !i.voided);
     expect(offences).toHaveLength(1);
     expect(offences[0]).toMatchObject({ offenderId: t.b, source: 'accusation', reporterId: t.a, forfeit: 'outstanding' });
-    expect(totals(t.h.state)).toEqual(before); // a commendation, not points
+    expect(totals(t.h.state)).toEqual({ ...before, [t.a]: before[t.a] + 5 }); // producer, 9 Dec: +5 to the reporter (championship only)
+    expect(t.h.state.ledger.some((e) => e.reason.includes('Certified'))).toBe(false); // never round points
     expect(t.h.state.social!.overlays.find((o) => o.data.caseId === k.id)).toMatchObject({ autoMs: null, data: { verdict: 'guilty' } }); // Correction 01: held until the Host clears it
   });
 

@@ -180,7 +180,7 @@ export function TvHouseRulesIntro({ view }: { view: TvView }) {
           ['Win a round', 'Make the law: the round winner writes a House Rule. The Host approves it. Rules last all night.'],
           [`${['Zero', 'One', 'Two', 'Three', 'Four'][view.social.maxRules] ?? view.social.maxRules} at a time`, `Up to ${view.social.maxRules} rules, plus the Headmaster Rule (always, separate). When full, the winner chooses one to replace.`],
           ['Break one?', 'RULE BREAK! Called out on the telly — that’s a shot, outstanding until it’s dealt with. Powers or Buy Your Freedom can help.'],
-          ['🚨 Snitch!', 'Shout it out to the Host, or tap 🚨 Report on your phone. The Host gives the verdict. Guilty: Certified Grass. Wrong: −5, wasting police time.'],
+          ['🚨 Snitch!', 'Shout it out to the Host, or tap 🚨 Report on your phone. The Host gives the verdict. Guilty: +5. Wrong: −5, wasting police time.'],
           // Correction 01: bounties explained here (no practice bounty needed).
           ['🎯 Bounties', 'The Host can put a bounty on a rule. Catch someone breaking it: bonus points. Claim it on your phone — or just shout it.'],
         ].map(([h, b], i) => (

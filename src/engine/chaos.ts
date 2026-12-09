@@ -26,6 +26,8 @@ export interface ChaosEnv {
 }
 
 export const FALSE_ACCUSATION_PENALTY = 5;
+/** Producer, 9 Dec (Correction 02): a successful ordinary report earns the reporter +5 championship points. */
+export const SUCCESSFUL_REPORT_REWARD = 5;
 export const SILENCE_RULE_ID = 'silence';
 
 export function ensureChaos(soc: SocialState): ChaosState {
@@ -268,7 +270,7 @@ export function dismissCase(soc: SocialState, action: Record<string, unknown>, n
   if (review) review.outcome = 'cancelled';
 }
 
-/** The host's verdict. Guilty: offence + forfeit, reporter commended (bounty: reward). Not guilty: reporter penalised. */
+/** The host's verdict. Guilty: offence + forfeit, reporter +5 (bounty: the reward). Not guilty: reporter penalised. */
 export function verdict(s: ShowState, soc: SocialState, action: Record<string, unknown>, cfg: WholeShowConfig, now: number) {
   const c = ensureChaos(soc);
   const k = c.cases.find((x) => x.id === action.caseId);
@@ -283,7 +285,11 @@ export function verdict(s: ShowState, soc: SocialState, action: Record<string, u
   } else if (guilty) {
     const inc = confirmOffence(s, soc, cfg, now, { offenderId: k.accusedId, ruleId: k.ruleId, ruleTitle: k.ruleTitle, ruleText: k.ruleText, source: k.kind, reporterId: k.reporterId, caseId: k.id });
     k.incidentId = inc.id;
-    if (k.kind === 'bounty' && c.bounty && c.bounty.id === k.bountyId) {
+    if (k.kind === 'accusation') {
+      // Certified Grass: +5 (championship only; removed with the offence if it's voided).
+      amount = SUCCESSFUL_REPORT_REWARD;
+      k.adjustmentId = adjust(s, k.reporterId, amount, `Certified Grass on ${personOf(s, k.accusedId, cfg).name}`, now);
+    } else if (k.kind === 'bounty' && c.bounty && c.bounty.id === k.bountyId) {
       amount = k.reward;
       k.adjustmentId = adjust(s, k.reporterId, amount, `Bounty claimed on ${personOf(s, k.accusedId, cfg).name}`, now);
       c.bounty.status = 'claimed';

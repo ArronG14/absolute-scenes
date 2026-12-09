@@ -35,6 +35,8 @@ describe('Verbal reports (the Host logs a call-out with the reporter’s credit)
     t.host({ type: 'verdict', caseId: k.id, guilty: true });
     expect(t.soc().incidents[0]).toMatchObject({ offenderId: t.a, source: 'accusation', reporterId: t.b, caseId: k.id });
     expect(accusationStats(t.h.state)[t.b]).toEqual({ grass: 1, failed: 0 });
+    // +5 to the credited reporter (same as a phone report); voiding the offence takes it back.
+    expect(t.h.state.production!.adjustments.at(-1)).toMatchObject({ contestantId: t.b, amount: 5 });
     // Snitches Get Stitches sends Lisey's forfeit to the actual reporter, K-Dawg (not the Host).
     t.soc().chaos!.tokens.push({ id: 'tsn', ownerId: t.a, kind: 'snitches', gotAt: t.h.now, gameIndex: 0, usedAt: null, targetId: null, privilegeId: null });
     t.phone(t.a, { type: 'react', power: 'snitches', incidentId: t.soc().incidents[0].id });
@@ -50,6 +52,16 @@ describe('Verbal reports (the Host logs a call-out with the reporter’s credit)
     expect(totals(t.h.state)[t.b]).toBe(before - 5);
     expect(accusationStats(t.h.state)[t.b]).toEqual({ grass: 0, failed: 1 });
     expect(t.soc().incidents).toHaveLength(0);
+  });
+
+  it('a voided guilty report takes the +5 back', () => {
+    const t = show();
+    const before = totals(t.h.state)[t.b];
+    t.host({ type: 'verbalReport', offenderId: t.a, ruleId: t.rule, reporterId: t.b });
+    t.host({ type: 'verdict', caseId: t.soc().chaos!.cases[0].id, guilty: true });
+    expect(totals(t.h.state)[t.b]).toBe(before + 5);
+    t.host({ type: 'voidIncident', incidentId: t.soc().incidents[0].id });
+    expect(totals(t.h.state)[t.b]).toBe(before);
   });
 
   it('host-witnessed stays host-originated: no reporter credit (and no Snitches target)', () => {

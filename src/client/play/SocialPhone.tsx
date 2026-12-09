@@ -164,7 +164,7 @@ export function PhoneMoment({ view }: { view: PlayerView }) {
         title = mine ? '🚨 You’ve been reported!' : reporter ? '🚨 Report sent' : `🚨 ${m.name} reported`;
         text = `${m.title} — awaiting the Host’s verdict`;
       } else if (m.verdict === 'guilty') {
-        title = mine ? '🔨 GUILTY — BUSTED!' : reporter ? '🔨 Guilty! Certified Grass 🌱' : `🔨 ${m.name}: guilty`;
+        title = mine ? '🔨 GUILTY — BUSTED!' : reporter ? '🔨 Guilty! Certified Grass 🌱 +5' : `🔨 ${m.name}: guilty`;
         text = m.title;
       } else {
         title = mine ? '🔨 Not guilty — you’re free' : reporter ? `🔨 Not guilty — ${m.amount ?? -5} points` : `🔨 ${m.name}: not guilty`;

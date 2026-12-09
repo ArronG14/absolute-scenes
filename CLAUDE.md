@@ -60,6 +60,7 @@ Self-hosted Node `ws` server (agreed deviation from Supabase) holds authoritativ
 **Done: Phase 3** (accepted by the producer on automated evidence; all documented defaults accepted; bounty cap configurable via `whole-show.json → bountyMax`) — contestant 🚨 reports with host Guilty/Not guilty (Certified Grass / −5 Contempt of Quiz), the Headmaster's Bounty (wanted poster, first-time tutorial, corner indicator, claim ±), the Wheel of Chaos before each playable round (private spins), seven powers with first-discovery tutorials and purple/blue corner banners, max 2 ordinary House Rules, eight awards (Biggest Snitch, Serial Accuser replace High Roller, Financial Ruin).
 
 **Not done / open:**
+- (Decided 9 Dec: a successful ordinary report = **+5** championship points; failed −5; failed emergency meeting = −5 secret points or a shot.)
 - (Decided 9 Dec: **The Wooden Spoon award is removed** — the ceremony has EIGHT awards. Don't reinstate it.)
 - (Decided 8 Dec: **forfeits stay a shot** — the producer overrides Section 15's optional/non-drinking forfeits. Above the Law = 2 shots; Partners in Crime = the partner takes one too. Don't reopen.)
 - Physical rehearsal still in progress — nothing is "show-ready" from automated tests. Not yet heard: narration vs music/applause levels, all generated audio on the TV speakers.

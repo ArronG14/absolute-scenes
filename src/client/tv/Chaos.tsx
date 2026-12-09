@@ -245,7 +245,7 @@ export function Accusation({ d }: { d: D }) {
               {/* headline, then "amount → name" on its own line; a name never splits */}
               <div>{v === 'guilty' ? (bounty ? 'Bounty claimed!' : 'Certified Grass 🌱') : bounty ? 'Bounty Blunder' : 'Wasting police time!'}</div>
               <div style={{ whiteSpace: 'nowrap' }}>
-                {d.practice ? 'Practice — nothing counts' : v === 'guilty' && !bounty ? d.reporter.name : `${d.amount >= 0 ? `+${d.amount}` : `−${Math.abs(d.amount)}`} to ${d.reporter.name}`}
+                {d.practice ? 'Practice — nothing counts' : `${d.amount >= 0 ? `+${d.amount}` : `−${Math.abs(d.amount)}`} to ${d.reporter.name}`}
               </div>
             </div>
           </motion.div>

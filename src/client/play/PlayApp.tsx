@@ -56,7 +56,7 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
       content = <CeremonyPhone view={view} client={client} />;
       break;
     case 'headmaster':
-      content = <Waiting big="The Headmaster" small="Watch the host’s hands. All night." />;
+      content = <Waiting big="The Headmaster Rule" small="Watch the host’s hands. All night." />;
       break;
     case 'actTitle':
       content = <Waiting big="Here we go" small="A new act is starting." />;

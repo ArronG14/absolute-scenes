@@ -104,7 +104,7 @@ export interface Incident {
   /** Diplomatic Immunity used: the forfeit is waived; the offence still counts. */
   waived: boolean;
   /** Optional real-world forfeit: outstanding until waived (immunity) or cleared by the host; 'transferred' = redirected by a power. */
-  forfeit?: 'outstanding' | 'waived' | 'cleared' | 'transferred';
+  forfeit?: 'outstanding' | 'waived' | 'cleared' | 'transferred' | 'bought' | 'cancelled';
   /** Phase 3: who confirmed it (host directly, or a guilty verdict on a contestant's report / bounty claim). */
   source?: 'host' | 'accusation' | 'bounty';
   reporterId?: string | null;
@@ -121,7 +121,7 @@ export interface HeadmasterLoss {
   gameIndex: number;
   voided: boolean;
   waived?: boolean;
-  forfeit?: 'outstanding' | 'waived' | 'cleared';
+  forfeit?: 'outstanding' | 'waived' | 'cleared' | 'cancelled';
 }
 
 export interface ImmunityRedemption {
@@ -235,6 +235,10 @@ export interface SocialState {
   seq: number;
   /** Phase 3: accusations, bounty, Wheel of Chaos, powers. Absent in older saves. */
   chaos?: ChaosState;
+  /** Director's Cut: small non-blocking TV toasts (Buy Your Freedom), ~3 s each. */
+  toasts?: { id: string; kind: 'freedom'; at: number; data: Record<string, unknown> }[];
+  /** Director's Cut: private phone-only notices (question-based Diplomatic Immunity) — never on the TV. */
+  privateMoments?: { id: string; contestantId: string; kind: 'immunityUnlocked'; at: number }[];
 }
 
 /** TV audio mix (host-controlled). `stopSeq` bumps to stop everything now. */

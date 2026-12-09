@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { hostBtn, hostScore, jumpToGame, openShow, type Player, type Show, finishRound, register, ROSTER, allSeatsReal } from './fixtures';
+import { hostBtn, hostScore, jumpToGame, openShow, type Player, type Show, finishRound, register, ROSTER, allSeatsReal, sealRehearsalWheel } from './fixtures';
 import { kill9, spawnServer, waitHealthy, cleanData } from './server';
 
 /**
@@ -368,7 +368,8 @@ test('Game 08: crash/restart mid-bidding and mid-challenge restores locks, bid a
     await tv.waitForTimeout(1500);
     server = spawnServer(PORT, DATA);
     await waitHealthy(PORT);
-    await expect(tv.getByTestId('reconnecting')).toBeHidden({ timeout: 20_000 });
+    // Every device must be back before the host judges (a tap while reconnecting is refused — "try again").
+    for (const p of [tv, host]) await expect(p.getByTestId('reconnecting')).toBeHidden({ timeout: 20_000 });
     await expect(tv.getByTestId('bb-challenge')).toBeVisible();
     const ms = Number(await tv.getByTestId('bb-clock').getAttribute('data-ms'));
     expect(ms).toBeLessThan(17_000); // the original deadline, not restarted
@@ -428,6 +429,7 @@ test('Game 08 in rehearsal: jump straight in, play a bid, and the live show is u
   if (await btn.isVisible()) await btn.click();
   await host.getByTestId('host-jump-9').click();
   await host.getByTestId('host-jump-confirm').click();
+  await sealRehearsalWheel(tv, host);
   await expect(tv.getByTestId('rules-screen')).toBeVisible();
   await hostBtn(host, 'host-start-game').click();
   await hostBtn(host, 'host-bb-reveal').click();

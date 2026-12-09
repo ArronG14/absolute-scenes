@@ -400,7 +400,7 @@ describe('Game 08 — persistence and rehearsal', () => {
     expect(() => live.host({ type: 'show.jumpToGame', gameIndex: GAME_INDEX })).toThrow(/rehearsal mode/);
     const reh = harness({}, { rehearsal: true });
     reh.join('A', 'tomato');
-    reh.host({ type: 'show.jumpToGame', gameIndex: GAME_INDEX });
+    reh.jump(GAME_INDEX);
     expect(reh.state).toMatchObject({ phase: 'gameIntro', gameIndex: GAME_INDEX });
     expect(reh.view({ role: 'tv' }).lineup[GAME_INDEX]).toMatchObject({ id: 'blind-bet', implemented: true });
   });

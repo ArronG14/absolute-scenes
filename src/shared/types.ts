@@ -231,7 +231,9 @@ export interface TvSocialView {
   /** When the host rolled the opening trailer. */
   trailerAt: number | null;
   /** Phase 3: the active bounty and timed powers (corner banners), and the wheel scene. */
-  chaos: { bounty: BountyView | null; effects: EffectView[]; wheel: { gameIndex: number; stage: 'intro' | 'spinning' | 'done'; at: number; first: boolean; spun: string[] } | null };
+  chaos: { bounty: BountyView | null; effects: EffectView[]; wheel: { gameIndex: number; stage: 'intro' | 'demos' | 'spinning' | 'done'; at: number; first: boolean; spun: string[]; demo: number | null; spunAt: Record<string, number> } | null };
+  /** Director's Cut: small non-blocking toasts (Buy Your Freedom). */
+  toasts: { id: string; kind: 'freedom'; at: number; data: Record<string, unknown> }[];
 }
 
 /** TV production data for the current phase only (profiles only once revealed; podium masked until each reveal). */
@@ -327,7 +329,11 @@ export interface PhoneForfeit {
   units: number;
   reason: 'partner' | 'snitch' | 'framed' | null;
   canSnitch: boolean;
+  /** Director's Cut: who Snitches Get Stitches would hit (the reporter's name, or the Host's). */
+  snitchTarget: string | null;
   canFrame: boolean;
+  /** Director's Cut: Buy Your Freedom applies (ordinary-rule obligations only — never a Headmaster detention). */
+  canBuy: boolean;
   incidentId?: string;
 }
 

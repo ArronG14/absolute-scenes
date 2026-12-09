@@ -56,12 +56,13 @@
     },
     {
       "id": "sitd-04",
-      "text": "How many seconds long are all eight original Harry Potter films combined?",
+      "text": "According to the BBFC's original standard UK cinema runtimes, how many seconds long are all eight original Harry Potter films combined?",
       "answer": 70726,
       "unit": "seconds",
       "answerStatus": "confirmed",
       "notes": "Based on standard UK 2D cinema runtimes listed by the BBFC.",
-      "sources": []
+      "sources": [],
+      "hostNote": "Director's Cut: BBFC original UK cinema runtimes — Philosopher's Stone 152m13s, Chamber 160m39s, Azkaban 141m31s, Goblet 156m53s, Phoenix 138m03s, Half-Blood Prince 153m19s, Hallows 1 145m52s, Hallows 2 130m16s = 70,726 s."
     },
     {
       "id": "sitd-05",

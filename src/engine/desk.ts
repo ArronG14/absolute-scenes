@@ -11,6 +11,8 @@ import type { LineupView, ShowState } from '../shared/types';
 import type { EngineEnv } from './show';
 import { CEREMONY_HOST_INDEX } from '../shared/production';
 import { actGames, leaderboardGames } from './lineup';
+import { POWER_KINDS } from '../shared/chaos';
+const POWER_COUNT = POWER_KINDS.length;
 
 export interface ProductionCopy {
   cues: Record<string, string>;
@@ -20,6 +22,8 @@ export interface ProductionCopy {
 type Btn = { label: string; action: ShowAction; testid: string };
 
 const OVERLAY_NAMES: Record<string, string> = {
+  powerActivated: 'a power going off',
+  accusation: 'a report',
   ruleAnnounce: 'the House Rule proclamation',
   ruleRepealed: 'the repeal',
   shotTime: 'Shot Time',
@@ -113,29 +117,41 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
       break;
     }
     case 'hostEntrance':
-      nowShowing = 'Your live welcome';
+      // Director's Cut opening: welcome (holds) → Headmaster Rule → House Rules → LEFT HAND ONLY → the wheel
+      // explainer → all seven power demos → first wheel → Act I → Game 1.
+      nowShowing = 'Your live welcome (holding screen)';
       cueText = cue('hostEntrance');
-      upNext = 'The Headmaster';
-      primary = btn('The Headmaster ▶', { type: 'show.headmaster' });
+      upNext = 'The Headmaster Rule';
+      primary = btn('The Headmaster Rule ▶', { type: 'show.headmaster' }, 'host-headmaster-rule');
       break;
     case 'headmaster':
-      nowShowing = 'The Headmaster';
+      nowShowing = 'The Headmaster Rule';
       cueText = cue('headmaster');
-      upNext = nextGameLabel();
-      primary = btn(`${nextGameLabel()} ▶`, { type: 'show.introduceGame' });
+      if (!soc.firstRuleAt) {
+        upNext = 'House Rules';
+        primary = btn('House Rules ▶', { type: 'show.houseRules' }, 'host-house-rules');
+      } else {
+        upNext = nextGameLabel();
+        primary = btn(`${nextGameLabel()} ▶`, { type: 'show.introduceGame' });
+      }
       break;
     case 'actTitle': {
       const act = SHOW_CONFIG.acts.find((a) => a.id === p.actId);
       nowShowing = act ? `${act.title}: ${act.subtitle}` : 'Act title';
       cueText = cue('actTitle', { act: act?.title ?? '', subtitle: act?.subtitle ?? '' });
       upNext = gName;
-      primary = btn(`${gName} ▶`, { type: 'show.introduceGame' });
+      // Game 1's wheel belongs to the opening segment (offered there; skipping it there is final).
+      if (!wheelDone(s.gameIndex) && s.gameIndex > 0) {
+        upNext = `The Wheel of Chaos, then ${gName}`;
+        primary = btn('🎡 The Wheel of Chaos ▶', { type: 'show.wheel' }, 'host-wheel');
+        secondary.push(btn(`Skip the wheel → ${gName}`, { type: 'show.introduceGame' }, 'host-wheel-skip'));
+      } else primary = btn(`${gName} ▶`, { type: 'show.introduceGame' });
       break;
     }
     case 'gameIntro': {
       const gi = p.gameIntro;
       const steps = DEMO_STEPS[entry?.id ?? ''] ?? 1;
-      const houseRulesNext = s.gameIndex === 0 && !soc.firstRuleAt;
+      const houseRulesNext = false; // Director's Cut: House Rules are part of the opening segment now
       if (gi.stage === 'title') {
         nowShowing = `${gName} · title sequence`;
         cueText = cue('gameTitle', { game: entry?.title ?? '' });
@@ -168,9 +184,9 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
       cueText = soc.firstRuleAt ? cue('houseRulesAnnounced') : cue('houseRules');
       upNext = soc.firstRuleAt ? 'Ready to play Game 1' : 'LEFT HAND ONLY';
       if (soc.firstRuleAt && !wheelDone(s.gameIndex)) {
-        upNext = 'The Wheel of Chaos, then Game 1';
+        upNext = 'The Wheel of Chaos: how it works, the seven powers, then everyone spins';
         primary = btn('🎡 The Wheel of Chaos ▶', { type: 'show.wheel' }, 'host-wheel');
-        secondary.push(btn('Skip the wheel → ready', { type: 'show.introStage', stage: 'ready' }, 'host-ready'));
+        secondary.push(btn(`Skip the wheel → ${nextGameLabel()}`, { type: 'show.introduceGame' }, 'host-wheel-skip'));
         break;
       }
       primary = soc.firstRuleAt
@@ -181,17 +197,32 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
       const w = soc.chaos?.wheel;
       const spun = w ? Object.keys(w.spins).length : 0;
       const n = s.contestants.length;
-      nowShowing = `🎡 The Wheel of Chaos${w?.stage === 'spinning' ? ` · ${spun} of ${n} spun` : w?.stage === 'done' ? ' · sealed' : ''}`;
+      nowShowing = `🎡 The Wheel of Chaos${w?.stage === 'spinning' ? ` · ${spun} of ${n} spun` : w?.stage === 'done' ? ' · sealed' : w?.stage === 'demos' ? ` · power ${(w.demo ?? 0) + 1} of ${POWER_COUNT}` : ''}`;
       upNext = w?.then === 'ready' ? 'Game 1 — ready to play' : nextGameLabel();
       if (!w || w.stage === 'intro') {
-        cueText = w?.first ? 'The first wheel explains itself on the TV. Talk them through it, then open the spins: everyone spins on their own phone.' : 'One free spin each before the round. Open the spins.';
-        primary = btn('Open the spins ▶', { type: 'show.wheelOpen' }, 'host-wheel-open');
+        cueText = 'Explain the wheel: one new secret power each before every round; save them, duplicates allowed, single use; nobody knows what anyone else holds. Then the seven powers.';
+        upNext = 'The seven powers';
+        primary = btn('The seven powers ▶', { type: 'show.wheelDemo', step: 0 }, 'host-wheel-demos');
+        secondary.push(btn('Skip the powers → open the wheel', { type: 'show.wheelOpen' }, 'host-wheel-open'));
+      } else if (w.stage === 'demos') {
+        const d = w.demo ?? 0;
+        cueText = 'Explain this power in your own words — move on when you’re ready.';
+        if (d + 1 < POWER_COUNT) {
+          upNext = `Power ${d + 2} of ${POWER_COUNT}`;
+          primary = btn(`Next power ▶ (${d + 2}/${POWER_COUNT})`, { type: 'show.wheelDemo', step: d + 1 }, 'host-next-power');
+          secondary.push(btn('Skip to the wheel', { type: 'show.wheelOpen' }, 'host-wheel-open'));
+        } else {
+          upNext = 'Everyone spins';
+          primary = btn('🎡 Open the wheel ▶', { type: 'show.wheelOpen' }, 'host-wheel-open');
+        }
+        if (d > 0) secondary.push(btn('◀ Previous power', { type: 'show.wheelDemo', step: d - 1 }, 'host-prev-power'));
+        secondary.push(btn('↺ Replay this power', { type: 'show.wheelDemo', step: d }, 'host-replay-power'));
       } else if (w.stage === 'spinning') {
         cueText = 'Everyone spins on their phone. Prizes are secret until used.';
         if (spun >= n) primary = btn('Seal the wheel ▶', { type: 'show.wheelFinish' }, 'host-wheel-finish');
         else secondary.push(btn('Spin for anyone missing & seal', { type: 'show.wheelFinish' }, 'host-wheel-finish'));
       } else {
-        cueText = 'Sealed. Any brand-new powers get explained on the TV (Continue after each). Then on with the show.';
+        cueText = 'Powers sealed. On with the show.';
         primary = btn(`${w.then === 'ready' ? 'Game 1 — ready to play' : nextGameLabel()} ▶`, { type: 'show.introduceGame' }, 'host-wheel-next');
       }
       break;
@@ -256,7 +287,12 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
       } else {
         cueText = cue('transition');
         upNext = nextGameLabel();
-        if (!wheelDone(s.gameIndex)) {
+        const act = actOf(entry.id);
+        if (act && !p.actsShown.includes(act.id)) {
+          // Director's Cut order: act title first, then the wheel, then the game.
+          upNext = `${act.title}, the Wheel of Chaos, then ${gName}`;
+          primary = btn(`${act.title}: ${act.subtitle} ▶`, { type: 'show.introduceGame' });
+        } else if (!wheelDone(s.gameIndex)) {
           upNext = `The Wheel of Chaos, then ${nextGameLabel()}`;
           primary = btn('🎡 The Wheel of Chaos ▶', { type: 'show.wheel' }, 'host-wheel');
           secondary.push(btn(`Skip the wheel → ${nextGameLabel()}`, { type: 'show.introduceGame' }, 'host-wheel-skip'));
@@ -313,7 +349,7 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
   // make clearing it the desk's main button, so the show never looks frozen. The phase's own next step
   // stays available underneath as a secondary.
   const held = soc.overlays.find((o) => o.shownAt !== null && o.autoMs === null && o.kind !== 'pause' && o.kind !== 'intermission' && o.kind !== 'accusation' && !(o.kind === 'var' && !o.data.decision));
-  // Phase 3: a contestant's report waits for the Headmaster's verdict (Guilty / Not guilty on the desk).
+  // Phase 3: a contestant's report waits for the Host's verdict (Guilty / Not guilty on the desk).
   const pendingCase = soc.chaos?.cases.find((k) => k.status === 'pending');
   if (pendingCase && !held) {
     const nm = (id: string) => s.contestants.find((c) => c.id === id)?.name ?? id;
@@ -326,7 +362,9 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
     if (primary) secondary.unshift({ ...primary, testid: `${primary.testid}-after` });
     nowShowing = `On the TV: ${OVERLAY_NAMES[held.kind] ?? 'a held moment'} · ${nowShowing}`;
     cueText = 'The TV is holding this moment until you continue.';
-    primary = btn('Continue ▶ (clear the TV)', { type: 'social', action: { type: 'dismissOverlay', overlayId: held.id } }, 'host-overlay-continue');
+    primary = soc.freeze
+      ? btn('▶ Resume the game', { type: 'social', action: { type: 'dismissOverlay', overlayId: held.id } }, 'host-overlay-continue')
+      : btn('Continue ▶ (clear the TV)', { type: 'social', action: { type: 'dismissOverlay', overlayId: held.id } }, 'host-overlay-continue');
   }
 
   const games = copy.games[entry?.id ?? ''];

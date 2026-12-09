@@ -25,7 +25,7 @@ import type {
 } from '../shared/types';
 import { reject } from './errors';
 import type { GameContext, GameRegistry, Viewer } from './games/types';
-import { HOST_ID, emptySocial, type Overlay, type WholeShowConfig } from '../shared/social';
+import { HOST_ID, emptySocial, type Overlay, type SocialState, type WholeShowConfig } from '../shared/social';
 import { CEREMONY_BLACKOUT_MS, CEREMONY_HOST_INDEX, emptyProduction, type PersonCard, type ShowMediaStatus } from '../shared/production';
 import {
   advanceOverlays,
@@ -58,8 +58,9 @@ import {
 } from './production';
 import { deskFor, type ProductionCopy } from './desk';
 import { ceremonyHost, ceremonyPlayer, ceremonyTvCue, startIntro } from './ceremony';
+import { reachedChallenges } from './challenges';
 import { actGames, disabledGames, leaderboardGames, skipDisabled } from './lineup';
-import { bountyMax, bountyView, effectViews, ensureChaos, finishWheel, hasUnused, openSpins, playerChaos, startWheel, stepEffects } from './chaos';
+import { bountyMax, wheelDemo, bountyView, effectViews, ensureChaos, finishWheel, hasUnused, openSpins, playerChaos, startWheel, stepEffects } from './chaos';
 import { seedSims, simSeats } from './sims';
 
 export interface EngineEnv {
@@ -207,7 +208,11 @@ function finishIfComplete(s: ShowState, env: EngineEnv): boolean {
 /** After any committed change: celebrate new immunities once, and move the TV overlay queue on. */
 function afterChange(s: ShowState, env: EngineEnv) {
   ensureSocial(s);
-  ensureProduction(s, env.now);
+  const prod = ensureProduction(s, env.now);
+  // Director's Cut: Night in Numbers counts each genuinely reached question/challenge once.
+  if (s.phase === 'game' && s.game) {
+    for (const id of reachedChallenges(LINEUP[s.gameIndex]?.id ?? '', s.game)) if (!(prod.challenges ??= []).includes(id)) prod.challenges.push(id);
+  }
   announceImmunity(s, env.whole, !!env.rehearsal, env.now);
   stepOverlays(s, env);
   // Timed powers stop/start counting the moment a pause/intermission begins or ends.
@@ -433,7 +438,7 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
     }
 
     case 'show.headmaster':
-      if (s.phase !== 'hostEntrance') reject('The Headmaster follows the host welcome');
+      if (s.phase !== 'hostEntrance') reject('The Headmaster Rule follows the host welcome');
       p.introsDone = true;
       setPhase(s, 'headmaster', now);
       break;
@@ -450,7 +455,8 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
         p.leaderboardDone.push(p.leaderboardDue);
         p.leaderboardDue = null;
       }
-      startWheel(s, soc, fromRules ? 'ready' : 'introduce', now);
+      // Director's Cut: the first wheel closes the opening segment → then Act I → Game 1 title/demo.
+      startWheel(s, soc, 'introduce', now);
       setPhase(s, 'wheel', now);
       break;
     }
@@ -462,6 +468,11 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       c.tokens.push({ id: `t${++soc.seq}`, ownerId: action.contestantId, kind: action.kind, gotAt: now, gameIndex: s.gameIndex, usedAt: null, targetId: null, privilegeId: null });
       break;
     }
+    case 'show.wheelDemo':
+      // The first wheel: the seven power demos (host-paced) before anyone spins.
+      if (s.phase !== 'wheel') reject('The wheel isn’t on');
+      wheelDemo(soc, action.step, now);
+      break;
     case 'show.wheelOpen':
       if (s.phase !== 'wheel') reject('The wheel isn’t on');
       openSpins(soc, now);
@@ -481,7 +492,7 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
         } else introduce(s, env);
         break;
       }
-      if (!['headmaster', 'actTitle', 'transition'].includes(s.phase)) reject('Not between games');
+      if (!['headmaster', 'actTitle', 'transition', 'houseRulesIntro'].includes(s.phase)) reject('Not between games');
       // Introducing a game skips any scheduled leaderboard reveal still pending.
       if (p.leaderboardDue) {
         p.leaderboardDone.push(p.leaderboardDue);
@@ -510,7 +521,8 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       break;
 
     case 'show.houseRules':
-      if (s.phase !== 'gameIntro' || s.gameIndex !== 0) reject('House Rules are explained after the Game 1 demo');
+      // Director's Cut: House Rules follow the Headmaster Rule in the opening segment (before the first wheel).
+      if (s.phase !== 'headmaster' || soc.firstRuleAt) reject('House Rules are explained after the Headmaster Rule');
       setPhase(s, 'houseRulesIntro', now);
       break;
 
@@ -764,6 +776,24 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
         p.adjustments = [];
         p.events = [];
       }
+      // Director's Cut: a jump (or Skip opening) clears anything that could leave rehearsal stuck…
+      soc.freeze = null;
+      soc.paused = null;
+      soc.overlays = soc.overlays.filter((o) => o.kind === 'leaderboard' && o.shownAt === null ? false : !PRIORITY_OVERLAYS.has(o.kind) && o.kind !== 'pause' && o.kind !== 'intermission');
+      // …and, in rehearsal, still gives the round what the real show would: LEFT HAND ONLY in force and its
+      // own Wheel of Chaos (straight to the spins — the seven demos belong to the opening segment).
+      if (env.rehearsal) {
+        if (!soc.firstRuleAt) {
+          announceFirstRule(s, socialEnv(s, env));
+          soc.overlays = soc.overlays.filter((o) => o.kind !== 'ruleAnnounce');
+        }
+        const c = ensureChaos(soc);
+        if (!c.wheelsDone.includes(s.gameIndex)) {
+          if (!c.discovered.includes('wheel')) c.discovered.push('wheel');
+          startWheel(s, soc, 'ready', now);
+          setPhase(s, 'wheel', now);
+        }
+      }
       break;
     }
 
@@ -936,6 +966,11 @@ function stepOverlays(s: ShowState, env: EngineEnv): boolean {
   }
   if (!soc.freeze && shown && PRIORITY_OVERLAYS.has(shown.kind) && live && canInterrupt(s)) {
     soc.freeze = { at: env.now };
+    // Director's Cut: a power that interrupts a live game holds until the host taps Resume.
+    if (shown.kind === 'powerActivated') {
+      shown.autoMs = null;
+      shown.endsAt = null;
+    }
     changed = true;
   } else if (soc.freeze && !(shown && PRIORITY_OVERLAYS.has(shown.kind) && canInterrupt(s))) {
     const delta = env.now - soc.freeze.at;
@@ -985,6 +1020,12 @@ function publicContestant(s: ShowState, c: Contestant, extras: ViewExtras, self 
 }
 
 const MOMENT_KINDS = new Set(['ruleBreak', 'headmaster', 'immunityUnlocked', 'immunityWaived', 'pointsAdjust', 'accusation']);
+
+/** Director's Cut: private phone-only notices (question-based immunity) — shown for ~5 s, never on the TV. */
+function privateMoment(soc: SocialState, me: string, now: number): PhoneMoment | null {
+  const m = [...(soc.privateMoments ?? [])].reverse().find((x) => x.contestantId === me && now - x.at < 5000);
+  return m ? { id: m.id, kind: m.kind, at: m.at, targetId: me, name: '', colour: '', portrait: null, title: '', text: '', amount: null } : null;
+}
 
 /** The TV's current moment mirrored on a phone (Phase 2 §4.1/4.2/4.4/9.1). Points notices reach only their target. */
 function phoneMoment(o: Overlay | null, me: string): PhoneMoment | null {
@@ -1173,8 +1214,9 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
           chaos: {
             bounty: bountyView(state, soc, env.whole),
             effects: effectViews(state, soc, env.whole, env.now),
-            wheel: state.phase === 'wheel' && soc.chaos?.wheel ? { gameIndex: soc.chaos.wheel.gameIndex, stage: soc.chaos.wheel.stage, at: soc.chaos.wheel.at, first: soc.chaos.wheel.first, spun: Object.keys(soc.chaos.wheel.spins) } : null,
+            wheel: state.phase === 'wheel' && soc.chaos?.wheel ? { gameIndex: soc.chaos.wheel.gameIndex, stage: soc.chaos.wheel.stage, at: soc.chaos.wheel.at, first: soc.chaos.wheel.first, spun: Object.keys(soc.chaos.wheel.spins), demo: soc.chaos.wheel.demo ?? null, spunAt: Object.fromEntries(Object.entries(soc.chaos.wheel.spins).map(([id, x]) => [id, x.at])) } : null,
           },
+          toasts: (soc.toasts ?? []).filter((t) => env.now - t.at < 4000),
         },
         production: {
           phaseAt: prod.phaseAt,
@@ -1216,14 +1258,15 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
       const intermission = soc.overlays.find((o) => o.kind === 'intermission' && o.shownAt);
       const snitch = hasUnused(soc, me.id, 'snitches');
       const framed = hasUnused(soc, me.id, 'framed');
+      const s0 = (id: string | null | undefined) => (id ? (state.contestants.find((c) => c.id === id)?.name ?? null) : null);
       const forfeits = [
         ...soc.incidents
           .filter((i) => !i.voided && i.offenderId === me.id && (i.forfeit ?? (i.waived ? 'waived' : 'outstanding')) === 'outstanding')
-          .map((i) => ({ id: i.id, kind: 'rule' as const, title: i.ruleTitle, at: i.at, units: i.units ?? 1, reason: null, canSnitch: snitch && !!i.reporterId && i.source !== 'host', canFrame: framed })),
-        ...soc.headmaster.filter((h) => !h.voided && h.loserId === me.id && (h.forfeit ?? 'outstanding') === 'outstanding').map((h) => ({ id: h.id, kind: 'headmaster' as const, title: 'The Headmaster', at: h.at, units: 1, reason: null, canSnitch: false, canFrame: false })),
+          .map((i) => ({ id: i.id, kind: 'rule' as const, title: i.ruleTitle, at: i.at, units: i.units ?? 1, reason: null, canSnitch: snitch && (i.source === 'host' || !!i.reporterId), snitchTarget: i.source === 'host' ? env.whole.hostName : (s0(i.reporterId)), canFrame: framed, canBuy: true })),
+        ...soc.headmaster.filter((h) => !h.voided && h.loserId === me.id && (h.forfeit ?? 'outstanding') === 'outstanding').map((h) => ({ id: h.id, kind: 'headmaster' as const, title: 'Headmaster detention', at: h.at, units: 1, reason: null, canSnitch: false, snitchTarget: null, canFrame: false, canBuy: false })),
         ...(soc.chaos?.extras ?? [])
           .filter((x) => x.holderId === me.id && x.status === 'outstanding')
-          .map((x) => ({ id: x.id, kind: 'extra' as const, title: soc.incidents.find((i) => i.id === x.incidentId)?.ruleTitle ?? 'A forfeit', at: x.at, units: x.units, reason: x.reason, canSnitch: false, canFrame: false, incidentId: x.incidentId })),
+          .map((x) => ({ id: x.id, kind: 'extra' as const, title: soc.incidents.find((i) => i.id === x.incidentId)?.ruleTitle ?? 'A forfeit', at: x.at, units: x.units, reason: x.reason, canSnitch: false, snitchTarget: null, canFrame: false, canBuy: true, incidentId: x.incidentId })),
       ]
         // Only once the TV has called it out (a queued alarm must not tip anyone off early).
         .filter((f) => !soc.overlays.some((o) => o.shownAt === null && (o.data.incidentId === f.id || o.data.lossId === f.id || ('incidentId' in f && o.data.incidentId === f.incidentId))));
@@ -1257,7 +1300,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
             : null,
           limits: { ruleTitle: env.whole.limits.ruleTitle, ruleText: env.whole.limits.ruleText },
           forfeits,
-          moment: phoneMoment(shown, me.id),
+          moment: phoneMoment(shown, me.id) ?? privateMoment(soc, me.id, env.now),
           chaos: playerChaos(state, soc, me.id, env.whole, env.now),
         },
         game: gameView(viewer),

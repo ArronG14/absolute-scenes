@@ -64,7 +64,7 @@ const PhoneButton = ({ children, bg = '#14214a', fg = GOLD, press = 1.1 }: { chi
 
 const SEG_COLOURS = ['#e8513a', '#2f4fd8', '#f5b700', '#36c28a', '#f78fb3', '#ff8a1f', '#7e2f7a'];
 
-export function Wheel({ size, spinning, still = 0 }: { size: number; spinning: boolean; still?: number }) {
+export function Wheel({ size, spinning, still = 0, duration = 1.6 }: { size: number; spinning: boolean; still?: number; duration?: number }) {
   const r = size / 2;
   const n = POWER_KINDS.length;
   return (
@@ -75,7 +75,7 @@ export function Wheel({ size, spinning, still = 0 }: { size: number; spinning: b
         viewBox={`0 0 ${size} ${size}`}
         aria-hidden
         animate={spinning ? { rotate: 360 } : { rotate: still }}
-        transition={spinning ? { duration: 2.4, repeat: Infinity, ease: 'linear' } : { duration: 1.6, ease: [0.2, 0.8, 0.2, 1] }}
+        transition={spinning ? { duration: 2.4, repeat: Infinity, ease: 'linear' } : { duration, ease: [0.12, 0.62, 0.16, 1] }}
         style={{ filter: `drop-shadow(18px 22px 0 ${INK})` }}
       >
         <circle cx={r} cy={r} r={r - 4} fill={INK} />
@@ -105,59 +105,74 @@ export function Wheel({ size, spinning, still = 0 }: { size: number; spinning: b
   );
 }
 
+/**
+ * Director's Cut wheel scene. The TV wheel is a shared piece of theatre: it never lands on, lists or hints at
+ * anyone's actual power. First wheel: an explainer (5 beats) → the seven power demos (host-paced) → spins.
+ * Later wheels open straight onto the spins. Statuses are public (Ready / Spinning / Sealed), prizes never.
+ */
 export function TvWheel({ view }: { view: TvView }) {
   const w = view.social.chaos?.wheel;
   const t = useClock(200);
   useEffect(() => {
     if (w && isRecent(w.at, view.serverNow, 3000)) playCue(w.stage === 'done' ? 'lockIn' : w.stage === 'spinning' ? 'drumrollShort' : 'gameTitle', { duck: true });
   }, [w?.stage]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (w?.stage === 'spinning' && w.spun.length) playCue('wheelTick', { duck: true });
+  }, [w?.spun.length]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!w) return null;
+  if (w.stage === 'demos') return <PowerTutorial key={w.demo ?? 0} d={{ power: POWER_KINDS[w.demo ?? 0], index: w.demo ?? 0 }} />;
   const contestants = view.contestants;
-  const beat = w.first && w.stage === 'intro' ? Math.min(3, Math.floor(t / 4.5)) : 3;
+  const beat = Math.min(4, Math.floor(t / 4.5));
+  const now = Date.now();
+  const intro = w.stage === 'intro';
   return (
     <div style={{ ...full, background: '#1b0f2e' }} data-testid="tv-wheel" data-stage={w.stage}>
       <Sunburst colour="rgba(247,205,104,0.09)" speed={w.stage === 'spinning' ? 12 : 50} />
-      <Particles preset="gold" intensity={0.5} />
+      <Particles preset="gold" intensity={w.stage === 'done' ? 1 : 0.5} />
       <div style={{ position: 'absolute', left: 90, top: 70 }}>
-        <motion.div initial={{ x: -400, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={spring.soft} className="display" style={{ fontSize: 40, letterSpacing: '0.3em', color: GOLD }}>BEFORE THE ROUND…</motion.div>
+        <motion.div initial={{ x: -400, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={spring.soft} className="display" style={{ fontSize: 40, letterSpacing: '0.3em', color: GOLD }}>{intro ? 'HOW IT WORKS' : 'BEFORE THE ROUND…'}</motion.div>
         <Big size={150} colour={YELLOW} style={{ textAlign: 'left' }} testid="tv-wheel-title">The Wheel of Chaos</Big>
       </div>
       <div style={{ position: 'absolute', right: 140, top: 210 }}>
+        {/* Neutral theatre: spins while phones spin, settles on a fixed decorative angle (never a result). */}
         <Wheel size={620} spinning={w.stage === 'spinning'} still={w.stage === 'done' ? 1440 + 77 : 0} />
       </div>
-      {/* Left column: explanation (first wheel) or status */}
       <div style={{ position: 'absolute', left: 90, top: 360, width: 900 }}>
-        {w.stage === 'intro' && w.first && (
+        {intro && (
           <motion.div key={beat} initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring.pop} style={{ ...card, transform: 'rotate(-1deg)' }} data-testid="tv-wheel-explainer" data-beat={beat}>
-            {beat === 0 && <WheelBeat emoji="📱" title="One free spin each" text="Before every round, spin the wheel on your phone." />}
-            {beat === 1 && <WheelBeat emoji="🤫" title="Your prize is secret" text="Seven powers. Only you see what you won — keep a straight face." />}
-            {beat === 2 && <WheelBeat emoji="🎁" title="Use it when it hurts most" text="Tap 🎁 POWERS on your phone. Each power works once. Collect as many as you like." />}
-            {beat === 3 && <WheelBeat emoji="⏳" title="Gone at the end of the night" text="Unused powers vanish when the championship ends. Spin!" />}
+            {beat === 0 && <WheelBeat emoji="📱" title="A new power every round" text="Before every round, everyone spins the wheel on their own phone." />}
+            {beat === 1 && <WheelBeat emoji="🤫" title="Totally private" text="Only you see what you won. Nobody knows what anyone else is holding." />}
+            {beat === 2 && <WheelBeat emoji="🎁" title="Collect and save" text="Duplicates allowed. Unused powers carry on all night." />}
+            {beat === 3 && <WheelBeat emoji="⚡" title="Each one works once" text="Every power has its own moment — use it when it hurts most." />}
+            {beat === 4 && <WheelBeat emoji="7️⃣" title="Seven powers" text="Here they are…" />}
           </motion.div>
         )}
-        {(w.stage !== 'intro' || !w.first) && (
+        {!intro && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
             {contestants.map((c, i) => {
-              const done = w.spun.includes(c.id);
+              const at = w.spunAt?.[c.id];
+              const spinning = !!at && now - at < 4500;
+              const sealed = !!at && !spinning;
+              const label = sealed || w.stage === 'done' ? '✉ SEALED' : spinning ? 'Spinning…' : 'Ready';
               return (
-                <motion.div key={c.id} initial={{ x: -300, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ ...spring.soft, delay: i * 0.12 }} style={{ display: 'flex', alignItems: 'center', gap: 26 }} data-testid={`tv-wheel-seat-${c.id}`} data-spun={done ? 'yes' : 'no'}>
+                <motion.div key={c.id} initial={{ x: -300, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ ...spring.soft, delay: i * 0.12 }} style={{ display: 'flex', alignItems: 'center', gap: 26 }} data-testid={`tv-wheel-seat-${c.id}`} data-spun={at ? 'yes' : 'no'} data-status={label}>
                   <Portrait src={c.portrait} name={c.name} colour={c.colour} size={130} />
                   <NamePlate name={c.name} colour={c.colour} size={64} delay={0} />
-                  <motion.div key={String(done)} initial={done ? { scale: 0, rotate: -30 } : false} animate={{ scale: 1, rotate: done ? -6 : 0 }} transition={spring.pop} className="display" style={{ fontSize: 44, padding: '6px 22px 10px', border: `6px solid ${INK}`, background: done ? GOLD : CREAM, color: INK, boxShadow: `8px 8px 0 ${INK}` }}>
-                    {done ? '✉ SEALED' : w.stage === 'spinning' ? 'Spinning…' : 'Waiting'}
+                  <motion.div key={label} initial={{ scale: 0, rotate: -30 }} animate={spinning ? { scale: 1, rotate: [-3, 3, -3] } : { scale: 1, rotate: sealed ? -6 : 0 }} transition={spinning ? { duration: 0.4, repeat: Infinity } : spring.pop} className="display" style={{ fontSize: 44, padding: '6px 22px 10px', border: `6px solid ${INK}`, background: sealed || w.stage === 'done' ? GOLD : spinning ? RED : CREAM, color: spinning ? '#fff' : INK, boxShadow: `8px 8px 0 ${INK}` }}>
+                    {label}
                   </motion.div>
                 </motion.div>
               );
             })}
-            {w.stage === 'done' && (
-              <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.pop} className="serif" style={{ fontSize: 46, color: CREAM, marginTop: 14 }}>
-                Powers sealed. Nobody knows who holds what…
-              </motion.div>
-            )}
-            {w.stage === 'intro' && <div className="serif" style={{ fontSize: 46, color: CREAM }}>One free spin each. Phones at the ready…</div>}
+            {w.stage === 'spinning' && <div className="serif" style={{ fontSize: 44, color: CREAM }}>Spin on your phone — keep your prize to yourself.</div>}
           </div>
         )}
       </div>
+      {w.stage === 'done' && (
+        <motion.div initial={{ scale: 3, opacity: 0, rotate: -12 }} animate={{ scale: 1, opacity: 1, rotate: -4 }} transition={spring.slam} data-testid="tv-powers-sealed" style={{ position: 'absolute', left: 0, right: 0, bottom: 70, textAlign: 'center' }}>
+          <span className="display" style={{ fontSize: 150, color: INK, background: GOLD, border: `10px solid ${INK}`, boxShadow: `16px 16px 0 ${INK}`, padding: '0 50px 14px' }}>POWERS SEALED</span>
+        </motion.div>
+      )}
     </div>
   );
 }
@@ -218,7 +233,7 @@ export function Accusation({ d }: { d: D }) {
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 70, display: 'flex', justifyContent: 'center' }}>
         {!v ? (
           <motion.div animate={{ opacity: [0.55, 1, 0.55] }} transition={{ duration: 1.6, repeat: Infinity }} className="display" data-testid="ov-awaiting-verdict" style={{ fontSize: 84, color: YELLOW, textShadow: inkOutline(5, INK, 10, 16), textTransform: 'uppercase' }}>
-            Awaiting the Headmaster’s verdict
+            Awaiting the Host’s verdict
           </motion.div>
         ) : (
           <motion.div initial={{ scale: 3, opacity: 0, rotate: -12 }} animate={{ scale: 1, opacity: 1, rotate: -4 }} transition={spring.slam} style={{ display: 'flex', alignItems: 'center', gap: 40 }} data-testid="ov-verdict">
@@ -240,7 +255,7 @@ export function Accusation({ d }: { d: D }) {
   );
 }
 
-// ================================================================= the Headmaster's Bounty
+// ================================================================= the Host's Bounty
 
 export function BountyPoster({ d }: { d: D }) {
   return (
@@ -250,7 +265,7 @@ export function BountyPoster({ d }: { d: D }) {
       <motion.div initial={{ y: -900, rotate: -8 }} animate={{ y: 0, rotate: -2 }} transition={{ type: 'spring', stiffness: 120, damping: 12 }} style={{ position: 'absolute', left: 960 - 430, top: 40, width: 860, height: 1000, background: '#f1dfb4', border: `10px solid ${INK}`, boxShadow: `24px 24px 0 ${INK}`, padding: '28px 40px', textAlign: 'center' }}>
         <div aria-hidden style={{ position: 'absolute', left: 405, top: -24, width: 46, height: 46, borderRadius: '50%', background: RED, border: `5px solid ${INK}` }} />
         <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 150, lineHeight: 1, color: '#3b2312', letterSpacing: '0.04em' }}>WANTED</div>
-        <div style={{ fontFamily: 'Georgia, serif', fontSize: 40, color: '#3b2312', marginTop: -4 }}>by order of the Headmaster</div>
+        <div style={{ fontFamily: 'Georgia, serif', fontSize: 40, color: '#3b2312', marginTop: -4 }}>by order of the Host</div>
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: 18 }}>
           <div style={{ padding: 12, background: '#3b2312', border: `6px solid ${INK}` }}>
             <Portrait src={d.target.portrait} name={d.target.name} colour={d.target.colour} size={380} shape="square" border={6} shadow={false} style={{ filter: 'sepia(0.45) contrast(1.05)' }} />
@@ -275,7 +290,7 @@ export function BountyTutorial({ d }: { d: D }) {
       <Particles preset="embers" intensity={0.4} />
       <div style={{ position: 'absolute', left: 80, top: 60 }}>
         <div className="display" style={{ fontSize: 34, letterSpacing: '0.3em', color: GOLD }}>HOW IT WORKS</div>
-        <div className="display" style={{ fontSize: 96, color: '#f1dfb4', textTransform: 'uppercase', lineHeight: 0.95 }}>The Headmaster’s Bounty</div>
+        <div className="display" style={{ fontSize: 96, color: '#f1dfb4', textTransform: 'uppercase', lineHeight: 0.95 }}>The Host’s Bounty</div>
       </div>
       <div style={{ position: 'absolute', left: 0, right: 0, top: 300, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 70 }}>
         {beat === 0 && (
@@ -289,7 +304,7 @@ export function BountyTutorial({ d }: { d: D }) {
               <div className="display" style={{ fontSize: 28, textTransform: 'uppercase' }}>🎯 Claim bounty</div>
               <div style={{ fontWeight: 800, fontSize: 20 }}>{d.target.name} broke…</div>
               <PhoneButton bg={CREAM} fg={INK} press={1.2}>LEFT HAND ONLY</PhoneButton>
-              <PhoneButton bg={RED} fg="#fff" press={2.2}>Send to the Headmaster</PhoneButton>
+              <PhoneButton bg={RED} fg="#fff" press={2.2}>Send to the Host</PhoneButton>
               <Tap delay={0.9} />
             </MockPhone>
             <motion.div key="b1" initial={{ x: 200, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={spring.soft} style={{ ...card, maxWidth: 760 }}>
@@ -302,7 +317,7 @@ export function BountyTutorial({ d }: { d: D }) {
           <motion.div key="b2" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.pop} style={{ ...card, display: 'flex', alignItems: 'center', gap: 40 }}>
             <div style={{ fontSize: 140 }}>🔨</div>
             <div className="display" style={{ fontSize: 76, lineHeight: 1, textTransform: 'uppercase' }}>
-              The Headmaster decides
+              The Host decides
               <div style={{ color: RED }}>Guilty or not guilty</div>
             </div>
           </motion.div>
@@ -329,22 +344,25 @@ export function BountyTutorial({ d }: { d: D }) {
 // ================================================================= powers: first-use explanation and activation
 
 const POWER_DEMO: Record<PowerKind, { beats: { title: string; text: string; phone?: ReactNode }[] }> = {
-  immunity: { beats: [{ title: 'Caught? That’s a shot…', text: 'Rule break or last at the Headmaster = a forfeit.' }, { title: 'Tap 🛡 on your forfeit', text: 'Shot cancelled. The offence still counts.', phone: <PhoneButton>🛡 Use Diplomatic Immunity</PhoneButton> }, { title: 'One shield, one shot', text: 'They stack. Yours only. Gone at the end of the night.' }] },
-  partners: { beats: [{ title: 'Pick a partner in crime', text: 'Chain yourself to a rival for 3 minutes of play.', phone: <PhoneButton bg="#6b2bb8" fg="#fff">⛓ Partner up with…</PhoneButton> }, { title: 'One of you gets caught…', text: 'BOTH of you take the forfeit.' }, { title: 'Only the real offender’s record suffers', text: 'A purple banner shows the countdown on the telly.' }] },
+  immunity: { beats: [{ title: 'Caught? That’s a shot…', text: 'Caught breaking a House Rule = a forfeit.' }, { title: 'Tap 🛡 on your forfeit', text: 'Shot cancelled. The offence still counts.', phone: <PhoneButton>🛡 Use Diplomatic Immunity</PhoneButton> }, { title: 'One shield, one shot', text: 'They stack. Yours only. Gone at the end of the night.' }] },
+  partners: { beats: [{ title: 'Pick a partner in crime', text: 'Chain a rival to YOU for 3 minutes of play.', phone: <PhoneButton bg="#6b2bb8" fg="#fff">⛓ Partner up with…</PhoneButton> }, { title: 'You get caught…', text: '…your partner takes the forfeit too. Their own slips never touch you.' }, { title: 'One way only', text: 'Only you get the offence. A purple banner shows who’s chained to whom.' }] },
   aboveLaw: { beats: [{ title: 'Secretly mark a rival', text: 'Nobody — not even them — knows.', phone: <PhoneButton bg="#b8860b" fg="#fff">⚖ Mark a rival</PhoneButton> }, { title: 'Their next rule break…', text: '…carries a DOUBLE forfeit.' }, { title: 'Then it’s revealed', text: 'Once only. You can’t stack two on the same person.' }] },
-  snitches: { beats: [{ title: 'Someone reports you…', text: '…and the Headmaster finds you guilty.' }, { title: 'Snitches get stitches', text: 'Tap 🐀 on your forfeit: the snitch takes it instead.', phone: <PhoneButton bg="#2f8a4e" fg="#fff">🐀 Snitches Get Stitches</PhoneButton> }, { title: 'The offence stays yours', text: 'They keep their commendation. You keep your dignity.' }] },
-  executive: { beats: [{ title: 'Make the law', text: 'Write a new House Rule — no round win needed.', phone: <PhoneButton bg="#7a1f3d" fg="#fff">📜 Write a House Rule</PhoneButton> }, { title: 'The Headmaster approves it', text: 'Same as a round winner’s rule.' }, { title: 'Slots full?', text: 'You choose which rule it replaces. The Headmaster’s rule is untouchable.' }] },
+  snitches: { beats: [{ title: 'Somebody caught you…', text: 'A player’s report, a bounty claim — or the Host himself.' }, { title: 'Snitches get stitches', text: 'Tap 🐀 on your forfeit: whoever caught you takes it. Catch you yourself, Host? DOUBLE.', phone: <PhoneButton bg="#2f8a4e" fg="#fff">🐀 Snitches Get Stitches</PhoneButton> }, { title: 'The offence stays yours', text: 'They keep their reward. Never for Headmaster detentions.' }] },
+  executive: { beats: [{ title: 'Make the law', text: 'Write a new House Rule — no round win needed.', phone: <PhoneButton bg="#7a1f3d" fg="#fff">📜 Write a House Rule</PhoneButton> }, { title: 'The Host approves it', text: 'Same as a round winner’s rule.' }, { title: 'Slots full?', text: 'You choose which rule it replaces. The Headmaster Rule is untouchable.' }] },
   silence: { beats: [{ title: 'Silence a rival', text: 'Three minutes of play with no unnecessary talking.', phone: <PhoneButton bg="#1f4fd8" fg="#fff">🤫 Silence…</PhoneButton> }, { title: 'Talk = reportable', text: 'Answers, essential and safety talk are always fine.' }, { title: 'A blue banner counts down', text: 'Report them from your phone if they slip.' }] },
   framed: { beats: [{ title: 'Found guilty?', text: 'A rule break lands on you…' }, { title: 'I’ve been framed!', text: 'Tap 🖼 on your forfeit and pick who takes it.', phone: <PhoneButton bg="#c2410c" fg="#fff">🖼 I’ve Been Framed!</PhoneButton> }, { title: 'The offence stays yours', text: 'They take the forfeit, not the record.' }] },
 };
 
-/** First time a power is won anywhere: explain it to the room (never who has it). Plays its beats, then holds. */
+/**
+ * Director's Cut: the seven power demonstrations, shown once in the opening (before anyone spins), host-paced.
+ * ~2.4 s per beat (≈7 s each), then it holds for the host's own explanation. Never tied to an acquisition.
+ */
 export function PowerTutorial({ d }: { d: D }) {
   const kind = d.power as PowerKind;
   const info = POWERS[kind];
   const demo = POWER_DEMO[kind];
   const t = useClock();
-  const beat = Math.min(demo.beats.length - 1, Math.floor(t / 4.2));
+  const beat = Math.min(demo.beats.length - 1, Math.floor(t / 2.4));
   useEffect(() => {
     playCue(beat === 0 ? 'immunityUnlock' : 'whooshUp');
   }, [beat]);
@@ -358,9 +376,9 @@ export function PowerTutorial({ d }: { d: D }) {
           {info.emoji}
         </motion.div>
         <div>
-          <div className="display" style={{ fontSize: 34, letterSpacing: '0.3em', color: CREAM, opacity: 0.85 }}>NEW POWER DISCOVERED</div>
+          <div className="display" style={{ fontSize: 34, letterSpacing: '0.3em', color: CREAM, opacity: 0.85 }}>{typeof d.index === 'number' ? `POWER ${(d.index as number) + 1} OF 7` : 'THE POWERS'}</div>
           <div className="display" style={{ fontSize: 110, lineHeight: 0.9, color: '#fff', textShadow: inkOutline(6, INK, 12, 16), textTransform: 'uppercase' }} data-testid="ov-power-name">{info.name}</div>
-          <div className="serif" style={{ fontSize: 36, color: CREAM, marginTop: 8 }}>Someone has it. Nobody’s saying who.</div>
+          <div className="serif" style={{ fontSize: 36, color: CREAM, marginTop: 8 }}>{info.how}</div>
         </div>
       </div>
       <div style={{ position: 'absolute', left: 0, right: 0, top: 380, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 60 }}>
@@ -386,7 +404,7 @@ export function PowerTutorial({ d }: { d: D }) {
 }
 
 const ACTIVATED: Record<string, { title: string; line: (d: D) => string; colour: string; emoji: string }> = {
-  partners: { title: 'Partners in crime!', line: (d) => `${d.owner.name} and ${d.target.name} are chained together. One gets caught — both drink.`, colour: '#6b2bb8', emoji: '⛓' },
+  partners: { title: 'Partners in crime!', line: (d) => `${d.owner.name} has chained ${d.target.name} to them for 3 minutes. If ${d.owner.name} gets caught, ${d.target.name} takes the forfeit too.`, colour: '#6b2bb8', emoji: '⛓' },
   silence: { title: 'Silence, peasant!', line: (d) => `${d.target.name} has been silenced by ${d.owner.name}. Any unnecessary talking is reportable.`, colour: '#1f4fd8', emoji: '🤫' },
   aboveLaw: { title: 'Above the law!', line: (d) => `${d.owner.name} had ${d.target.name} marked all along. Double forfeit!`, colour: '#b8860b', emoji: '⚖' },
   snitches: { title: 'Snitches get stitches!', line: (d) => `${d.owner.name} sends the forfeit straight back to ${d.target.name}.`, colour: '#2f8a4e', emoji: '🐀' },
@@ -395,6 +413,7 @@ const ACTIVATED: Record<string, { title: string; line: (d: D) => string; colour:
 
 export function PowerActivated({ d }: { d: D }) {
   const a = ACTIVATED[d.power] ?? ACTIVATED.partners;
+  if (d.power === 'snitches' && d.host) return <HostCaughtOut d={d} />;
   return (
     <div style={{ ...full, background: a.colour }} data-testid="ov-power-activated" data-power={d.power}>
       <Sunburst colour="rgba(255,255,255,0.09)" speed={30} />
@@ -411,6 +430,61 @@ export function PowerActivated({ d }: { d: D }) {
       <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.5 }} className="serif" style={{ position: 'absolute', left: 160, right: 160, top: 820, textAlign: 'center', fontSize: 50, color: '#fff', textShadow: `3px 3px 0 ${INK}` }}>
         {a.line(d)}
       </motion.div>
+    </div>
+  );
+}
+
+/** Director's Cut: Snitches Get Stitches turned on the Host (who caught the offender himself) — a reversal. */
+function HostCaughtOut({ d }: { d: D }) {
+  return (
+    <div style={{ ...full, background: '#2f8a4e' }} data-testid="ov-power-activated" data-power="snitches" data-host="yes">
+      <Sunburst colour="rgba(255,255,255,0.1)" speed={18} />
+      <Particles preset="confetti" intensity={1} />
+      <motion.div initial={{ y: -200, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring.slam} style={{ position: 'absolute', left: 0, right: 0, top: 50 }}>
+        <Big size={120} colour="#fff">🐀 Snitches get stitches</Big>
+      </motion.div>
+      <motion.div initial={{ scale: 2.6, opacity: 0, rotate: -10 }} animate={{ scale: 1, opacity: 1, rotate: -3 }} transition={{ ...spring.slam, delay: 0.6 }} style={{ position: 'absolute', left: 0, right: 0, top: 220, textAlign: 'center' }}>
+        <span className="display" style={{ fontSize: 96, color: INK, background: YELLOW, border: `10px solid ${INK}`, boxShadow: `14px 14px 0 ${INK}`, padding: '0 40px 10px' }}>THE HOST HAS BEEN CAUGHT OUT</span>
+      </motion.div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 420, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 70 }}>
+        <Portrait src={d.owner.portrait} name={d.owner.name} colour={d.owner.colour} size={180} />
+        <motion.div initial={{ x: -60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 1 }} className="display" style={{ fontSize: 120, color: CREAM }}>→</motion.div>
+        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ ...spring.pop, delay: 1.1 }} style={{ textAlign: 'center' }}>
+          <Portrait src={d.target.portrait} name={d.target.name} colour="ink" size={260} />
+          <div className="display" data-testid="ov-host-name" style={{ fontSize: 90, color: '#fff', textShadow: inkOutline(5, INK, 10), textTransform: 'uppercase', marginTop: 10 }}>{d.target.name}</div>
+        </motion.div>
+      </div>
+      <motion.div initial={{ scale: 3, opacity: 0, rotate: 8 }} animate={{ scale: 1, opacity: 1, rotate: 4 }} transition={{ ...spring.slam, delay: 1.8 }} style={{ position: 'absolute', left: 0, right: 0, bottom: 60, textAlign: 'center' }}>
+        <span className="display" style={{ fontSize: 130, color: '#fff', background: RED, border: `10px solid ${INK}`, boxShadow: `14px 14px 0 ${INK}`, padding: '0 46px 12px' }}>DOUBLE FORFEIT</span>
+      </motion.div>
+    </div>
+  );
+}
+
+/** Director's Cut: Buy Your Freedom — a small ~3 s toast at the top of the TV, never a takeover. */
+export function FreedomToasts({ view }: { view: TvView }) {
+  const toasts = (view.social?.toasts ?? []).filter((t) => Date.now() - t.at < 3200);
+  const [, force] = useState(0);
+  useEffect(() => {
+    if (!toasts.length) return;
+    playCue('chaching' as never, { duck: true });
+    const id = setTimeout(() => force((n) => n + 1), 3300);
+    return () => clearTimeout(id);
+  }, [toasts.map((t) => t.id).join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!toasts.length) return null;
+  return (
+    <div style={{ position: 'absolute', left: 0, right: 0, top: 4, zIndex: 89, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, pointerEvents: 'none' }}>
+      {toasts.map((t) => {
+        const d = t.data as { name: string; colour: string; portrait: string | null; ruleTitle: string; amount: number };
+        return (
+          <motion.div key={t.id} initial={{ y: -120, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring.pop} data-testid="tv-freedom-toast" style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#e8b84a', color: INK, border: `3px solid ${INK}`, borderRadius: 12, boxShadow: `4px 4px 0 ${INK}`, padding: '2px 14px 2px 4px' }}>
+            <Portrait src={d.portrait} name={d.name} colour={d.colour} size={34} border={3} shadow={false} />
+            <span className="display" style={{ fontSize: 24, textTransform: 'uppercase' }}>💸 {d.name} bought their freedom</span>
+            <span className="display" style={{ fontSize: 24, color: '#a01d14' }}>−15</span>
+            <span style={{ fontSize: 17, fontWeight: 800, opacity: 0.8 }}>· {d.ruleTitle}</span>
+          </motion.div>
+        );
+      })}
     </div>
   );
 }
@@ -449,8 +523,19 @@ export function ChaosBanners({ view, client }: { view: TvView; client: ShowClien
           style={banner(e.kind === 'partners' ? PURPLE : '#1f4fd8', '#fff')}
         >
           <span style={{ fontSize: 21 }}>{e.kind === 'partners' ? '⛓' : '🤫'}</span>
-          {e.people.map((p) => <Portrait key={p.id} src={p.portrait} name={p.name} colour={p.colour} size={36} border={3} shadow={false} />)}
-          <span className="display" style={{ fontSize: 20 }}>{e.kind === 'partners' ? 'PARTNERS' : 'SILENCED'}</span>
+          {e.kind === 'partners' ? (
+            // One way: the owner (left) → the partner who shares the owner's forfeits (right).
+            <>
+              <Portrait src={e.people[0].portrait} name={e.people[0].name} colour={e.people[0].colour} size={36} border={3} shadow={false} />
+              <span className="display" style={{ fontSize: 20 }} data-testid="tv-partners-direction">{e.people[0].name.toUpperCase()} → {e.people[1]?.name.toUpperCase()}</span>
+              <Portrait src={e.people[1]?.portrait} name={e.people[1]?.name ?? ''} colour={e.people[1]?.colour ?? 'ink'} size={36} border={3} shadow={false} />
+            </>
+          ) : (
+            <>
+              {e.people.map((p) => <Portrait key={p.id} src={p.portrait} name={p.name} colour={p.colour} size={36} border={3} shadow={false} />)}
+              <span className="display" style={{ fontSize: 20 }}>SILENCED</span>
+            </>
+          )}
           <span style={{ fontSize: 21, minWidth: 58, textAlign: 'right' }}><Countdown e={e} client={client} /></span>
         </motion.div>
       ))}

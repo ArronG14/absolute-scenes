@@ -102,9 +102,22 @@ const RETRO_LOOKS: { bg: string; fg: string; accent: string }[] = [
   { bg: '#1b1030', fg: '#fff', accent: '#c9a4ff' },
 ];
 
+/** Director's Cut: one motif per locked statistic. */
+const RETRO_MOTIF: Record<string, string> = { rounds: '🏁', challenges: '❓', correct: '✅', buzzes: '🔴', offences: '🚨', detentions: '🔔', accusations: '👉', bounties: '🎯', powers: '⚡', duration: '⏱' };
+
+/** "2:14:05" / "48:12" → seconds (the duration counts up like the numbers do). */
+const clockSeconds = (v: string) => (/^\d+(:\d{2}){1,2}$/.test(v) ? v.split(':').reduce((a, x) => a * 60 + Number(x), 0) : null);
+const clockText = (sec: number, withHours: boolean) => {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const x = sec % 60;
+  return withHours ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
+};
+
 function RetroCard({ stat, index }: { stat: RetroStat; index: number }) {
   const look = RETRO_LOOKS[index % RETRO_LOOKS.length];
-  const target = Number(stat.value);
+  const clock = clockSeconds(stat.value);
+  const target = clock ?? Number(stat.value);
   const [shown, setShown] = useState(0);
   useEffect(() => {
     const t0 = performance.now();
@@ -125,10 +138,13 @@ function RetroCard({ stat, index }: { stat: RetroStat; index: number }) {
       <motion.div initial={{ x: drift * 260, opacity: 0, scale: 1.15 }} animate={{ x: 0, opacity: 0.09, scale: 1 }} transition={{ duration: 3.6 }} className="display" style={{ position: 'absolute', left: 0, right: 0, top: -130, textAlign: 'center', fontSize: 1100, lineHeight: 1, color: look.accent }}>
         {stat.value}
       </motion.div>
-      <div className="display" style={{ position: 'absolute', left: 0, right: 0, top: 70, textAlign: 'center', fontSize: 34, letterSpacing: '0.4em', color: look.fg, opacity: 0.6 }}>THE NIGHT IN NUMBERS</div>
+      <div className="display" style={{ position: 'absolute', left: 0, right: 0, top: 70, textAlign: 'center', fontSize: 34, letterSpacing: '0.4em', color: look.fg, opacity: 0.6 }}>THE NIGHT IN NUMBERS · {index + 1}</div>
+      <motion.div initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 14, delay: 0.25 }} style={{ position: 'absolute', left: 0, right: 0, top: 120, textAlign: 'center', fontSize: 96 }} aria-hidden>
+        {RETRO_MOTIF[stat.id] ?? '★'}
+      </motion.div>
       <div style={{ position: 'absolute', left: 140, right: 140, top: 230, textAlign: 'center' }}>
         <motion.div initial={{ scale: 1.6, opacity: 0, filter: 'blur(10px)' }} animate={{ scale: 1, opacity: 1, filter: 'blur(0px)' }} transition={{ duration: 0.7 }} className="display" data-testid="tv-retro-value" style={{ fontSize: 340, lineHeight: 0.9, color: look.accent, textShadow: `0 0 60px ${look.accent}55` }}>
-          {Number.isFinite(target) ? shown : stat.value}
+          {clock !== null ? clockText(shown, stat.value.split(':').length === 3) : Number.isFinite(target) ? shown : stat.value}
         </motion.div>
         <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.6, duration: 0.8 }} className="display" style={{ fontSize: 80, lineHeight: 1, color: look.fg, textTransform: 'uppercase', marginTop: 20 }}>
           {stat.label}
@@ -388,7 +404,7 @@ export function TvCredits({ view }: { view: TvView }) {
           <Credit role="Hosted, directed and unnecessarily overproduced by" names={[host]} />
           <Credit role="Starring" names={c.contestants.map((x) => x.name)} />
           <Credit role="Featuring" names={games.map((g) => g.title)} small />
-          <Credit role="The Headmaster" names={[`${view.production.hostName}’s hand, on his head`]} />
+          <Credit role="The Headmaster Rule" names={[`${view.production.hostName}’s hand, on his head`]} />
           <Credit role="Laws of the land" names={['Passed, broken and repealed by everyone present']} />
           <Credit role="Music & sound" names={['Composed and synthesised in-house, at considerable expense to nobody']} small />
           <Credit role="Legal" names={['No intellectual reputations were preserved in the making of this programme.', 'Every forfeit was a shot. Diplomatic Immunity was the only way out.']} small />

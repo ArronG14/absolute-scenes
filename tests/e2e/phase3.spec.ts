@@ -33,56 +33,67 @@ test('Phase 3: wheel, reports and verdicts, bounty, powers and banners @webkit',
   await pad.getByRole('button', { name: 'Open host panel' }).click();
   await expect(pad.getByTestId('host-desk')).toBeVisible();
 
-  // ---- Opening (fast) → Headmaster → Act I → Game 1 title/demo → House Rules (reporting explained) → LEFT HAND ONLY
+  // ---- Director's Cut opening: welcome (holds) → Headmaster Rule → House Rules → LEFT HAND ONLY → wheel explainer
+  //      → seven power demos (host-paced) → first wheel (private animated phone spins) → POWERS SEALED → Act I → Game 1.
   await primary(pad, /Start the show/);
   await pad.getByTestId('host-skip-trailer').click();
   await runCeremony({ ...show, host: pad }, { fast: true });
-  await primary(pad, /Headmaster/);
-  await primary(pad, /Act One/);
-  await primary(pad, /Game 1/);
-  await pad.getByTestId('host-show-demo').click();
-  await pad.getByTestId('host-demo-skip').click();
+  await tv.waitForTimeout(3000);
+  await expect(tv.getByTestId('tv-host-entrance')).toBeVisible();
+  await shot(tv, '00-tv-welcome-holding');
+  await tv.waitForTimeout(4000);
+  await expect(tv.getByTestId('tv-host-entrance')).toBeVisible(); // still holding — no auto-advance
+  await primary(pad, /Headmaster Rule/);
+  await tv.waitForTimeout(5500);
+  await shot(tv, '01a-tv-headmaster-rule');
+  await primary(pad, /House Rules/);
   await expect(tv.getByTestId('tv-house-rules-intro')).toContainText('Snitch');
   await tv.waitForTimeout(1800);
   await shot(tv, '01-tv-house-rules-reporting');
   await pad.getByTestId('host-first-rule').click();
+  await tv.waitForTimeout(2500);
+  await shot(tv, '01b-tv-first-rule');
   await hostAct({ ...show, host: pad }, 'dismissFront');
-
-  // ---- The Wheel of Chaos (first wheel explains itself)
   await primary(pad, /Wheel of Chaos/);
   await expect(tv.getByTestId('tv-wheel')).toHaveAttribute('data-stage', 'intro');
-  await expect(tv.locator('[data-testid="tv-wheel-explainer"][data-beat="1"]')).toBeVisible({ timeout: 8000 });
+  await expect(tv.locator('[data-testid="tv-wheel-explainer"][data-beat="2"]')).toBeVisible({ timeout: 12_000 });
   await shot(tv, '02-tv-wheel-explainer');
-  await primary(pad, /Open the spins/);
+  await primary(pad, /seven powers/);
+  for (let i = 0; i < 7; i++) {
+    const demo = tv.getByTestId('ov-power-tutorial');
+    await expect(demo).toBeVisible();
+    await tv.waitForTimeout(i === 1 ? 7600 : 1200);
+    if (i === 1) await shot(tv, '02b-tv-power-demo-partners');
+    if (i === 3) await shot(tv, '02c-tv-power-demo-snitches');
+    if (i === 3) await shot(pad, '02d-ipad-next-power');
+    // No phone can spin while the powers are being explained.
+    await expect(A.page.getByTestId('wheel-spin')).toHaveCount(0);
+    await primary(pad, i < 6 ? /Next power/ : /Open the wheel/);
+  }
   await expect(A.page.getByTestId('wheel-spin')).toBeVisible();
   await shot(A.page, '03-phone-wheel-spin');
   for (const p of players) await p.page.getByTestId('wheel-spin').click();
+  await expect(A.page.getByTestId('wheel-phone')).toHaveAttribute('data-state', 'spinning');
+  await A.page.waitForTimeout(1500);
+  await shot(A.page, '03b-phone-wheel-spinning');
   await expect(tv.getByTestId('tv-wheel-seat-keira')).toHaveAttribute('data-spun', 'yes');
-  await tv.waitForTimeout(800);
   await shot(tv, '04-tv-wheel-spinning');
   await expect(A.page.getByTestId('wheel-result')).toBeVisible({ timeout: 8000 });
   await shot(A.page, '05-phone-wheel-result');
   await primary(pad, /Seal the wheel/);
-  await expect(tv.getByTestId('tv-wheel')).toHaveAttribute('data-stage', 'done');
-  // First discoveries: one anonymous tutorial per new power, each held until the host continues.
-  const seen: string[] = [];
-  for (let i = 0; i < 7; i++) {
-    const tut = tv.getByTestId('ov-power-tutorial');
-    if (!(await tut.isVisible({ timeout: 1500 }).catch(() => false))) {
-      await tv.waitForTimeout(1500);
-      if (!(await tut.isVisible().catch(() => false))) break;
-    }
-    const power = (await tut.getAttribute('data-power')) ?? '';
-    seen.push(power);
-    await tv.waitForTimeout(5000);
-    await shot(tv, `06-tv-power-tutorial-${power}`);
-    await pad.getByTestId('host-overlay-continue').click();
-    await expect(tv.locator(`[data-testid="ov-power-tutorial"][data-power="${power}"]`)).toHaveCount(0);
-  }
-  expect(seen.length).toBeGreaterThan(0);
+  await expect(tv.getByTestId('tv-powers-sealed')).toBeVisible();
+  // No acquisition tutorials or announcements, ever.
+  await tv.waitForTimeout(2000);
+  await expect(tv.getByTestId('ov-power-tutorial')).toHaveCount(0);
+  await shot(tv, '06-tv-powers-sealed');
   await shot(pad, '07-ipad-wheel-done');
-  await primary(pad, /Game 1 — ready to play/);
+  await primary(pad, /Act One/);
+  await expect(tv.getByTestId('tv-act-title')).toBeVisible();
+  await primary(pad, /Game 1/);
+  await pad.getByTestId('host-show-demo').click();
+  await pad.getByTestId('host-demo-skip').click();
   await expect(tv.getByTestId('tv-game-ready')).toBeVisible();
+  await expect(pad.getByTestId('host-house-rules')).toHaveCount(0); // no duplicate social introductions
 
   // ---- Reports: guilty, then not guilty (between questions — the TV calls them out straight away)
   await expect(A.page.getByTestId('report-button')).toBeVisible();
@@ -152,7 +163,8 @@ test('Phase 3: wheel, reports and verdicts, bounty, powers and banners @webkit',
   await expect(tv.getByTestId('ov-power-activated')).toHaveCount(0, { timeout: 12_000 });
   await tv.waitForTimeout(800);
   await shot(tv, '19-tv-banners-over-ready');
-  // A bounty claim on Kiki (who is partnered with Lisey): guilty → reward, and the partner shares the forfeit.
+  // A bounty claim on Kiki (whom Lisey chained to herself): guilty → reward. One-way Partners: Kiki's own offence
+  // never reaches Lisey (only Lisey's offences would be shared with Kiki).
   await B.page.getByTestId('claim-button').click();
   await B.page.locator('[data-testid^="report-rule-"]').first().click();
   await pad.getByTestId('host-verdict-guilty').click();
@@ -160,8 +172,8 @@ test('Phase 3: wheel, reports and verdicts, bounty, powers and banners @webkit',
   await tv.waitForTimeout(1200);
   await shot(tv, '20-tv-bounty-claimed');
   await expect(tv.getByTestId('tv-bounty-banner')).toHaveCount(0);
-  await expect(A.page.getByTestId('forfeit-card')).toBeVisible({ timeout: 10_000 }); // shared via Partners in Crime
-  await expect(D.page.getByTestId('forfeit-card')).toBeVisible();
+  await expect(D.page.getByTestId('forfeit-card')).toBeVisible({ timeout: 10_000 });
+  await expect(A.page.getByTestId('forfeit-card')).toHaveCount(0);
   await shot(pad, '21-ipad-chaos-drawer');
   await show.close();
 });

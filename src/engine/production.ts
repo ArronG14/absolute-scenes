@@ -154,11 +154,31 @@ export function computeAwards(s: ShowState, cfg: WholeShowConfig): { list: Award
     else list.push({ id, title, citation, trophy, winners: r.winners.map(winnerOut), stat: stat(r.value) });
   };
 
-  add('public-enemy', 'Public Enemy No. 1', 'For an extraordinary inability to follow basic instructions.', 'siren',
+  // Director's Cut: the final nine awards (Most Wanted, Worst Student, Bonnie & Clyde, Above the Law, Sniper,
+  // Mastermind, Wooden Spoon, Biggest Snitch, Serial Accuser). No championship points; no standings.
+  add('most-wanted', 'Most Wanted', 'For an extraordinary inability to follow basic instructions.', 'wanted',
     topBy(withHost, (p) => incidents.filter((i) => i.offenderId === p.id).length), (v) => plural(v, 'House Rule offence'), 'Nobody broke a House Rule');
 
   add('worst-student', 'The Worst Student', 'For consistently demonstrating the attention span of a fucking goldfish.', 'bell',
     topBy(contestants, (p) => detentions.filter((h) => h.loserId === p.id).length), (v) => plural(v, 'detention'), 'Nobody lost a Headmaster');
+
+  // Bonnie & Clyde: the pair (unordered) with most genuinely shared AND jointly resolved Partners in Crime forfeits.
+  const pairs = bonnieAndClyde(s);
+  const best = Math.max(0, ...Object.values(pairs).map((x) => x.count));
+  if (!best) skipped.push({ id: 'bonnie-clyde', title: 'Bonnie & Clyde', why: 'No Partners in Crime forfeit was shared and resolved' });
+  else {
+    const top = Object.values(pairs).filter((x) => x.count === best);
+    const byId = new Map(contestants.map((p) => [p.id, p]));
+    const winners = [...new Set(top.flatMap((x) => x.ids))].map((id) => byId.get(id)).filter((p): p is Person => !!p);
+    list.push({
+      id: 'bonnie-clyde',
+      title: 'Bonnie & Clyde',
+      citation: 'For an outstanding commitment to going down together.',
+      trophy: 'handcuffs',
+      winners: winners.map(winnerOut),
+      stat: `${top.map((x) => x.ids.map((id) => byId.get(id)?.name ?? id).join(' & ')).join(' · ')}: ${plural(best, 'shared forfeit')}${top.length > 1 ? ' each' : ''}`,
+    });
+  }
 
   add('above-the-law', 'Above the Law', 'For successfully avoiding the consequences of their own actions.', 'shield',
     topBy(contestants, (p) => redemptions.filter((r) => r.contestantId === p.id).length), (v) => `${plural(v, 'Diplomatic Immunity', 'Diplomatic Immunities')} used`, 'No immunity was redeemed');
@@ -221,61 +241,65 @@ export function computeAwards(s: ShowState, cfg: WholeShowConfig): { list: Award
   return { list, skipped };
 }
 
+/**
+ * Bonnie & Clyde pairs: a qualifying event is a Partners in Crime share (the activator offended, the chosen
+ * partner got the shared forfeit) where BOTH obligations were genuinely resolved (done, immunity or freedom —
+ * not cancelled or voided). Unordered pair key; each shared incident counts once.
+ */
+export function bonnieAndClyde(s: ShowState): Record<string, { ids: [string, string]; count: number }> {
+  const soc = s.social;
+  const out: Record<string, { ids: [string, string]; count: number }> = {};
+  const resolved = new Set(['cleared', 'waived', 'bought', 'transferred']);
+  const seen = new Set<string>();
+  for (const x of soc?.chaos?.extras ?? []) {
+    if (x.reason !== 'partner' || !['cleared', 'waived', 'bought'].includes(x.status)) continue;
+    const inc = soc?.incidents.find((i) => i.id === x.incidentId && !i.voided);
+    if (!inc || !resolved.has(inc.forfeit ?? 'outstanding')) continue;
+    const ids = [inc.offenderId, x.holderId].sort() as [string, string];
+    const key = ids.join('|');
+    if (seen.has(`${key}:${inc.id}`)) continue;
+    seen.add(`${key}:${inc.id}`);
+    (out[key] ??= { ids, count: 0 }).count += 1;
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- the night in numbers (finale retrospective)
 
 export function computeRetro(s: ShowState, now: number, cfg: WholeShowConfig): RetroStat[] {
+  // Director's Cut: exactly these ten, in this order, genuine values only (zero is shown, never substituted).
+  void cfg;
   const p = ensureProduction(s);
   const soc = s.social;
-  const ids = new Set(s.contestants.map((c) => c.id));
   const ev = (k: StatKind) => p.events.filter((e) => e.kind === k).length;
-  const main = s.ledger.filter((e) => ids.has(e.contestantId));
-  const earned = main.filter((e) => e.points > 0).reduce((a, e) => a + e.points, 0);
-  const lost = main.filter((e) => e.points < 0).reduce((a, e) => a - e.points, 0);
-  const gambled = main.filter((e) => e.gameId === BB).reduce((a, e) => a + Math.abs(e.points), 0);
-  const incidents = (soc?.incidents ?? []).filter((i) => !i.voided);
+  const rounds = (soc?.rounds ?? []).length;
+  const challenges = (p.challenges ?? []).length;
+  const offences = (soc?.incidents ?? []).filter((i) => !i.voided).length;
   const detentions = (soc?.headmaster ?? []).filter((h) => !h.voided).length;
-  const rulesMade = (soc?.ruleLog ?? []).filter((r) => r.type === 'added').length;
-  const repealed = (soc?.ruleLog ?? []).filter((r) => r.type !== 'added').length;
-  const grants = soc?.immunityAnnounced.length ?? 0;
-  const used = soc?.redemptions.length ?? 0;
-  const vars = (soc?.varLog ?? []).filter((v) => v.outcome && v.outcome !== 'cancelled');
-  const overturned = vars.filter((v) => v.outcome === 'overturned').length;
-  // Phase 3.1 Back Chat: wagers are championship adjustments keyed back-chat:bet:… (not host decisions).
-  const bcBets = p.adjustments.filter((a) => a.id.startsWith('back-chat:bet:'));
-  const bcWon = bcBets.filter((a) => a.amount > 0);
-  const bcGain = bcWon.reduce((x, a) => x + a.amount, 0);
-  const bcLoss = bcBets.filter((a) => a.amount < 0).reduce((x, a) => x - a.amount, 0);
-  const bcCracked = p.events.filter((e) => e.gameId === 'back-chat' && e.kind === 'correct').length;
-  const adjust = p.adjustments.filter((a) => !a.id.startsWith('back-chat:'));
-  const minutes = p.showStartedAt ? Math.round((now - p.showStartedAt) / 60000) : 0;
-  const breakMin = Math.round(p.intermission.totalMs / 60000);
-  const rulesBroken = new Set(incidents.map((i) => i.ruleId)).size;
-  const stats: (RetroStat | null)[] = [
-    minutes > 0 ? { id: 'minutes', value: String(minutes), label: 'minutes of television' } : null,
-    { id: 'rounds', value: String(soc?.rounds.length ?? 0), label: 'rounds played' },
+  const cases = soc?.chaos?.cases ?? [];
+  const successful = cases.filter((k) => k.status === 'guilty').length;
+  const bounties = cases.filter((k) => k.status === 'guilty' && k.kind === 'bounty').length;
+  const tokens = soc?.chaos?.tokens ?? [];
+  // A power counts once when it is genuinely used: spent (usedAt), Above the Law armed on a target, plus every
+  // Diplomatic Immunity redeemed. Acquisitions, demos and refused/cancelled attempts never count.
+  const powers = tokens.filter((t) => t.kind !== 'immunity' && (t.usedAt !== null || (t.kind === 'aboveLaw' && t.targetId))).length + (soc?.redemptions.length ?? 0);
+  const ms = p.showStartedAt ? Math.max(0, now - p.showStartedAt) : 0;
+  const h = Math.floor(ms / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000);
+  const sec = Math.floor((ms % 60_000) / 1000);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return [
+    { id: 'rounds', value: String(rounds), label: rounds === 1 ? 'round completed' : 'rounds completed' },
+    { id: 'challenges', value: String(challenges), label: 'unique questions and challenges played' },
     { id: 'correct', value: String(ev('correct')), label: 'correct answers' },
-    { id: 'wrong', value: String(ev('incorrect')), label: 'wrong answers, confidently delivered' },
-    { id: 'buzzes', value: String(ev('buzz')), label: 'buzzers slammed' },
-    { id: 'steals', value: String(ev('steal')), label: 'shameless steals' },
-    { id: 'earned', value: String(earned), label: 'points won' },
-    { id: 'lost', value: String(lost), label: 'points thrown away' },
-    { id: 'gambled', value: String(gambled), label: 'points gambled on The Blind Bet' },
-    { id: 'backchat-cracked', value: String(bcCracked), label: bcCracked === 1 ? 'name cracked backwards' : 'names cracked backwards' },
-    { id: 'backchat-bets', value: String(bcBets.length), label: `bets at the Back Chat tables${bcBets.length ? ` · ${bcWon.length} came in` : ''}` },
-    { id: 'backchat-won', value: String(bcGain), label: 'points won betting on Back Chat' },
-    { id: 'backchat-lost', value: String(bcLoss), label: 'points lost to the Back Chat house' },
-    { id: 'rules-made', value: String(rulesMade), label: rulesMade === 1 ? 'House Rule passed into law' : 'House Rules passed into law' },
-    { id: 'repealed', value: String(repealed), label: 'laws repealed' },
-    { id: 'offences', value: String(incidents.length), label: `rule breaks${rulesBroken > 1 ? ` across ${rulesBroken} different laws` : ''}` },
-    { id: 'detentions', value: String(detentions), label: detentions === 1 ? 'detention from the Headmaster' : 'detentions from the Headmaster' },
-    { id: 'immunity', value: String(grants), label: grants === 1 ? 'Diplomatic Immunity unlocked' : 'Diplomatic Immunities unlocked' },
-    { id: 'immunity-used', value: String(used), label: 'forfeits dodged with immunity' },
-    { id: 'var', value: String(vars.length), label: `VAR reviews${overturned ? ` · ${overturned} overturned` : ''}` },
-    { id: 'adjust', value: String(adjust.length), label: `points decisions made purely because ${cfg.hostName} said so` },
-    { id: 'break', value: String(breakMin), label: breakMin === 1 ? 'minute of intermission' : 'minutes of intermission' },
+    { id: 'buzzes', value: String(ev('buzz')), label: 'accepted buzzes' },
+    { id: 'offences', value: String(offences), label: offences === 1 ? 'House Rule broken' : 'House Rules broken' },
+    { id: 'detentions', value: String(detentions), label: detentions === 1 ? 'Headmaster detention' : 'Headmaster detentions' },
+    { id: 'accusations', value: String(successful), label: successful === 1 ? 'successful accusation' : 'successful accusations' },
+    { id: 'bounties', value: String(bounties), label: bounties === 1 ? 'bounty claimed' : 'bounties claimed' },
+    { id: 'powers', value: String(powers), label: powers === 1 ? 'power activated' : 'powers activated' },
+    { id: 'duration', value: h ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`, label: h ? 'hours · minutes · seconds of live show' : 'minutes · seconds of live show' },
   ];
-  // Skip irrelevant zero stats.
-  return stats.filter((x): x is RetroStat => !!x && x.value !== '0');
 }
 
 // ---------------------------------------------------------------- podium

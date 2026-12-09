@@ -217,8 +217,6 @@ describe('Forfeits and Diplomatic Immunity on the phone (Phase 2 §4.4)', () => 
     const h = harness({}, { rehearsal: true });
     void h;
     t.h.openShow();
-    t.h.host({ type: 'show.introduceGame' });
-    t.h.host({ type: 'show.introduceGame' });
     t.h.host({ type: 'show.houseRules' });
     t.h.host({ type: 'show.announceFirstRule' });
     t.social({ type: 'dismissOverlay', overlayId: t.h.state.social!.overlays[0].id });
@@ -245,7 +243,7 @@ describe('Forfeits and Diplomatic Immunity on the phone (Phase 2 §4.4)', () => 
     t.social({ type: 'headmaster', loserId: t.d, requestId: 'h1' });
     const hm = t.pv(t.d).social.forfeits[0];
     expect(hm.kind).toBe('headmaster');
-    expect(() => t.phone(t.d, { type: 'redeemImmunity', kind: 'headmaster', id: hm.id })).toThrow(/No Diplomatic Immunity/);
+    expect(() => t.phone(t.d, { type: 'redeemImmunity', kind: 'headmaster', id: hm.id })).toThrow(/Headmaster detentions/); // Director's Cut: no powers on the Headmaster Rule
     t.social({ type: 'clearForfeit', kind: 'headmaster', id: hm.id });
     expect(t.pv(t.d).social.forfeits).toEqual([]);
   });
@@ -281,8 +279,9 @@ describe('Awards from genuine statistics (Phase 2 §7)', () => {
     ];
     const { list, skipped } = computeAwards(s, wholeShow);
     const by = (id: string) => list.find((x) => x.id === id)!;
-    expect(by('public-enemy').winners.map((w) => w.id).sort()).toEqual(['alise', 'host']); // joint; voided excluded
-    expect(by('public-enemy').stat).toBe('2 House Rule offences');
+    expect(by('most-wanted').winners.map((w) => w.id).sort()).toEqual(['alise', 'host']); // joint; voided excluded
+    expect(by('most-wanted').stat).toBe('2 House Rule offences');
+    expect(by('most-wanted').title).toBe('Most Wanted');
     expect(by('worst-student').winners.map((w) => w.id)).toEqual(['keira']);
     expect(by('sniper').winners.map((w) => w.id)).toEqual(['keisha']); // 1/1 beats 1/2; Keira has no graded answers
     expect(by('mastermind').winners).toEqual([expect.objectContaining({ id: 'guest' })]); // host included
@@ -291,7 +290,9 @@ describe('Awards from genuine statistics (Phase 2 §7)', () => {
     expect(list.map((x) => x.id)).not.toContain('financial-ruin');
     // Keisha outright last in Game 1, Keira in the Specialist Round (guest excluded); Game 2 was a tie for last.
     expect(by('wooden-spoon').winners.map((w) => w.id)).toEqual(['keisha', 'keira']);
-    expect(skipped.map((x) => x.id)).toEqual(['above-the-law', 'biggest-snitch', 'serial-accuser']);
+    expect(skipped.map((x) => x.id)).toEqual(['bonnie-clyde', 'above-the-law', 'biggest-snitch', 'serial-accuser']);
+    // Director's Cut: exactly these nine, in this order.
+    expect([...list, ...skipped].map((x) => x.id).sort()).toEqual(['above-the-law', 'biggest-snitch', 'bonnie-clyde', 'mastermind', 'most-wanted', 'serial-accuser', 'sniper', 'wooden-spoon', 'worst-student']);
   });
 
   it('finale: retrospective → TV trailer report → podium hidden until each reveal; ties resolved only by reordering', () => {
@@ -309,8 +310,11 @@ describe('Awards from genuine statistics (Phase 2 §7)', () => {
     }
     t.h.host({ type: 'show.startFinale' });
     const f = t.h.state.production!.finale!;
-    expect(f.retro.find((r) => r.id === 'earned')).toMatchObject({ value: '80' });
-    expect(f.retro.every((r) => r.value !== '0')).toBe(true);
+    // Director's Cut: exactly ten locked statistics, in order; zero is a real value (never substituted).
+    expect(f.retro.map((r) => r.id)).toEqual(['rounds', 'challenges', 'correct', 'buzzes', 'offences', 'detentions', 'accusations', 'bounties', 'powers', 'duration']);
+    expect(f.retro.find((r) => r.id === 'detentions')).toMatchObject({ value: '1' });
+    expect(f.retro.find((r) => r.id === 'rounds')).toMatchObject({ value: '0' });
+    expect(JSON.stringify(f.retro)).not.toMatch(/Kiki|Lisey|K-Dawg|alise|keisha|keira/); // no standings, no names
     expect(t.host().production.ties).toMatch(/tied for 1st/);
     expect(() => t.h.host({ type: 'show.tiebreak', order: [t.d, t.a, t.b] })).toThrow(/same score/);
     t.h.host({ type: 'show.tiebreak', order: [t.b, t.a, t.d] });
@@ -464,8 +468,6 @@ describe('Desk: a held moment on the TV is the main button (never looks frozen)'
   it('after LEFT HAND ONLY the primary action clears the proclamation; the next step stays underneath', () => {
     const t = registered();
     t.h.openShow();
-    t.h.host({ type: 'show.introduceGame' });
-    t.h.host({ type: 'show.introduceGame' });
     t.h.host({ type: 'show.houseRules' });
     t.h.host({ type: 'show.announceFirstRule' });
     const d = t.host().production;

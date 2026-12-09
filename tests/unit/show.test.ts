@@ -164,14 +164,14 @@ describe('Rehearsal: jump to game', () => {
     h.player(ids[0], { type: 'buzz', qid });
     h.game({ type: 'judge', qid, correct: true });
     expect(h.state.ledger).toHaveLength(1);
-    h.host({ type: 'show.jumpToGame', gameIndex: 3 });
+    h.jump(3);
     expect(h.state).toMatchObject({ phase: 'gameIntro', gameIndex: 3, game: null });
     expect(h.state.contestants).toHaveLength(3);
     expect(h.state.ledger).toHaveLength(1);
     expect(h.view({ role: 'host' }).undo).toBeNull();
     h.host({ type: 'show.startGame' });
     expect(h.view({ role: 'host' }).game.kind).toBe('sitd');
-    h.host({ type: 'show.jumpToGame', gameIndex: 0, resetScores: true });
+    h.jump(0, true);
     expect(h.state.ledger).toHaveLength(0);
     expect(h.state.phase).toBe('gameIntro');
   });

@@ -1,0 +1,148 @@
+import { expect, test, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import { E2E_PIN } from '../../playwright.config';
+import { SCREEN_DIR, hostAct, openShow, primary, startGame01, type Show } from './fixtures';
+
+/**
+ * Director's Cut (docs/16-directors-cut.md) — the social layer in a live game, then the final nine awards and
+ * the ten-screen Night in Numbers. iPad-size host. Screenshots: test-screens/dc-<browser>-*.png.
+ *   one-way Partners banner · Snitches turned on the Host (double forfeit) · compact forfeit badge during play ·
+ *   forfeit panel · Buy Your Freedom confirm + TV toast over an active question · host Resume after a power ·
+ *   host shots-owed controls · Most Wanted / Worst Student / Bonnie & Clyde · Night in Numbers → finale.
+ */
+test.use({ actionTimeout: 15_000 });
+
+test('Director’s Cut: powers, forfeits, Buy Your Freedom, Resume, nine awards, ten statistics @webkit', async ({ browser, browserName }) => {
+  test.setTimeout(420_000);
+  fs.mkdirSync(SCREEN_DIR, { recursive: true });
+  const show: Show = await openShow(browser, [
+    { name: 'Lisey', colour: 'bubblegum' },
+    { name: 'K-Dawg', colour: 'teal' },
+    { name: 'Kiki', colour: 'tangerine' },
+  ]);
+  const { tv, players } = show;
+  const [A, B, D] = players;
+  const shot = (p: Page, n: string) => show.shot(p, `dc-${browserName}-${n}`);
+  const padCtx = await browser.newContext({ viewport: { width: 1133, height: 744 }, hasTouch: true });
+  show.contexts.push(padCtx);
+  const pad = await padCtx.newPage();
+  await pad.goto('/host');
+  await pad.getByLabel('Host PIN').fill(E2E_PIN);
+  await pad.getByRole('button', { name: 'Open host panel' }).click();
+  await expect(pad.getByTestId('host-desk')).toBeVisible();
+  const S = { ...show, host: pad };
+  const act = (a: Record<string, unknown>) => hostAct(S, a);
+  await startGame01(S);
+
+  // ---- Partners in Crime (one-way): Lisey → K-Dawg. Between questions: plays ~5 s and clears itself.
+  await act({ type: 'test.givePower', contestantId: 'alise', kind: 'partners' });
+  await A.page.getByTestId('powers-button').click();
+  await A.page.getByTestId('power-use-partners').first().click();
+  await A.page.getByTestId('power-target-keisha').click();
+  await expect(tv.getByTestId('ov-power-activated')).toHaveAttribute('data-power', 'partners');
+  await expect(tv.getByTestId('ov-power-activated')).toHaveCount(0, { timeout: 12_000 });
+  await expect(tv.getByTestId('tv-partners-direction')).toHaveText('LISEY → K-DAWG');
+  await shot(tv, '01-tv-partners-banner');
+
+  // ---- The host catches Lisey himself → Lisey's forfeit, shared with K-Dawg (her partner) — not the other way round.
+  await act({ type: 'social', action: { type: 'ruleBreak', offenderId: 'alise', ruleId: '$firstRule', requestId: 'dc1' } });
+  await expect(A.page.getByTestId('forfeit-badge')).toBeVisible({ timeout: 12_000 });
+  await expect(B.page.getByTestId('forfeit-count')).toHaveText('1'); // the shared one
+  await act({ type: 'social', action: { type: 'ruleBreak', offenderId: 'keisha', ruleId: '$firstRule', requestId: 'dc2' } });
+  await expect(B.page.getByTestId('forfeit-count')).toHaveText('2', { timeout: 12_000 });
+  await expect(A.page.getByTestId('forfeit-count')).toHaveText('1'); // K-Dawg's own offence never touches Lisey
+
+  // ---- Snitches Get Stitches on the HOST (he caught K-Dawg himself) → DOUBLE forfeit for Arron.
+  await act({ type: 'test.givePower', contestantId: 'keisha', kind: 'snitches' });
+  await B.page.getByTestId('forfeit-badge').click();
+  await expect(B.page.getByTestId('react-snitches')).toContainText('Arron');
+  await B.page.getByTestId('react-snitches').click();
+  await expect(tv.locator('[data-testid="ov-power-activated"][data-host="yes"]')).toBeVisible({ timeout: 12_000 });
+  await tv.waitForTimeout(2600);
+  await shot(tv, '02-tv-host-caught-out');
+  expect(await tv.locator('[data-testid="ov-power-activated"]').textContent()).not.toMatch(/Headmaster/i);
+  await expect(tv.getByTestId('ov-power-activated')).toHaveCount(0, { timeout: 12_000 });
+
+  // ---- During a live question: the compact badge never covers the game; the panel; Buy Your Freedom; the toast.
+  await pad.getByTestId('host-next').click();
+  await pad.getByTestId('host-start-question').click();
+  await expect(D.page.getByTestId('buzzer')).toBeVisible();
+  await shot(A.page, '03-phone-badge-during-play');
+  await A.page.getByTestId('forfeit-badge').click();
+  await expect(A.page.getByTestId('forfeit-panel')).toBeVisible();
+  await A.page.waitForTimeout(300);
+  await shot(A.page, '04-phone-forfeit-panel');
+  await A.page.getByTestId('buy-freedom').first().click();
+  await shot(A.page, '05-phone-freedom-confirm');
+  await A.page.getByTestId('freedom-confirm-yes').click();
+  await expect(tv.getByTestId('tv-freedom-toast')).toBeVisible();
+  await tv.waitForTimeout(500);
+  await shot(tv, '06-tv-freedom-toast-over-game');
+  await expect(tv.getByTestId('tv-freedom-toast')).toHaveCount(0, { timeout: 6000 }); // ~3 s, never a takeover
+  await expect(A.page.getByTestId('forfeit-card')).toHaveCount(0);
+
+  // ---- A power mid-question: the game freezes and the host gets an obvious Resume.
+  await pad.getByTestId('host-next').click().catch(() => undefined);
+  await act({ type: 'test.givePower', contestantId: 'keira', kind: 'silence' });
+  await D.page.getByTestId('powers-button').click();
+  await D.page.getByTestId('power-use-silence').first().click();
+  await D.page.getByTestId('power-target-alise').click();
+  await expect(tv.getByTestId('ov-power-activated')).toHaveAttribute('data-power', 'silence', { timeout: 12_000 });
+  const resume = pad.getByTestId('host-overlay-continue');
+  if (await resume.isVisible({ timeout: 4000 }).catch(() => false)) {
+    await expect(resume).toContainText(/Resume|Continue/);
+    await shot(pad, '07-ipad-resume');
+    await resume.click();
+  }
+  await expect(tv.getByTestId('tv-effect-silence')).toBeVisible({ timeout: 12_000 });
+
+  // ---- Host: the shots owed (contestants, rule, Done / Cancel — including his own double).
+  await pad.getByTestId('host-fab-chaos').click();
+  await expect(pad.getByTestId('host-shots-owed')).toBeVisible();
+  await shot(pad, '08-ipad-shots-owed');
+  // Resolve K-Dawg's shared Partners forfeit (Lisey already bought hers) → a Bonnie & Clyde event.
+  const kdawg = pad.locator('[data-testid="host-owed-K-Dawg"]');
+  while ((await kdawg.count()) > 0) await kdawg.first().getByTestId('host-shot-taken').click().then(() => pad.waitForTimeout(250));
+  await act({ type: 'social', action: { type: 'headmaster', loserId: 'keira', requestId: 'hm1' } });
+  await pad.waitForTimeout(4600);
+  await act({ type: 'social', action: { type: 'headmaster', loserId: 'keira', requestId: 'hm2' } });
+
+  // ---- The final nine awards (only the qualifying ones play).
+  await act({ type: 'show.jumpToGame', gameIndex: 10 });
+  await primary(pad, /Start the awards/);
+  const want: Record<string, string> = { 'Most Wanted': 'most-wanted', 'The Worst Student': 'worst-student', 'Bonnie & Clyde': 'bonnie-clyde' };
+  const shown: string[] = [];
+  for (let i = 0; i < 12; i++) {
+    await expect(tv.getByTestId('tv-awards')).toBeVisible();
+    if (shown.length) await expect(tv.getByTestId('tv-awards')).not.toHaveAttribute('data-award', shown[shown.length - 1]);
+    const id = await tv.getByTestId('tv-awards').getAttribute('data-award');
+    await primary(pad, /Reveal/);
+    await expect(tv.getByTestId('tv-award-stat')).toBeVisible({ timeout: 15_000 });
+    await tv.waitForTimeout(2500);
+    if (id) shown.push(id);
+    if (id && want[id]) await shot(tv, `09-tv-award-${want[id]}`);
+    const label = (await pad.locator('.desk-primary').textContent()) ?? '';
+    if (/Grand Finale/.test(label)) break;
+    await primary(pad, /Next award/);
+  }
+  expect(shown.slice(0, 3)).toEqual(['Most Wanted', 'The Worst Student', 'Bonnie & Clyde']);
+  // ---- Night in Numbers: exactly ten screens, then "And it all comes down to this".
+  await primary(pad, /Grand Finale/);
+  const seen: string[] = [];
+  for (let i = 0; i < 400 && seen.length < 10; i++) {
+    const stat = await tv.locator('[data-stage="retro"]').getAttribute('data-stat').catch(() => null);
+    if (stat && !seen.includes(stat)) {
+      seen.push(stat);
+      if (['rounds', 'offences', 'duration'].includes(stat)) {
+        await tv.waitForTimeout(1500);
+        await shot(tv, `10-tv-retro-${seen.length}-${stat}`);
+      }
+    }
+    await tv.waitForTimeout(150);
+  }
+  expect(seen).toEqual(['rounds', 'challenges', 'correct', 'buzzes', 'offences', 'detentions', 'accusations', 'bounties', 'powers', 'duration']);
+  await expect(tv.locator('[data-stage="comes-down"]')).toBeVisible({ timeout: 12_000 });
+  await tv.waitForTimeout(3300);
+  await shot(tv, '11-tv-comes-down-to-this');
+  await show.close();
+});

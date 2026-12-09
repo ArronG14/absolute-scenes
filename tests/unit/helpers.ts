@@ -210,6 +210,14 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
       h.host({ type: 'show.startGame' });
       return [a.id, b.id, d.id] as const;
     },
+    /** Rehearsal jump (Director's Cut: the round's own Wheel of Chaos comes first) → the game's ready card. */
+    jump(gameIndex: number, resetScores = false) {
+      h.host({ type: 'show.jumpToGame', gameIndex, ...(resetScores ? { resetScores: true } : {}) } as ShowAction);
+      if (state.phase === 'wheel') {
+        h.host({ type: 'show.wheelFinish' });
+        h.host({ type: 'show.introduceGame' });
+      }
+    },
     game0() {
       return h.view({ role: 'host' }).game;
     },

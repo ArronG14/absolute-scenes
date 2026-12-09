@@ -249,6 +249,12 @@ Suspected / fragile:
 - Phones/host get the active person's display name only after `revealedAt`/live (`playerCeremony`); the TV gets the card at intro start (needed for the instant reveal). Add a frame check if you change either.
 - `whole.profiles` and Game 01's answers are personal/answer-key data in tracked files: check repo visibility before any push.
 
+### Pitfalls (Director's Cut — `docs/16-directors-cut.md`)
+- The opening's House Rules + first wheel live BEFORE Act I now (`desk.ts` hostEntrance/headmaster/houseRulesIntro/wheel). Game 1's wheel is only offered in the opening; later rounds: act title → wheel → game.
+- Never announce acquisitions. Use `powerAnnouncement()` for activations. Question immunity notices go to `soc.privateMoments` (phone only).
+- `ShotsOwed` (host) is the only place a shot is completed; phones offer powers and Buy Your Freedom only.
+- E2E: `startGame01` skips the wheel with `host-wheel-skip` at the House Rules step; the full wheel/demos are in `phase3.spec`.
+
 ### Pitfalls (Phase 3.1)
 - Never commit the Back Chat family names (public repo); they load from `data/private/back-chat-family.json`.
 - Phones must be on `https://<ip>:3443` to record (secure context). The TV can stay on http://localhost.

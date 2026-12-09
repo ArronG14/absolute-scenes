@@ -342,18 +342,17 @@ describe('Back Chat — real audio reversal', () => {
 });
 
 describe('Back Chat — statistics', () => {
-  it('Night in Numbers: names cracked, bets placed/won, gross gains and losses; never counted as host decisions or Blind Bet gambling', async () => {
+  it('Night in Numbers (Director’s Cut): turns played count as challenges; bets never count as accusations, powers or host decisions', async () => {
     const { computeRetro } = await import('../../src/engine/production');
     const x = game();
     x.toReveal({ bets: [[x.others()[0], 'correct', 12], [x.others()[1], 'incorrect', 5]] });
     x.g({ type: 'verdict', correct: true });
     const r = computeRetro(x.h.state, x.h.now, x.h.env().whole);
+    expect(r.map((s) => s.id)).toEqual(['rounds', 'challenges', 'correct', 'buzzes', 'offences', 'detentions', 'accusations', 'bounties', 'powers', 'duration']);
     const v = (id: string) => r.find((s) => s.id === id)?.value;
-    expect(v('backchat-cracked')).toBe('1');
-    expect(v('backchat-bets')).toBe('2');
-    expect(v('backchat-won')).toBe('12');
-    expect(v('backchat-lost')).toBe('5');
-    expect(v('adjust')).toBeUndefined(); // no host decisions
-    expect(v('gambled')).toBeUndefined(); // Blind Bet only
+    expect(v('challenges')).toBe('1'); // one Back Chat turn played
+    expect(v('correct')).toBe('1');
+    expect(v('accusations')).toBe('0');
+    expect(v('powers')).toBe('0');
   });
 });

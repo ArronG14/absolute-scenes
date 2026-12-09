@@ -232,7 +232,7 @@ export function TvHeadmasterIntro({ view }: { view: TvView }) {
       <div style={{ position: 'absolute', left: 70, top: 60, right: 70, bottom: 60, background: '#1f4d3a', border: `22px solid #8a5a2b`, boxShadow: `inset 0 0 120px rgba(0,0,0,0.5), 16px 16px 0 ${INK}` }}>
         <div aria-hidden style={{ ...full, opacity: 0.12, backgroundImage: 'radial-gradient(#fff 1px, transparent 1px)', backgroundSize: '6px 6px' }} />
         <motion.div initial={{ opacity: 0, x: -40 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.8 }} style={{ position: 'absolute', left: 80, top: 50, fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 130, color: '#f3f1e7', textShadow: '0 0 2px rgba(255,255,255,0.6)' }}>
-          The Headmaster
+          The Headmaster Rule
         </motion.div>
         <motion.div aria-hidden initial={{ y: -300, rotate: -20 }} animate={{ y: 0, rotate: 8 }} transition={{ ...spring.slam, delay: 0.6 }} style={{ position: 'absolute', right: 110, top: 50, fontSize: 210 }}>🫳</motion.div>
         <div style={{ position: 'absolute', left: 100, top: 300, right: 100, display: 'flex', flexDirection: 'column', gap: 34 }}>

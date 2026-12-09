@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 9 December 2026 — **Phase 3.1 (Back Chat, 06A real media, 06B off) delivered: `docs/15-phase-3-1.md`.** Previously: Phase 2.1 + 2.2 + the producer's rehearsal-round changes pushed to `main`; **Phase 3 (The Chaos Expansion, `docs/14-phase-3.md`) accepted on automated evidence, committed locally (tag `phase3-baseline`), not pushed.** **In progress: physical rehearsals.** Show date: **Saturday 12 December 2026**.
+Last updated: 9 December 2026 (evening) — **Director's Cut implemented locally (not pushed): `docs/16-directors-cut.md`.** Before that: **Phase 3.1 (Back Chat, 06A real media, 06B off) delivered: `docs/15-phase-3-1.md`.** Previously: Phase 2.1 + 2.2 + the producer's rehearsal-round changes pushed to `main`; **Phase 3 (The Chaos Expansion, `docs/14-phase-3.md`) accepted on automated evidence, committed locally (tag `phase3-baseline`), not pushed.** **In progress: physical rehearsals.** Show date: **Saturday 12 December 2026**.
 
 Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` implemented and verified by automated tests · `[M]` manually verified by the producer · `[?]` outstanding decision/dependency · `[D]` deferred.
 **Automated ≠ physical.** `[x]` means verified in automated browsers (Chromium; WebKit for phone controls) on one machine. Real phones/TV have only been used by the producer for a manual run of Game 01.
@@ -38,6 +38,7 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 - [x] Show name: **The Big Fam Quiz of the Year 2026** (`src/config/brand.ts`).
 - [x] Host discretionary points (championship only), scheduled leaderboards, awards, final podium (Phase 2)
 - [D] Smart lighting
+- [x] Director's Cut (automated only): opening order, seven demos before the first wheel, private acquisitions, one-way Partners, Snitches on the Host, forfeit badge/panel + host-only completion + Buy Your Freedom, power interruptions with Resume, nine awards, ten statistics, content corrections, Q01 immunity bug fixed. [?] Real devices; [?] two Game 03 source caveats; [?] 11 vs 12 immunity designations.
 - [x] Phase 3.1 (automated only): Game 09 Back Chat (`docs/games/09-back-chat.md`), 06B off by default, ten real 06A recordings + full clip, HTTPS microphones. [?] Real-device microphone/certificate test; [?] 06A credits unverified.
 - [x] Phase 3 — The Chaos Expansion (automated only; checklist and producer decisions in `docs/14-phase-3.md`): reports + verdicts, bounty, Wheel of Chaos, seven powers, banners, tutorials, 2-rule cap, eight awards. Forfeits stay a shot (producer decision, 8 Dec, overriding Section 15's optional forfeits).
 
@@ -57,6 +58,8 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 | 9 | Game 9 (to be announced) | — | [D] Separate future package (personalised finale); slot kept and skipped. Don't implement or revive the old Final Gamble. |
 
 ## Verification log
+
+- 2026-12-09 (Director's Cut, local only — not pushed) — typecheck clean; **290 unit tests**; production build OK; **full Playwright run 51/52** (Chromium + WebKit, 34.8 min) on the delivered build; the one failure (WebKit Game 08 crash/restart) was a test race — the host tapped Pass while its socket was still reconnecting after the second restart (the app correctly answered "try again") — the test now waits for the host as well and passes on both engines; `directorsCut.spec.ts` re-run green on both engines after the final host-drawer tweak. Found and fixed on the way: the Q01 immunity (rehearsal-only TEST designation), a third Game 01 immunity slot (Q17), Game 03 Set 5's answer order, and Buy Your Freedom wrongly clearing a partner's shared forfeit. Screenshots `test-screens/p3-*`, `dc-*` reviewed. **Not run on the physical kit.**
 
 - 2026-12-09 (Phase 3.1 — Back Chat, real 06A media, 06B off) — typecheck clean; **278 unit tests**; production build OK; **full Playwright run 50/50 passed** (Chromium + WebKit, 29.1 min) incl. new `phase31.spec.ts` (default lineup, HTTPS, Back Chat end to end on both engines with a real AAC recording, Chromium fake-microphone reversal check, 06A real media + full clip). Screenshots `test-screens/p31-*` reviewed; fixed on the way: rules-card visuals, demo/ready-card capture timing. **Not run on the physical iPhones/iPad/TV; certificate install and microphones untested on devices.**
 

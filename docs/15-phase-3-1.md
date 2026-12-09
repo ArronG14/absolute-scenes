@@ -756,6 +756,8 @@ After this phase, we move into final content completion, physical rehearsal and 
 
 ---
 
+> **Superseded in part by the Director's Cut (`docs/16-directors-cut.md`, 9 Dec 2026):** opening order, acquisition tutorials removed, one-way Partners, Snitches on the Host, Headmaster untouched by powers, forfeits/Buy Your Freedom, nine awards, ten statistics. Where they conflict, docs/16 wins.
+
 # Implementation status (maintained by development)
 
 Status keys: `[x]` verified by automated tests (Chromium + WebKit on this laptop) — **not on the physical devices**; `[~]` partly; `[?]` needs the producer / real devices.

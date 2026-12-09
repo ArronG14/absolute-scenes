@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import { E2E_PIN } from '../../playwright.config';
-import { PHONE_VIEWPORT, SCREEN_DIR, TV_VIEWPORT, hostAct, register } from './fixtures';
+import { PHONE_VIEWPORT, SCREEN_DIR, TV_VIEWPORT, hostAct, register, sealRehearsalWheel } from './fixtures';
 
 /**
  * Phase 2.2 quick rehearsal: TV + iPad host + ONE real phone, two simulated
@@ -60,15 +60,16 @@ test('Phase 2.2: quick rehearsal with one real phone and two simulated contestan
     await register(phone, 'keira', 'Arron', 'tomato', 'Testing, testing.');
     await expect(tv.getByTestId('tv-all-registered')).toBeVisible();
 
-    // Skip the opening → Game 1 ready card (normal host progression from here).
+    // Skip the opening (Director's Cut) → LEFT HAND ONLY is in force and Game 1 still gets its own wheel:
+    // the simulated seats spin by themselves, the real phone spins, the host seals → ready → start.
     await pad.getByTestId('host-skip-opening').click();
+    await expect(tv.getByTestId('tv-wheel')).toHaveAttribute('data-stage', 'spinning');
+    await phone.getByTestId('wheel-spin').click();
+    await expect(phone.getByTestId('wheel-result')).toBeVisible({ timeout: 10_000 });
+    await pad.getByTestId('host-wheel-finish').click();
+    await pad.getByTestId('host-wheel-next').click();
     await expect(tv.getByTestId('tv-game-ready')).toBeVisible();
-    // Game 1 keeps its real opening: House Rules → LEFT HAND ONLY → ready → start.
-    await pad.getByTestId('host-house-rules').click();
-    await pad.getByTestId('host-first-rule').click();
-    await expect(tv.getByTestId('tv-first-rule')).toContainText('LEFT HAND ONLY');
-    await hostAct({ host: pad } as never, 'dismissFront');
-    await pad.getByTestId('host-ready').click();
+    await expect(phone.getByTestId('rules-button')).toHaveText('RULES (1)');
     await pad.getByTestId('host-start-game').click();
     await expect(tv.getByTestId('stage-intro')).toBeVisible();
     await pad.getByTestId('host-next').click();
@@ -86,7 +87,7 @@ test('Phase 2.2: quick rehearsal with one real phone and two simulated contestan
     // Jump to round: Game 2 — the simulated seats vote by themselves; the real phone votes too.
     await pad.getByTestId('host-jump-select').selectOption({ label: '02 · Bullshit or Britain' });
     await pad.getByTestId('host-jump-go').click();
-    await expect(tv.getByTestId('tv-game-ready')).toBeVisible();
+    await sealRehearsalWheel(tv, pad);
     await pad.getByTestId('host-start-game').click();
     await pad.getByTestId('host-start-question').click();
     // The simulated seats lock their votes by themselves; the real phone sees the normal vote screen.

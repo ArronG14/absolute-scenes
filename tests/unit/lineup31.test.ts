@@ -7,7 +7,7 @@ function at(index: number, whole = wholeShow) {
   const h = harness({}, { whole });
   h.startAt(index);
   // Straight to the round end of game `index` (contents don't matter here).
-  h.state = { ...h.state, phase: 'roundEnd', game: null, social: { ...h.state.social!, rounds: [] } };
+  h.state = { ...h.state, phase: 'roundEnd', game: null, social: { ...h.state.social!, rounds: [] }, production: { ...h.state.production!, actsShown: ['act1', 'act2', 'act3'] } };
   return h;
 }
 
@@ -75,7 +75,7 @@ describe('Phase 3.1 lineup', () => {
     const act2 = h.view({ role: 'host' }).production.progress.find((a: { id: string }) => a.id === 'act2');
     expect(act2.games.map((g: { code: string }) => g.code)).toEqual(['4', '5', '6A']);
     expect(() => h.host({ type: 'show.jumpToGame', gameIndex: 6 })).toThrow(/switched off/);
-    h.host({ type: 'show.jumpToGame', gameIndex: 9 });
+    h.jump(9);
     expect(h.state).toMatchObject({ phase: 'gameIntro', gameIndex: 9 });
   });
 });

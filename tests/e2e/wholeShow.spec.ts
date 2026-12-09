@@ -269,26 +269,22 @@ test('rehearsal: TEST immunity designation → POWER UNLOCKED → shield on the 
   if (await btn.isVisible()) await btn.click();
   await host.getByTestId('host-jump-1').click();
   await host.getByTestId('host-jump-confirm').click();
-  await hostBtn(host, 'host-house-rules').click();
-  await hostBtn(host, 'host-first-rule').click();
-  await hostAct(show, 'dismissFront'); // the proclamation holds until the host continues
-  await hostBtn(host, 'host-ready').click();
+  // Rehearsal jump (Director's Cut): LEFT HAND ONLY in force + the round's own wheel → seal → ready → start.
+  await hostBtn(host, 'host-wheel-finish').click();
+  await hostBtn(host, 'host-wheel-next').click();
   await hostBtn(host, 'host-start-game').click();
   await hostBtn(host, 'host-next').click();
   await hostBtn(host, 'host-start-question').click();
   await expect(A.page.getByTestId('buzzer')).toHaveAttribute('data-state', 'active');
   await A.page.getByTestId('buzzer').dispatchEvent('pointerdown');
-  await hostBtn(host, 'host-correct').click(); // designated TEST answer (rehearsal only)
-  await expect(tv.getByTestId('ov-immunity')).toBeVisible({ timeout: 15_000 });
-  // First shield of the night: a short, self-closing how-to follows on the TV.
-  for (const beat of ['1', '2', '3']) {
-    await expect(tv.locator(`[data-testid="ov-immunity-demo"][data-beat="${beat}"]`)).toBeVisible({ timeout: 10_000 });
-    await tv.waitForTimeout(2000);
-    await show.shot(tv, `ws-30b-tv-immunity-demo-${beat}`);
-  }
-  await expect(tv.getByTestId('ov-immunity-demo')).toHaveCount(0, { timeout: 10_000 }); // closes itself
-  await tv.waitForTimeout(800);
-  await show.shot(tv, 'ws-30-power-unlocked');
+  await hostBtn(host, 'host-correct').click(); // Game 01 Q01: never an immunity (the Director's Cut bug fix)
+  await tv.waitForTimeout(1500);
+  await expect(tv.getByTestId('ov-immunity')).toHaveCount(0);
+  await expect(A.page.getByTestId('immunity-badge')).toHaveCount(0);
+  // A shield (as if from a designated question) arrives PRIVATELY: the phone shows it, the TV shows nothing.
+  await hostAct(show, { type: 'test.givePower', contestantId: 'alise', kind: 'immunity' });
+  await expect(tv.getByTestId('ov-immunity')).toHaveCount(0);
+  await show.shot(tv, 'ws-30-no-public-acquisition');
   await expect(A.page.getByTestId('immunity-badge')).toHaveText('🛡 1');
   await show.shot(A.page, 'ws-31-phone-shield');
   // Caught breaking a rule → use immunity: forfeit waived, offence still on the record.

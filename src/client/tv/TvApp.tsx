@@ -18,7 +18,7 @@ import { TvGameIntro, TvHouseRulesIntro } from './GameIntro';
 import { TvActTitle, TvHeadmasterIntro, TvHostEntrance, TvLobby, TvTrailer, TvTransition } from './Opening';
 import { TvCeremony } from './Ceremony';
 import { TvSocialLayer } from './Overlays';
-import { ChaosBanners, TvWheel } from './Chaos';
+import { ChaosBanners, FreedomToasts, TvWheel } from './Chaos';
 import { TvRoundEnd } from './RoundEnd';
 
 export function TvApp() {
@@ -33,6 +33,7 @@ export function TvApp() {
         <TvScene view={view} client={client} />
         {/* Whole-show takeovers sit above the scene, which stays mounted underneath (exact restore). */}
         <ChaosBanners view={view} client={client} />
+        <FreedomToasts view={view} />
         <TvSocialLayer view={view} client={client} />
         <MediaPreloader client={client} media={view.media} />
         {view.mode === 'rehearsal' && (

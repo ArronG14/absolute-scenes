@@ -16,7 +16,7 @@ import { useServerNow, type ShowClient } from '../net/client';
 import { useShowCue } from './AudioDirector';
 import { CREAM, GOLD, INK, NamePlate, Spotlights, full } from './kit';
 
-const TROPHY: Record<string, GlossyKind> = { siren: 'siren', bell: 'bell', shield: 'shield', target: 'target', brain: 'brain', dice: 'dice', piggy: 'piggy', spoon: 'spoon' };
+const TROPHY: Record<string, GlossyKind> = { wanted: 'wanted', handcuffs: 'handcuffs', gavel: 'gavel', siren: 'siren', bell: 'bell', shield: 'shield', target: 'target', brain: 'brain', dice: 'dice', piggy: 'piggy', spoon: 'spoon' };
 const BUILD_MS = 2600;
 
 export const goldText = (size: number) => ({

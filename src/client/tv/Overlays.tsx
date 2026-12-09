@@ -213,7 +213,7 @@ function Detention({ d }: { d: Record<string, any> }) { // eslint-disable-line @
           <div>
             <NamePlate name={d.name} colour={d.colour} size={110} delay={0.6} />
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 }} style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 60, color: '#f3f1e7', marginTop: 30 }}>
-              was last to copy the Headmaster.
+              was last to respond to the Headmaster Rule.
             </motion.div>
           </div>
         </div>
@@ -342,7 +342,7 @@ function ImmunityFirstDemo({ d }: { d: Record<string, any> }) { // eslint-disabl
               <div className="display" style={{ fontSize: 74, lineHeight: 1, textTransform: 'uppercase' }}>
                 Break a House Rule
                 <br />
-                or lose the Headmaster…
+                or lose to the Headmaster Rule…
                 <div style={{ color: RED, marginTop: 14 }}>= 🥃 a shot</div>
               </div>
             </div>,
@@ -507,7 +507,7 @@ export function RulesBoard({ rules, max }: { rules: HouseRule[]; max: number }) 
             <span style={{ fontSize: 26, fontWeight: 800, width: 260, textAlign: 'right' }}>by {r.authorName}</span>
           </motion.div>
         ))}
-        <div style={{ fontSize: 28, fontWeight: 700, textAlign: 'center', color: CREAM }}>{rules.length} of {max} slots · plus the Headmaster, always · they apply to everyone, the host included</div>
+        <div style={{ fontSize: 28, fontWeight: 700, textAlign: 'center', color: CREAM }}>{rules.length} of {max} slots · plus the Headmaster Rule, always · they apply to everyone, the host included</div>
       </div>
     </div>
   );

@@ -177,10 +177,10 @@ export function TvHouseRulesIntro({ view }: { view: TvView }) {
       </div>
       <div style={{ position: 'absolute', left: 70, right: 70, top: 340, display: 'flex', gap: 28 }}>
         {[
-          ['Win a round', 'The round winner proposes one House Rule. The host approves it.'],
-          [`${view.social.maxRules === 2 ? 'Two' : view.social.maxRules} at a time`, `Up to ${view.social.maxRules} rules are in force, plus the Headmaster. When full, the winner repeals one.`],
-          ['Break one?', 'RULE BREAK! You’re called out on the telly and you take a shot. Points never change.'],
-          ['🚨 Snitch!', 'See someone break a rule? Report them from your phone. Guilty: Certified Grass. Wrong: −5, Contempt of Quiz.'],
+          ['Win a round', 'Make the law: the round winner writes a House Rule. The Host approves it. Rules last all night.'],
+          [`${view.social.maxRules === 2 ? 'Two' : view.social.maxRules} at a time`, `Up to ${view.social.maxRules} rules, plus the Headmaster Rule (always, separate). When full, the winner chooses one to replace.`],
+          ['Break one?', 'RULE BREAK! Called out on the telly — that’s a shot, outstanding until it’s dealt with. Powers or Buy Your Freedom can help.'],
+          ['🚨 Snitch!', 'Report a rule break from your phone. The Host gives the verdict. Guilty: Certified Grass. Wrong: −5, Contempt of Quiz.'],
         ].map(([h, b], i) => (
           <motion.div key={h} initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1, rotate: i % 2 ? 1 : -1 }} transition={{ ...spring.soft, delay: 0.4 + i * 0.3 }} style={{ flex: 1, background: CREAM, color: INK, border: `7px solid ${INK}`, boxShadow: `14px 14px 0 #f7cd68`, padding: '20px 26px 26px' }}>
             <div className="display" style={{ fontSize: 46, textTransform: 'uppercase' }}>{h}</div>

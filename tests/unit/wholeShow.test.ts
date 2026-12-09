@@ -24,8 +24,6 @@ function opened(index = FTL, opts: Parameters<typeof harness>[1] = {}) {
   const t = lobby(opts);
   const { h } = t;
   h.openShow();
-  h.host({ type: 'show.introduceGame' }); // Act I
-  h.host({ type: 'show.introduceGame' }); // Game 1 title
   h.host({ type: 'show.houseRules' });
   h.host({ type: 'show.announceFirstRule' });
   // The proclamation holds until the host dismisses it (Phase 2 §4.3).
@@ -63,14 +61,15 @@ describe('Opening order and the first House Rule', () => {
     h.host({ type: 'show.skipTrailer' });
     h.runIntros();
     h.runHostIntro();
+    // Director's Cut opening: the welcome holds (no auto-advance) → Headmaster Rule → House Rules → LEFT HAND ONLY
+    // → the wheel explainer → all seven power demos → first wheel → Act I → Game 1 title/demo → Game 1.
+    expect(h.state.phase).toBe('hostEntrance');
+    h.advance(10 * 60_000);
+    expect(h.state.phase).toBe('hostEntrance');
+    expect(h.view({ role: 'host' }).production.primary.testid).toBe('host-headmaster-rule');
     h.host({ type: 'show.headmaster' });
     expect(h.state.phase).toBe('headmaster');
-    h.host({ type: 'show.introduceGame' });
-    expect(h.state.phase).toBe('actTitle');
-    h.host({ type: 'show.introduceGame' });
-    expect(h.state).toMatchObject({ phase: 'gameIntro', gameIndex: 0 });
-    h.host({ type: 'show.introStage', stage: 'demo' });
-    h.host({ type: 'show.demoStep', step: 1 });
+    expect(h.view({ role: 'host' }).production.primary.testid).toBe('host-house-rules');
     expect(() => h.host({ type: 'show.announceFirstRule' })).toThrow(/Explain the House Rules first/);
     h.host({ type: 'show.houseRules' });
     expect(h.state.phase).toBe('houseRulesIntro');
@@ -79,6 +78,25 @@ describe('Opening order and the first House Rule', () => {
     expect(soc().rules).toEqual([expect.objectContaining({ title: 'LEFT HAND ONLY', text: wholeShow.firstRule.text, authorName: 'Arron' })]);
     expect(tvSoc().overlay).toMatchObject({ kind: 'ruleAnnounce', data: { title: 'LEFT HAND ONLY' } });
     expect(() => h.host({ type: 'show.announceFirstRule' })).toThrow(/already in force/);
+    h.host({ type: 'social', action: { type: 'dismissOverlay', overlayId: soc().overlays[0].id } } as never);
+    expect(h.view({ role: 'host' }).production.primary.testid).toBe('host-wheel');
+    h.host({ type: 'show.wheel' });
+    expect(h.view({ role: 'tv' }).social.chaos.wheel).toMatchObject({ stage: 'intro', first: true });
+    for (let i = 0; i < 7; i++) h.host({ type: 'show.wheelDemo', step: i });
+    h.host({ type: 'show.wheelOpen' });
+    h.host({ type: 'show.wheelFinish' });
+    expect(h.view({ role: 'tv' }).social.chaos.wheel.stage).toBe('done');
+    h.host({ type: 'show.introduceGame' });
+    expect(h.state.phase).toBe('actTitle');
+    expect(h.view({ role: 'host' }).production.primary.label).toMatch(/Game 1/); // its wheel is done: straight on
+    h.host({ type: 'show.introduceGame' });
+    expect(h.state).toMatchObject({ phase: 'gameIntro', gameIndex: 0 });
+    expect(h.state.production!.gameIntro.stage).toBe('title');
+    h.host({ type: 'show.introStage', stage: 'demo' });
+    for (let i = 1; i < 4; i++) h.host({ type: 'show.demoStep', step: i });
+    // No second House Rules / power introduction inside Game 1.
+    expect(h.view({ role: 'host' }).production.primary.testid).toBe('host-ready');
+    expect(() => h.host({ type: 'show.houseRules' })).toThrow();
     h.host({ type: 'show.introStage', stage: 'ready' });
     expect(h.state.production!.gameIntro.stage).toBe('ready');
     void tvSoc;
@@ -314,14 +332,18 @@ describe('RULE BREAK!, the Headmaster and Diplomatic Immunity', () => {
     t.h.player(t.a, { type: 'lock', qid, text: 'Spain' });
   });
 
-  it('the first shield of the night plays the self-closing how-to on the TV, once only', () => {
+  it('question-based immunity is a PRIVATE acquisition: a notice on the winner’s phone only — nothing on the TV, ever', () => {
     const t = opened(FTL);
     t.h.state.ledger.push({ key: `big-fat-quiz:typed-3:${t.a}`, contestantId: t.a, points: 10, gameId: 'big-fat-quiz', reason: '', at: 0 });
     t.social({ type: 'sfx', cue: 'applause' });
-    t.h.state.ledger.push({ key: `big-fat-quiz:mc-4:${t.b}`, contestantId: t.b, points: 10, gameId: 'big-fat-quiz', reason: '', at: 0 });
-    t.social({ type: 'sfx', cue: 'applause' });
-    const unlocks = t.soc().overlays.filter((o: { kind: string }) => o.kind === 'immunityUnlocked');
-    expect(unlocks.map((o: { data: { first: boolean }; autoMs: number }) => [o.data.first, o.autoMs])).toEqual([[true, 15_500], [false, 4300]]);
+    expect(t.soc().overlays.filter((o: { kind: string }) => o.kind === 'immunityUnlocked')).toHaveLength(0);
+    expect(JSON.stringify(t.h.view({ role: 'tv' }))).not.toMatch(/immunityUnlocked/);
+    expect(t.pv(t.a).social.moment).toMatchObject({ kind: 'immunityUnlocked' });
+    expect(t.pv(t.b).social.moment).toBeNull();
+    expect(JSON.stringify(t.pv(t.b))).not.toMatch(/immunityUnlocked/);
+    t.h.advance(6000);
+    expect(t.pv(t.a).social.moment).toBeNull();
+    expect(t.pv(t.a).social.immunity).toBe(1);
   });
 
   it('Headmaster losses are a separate statistic', () => {
@@ -334,22 +356,36 @@ describe('RULE BREAK!, the Headmaster and Diplomatic Immunity', () => {
     expect(() => t.social({ type: 'headmaster', loserId: 'host' })).toThrow(/Pick the contestant/);
   });
 
-  it('immunity: rehearsal TEST designations only, exactly once from the ledger, POWER UNLOCKED, accumulates, redeem waives the forfeit but keeps the offence', () => {
+  it('Question 01 bug (Director’s Cut): Game 01 Q01 never awards immunity — live or rehearsal; only Q08 and Q14 do in Game 01', () => {
+    for (const rehearsal of [false, true]) {
+      const t = opened(FTL, { rehearsal });
+      const push = (key: string, cid: string) => t.h.state.ledger.push({ key, contestantId: cid, points: 10, gameId: 'big-fat-quiz', reason: '', at: t.h.now });
+      push('big-fat-quiz:fff-1', t.a); // Q01 — the old rehearsal-only TEST slot that caused the stray immunity
+      t.social({ type: 'sfx', cue: 'applause' });
+      expect(t.soc().immunity[t.a].earned).toBe(0);
+      expect(t.pv(t.a).social.moment).toBeNull();
+      // Every other Game 01 question except Q08 (typed-3) and Q14 (mc-4) earns nothing.
+      const ids = ['fff-1', 'fff-2', 'fff-3', 'fff-4', 'fff-5', 'typed-1', 'typed-2', 'typed-4', 'typed-5', 'mc-1', 'mc-2', 'mc-3', 'mc-5', 'tf-1', 'tf-2', 'tf-3', 'tf-4', 'tf-5'];
+      for (const q of ids) push(`big-fat-quiz:${q}:${t.b}`, t.b);
+      expect(t.soc().immunity[t.b].earned).toBe(0);
+      push(`big-fat-quiz:typed-3:${t.b}`, t.b);
+      push(`big-fat-quiz:mc-4:${t.d}`, t.d);
+      expect(t.soc().immunity[t.b].earned).toBe(1);
+      expect(t.soc().immunity[t.d].earned).toBe(1);
+    }
+  });
+
+  it('immunity: exactly once from the ledger, accumulates, redeem waives the forfeit but keeps the offence; never on a Headmaster detention', () => {
     const t = opened(FTL, { rehearsal: true });
     const push = (key: string, cid: string, points = 10) => t.h.state.ledger.push({ key, contestantId: cid, points, gameId: 'x', reason: '', at: t.h.now });
-    push('big-fat-quiz:fff-1', t.a);
-    push('bullshit-or-britain:bob-01:' + t.a, t.a);
-    push('bullshit-or-britain:bob-01:' + t.b, t.b);
+    push('big-fat-quiz:typed-3:' + t.a, t.a);
+    push('big-fat-quiz:mc-4:' + t.a, t.a);
     push('the-connection:conn-02', t.d); // not designated
     t.social({ type: 'audio', music: 1, sfx: 1 }); // any action → announcements
     expect(t.soc().immunity[t.a]).toMatchObject({ earned: 2, balance: 2 });
-    expect(t.soc().immunity[t.b].earned).toBe(1);
     expect(t.soc().immunity[t.d].earned).toBe(0);
     expect(t.pv(t.a).social.immunity).toBe(2);
     expect(t.pv(t.b).social).not.toHaveProperty('designations');
-    expect(t.soc().overlays.filter((o: { kind: string }) => o.kind === 'immunityUnlocked')).toHaveLength(3);
-    t.social({ type: 'sfx', cue: 'applause' });
-    expect(t.soc().overlays.filter((o: { kind: string }) => o.kind === 'immunityUnlocked')).toHaveLength(3); // announced once
     const rule = t.soc().rules[0].id;
     t.social({ type: 'ruleBreak', offenderId: t.a, ruleId: rule, requestId: 'i1' });
     const inc = t.soc().incidents.at(-1).id;
@@ -361,15 +397,15 @@ describe('RULE BREAK!, the Headmaster and Diplomatic Immunity', () => {
     t.social({ type: 'ruleBreak', offenderId: t.d, ruleId: rule, requestId: 'i2' });
     expect(() => t.social({ type: 'redeemImmunity', incidentId: t.soc().incidents.at(-1).id })).toThrow(/no Diplomatic Immunity/i);
     // An undone award removes the derived grant.
-    t.h.state.ledger = t.h.state.ledger.filter((e) => !e.key.startsWith('big-fat-quiz:fff-1'));
+    t.h.state.ledger = t.h.state.ledger.filter((e) => !e.key.startsWith('big-fat-quiz:mc-4'));
     expect(t.soc().immunity[t.a]).toMatchObject({ earned: 1, balance: 0 });
   });
 
-  it('live show: twelve designated opportunities (Phase 2 §4.4, doubled 8 Dec); every correct answerer of a designated question earns one', () => {
+  it('live show: eleven designated opportunities (Game 01: Q08 and Q14 only); every correct answerer of a designated question earns one', () => {
     const t = opened(FTL);
-    expect(wholeShow.immunity.live).toHaveLength(12);
-    t.h.state.ledger.push({ key: 'big-fat-quiz:fff-1', contestantId: t.a, points: 10, gameId: 'x', reason: '', at: 0 });
-    expect(t.soc().immunity[t.a].earned).toBe(0); // not designated
+    expect(wholeShow.immunity.live).toHaveLength(11);
+    expect(wholeShow.immunity.live.filter((d) => d.match.startsWith('big-fat-quiz:')).map((d) => d.match)).toEqual(['big-fat-quiz:typed-3', 'big-fat-quiz:mc-4']);
+    expect(wholeShow.immunity.rehearsal).toEqual(wholeShow.immunity.live); // rehearsal behaves exactly like the show
     t.h.state.ledger.push({ key: `big-fat-quiz:typed-3:${t.a}`, contestantId: t.a, points: 10, gameId: 'x', reason: '', at: 0 });
     t.h.state.ledger.push({ key: `big-fat-quiz:typed-3:${t.b}`, contestantId: t.b, points: 10, gameId: 'x', reason: '', at: 0 });
     expect(t.soc().immunity[t.a].earned).toBe(1);

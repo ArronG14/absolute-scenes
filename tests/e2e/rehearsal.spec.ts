@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { hostBtn, hostScore, openShow, register, ROSTER, primary, allSeatsReal } from './fixtures';
+import { hostBtn, hostScore, openShow, register, ROSTER, primary, allSeatsReal, sealRehearsalWheel } from './fixtures';
 
 /**
  * Rehearsal mode isolation: a separate session (own join code, contestants,
@@ -41,7 +41,7 @@ test('rehearsal mode is isolated from the live show and locked once the show sta
   await openDrawer(host);
   await host.getByTestId('host-jump-5').click();
   await host.getByTestId('host-jump-confirm').click();
-  await expect(tv.getByTestId('tv-game-ready')).toBeVisible();
+  await sealRehearsalWheel(tv, host);
   await host.getByTestId('host-start-game').click();
   await hostBtn(host, 'host-start-question').click();
   await expect(A.page.getByTestId('conn-phone')).toHaveAttribute('data-state', 'ready');

@@ -188,25 +188,26 @@ export async function allSeatsReal(host: Page) {
 export async function startGame01(show: Show) {
   const { host, tv } = show;
   await hostBtn(host, 'host-seats').waitFor();
-  // Phase 2.1 opening: trailer → three contestant-led intros → host entrance → live welcome → Headmaster → Act I → Game 1 title/demo → House Rules → LEFT HAND ONLY → ready → Game 1.
+  // Director's Cut opening: trailer → contestant-led intros → host entrance → live welcome (holds) → Headmaster Rule
+  // → House Rules → LEFT HAND ONLY → (Wheel of Chaos — skipped in game tests) → Act I → Game 1 title/demo → ready.
   await primary(host, /Start the show/);
   await expect(tv.getByTestId('trailer-standby')).toBeVisible();
   await hostBtn(host, 'host-skip-trailer').click();
   await runCeremony(show, { fast: true });
-  await primary(host, /Headmaster/);
+  await primary(host, /Headmaster Rule/);
   await expect(tv.getByTestId('tv-welcome')).toBeVisible();
-  await primary(host, /Act One/);
+  await primary(host, /House Rules/);
+  await expect(tv.getByTestId('tv-house-rules-intro')).toBeVisible();
+  await hostBtn(host, 'host-first-rule').click();
+  await expect(tv.getByTestId('tv-first-rule')).toContainText('LEFT HAND ONLY');
+  await hostAct(show, 'dismissFront'); // the proclamation holds until the host continues
+  await hostBtn(host, 'host-wheel-skip').click(); // game tests skip the wheel (phase3/dc specs cover it)
   await expect(tv.getByTestId('tv-act-title')).toBeVisible();
   await primary(host, /Game 1/);
   await expect(tv.getByTestId('game-intro-title')).toHaveAttribute('aria-label', 'The Big Fat Quiz of 2026');
   await hostBtn(host, 'host-show-demo').click();
   await expect(tv.getByTestId('tv-demo')).toBeVisible();
   await hostBtn(host, 'host-demo-skip').click();
-  await expect(tv.getByTestId('tv-house-rules-intro')).toBeVisible();
-  await hostBtn(host, 'host-first-rule').click();
-  await expect(tv.getByTestId('tv-first-rule')).toContainText('LEFT HAND ONLY');
-  await hostAct(show, 'dismissFront'); // the proclamation holds until the host continues
-  await hostBtn(host, 'host-ready').click();
   await expect(tv.getByTestId('tv-game-ready')).toBeVisible();
   await hostBtn(host, 'host-start-game').click();
   await expect(tv.getByTestId('stage-intro')).toBeVisible();
@@ -303,4 +304,12 @@ export async function jumpToGame(show: Show, gameIndex: number, start = true) {
   );
   await expect(show.tv.getByTestId('tv-game-ready')).toBeVisible();
   if (start) await show.host.getByTestId('host-start-game').click();
+}
+
+/** Director's Cut: a rehearsal jump opens the round's own Wheel of Chaos first — seal it (spins for anyone missing) → ready card. */
+export async function sealRehearsalWheel(tv: Page, host: Page) {
+  await expect(tv.getByTestId('tv-wheel')).toBeVisible();
+  await host.getByTestId('host-wheel-finish').click();
+  await host.getByTestId('host-wheel-next').click();
+  await expect(tv.getByTestId('tv-game-ready')).toBeVisible();
 }

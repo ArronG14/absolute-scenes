@@ -3,7 +3,9 @@
   "hostFullName": "Arron Gill",
   "maxRules": 2,
   "bountyMax": 200,
-  "disabledGames": ["finish-that-lyric"],
+  "disabledGames": [
+    "finish-that-lyric"
+  ],
   "firstRule": {
     "title": "LEFT HAND ONLY",
     "text": "You may hold your drink in either hand, but when taking a sip your right hand cannot be touching the glass."
@@ -74,7 +76,7 @@
     "musicSrc": null
   },
   "immunity": {
-    "_note": "Phase 2 §4.4 / producer 8 Dec 2026: twelve secretly designated opportunities (doubled from six). 'each' = every contestant who answers that question correctly earns one (buzzer questions have a single correct answerer). Rehearsal holds clearly labelled TEST designations.",
+    "_note": "Director's Cut (9 Dec 2026): Game 01 has exactly two secret question-based immunities — Q08 (typed-3, Taylor Swift & Travis Kelce's wedding officiant) and Q14 (mc-4, the ancestor photo prank). The former Q17 (tf-2) slot was removed. Rehearsal uses exactly the live designations (the old TEST slot on Game 01 Q01 caused the unexpected Q01 immunity in rehearsal). 'each' = every contestant who answers that question correctly earns one. Acquisitions are private (phone only).",
     "live": [
       {
         "id": "di-1",
@@ -113,12 +115,6 @@
         "label": "Game 6B · Song 8"
       },
       {
-        "id": "di-7",
-        "match": "big-fat-quiz:tf-2",
-        "mode": "each",
-        "label": "Game 1 · True or false Q2"
-      },
-      {
         "id": "di-8",
         "match": "bullshit-or-britain:bob-02",
         "mode": "each",
@@ -151,22 +147,70 @@
     ],
     "rehearsal": [
       {
-        "id": "test-g01-fff-1",
-        "match": "big-fat-quiz:fff-1",
-        "mode": "first",
-        "label": "TEST: Game 1 fastest-finger Q1"
-      },
-      {
-        "id": "test-g02-bob-01",
-        "match": "bullshit-or-britain:bob-01",
+        "id": "di-1",
+        "match": "big-fat-quiz:typed-3",
         "mode": "each",
-        "label": "TEST: Game 2 headline 1"
+        "label": "Game 1 · Typed answers Q3"
       },
       {
-        "id": "test-g05-conn-01",
-        "match": "the-connection:conn-01",
-        "mode": "first",
-        "label": "TEST: Game 5 connection 1"
+        "id": "di-2",
+        "match": "big-fat-quiz:mc-4",
+        "mode": "each",
+        "label": "Game 1 · Multiple choice Q4"
+      },
+      {
+        "id": "di-3",
+        "match": "bullshit-or-britain:bob-06",
+        "mode": "each",
+        "label": "Game 2 · Headline 6"
+      },
+      {
+        "id": "di-4",
+        "match": "the-connection:conn-07",
+        "mode": "each",
+        "label": "Game 5 · Connection 7"
+      },
+      {
+        "id": "di-5",
+        "match": "name-that-tune:ntt-04",
+        "mode": "each",
+        "label": "Game 6A · Track 4"
+      },
+      {
+        "id": "di-6",
+        "match": "finish-that-lyric:ftl-08",
+        "mode": "each",
+        "label": "Game 6B · Song 8"
+      },
+      {
+        "id": "di-8",
+        "match": "bullshit-or-britain:bob-02",
+        "mode": "each",
+        "label": "Game 2 · Headline 2"
+      },
+      {
+        "id": "di-9",
+        "match": "bullshit-or-britain:bob-09",
+        "mode": "each",
+        "label": "Game 2 · Headline 9"
+      },
+      {
+        "id": "di-10",
+        "match": "the-connection:conn-03",
+        "mode": "each",
+        "label": "Game 5 · Connection 3"
+      },
+      {
+        "id": "di-11",
+        "match": "name-that-tune:ntt-08",
+        "mode": "each",
+        "label": "Game 6A · Track 8"
+      },
+      {
+        "id": "di-12",
+        "match": "finish-that-lyric:ftl-03",
+        "mode": "each",
+        "label": "Game 6B · Song 3"
       }
     ]
   },

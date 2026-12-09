@@ -144,7 +144,7 @@ export function PhoneMoment({ view }: { view: PlayerView }) {
       break;
     case 'headmaster':
       title = mine ? '🔔 DETENTION!' : `🔔 ${m.name}: detention`;
-      text = mine ? 'Last to copy the Headmaster.' : 'Last to copy the Headmaster.';
+      text = mine ? 'Last to respond to the Headmaster Rule.' : 'Last to respond to the Headmaster Rule.';
       bg = '#1f4d3a';
       break;
     case 'immunityUnlocked':
@@ -161,7 +161,7 @@ export function PhoneMoment({ view }: { view: PlayerView }) {
       const reporter = m.reporterId === view.me.id;
       if (!m.verdict) {
         title = mine ? '🚨 You’ve been reported!' : reporter ? '🚨 Report sent' : `🚨 ${m.name} reported`;
-        text = `${m.title} — awaiting the Headmaster’s verdict`;
+        text = `${m.title} — awaiting the Host’s verdict`;
       } else if (m.verdict === 'guilty') {
         title = mine ? '🔨 GUILTY — BUSTED!' : reporter ? '🔨 Guilty! Certified Grass 🌱' : `🔨 ${m.name}: guilty`;
         text = m.title;
@@ -187,48 +187,81 @@ export function PhoneMoment({ view }: { view: PlayerView }) {
 }
 
 /** Own outstanding forfeits (a shot each) as a compact count; redeem Diplomatic Immunity here (server checks once-only and the balance). */
+/**
+ * Director's Cut: outstanding forfeits as a small persistent badge ("🥃 FORFEITS: 2") that never covers the
+ * game. Tapping it opens a compact panel: each obligation, its rule, and what can resolve it HERE — eligible
+ * powers and Buy Your Freedom (−15 championship points, confirmed). Only the host can mark a shot as taken;
+ * closing the panel resolves nothing.
+ */
 export function ForfeitCard({ view, client }: { view: PlayerView; client: ShowClient }) {
   const act = useAction(client);
-  const [framing, setFraming] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [framing, setFraming] = useState<string | null>(null);
+  const [buying, setBuying] = useState<string | null>(null);
   const f = view.social?.forfeits ?? [];
   const bal = view.social?.immunity ?? 0;
   if (!f.length) return null;
   const shots = f.reduce((n, x) => n + (x.units ?? 1), 0);
-  const latest = f[f.length - 1];
-  // Reactions apply to your own most recent rule-break forfeit (one reaction per forfeit).
-  const own = [...f].reverse().find((x) => x.kind === 'rule');
   const people = view.social?.chaos?.accusable ?? [];
-  const why = (x: (typeof f)[number]) => (x.reason === 'partner' ? 'partner in crime' : x.reason === 'snitch' ? 'snitches get stitches' : x.reason === 'framed' ? 'framed!' : x.kind === 'headmaster' ? 'Headmaster' : x.title);
+  const why = (x: (typeof f)[number]) => (x.reason === 'partner' ? 'Partners in Crime' : x.reason === 'snitch' ? 'Snitches Get Stitches' : x.reason === 'framed' ? 'I’ve Been Framed!' : x.kind === 'headmaster' ? 'Headmaster detention' : 'House Rule');
+  const run = async (action: Record<string, unknown>) => {
+    const ok = await act.run({ type: 'social', action: action as never });
+    if (ok) {
+      setBuying(null);
+      setFraming(null);
+    }
+  };
   return (
-    <div className="forfeit-chip" data-testid="forfeit-card">
-      <div className="forfeit-chip-row">
-        <span className="display" style={{ fontSize: 20, textTransform: 'uppercase' }}>🥃 Forfeits active: <b data-testid="forfeit-count">{f.length}</b></span>
-        <span style={{ fontSize: 13, fontWeight: 700, opacity: 0.8 }}>Latest: {why(latest)}{(latest.units ?? 1) > 1 ? ' (×2)' : ''}</span>
-      </div>
-      <div style={{ fontSize: 14, fontWeight: 700 }} data-testid="forfeit-shots">{shots === 1 ? 'One shot' : `${shots} shots`} to take — whenever you’re ready, before the night’s out.</div>
-      {bal > 0 && (
-        <button className="btn btn-block" data-testid="redeem-immunity" disabled={act.busy} style={{ background: '#14214a', color: '#f7cd68', minHeight: 44 }} onClick={() => act.run({ type: 'social', action: { type: 'redeemImmunity', kind: latest.kind, id: latest.id } })}>
-          🛡 Use Diplomatic Immunity — skip one ({bal} left)
-        </button>
-      )}
-      {own?.canSnitch && (
-        <button className="btn btn-block" data-testid="react-snitches" disabled={act.busy} style={{ background: '#2f8a4e', color: '#fff', minHeight: 44 }} onClick={() => act.run({ type: 'social', action: { type: 'react', power: 'snitches', incidentId: own.id } })}>
-          🐀 Snitches Get Stitches — send it back to the snitch
-        </button>
-      )}
-      {own?.canFrame && !framing && (
-        <button className="btn btn-block" data-testid="react-framed" disabled={act.busy} style={{ background: '#c2410c', color: '#fff', minHeight: 44 }} onClick={() => setFraming(true)}>
-          🖼 I’ve Been Framed! — pick who takes it
-        </button>
-      )}
-      {own?.canFrame && framing && (
-        <div className="chaos-grid-phone">
-          {people.map((x) => (
-            <button key={x.id} className="chaos-person-phone" data-testid={`react-framed-${x.id}`} disabled={act.busy} style={{ background: colourById(x.colour).hex, color: colourById(x.colour).ink }} onClick={async () => { await act.run({ type: 'social', action: { type: 'react', power: 'framed', incidentId: own.id, targetId: x.id } }); setFraming(false); }}>{x.name}</button>
+    <div className="forfeit-wrap" data-testid="forfeit-card">
+      <button className="forfeit-badge" data-testid="forfeit-badge" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span>🥃 Forfeits: <b data-testid="forfeit-count">{f.length}</b></span>
+        <span className="forfeit-badge-shots" data-testid="forfeit-shots">{shots === 1 ? '1 shot' : `${shots} shots`} owed {open ? '▴' : '▾'}</span>
+      </button>
+      {open && (
+        <div className="forfeit-panel" data-testid="forfeit-panel">
+          {f.map((x) => (
+            <div key={x.id} className="forfeit-item" data-testid={`forfeit-item-${x.id}`}>
+              <div className="forfeit-item-head">
+                <b>{x.title}</b>
+                <span>{why(x)}{(x.units ?? 1) > 1 ? ` · ×${x.units}` : ''}</span>
+              </div>
+              {buying === x.id ? (
+                <div className="forfeit-confirm" data-testid="freedom-confirm">
+                  <div>Pay <b>15 championship points</b> to clear this forfeit{(x.units ?? 1) > 1 ? ` (all ${x.units} shots)` : ''}? Your round score isn’t affected; the offence stays on the record.</div>
+                  <div className="row" style={{ gap: 8 }}>
+                    <button className="btn btn-primary" style={{ flex: 1 }} data-testid="freedom-confirm-yes" disabled={act.busy} onClick={() => void run({ type: 'buyFreedom', kind: x.kind, id: x.id })}>Pay −15</button>
+                    <button className="btn" style={{ flex: 1 }} data-testid="freedom-confirm-no" onClick={() => setBuying(null)}>Keep it</button>
+                  </div>
+                </div>
+              ) : framing === x.id ? (
+                <div className="chaos-grid-phone">
+                  {people.map((p) => (
+                    <button key={p.id} className="chaos-person-phone" data-testid={`react-framed-${p.id}`} disabled={act.busy} style={{ background: colourById(p.colour).hex, color: colourById(p.colour).ink }} onClick={() => void run({ type: 'react', power: 'framed', incidentId: x.id, targetId: p.id })}>{p.name}</button>
+                  ))}
+                </div>
+              ) : (
+                <div className="forfeit-actions">
+                  {bal > 0 && x.kind !== 'headmaster' && (
+                    <button className="btn btn-small" data-testid="redeem-immunity" disabled={act.busy} style={{ background: '#14214a', color: '#f7cd68' }} onClick={() => void run({ type: 'redeemImmunity', kind: x.kind, id: x.id })}>🛡 Immunity ({bal})</button>
+                  )}
+                  {x.kind === 'rule' && x.canSnitch && (
+                    <button className="btn btn-small" data-testid="react-snitches" disabled={act.busy} style={{ background: '#2f8a4e', color: '#fff' }} onClick={() => void run({ type: 'react', power: 'snitches', incidentId: x.id })}>🐀 Snitches{x.snitchTarget ? ` → ${x.snitchTarget}` : ''}</button>
+                  )}
+                  {x.kind === 'rule' && x.canFrame && (
+                    <button className="btn btn-small" data-testid="react-framed" disabled={act.busy} style={{ background: '#c2410c', color: '#fff' }} onClick={() => setFraming(x.id)}>🖼 Framed!</button>
+                  )}
+                  {x.canBuy && (
+                    <button className="btn btn-small" data-testid="buy-freedom" disabled={act.busy} style={{ background: '#e8b84a', color: '#140c26' }} onClick={() => setBuying(x.id)}>💸 Buy Your Freedom −15</button>
+                  )}
+                </div>
+              )}
+            </div>
           ))}
+          <div className="forfeit-note">A shot is only ticked off by the host. Close this any time — nothing changes.</div>
+          <button className="btn btn-small btn-ghost btn-block" data-testid="forfeit-panel-close" onClick={() => setOpen(false)}>Close</button>
+          {act.err && <div className="error-text">{act.err}</div>}
         </div>
       )}
-      {act.err && <div className="error-text">{act.err}</div>}
     </div>
   );
 }
@@ -260,13 +293,13 @@ export function ImmunityExplainer({ view }: { view: PlayerView }) {
     setSeen(true);
   }
   return (
-    <div className="immunity-help-backdrop" data-testid="immunity-explainer" role="dialog" aria-modal="true">
+    <div className="immunity-help-inline" data-testid="immunity-explainer" role="status">
       <motion.div className="immunity-help" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }}>
         <div style={{ fontSize: 64, lineHeight: 1 }} aria-hidden>🛡</div>
         <div className="display" style={{ fontSize: 34, lineHeight: 0.95, textTransform: 'uppercase', color: '#f7cd68' }}>Diplomatic Immunity!</div>
         <p style={{ fontSize: 18, fontWeight: 700, margin: '12px 0 6px' }}>You’ve earned a shield.</p>
         <ul style={{ textAlign: 'left', fontSize: 16, fontWeight: 600, lineHeight: 1.4, margin: '0 0 14px', paddingLeft: 20 }}>
-          <li>Caught breaking a House Rule, or last at the Headmaster? That’s a shot.</li>
+          <li>Caught breaking a House Rule? That’s a shot.</li>
           <li>Instead, tap <b>🛡 Use Diplomatic Immunity</b> on your forfeit and that shot is cancelled.</li>
           <li>One shield = one shot skipped. They stack, they’re yours only, and they’re gone at the end of the night.</li>
           <li>Your shields show as 🛡 at the top of your screen.</li>
@@ -281,7 +314,7 @@ export function Intermission({ reason }: { reason: string | null }) {
   return (
     <div className="play-waiting" data-testid="player-intermission">
       <div className="display" style={{ fontSize: 46, textTransform: 'uppercase' }}>We’ll be right back</div>
-      <p style={{ fontSize: 18, fontWeight: 700, margin: '10px 0 0' }}>{reason ?? 'The competition isn’t over. House Rules and the Headmaster still apply!'}</p>
+      <p style={{ fontSize: 18, fontWeight: 700, margin: '10px 0 0' }}>{reason ?? 'The competition isn’t over. House Rules and the Headmaster Rule still apply!'}</p>
     </div>
   );
 }

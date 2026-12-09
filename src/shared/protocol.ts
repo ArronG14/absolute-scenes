@@ -38,6 +38,7 @@ export type ShowAction =
   /** Phase 3: the Wheel of Chaos (start, open the spins, finish/seal). */
   | { type: 'show.wheel' }
   | { type: 'show.wheelOpen' }
+  | { type: 'show.wheelDemo'; step: number }
   | { type: 'show.wheelFinish' }
   /** Automated tests only (QB_TEST_TIMINGS): give a contestant a power. */
   | { type: 'test.givePower'; contestantId: string; kind: import('./chaos').PowerKind }

@@ -190,6 +190,8 @@ export interface ProductionState {
   roundStartedAt: number | null;
   events: StatEvent[];
   adjustments: Adjustment[];
+  /** Director's Cut: stable ids of every question/challenge genuinely reached (Night in Numbers). */
+  challenges?: string[];
   checkpoints: Checkpoint[];
   /** Lineup id whose scheduled leaderboard reveal is due (host prompted; can skip). */
   leaderboardDue: string | null;

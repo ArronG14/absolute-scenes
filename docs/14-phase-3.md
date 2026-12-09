@@ -271,6 +271,8 @@ REHEARSAL/ENGINE/TESTS: preserve existing real show UI, host controls, rehearsal
 
 ---
 
+> **Superseded in part by the Director's Cut (`docs/16-directors-cut.md`, 9 Dec 2026):** opening order, acquisition tutorials removed, one-way Partners, Snitches on the Host, Headmaster untouched by powers, forfeits/Buy Your Freedom, nine awards, ten statistics. Where they conflict, docs/16 wins.
+
 # Implementation status (maintained by development)
 
 Status keys: `[x]` verified by tests (automated only — **no physical-device run yet**), `[~]` partly, `[?]` needs the producer, `[D]` deferred.

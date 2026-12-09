@@ -20,7 +20,7 @@ import {
   type WholeShowConfig,
 } from '../shared/social';
 import { reject } from './errors';
-import { accuse, confirmOffence, ensureChaos, onIncidentWaived, placeBounty, react, reportableRules, settleExecutive, spin, usePower, verdict, voidOffenceConsequences, withdrawBounty } from './chaos';
+import { accuse, buyFreedom, cancelObligation, confirmOffence, ensureChaos, onIncidentWaived, placeBounty, react, reportableRules, settleExecutive, spin, usePower, verdict, voidOffenceConsequences, withdrawBounty } from './chaos';
 
 export interface SocialEnv {
   now: number;
@@ -74,7 +74,8 @@ export function enqueue(soc: SocialState, kind: OverlayKind, data: Record<string
  * Returns true if anything changed.
  */
 /** Call-outs that may interrupt a running game (its clocks are frozen while they play). */
-export const PRIORITY_OVERLAYS = new Set(['ruleBreak', 'headmaster', 'accusation']);
+// Director's Cut: power activations interrupt like a rule break (frozen + held until the host resumes).
+export const PRIORITY_OVERLAYS = new Set(['ruleBreak', 'headmaster', 'accusation', 'powerActivated']);
 
 export function advanceOverlays(soc: SocialState, now: number, safe: boolean, canInterrupt = false): boolean {
   let changed = false;
@@ -148,11 +149,10 @@ export function announceImmunity(s: ShowState, cfg: WholeShowConfig, rehearsal: 
   const soc = ensureSocial(s);
   for (const g of immunityGrants(s, cfg, rehearsal)) {
     if (soc.immunityAnnounced.includes(g.key)) continue;
-    // The very first shield of the night also plays a short, self-closing how-to on the TV (once only).
-    const first = soc.immunityAnnounced.length === 0;
+    // Director's Cut: question-based immunity is a PRIVATE acquisition — a notice on the winner's phone only,
+    // never a TV announcement (the seven powers were all explained before the first wheel).
     soc.immunityAnnounced.push(g.key);
-    const p = personOf(s, g.contestantId, cfg);
-    enqueue(soc, 'immunityUnlocked', { contestantId: g.contestantId, name: p.name, colour: p.colour, portrait: p.portrait, first }, now, first ? IMMUNITY_DEMO_MS : OVERLAY_MS.immunityUnlocked);
+    soc.privateMoments = [...(soc.privateMoments ?? []).filter((m) => now - m.at < 60_000), { id: newId(soc, 'p'), contestantId: g.contestantId, kind: 'immunityUnlocked', at: now }];
   }
 }
 
@@ -331,6 +331,10 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
       // Backup for the host (the contestant normally redeems on their own phone).
       redeem(s, action.lossId ? 'headmaster' : 'rule', String(action.lossId ?? action.incidentId ?? ''), null, env);
       return;
+    case 'cancelForfeit':
+      // Host safety/correction cancel — recorded as cancelled, never as a completed shot.
+      cancelObligation(soc, action);
+      return;
     case 'clearForfeit': {
       if (action.kind === 'extra') {
         const x = ensureChaos(soc).extras.find((e) => e.id === action.id);
@@ -344,7 +348,7 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
       f.forfeit = 'cleared';
       return;
     }
-    // ---- Phase 3: verdicts and the Headmaster's Bounty
+    // ---- Phase 3: verdicts and the Host's Bounty
     case 'verdict':
       verdict(s, soc, action, cfg, now);
       return;
@@ -535,9 +539,11 @@ function redeem(s: ShowState, kind: 'rule' | 'headmaster', id: string, by: strin
   const f = forfeitTarget(soc, kind, id);
   const owner = 'offenderId' in f ? f.offenderId : f.loserId;
   if (owner === HOST_ID) reject('Only contestants hold Diplomatic Immunity');
+  // Director's Cut: the Headmaster Rule is untouched by collectible powers — immunity can't waive a detention.
+  if (kind === 'headmaster') reject('Diplomatic Immunity doesn’t work on Headmaster detentions');
   if (by && by !== owner) reject('That forfeit is not yours');
   if (f.waived || soc.redemptions.some((r) => r.incidentId === f.id)) reject('Immunity already used for this one');
-  if (f.forfeit === 'cleared' || f.forfeit === 'transferred') reject('That forfeit is already resolved');
+  if (f.forfeit !== undefined && f.forfeit !== 'outstanding') reject('That forfeit is already resolved');
   const bal = immunityBalances(s, env.config, env.rehearsal)[owner]?.balance ?? 0;
   if (bal < 1) reject('No Diplomatic Immunity to use');
   f.waived = true;
@@ -577,6 +583,9 @@ export function socialPlayerAction(s: ShowState, cid: string, action: { type: st
       return;
     case 'claimBounty':
       accuse(s, soc, cid, action, 'bounty', env.config, env.now);
+      return;
+    case 'buyFreedom':
+      buyFreedom(s, soc, cid, action, env.config, env.now);
       return;
     case 'usePower':
       usePower(s, soc, cid, action, env.config, env.now);

@@ -87,7 +87,7 @@ describe('Quick rehearsal: simulated seats', () => {
   it('Game 1: simulated contestants answer typed, multiple choice and true/false — a mixture of right and wrong', () => {
     const { h, step, run } = rehearsal();
     step();
-    h.host({ type: 'show.jumpToGame', gameIndex: 0 });
+    h.jump(0);
     h.host({ type: 'show.startGame' });
     const g = () => h.hostGame();
     // Fastest finger: the host moves past it (buzzers are covered separately).
@@ -151,7 +151,7 @@ describe('Quick rehearsal: simulated seats', () => {
   it('Blind Bet: simulated bids lock as the host raises, so bidding always closes', () => {
     const { h, step } = rehearsal();
     step();
-    h.host({ type: 'show.jumpToGame', gameIndex: 8 });
+    h.jump(8);
     h.host({ type: 'show.startGame' });
     h.game({ type: 'reveal', index: h.hostGame().index });
     for (let i = 0; i < 12 && h.hostGame().phase === 'bidding'; i++) {
@@ -165,7 +165,7 @@ describe('Quick rehearsal: simulated seats', () => {
   it('Back Chat: simulated seats pick champions, record (fixtures), bet or skip and get ready — the host only drives', () => {
     const { h, step, run } = rehearsal();
     step();
-    h.host({ type: 'show.jumpToGame', gameIndex: 9 });
+    h.jump(9);
     h.host({ type: 'show.startGame' });
     const g = () => h.hostGame();
     const turn = () => g().turn;

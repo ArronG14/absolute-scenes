@@ -13,6 +13,8 @@ import { colourById } from '../../shared/palette';
 import type { PlayerView } from '../../shared/types';
 import { useAction } from '../host/shared';
 import type { ShowClient } from '../net/client';
+import { Wheel } from '../tv/Chaos';
+import { buzzHaptic } from '../design/sound';
 
 type Sheet = null | 'report' | 'claim' | 'powers';
 
@@ -42,12 +44,12 @@ function MyCase({ view }: { view: PlayerView }) {
   if (!k) return null;
   const text =
     k.status === 'pending'
-      ? `🚨 You reported ${k.accusedName} — awaiting the Headmaster’s verdict…`
+      ? `🚨 You reported ${k.accusedName} — awaiting the Host’s verdict…`
       : k.status === 'guilty'
         ? `🔨 Guilty! ${k.kind === 'bounty' ? 'Bounty claimed 🎯' : 'Certified Grass 🌱'}`
         : k.status === 'notGuilty'
           ? `🔨 Not guilty — ${k.kind === 'bounty' ? 'Bounty Blunder' : 'Contempt of Quiz (−5)'}`
-          : 'Report withdrawn by the Headmaster';
+          : 'Report withdrawn by the Host';
   return (
     <div className="chaos-case" data-testid="my-case" data-status={k.status}>
       {text}
@@ -127,7 +129,7 @@ function PowersSheet({ view, client, onClose }: { view: PlayerView; client: Show
             <div style={{ fontSize: 14 }}>{info.what}</div>
             <div style={{ fontSize: 13, opacity: 0.8 }}>{info.how}</div>
             {t.pending ? (
-              <div className="power-armed" data-testid="power-armed">{t.kind === 'aboveLaw' ? `⚖ Armed on ${t.targetName} — secret until it fires` : '📜 Your rule is with the Headmaster'}</div>
+              <div className="power-armed" data-testid="power-armed">{t.kind === 'aboveLaw' ? `⚖ Armed on ${t.targetName} — secret until it fires` : '📜 Your rule is with the Host'}</div>
             ) : info.reactive ? (
               <div className="power-armed">Ready — it appears on your forfeit when it applies.</div>
             ) : info.target ? (
@@ -164,49 +166,60 @@ function PowerRow({ kind, count, note }: { kind: PowerKind; count: number; note:
 
 // ---------------------------------------------------------------- the Wheel of Chaos (phone)
 
+/**
+ * Director's Cut: each phone has its own miniature Wheel of Chaos (same artwork as the TV). Tap SPIN → the
+ * server picks the power → the wheel accelerates, slows and LANDS on that power (~4 s) → private reveal.
+ * Reconnecting after spinning shows the result straight away; a second tap can never win another.
+ */
 export function WheelPhone({ view, client }: { view: PlayerView; client: ShowClient }) {
   const w = view.social?.chaos?.wheel;
   const act = useAction(client);
-  const [anim, setAnim] = useState<number | null>(null); // local spin animation start
+  const [tapped, setTapped] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
+  const spunAt = w?.spunAt ?? null;
+  // Animate only a fresh spin (tapped here, or the server's spin is < 5 s old); otherwise reveal at once.
+  const fresh = tapped !== null || (spunAt !== null && Date.now() - spunAt < 5000);
   useEffect(() => {
-    if (anim === null) return;
-    const t = setTimeout(() => setRevealed(true), 2600);
+    if (!w?.result || !fresh || revealed) return;
+    const t = setTimeout(() => {
+      setRevealed(true);
+      buzzHaptic([30, 40, 80]);
+    }, 4200);
     return () => clearTimeout(t);
-  }, [anim]);
+  }, [w?.result, fresh, revealed]);
   if (!w) return <div className="play-waiting"><div className="display" style={{ fontSize: 40 }}>The Wheel of Chaos</div></div>;
   const spin = async () => {
-    setAnim(Date.now());
-    await act.run({ type: 'social', action: { type: 'spin' } });
+    setTapped(Date.now());
+    if (!(await act.run({ type: 'social', action: { type: 'spin' } }))) setTapped(null);
   };
-  // Reconnected after spinning: show the result straight away.
-  const showResult = w.spun && w.result && (revealed || anim === null);
+  const n = POWER_KINDS.length;
+  const idx = w.result ? POWER_KINDS.indexOf(w.result) : -1;
+  // Land the server's power under the pointer: segment i's centre sits at (i + 0.5)/n of a turn from the top.
+  const target = idx >= 0 ? 360 * 6 + (360 - ((idx + 0.5) * 360) / n) : 0;
+  const showResult = !!(w.spun && w.result && (revealed || !fresh));
   const info = w.result ? POWERS[w.result] : null;
+  const turning = (tapped !== null || fresh) && !showResult;
   return (
-    <div className="play-waiting wheel-phone" data-testid="wheel-phone" data-spun={w.spun ? 'yes' : 'no'} style={{ textAlign: 'center' }}>
+    <div className="play-waiting wheel-phone" data-testid="wheel-phone" data-spun={w.spun ? 'yes' : 'no'} data-state={showResult ? 'result' : turning ? 'spinning' : 'ready'} style={{ textAlign: 'center' }}>
       <div className="display" style={{ fontSize: 34, lineHeight: 0.95, textTransform: 'uppercase' }}>🎡 The Wheel of Chaos</div>
       {!showResult && (
-        <motion.div
-          animate={anim !== null ? { rotate: 1440 + 140 } : { rotate: [0, 8, -8, 0] }}
-          transition={anim !== null ? { duration: 2.5, ease: [0.15, 0.7, 0.2, 1] } : { duration: 2.5, repeat: Infinity }}
-          style={{ width: 220, height: 220, margin: '16px auto', borderRadius: '50%', border: '6px solid var(--ink)', boxShadow: '6px 6px 0 var(--ink)', background: `conic-gradient(${POWER_KINDS.map((_, i) => `${['#e8513a', '#2f4fd8', '#f5b700', '#36c28a', '#f78fb3', '#ff8a1f', '#7e2f7a'][i]} ${(i / 7) * 360}deg ${((i + 1) / 7) * 360}deg`).join(', ')})`, display: 'grid', placeItems: 'center', fontSize: 50 }}
-        >
-          <span style={{ background: 'var(--cream)', borderRadius: '50%', width: 70, height: 70, display: 'grid', placeItems: 'center', border: '4px solid var(--ink)' }}>?</span>
-        </motion.div>
+        <div style={{ display: 'flex', justifyContent: 'center', margin: '22px 0 10px' }} data-testid="wheel-phone-wheel">
+          <Wheel size={250} spinning={turning && idx < 0} still={turning && idx >= 0 ? target : 0} duration={4} />
+        </div>
       )}
-      {w.stage === 'intro' && <p style={{ fontSize: 19, fontWeight: 700 }}>Get ready — your free spin opens in a moment.</p>}
-      {w.stage !== 'intro' && !w.spun && anim === null && (
+      {(w.stage === 'intro' || w.stage === 'demos') && <p style={{ fontSize: 19, fontWeight: 700 }}>Watch the telly — your spin opens in a moment.</p>}
+      {w.stage !== 'intro' && w.stage !== 'demos' && !w.spun && tapped === null && (
         <button className="btn btn-primary btn-block btn-xl" data-testid="wheel-spin" disabled={act.busy || w.stage === 'done'} onClick={() => void spin()} style={{ fontSize: 30, minHeight: 84 }}>
           SPIN! 🎡
         </button>
       )}
-      {anim !== null && !showResult && <p style={{ fontWeight: 800, fontSize: 20 }}>Spinning…</p>}
+      {turning && <p style={{ fontWeight: 800, fontSize: 20 }}>Spinning…</p>}
       {showResult && info && (
         <motion.div initial={{ scale: 0.5, opacity: 0, rotate: -8 }} animate={{ scale: 1, opacity: 1, rotate: -2 }} transition={{ type: 'spring', stiffness: 260, damping: 15 }} data-testid="wheel-result" data-power={w.result} style={{ background: info.colour, color: '#fff', border: '5px solid var(--ink)', borderRadius: 20, boxShadow: '8px 8px 0 var(--ink)', padding: '18px 16px', marginTop: 12 }}>
           <div style={{ fontSize: 60, lineHeight: 1 }}>{info.emoji}</div>
           <div className="display" style={{ fontSize: 34, lineHeight: 1, textTransform: 'uppercase', marginTop: 6 }}>{info.name}</div>
           <div style={{ fontSize: 16, fontWeight: 700, marginTop: 8 }}>{info.what}</div>
-          <div style={{ fontSize: 14, marginTop: 6, opacity: 0.9 }}>Keep it secret. It’s in 🎁 Powers.</div>
+          <div style={{ fontSize: 14, marginTop: 6, opacity: 0.9 }}>Keep it secret. It’s saved in 🎁 Powers.</div>
         </motion.div>
       )}
       {act.err && <div className="error-text">{act.err}</div>}

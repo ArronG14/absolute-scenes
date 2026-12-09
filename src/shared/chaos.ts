@@ -1,6 +1,6 @@
 /**
  * Phase 3 — The Chaos Expansion (docs/14-phase-3.md, Phase 2 spec §15):
- * contestant accusations with host verdicts, the Headmaster's Bounty, the
+ * contestant accusations with host verdicts, the Host's Bounty, the
  * Wheel of Chaos and seven collectible powers. Lives in
  * ShowState.social.chaos. Championship points only ever move through
  * production.adjustments (never the game ledger, round scores or winners).
@@ -31,11 +31,11 @@ export interface PowerInfo {
 export const EFFECT_MS = 180_000;
 
 export const POWERS: Record<PowerKind, PowerInfo> = {
-  immunity: { kind: 'immunity', name: 'Diplomatic Immunity', emoji: '🛡', colour: '#14214a', what: 'Cancel one of your forfeits — the offence still counts.', how: 'When you owe a forfeit, tap 🛡 Use Diplomatic Immunity on it.', target: false, reactive: true },
-  partners: { kind: 'partners', name: 'Partners in Crime', emoji: '⛓', colour: '#6b2bb8', what: 'Chain yourself to a rival for three minutes: whenever either of you is caught breaking a rule, you BOTH take the forfeit.', how: 'Use it from your powers, pick your partner. Only the real offender gets the offence on their record.', target: true, reactive: false, durationMs: EFFECT_MS },
+  immunity: { kind: 'immunity', name: 'Diplomatic Immunity', emoji: '🛡', colour: '#14214a', what: 'Cancel one of your forfeits — the offence still counts.', how: 'When you owe a House Rule forfeit, tap 🛡 on it (not for Headmaster detentions).', target: false, reactive: true },
+  partners: { kind: 'partners', name: 'Partners in Crime', emoji: '⛓', colour: '#6b2bb8', what: 'Chain a rival to YOU for three minutes: whenever YOU are caught breaking a House Rule, your partner takes the forfeit too. Their own offences never affect you (one way only).', how: 'Use it from your powers and pick your partner. Only you get the offence on your record.', target: true, reactive: false, durationMs: EFFECT_MS },
   aboveLaw: { kind: 'aboveLaw', name: 'Above the Law', emoji: '⚖', colour: '#b8860b', what: 'Secretly mark a rival: the next time they’re caught breaking a rule, their forfeit is DOUBLED.', how: 'Use it from your powers, pick your target. Nobody knows until it triggers.', target: true, reactive: false },
-  snitches: { kind: 'snitches', name: 'Snitches Get Stitches', emoji: '🐀', colour: '#2f8a4e', what: 'When someone successfully reports you, send your forfeit straight back to the snitch.', how: 'After a guilty verdict on someone else’s report, tap 🐀 on your forfeit. You keep the offence; they take the forfeit.', target: false, reactive: true },
-  executive: { kind: 'executive', name: 'Executive Order', emoji: '📜', colour: '#7a1f3d', what: 'Make a new House Rule without winning a round.', how: 'Use it from your powers, write your rule; the host approves it. If both slots are full, you choose which rule it replaces.', target: false, reactive: false },
+  snitches: { kind: 'snitches', name: 'Snitches Get Stitches', emoji: '🐀', colour: '#2f8a4e', what: 'Caught breaking a House Rule? Send your forfeit to whoever caught you — a reporting player, a bounty claimer, or the Host himself (DOUBLE forfeit for the Host).', how: 'Tap 🐀 on your forfeit. You keep the offence; they take the forfeit. Never for Headmaster detentions.', target: false, reactive: true },
+  executive: { kind: 'executive', name: 'Executive Order', emoji: '📜', colour: '#7a1f3d', what: 'Make a new House Rule without winning a round.', how: 'Use it from your powers, write your rule; the Host approves it. If both slots are full, you choose which rule it replaces.', target: false, reactive: false },
   silence: { kind: 'silence', name: 'Silence, Peasant', emoji: '🤫', colour: '#1f4fd8', what: 'Silence a rival for three minutes: any unnecessary talking is a reportable offence.', how: 'Use it from your powers, pick your target. Answering questions and essential or safety talk are always allowed.', target: true, reactive: false, durationMs: EFFECT_MS },
   framed: { kind: 'framed', name: 'I’ve Been Framed!', emoji: '🖼', colour: '#c2410c', what: 'Found guilty? Pick someone else to take your forfeit.', how: 'After a guilty rule break, tap 🖼 on your forfeit and choose who takes it. You keep the offence on your record.', target: false, reactive: true },
 };
@@ -105,13 +105,20 @@ export interface ExtraForfeit {
   incidentId: string;
   reason: 'partner' | 'snitch' | 'framed';
   units: number;
-  status: 'outstanding' | 'cleared' | 'waived';
+  /**
+   * cleared = the host confirmed it done; waived = Diplomatic Immunity; bought = Buy Your Freedom (−15);
+   * cancelled = host safety/correction cancel (never counted as done); void = its offence was undone.
+   */
+  status: 'outstanding' | 'cleared' | 'waived' | 'bought' | 'cancelled';
   at: number;
 }
 
 export interface WheelState {
   gameIndex: number;
-  stage: 'intro' | 'spinning' | 'done';
+  /** Director's Cut: the first wheel adds 'demos' (all seven powers explained, host-paced) before anyone spins. */
+  stage: 'intro' | 'demos' | 'spinning' | 'done';
+  /** Which power demo is on screen (0–6) during 'demos'. */
+  demo?: number;
   at: number;
   /** contestantId → token won (private: only the owner and the host see the kind). */
   spins: Record<string, { tokenId: string; at: number }>;
@@ -133,6 +140,8 @@ export interface ChaosState {
   wheel: WheelState | null;
   /** Game indexes whose wheel has been spun. */
   wheelsDone: number[];
+  /** Director's Cut: successful power activations announced (Night in Numbers counts tokens/redemptions directly). */
+  activations?: number;
 }
 
 export const emptyChaos = (): ChaosState => ({ cases: [], bounty: null, bounties: [], tokens: [], effects: [], extras: [], discovered: [], wheel: null, wheelsDone: [] });

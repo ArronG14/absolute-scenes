@@ -73,6 +73,75 @@ export function stepEffects(soc: SocialState, now: number): boolean {
   return changed;
 }
 
+// ---------------------------------------------------------------- power announcements
+
+/**
+ * A power going off on the TV. Between questions it plays for ~5 s and clears itself; if it has to interrupt
+ * a live game (a running clock), the show engine freezes the game and HOLDS the announcement until the host
+ * taps Resume (see stepOverlays). 6A/6B/Back Chat never freeze: it waits for a safe moment there.
+ */
+export function powerAnnouncement(s: ShowState, soc: SocialState, data: Record<string, unknown>, now: number) {
+  void s;
+  ensureChaos(soc).activations = (soc.chaos!.activations ?? 0) + 1;
+  enqueue(soc, 'powerActivated', { ...data, holdIfInterrupting: true }, now, 5200);
+}
+
+// ---------------------------------------------------------------- Buy Your Freedom
+
+export const FREEDOM_COST = 15;
+
+/**
+ * A contestant pays 15 championship points to resolve ONE outstanding ordinary-rule obligation of theirs
+ * (their own offence's forfeit, or a shared/redirected one they hold) — the whole obligation, whatever its
+ * units. Never a Headmaster detention. The offence stays on the record. Atomic: the deduction and the
+ * resolution happen together, exactly once (the obligation must still be outstanding).
+ */
+export function buyFreedom(s: ShowState, soc: SocialState, cid: string, action: Record<string, unknown>, cfg: WholeShowConfig, now: number) {
+  const c = ensureChaos(soc);
+  const id = String(action.id ?? '');
+  let ruleTitle = '';
+  let units = 1;
+  if (action.kind === 'extra') {
+    const x = c.extras.find((e) => e.id === id);
+    if (!x || x.holderId !== cid) reject('That forfeit isn’t yours');
+    if (x.status !== 'outstanding') reject('That forfeit is already resolved');
+    x.status = 'bought';
+    units = x.units;
+    ruleTitle = soc.incidents.find((i) => i.id === x.incidentId)?.ruleTitle ?? '';
+  } else if (action.kind === 'rule') {
+    const inc = soc.incidents.find((i) => i.id === id && !i.voided);
+    if (!inc || inc.offenderId !== cid) reject('That forfeit isn’t yours');
+    if ((inc.forfeit ?? 'outstanding') !== 'outstanding') reject('That forfeit is already resolved');
+    inc.forfeit = 'bought';
+    units = inc.units ?? 1;
+    ruleTitle = inc.ruleTitle;
+    // One purchase = one obligation: a partner's shared forfeit stays theirs to resolve.
+  } else reject('Headmaster detentions can’t be bought off');
+  const adjId = `freedom:${id}`;
+  const p = s.production;
+  if (!p || p.adjustments.some((a) => a.id === adjId)) reject('Already bought');
+  p.adjustments.push({ id: adjId, contestantId: cid, amount: -FREEDOM_COST, reason: `Bought their freedom (${ruleTitle})`, at: now });
+  const who = personOf(s, cid, cfg);
+  // A small non-blocking toast on the TV (never a takeover).
+  soc.toasts = [...(soc.toasts ?? []).filter((t) => now - t.at < 10_000), { id: newId(soc, 'z'), kind: 'freedom', at: now, data: { contestantId: cid, name: who.name, colour: who.colour, portrait: who.portrait, ruleTitle, amount: -FREEDOM_COST, units } }];
+}
+
+/** Host safety/correction cancel of an obligation (never counted as done). Works for the host's own too. */
+export function cancelObligation(soc: SocialState, action: Record<string, unknown>) {
+  const c = ensureChaos(soc);
+  const id = String(action.id ?? '');
+  if (action.kind === 'extra') {
+    const x = c.extras.find((e) => e.id === id);
+    if (!x || x.status !== 'outstanding') reject('That forfeit is already resolved');
+    x.status = 'cancelled';
+    return;
+  }
+  const f = action.kind === 'headmaster' ? soc.headmaster.find((h) => h.id === id) : soc.incidents.find((i) => i.id === id);
+  if (!f || ((f.forfeit ?? 'outstanding') !== 'outstanding')) reject('That forfeit is already resolved');
+  f.forfeit = 'cancelled';
+  // Per obligation: any shared/redirected forfeits are cancelled (or not) separately.
+}
+
 // ---------------------------------------------------------------- offences (shared by host and verdict paths)
 
 /**
@@ -98,10 +167,11 @@ export function confirmOffence(
     armed.usedAt = now;
     inc.units = 2;
     const owner = person(s, armed.ownerId, cfg);
-    enqueue(soc, 'powerActivated', { power: 'aboveLaw', tokenId: armed.id, incidentId: id, owner, target: { id: o.offenderId, ...who } }, now, 5200);
+    powerAnnouncement(s, soc, { power: 'aboveLaw', tokenId: armed.id, incidentId: id, owner, target: { id: o.offenderId, ...who } }, now);
   }
-  // Partners in Crime: the partner shares the offender's forfeit (only the offender gets the offence).
-  for (const e of activeEffects(c).filter((x) => x.kind === 'partners' && x.ids.includes(o.offenderId))) {
+  // Partners in Crime (Director's Cut: ONE-WAY): only the activator's own offences are shared with the partner
+  // they chose; the partner's independent offences never touch the activator. Only the offender gets the offence.
+  for (const e of activeEffects(c).filter((x) => x.kind === 'partners' && x.ownerId === o.offenderId)) {
     const partnerId = e.ids.find((x) => x !== o.offenderId)!;
     if (!c.extras.some((x) => x.incidentId === id && x.holderId === partnerId))
       c.extras.push({ id: newId(soc, 'f'), holderId: partnerId, incidentId: id, reason: 'partner', units: inc.units ?? 1, status: 'outstanding', at: now });
@@ -154,10 +224,10 @@ export function accuse(s: ShowState, soc: SocialState, reporterId: string, actio
   const accusedId = kind === 'bounty' ? bounty!.targetId : String(action.accusedId ?? '');
   if (accusedId === reporterId) reject(kind === 'bounty' ? 'You can’t claim the bounty on yourself' : 'You can’t report yourself');
   if (!isContestant(s, accusedId)) reject('Pick a contestant');
-  if (c.cases.some((k) => k.status === 'pending' && k.reporterId === reporterId)) reject('Your last report is still waiting for the Headmaster’s verdict');
+  if (c.cases.some((k) => k.status === 'pending' && k.reporterId === reporterId)) reject('Your last report is still waiting for the Host’s verdict');
   const rule = reportableRules(soc, accusedId).find((r) => r.id === action.ruleId);
   if (!rule) reject('That rule isn’t active');
-  if (c.cases.some((k) => k.status === 'pending' && k.accusedId === accusedId && k.ruleId === rule.id)) reject('Someone has already reported that — the Headmaster is on it');
+  if (c.cases.some((k) => k.status === 'pending' && k.accusedId === accusedId && k.ruleId === rule.id)) reject('Someone has already reported that — the Host is on it');
   const k: Case = { id: newId(soc, 'k'), kind, reporterId, accusedId, ruleId: rule.id, ruleTitle: rule.title, ruleText: rule.text, at: now, status: 'pending', verdictAt: null, bountyId: bounty?.id ?? null, reward: bounty?.reward ?? 0, adjustmentId: null, incidentId: null };
   c.cases.push(k);
   enqueue(soc, 'accusation', { caseId: k.id, kind, reporter: person(s, reporterId, cfg), accused: person(s, accusedId, cfg), ruleTitle: rule.title, ruleText: rule.text, reward: k.reward, verdict: null }, now, null);
@@ -195,7 +265,7 @@ export function verdict(s: ShowState, soc: SocialState, action: Record<string, u
   }
 }
 
-// ---------------------------------------------------------------- the Headmaster's Bounty
+// ---------------------------------------------------------------- the Host's Bounty
 
 /** Configurable cap on a bounty reward (`whole-show.json → bountyMax`). */
 export const bountyMax = (cfg: WholeShowConfig) => (Number.isInteger(cfg.bountyMax) && cfg.bountyMax! > 0 ? cfg.bountyMax! : 200);
@@ -251,13 +321,14 @@ export function usePower(s: ShowState, soc: SocialState, ownerId: string, action
     case 'partners':
     case 'silence': {
       const ids = t.kind === 'partners' ? [ownerId, targetId] : [targetId];
-      const dup = activeEffects(c).some((e) => e.kind === t.kind && e.ids.length === ids.length && ids.every((x) => e.ids.includes(x)));
+      // One-way partners: A→B and B→A are different effects; the same owner→partner twice is a duplicate.
+      const dup = activeEffects(c).some((e) => e.kind === t.kind && e.ids.length === ids.length && ids.every((x, i) => e.ids[i] === x));
       if (dup) reject(t.kind === 'silence' ? 'They’re already silenced' : 'You’re already partners in crime');
       const e: ChaosEffect = { id: newId(soc, 'e'), kind: t.kind, ownerId, ids, startedAt: now, remainingMs: EFFECT_MS, runningSince: soc.paused ? null : now, endedAt: null };
       c.effects.push(e);
       t.usedAt = now;
       t.targetId = targetId;
-      enqueue(soc, 'powerActivated', { power: t.kind, effectId: e.id, owner, target: person(s, targetId, cfg) }, now, 5200);
+      powerAnnouncement(s, soc, { power: t.kind, effectId: e.id, owner, target: person(s, targetId, cfg) }, now);
       return;
     }
     case 'aboveLaw': {
@@ -316,9 +387,17 @@ export function react(s: ShowState, soc: SocialState, ownerId: string, action: R
   const t = unused(c, ownerId, kind)[0];
   if (!t) reject(`You don’t have ${POWERS[kind].name}`);
   let to: string;
+  let units = inc.units ?? 1;
   if (kind === 'snitches') {
-    if (!inc.reporterId || inc.source === 'host' || !isContestant(s, inc.reporterId)) reject('Snitches Get Stitches only works on a contestant’s successful report');
-    to = inc.reporterId;
+    // Whoever identified the offence: the reporting contestant (report or bounty claim), or the Host if he
+    // caught it himself. Merely judging someone else's report doesn't make the Host the snitch.
+    if (inc.source === 'host') {
+      to = HOST_ID;
+      units *= 2; // THE HOST HAS BEEN CAUGHT OUT — double forfeit (social only: never championship points)
+    } else {
+      if (!inc.reporterId || !isContestant(s, inc.reporterId)) reject('Snitches Get Stitches needs whoever caught you');
+      to = inc.reporterId;
+    }
   } else {
     to = String(action.targetId ?? '');
     if (to === ownerId || !isContestant(s, to)) reject('Pick another contestant');
@@ -326,8 +405,8 @@ export function react(s: ShowState, soc: SocialState, ownerId: string, action: R
   t.usedAt = now;
   t.targetId = to;
   inc.forfeit = 'transferred';
-  c.extras.push({ id: newId(soc, 'f'), holderId: to, incidentId: inc.id, reason: kind === 'snitches' ? 'snitch' : 'framed', units: inc.units ?? 1, status: 'outstanding', at: now });
-  enqueue(soc, 'powerActivated', { power: kind, owner: person(s, ownerId, cfg), target: person(s, to, cfg), units: inc.units ?? 1, ruleTitle: inc.ruleTitle }, now, 5200);
+  c.extras.push({ id: newId(soc, 'f'), holderId: to, incidentId: inc.id, reason: kind === 'snitches' ? 'snitch' : 'framed', units, status: 'outstanding', at: now });
+  powerAnnouncement(s, soc, { power: kind, owner: person(s, ownerId, cfg), target: person(s, to, cfg), units, ruleTitle: inc.ruleTitle, host: to === HOST_ID }, now);
 }
 
 /** Shared forfeits follow a waived original ("no sharing if waived"). */
@@ -340,13 +419,25 @@ export function onIncidentWaived(soc: SocialState, incidentId: string) {
 export function startWheel(s: ShowState, soc: SocialState, then: WheelState['then'], now: number) {
   const c = ensureChaos(soc);
   if (c.wheelsDone.includes(s.gameIndex)) reject('This round’s wheel has already been spun');
-  c.wheel = { gameIndex: s.gameIndex, stage: 'intro', at: now, spins: {}, first: !c.discovered.includes('wheel'), then };
-  if (!c.discovered.includes('wheel')) c.discovered.push('wheel');
+  const first = !c.discovered.includes('wheel');
+  // Only the night's first wheel stops for the explainer and the seven demos; later wheels open straight away.
+  c.wheel = { gameIndex: s.gameIndex, stage: first ? 'intro' : 'spinning', at: now, spins: {}, first, then };
+  if (first) c.discovered.push('wheel');
+}
+
+/** The first wheel: the seven power demos, one at a time, host-paced (before anyone spins). */
+export function wheelDemo(soc: SocialState, step: unknown, now: number) {
+  const w = ensureChaos(soc).wheel;
+  if (!w || (w.stage !== 'intro' && w.stage !== 'demos')) reject('The demos come before the first spins');
+  if (!Number.isInteger(step) || (step as number) < 0 || (step as number) >= POWER_KINDS.length) reject('Unknown power');
+  w.stage = 'demos';
+  w.demo = step as number;
+  w.at = now;
 }
 
 export function openSpins(soc: SocialState, now: number) {
   const w = ensureChaos(soc).wheel;
-  if (!w || w.stage !== 'intro') reject('The wheel isn’t waiting');
+  if (!w || (w.stage !== 'intro' && w.stage !== 'demos')) reject('The wheel isn’t waiting');
   w.stage = 'spinning';
   w.at = now;
 }
@@ -369,19 +460,13 @@ export function finishWheel(s: ShowState, soc: SocialState, random: () => number
   const c = ensureChaos(soc);
   const w = c.wheel;
   if (s.phase !== 'wheel' || !w) reject('The wheel isn’t on');
-  if (w.stage === 'intro') w.stage = 'spinning';
+  if (w.stage === 'intro' || w.stage === 'demos') w.stage = 'spinning';
   for (const x of s.contestants) if (!w.spins[x.id]) spin(s, soc, x.id, random, now);
   w.stage = 'done';
   w.at = now;
   c.wheelsDone.push(w.gameIndex);
-  // The question-based shield may already have been explained by its own first-time demo.
-  if (soc.immunityAnnounced.length && !c.discovered.includes('immunity')) c.discovered.push('immunity');
-  const won = new Set(Object.values(w.spins).map((x) => c.tokens.find((t) => t.id === x.tokenId)!.kind));
-  for (const kind of POWER_KINDS.filter((k) => won.has(k) && !c.discovered.includes(k))) {
-    c.discovered.push(kind);
-    // Never says who got it.
-    enqueue(soc, 'powerTutorial', { power: kind }, now, null);
-  }
+  // Director's Cut: no acquisition-triggered tutorials or announcements — all seven powers were demonstrated
+  // once before the first spin, so nothing here can hint at which powers are in circulation.
 }
 
 // ---------------------------------------------------------------- views
@@ -410,7 +495,7 @@ export interface PlayerChaosView {
   /** Who you can report, and for what. */
   accusable: { id: string; name: string; colour: string; rules: { id: string; title: string }[] }[];
   canReport: boolean;
-  wheel: { gameIndex: number; stage: WheelState['stage']; first: boolean; spun: boolean; result: PowerKind | null } | null;
+  wheel: { gameIndex: number; stage: WheelState['stage']; first: boolean; spun: boolean; spunAt: number | null; result: PowerKind | null } | null;
 }
 
 export function playerChaos(s: ShowState, soc: SocialState, me: string, cfg: WholeShowConfig, now: number): PlayerChaosView {
@@ -429,7 +514,7 @@ export function playerChaos(s: ShowState, soc: SocialState, me: string, cfg: Who
     // Only once the games are under way (never before the introductions have revealed everyone's display name).
     accusable: (REPORTING_PHASES.has(s.phase) ? s.contestants : []).filter((x) => x.id !== me).map((x) => ({ id: x.id, name: x.name, colour: x.colour, rules: reportableRules(soc, x.id).map((r) => ({ id: r.id, title: r.title })) })),
     canReport: REPORTING_PHASES.has(s.phase),
-    wheel: w ? { gameIndex: w.gameIndex, stage: w.stage, first: w.first, spun: !!spun, result: spun ? (c.tokens.find((t) => t.id === spun.tokenId)?.kind ?? null) : null } : null,
+    wheel: w ? { gameIndex: w.gameIndex, stage: w.stage, first: w.first, spun: !!spun, spunAt: spun?.at ?? null, result: spun ? (c.tokens.find((t) => t.id === spun.tokenId)?.kind ?? null) : null } : null,
   };
 }
 

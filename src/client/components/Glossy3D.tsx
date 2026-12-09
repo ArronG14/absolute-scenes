@@ -12,7 +12,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 export type GlossyKind =
   | 'trophy' | 'crown' | 'shield' | 'siren' | 'shotglass' | 'globe' | 'bell'
-  | 'target' | 'brain' | 'dice' | 'piggy' | 'spoon' | 'star' | 'gavel';
+  | 'target' | 'brain' | 'dice' | 'piggy' | 'spoon' | 'star' | 'gavel' | 'wanted' | 'handcuffs';
 
 const GOLD = new THREE.MeshPhysicalMaterial({ color: 0xffc94a, metalness: 1, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08 });
 const mat = (color: number, o: Partial<THREE.MeshPhysicalMaterialParameters> = {}) => new THREE.MeshPhysicalMaterial({ color, metalness: 0.1, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05, ...o });
@@ -214,6 +214,52 @@ function build(kind: GlossyKind): THREE.Group {
       handle.position.y = -0.2;
       g.add(bowl, handle);
       plinth(g, -1.3, 0.9);
+      break;
+    }
+    case 'wanted': {
+      // Most Wanted: a golden sheriff's star badge on a plinth.
+      const shape = new THREE.Shape();
+      for (let i = 0; i < 12; i++) {
+        const r = i % 2 ? 0.5 : 0.98;
+        const a = (i / 12) * Math.PI * 2 + Math.PI / 2;
+        if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      const star = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.05, bevelSegments: 4 }), GOLD);
+      star.position.set(0, 0.35, -0.09);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 20, 64), mat(0x16130f, { metalness: 0.6, roughness: 0.3 }));
+      ring.position.set(0, 0.35, 0.16);
+      const balls = Array.from({ length: 6 }, (_, i) => {
+        const a = (i / 6) * Math.PI * 2 + Math.PI / 2;
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.09, 20, 16), GOLD);
+        b.position.set(Math.cos(a) * 1.0, 0.35 + Math.sin(a) * 1.0, 0);
+        return b;
+      });
+      const stem = lathe([[0.1, -0.95], [0.1, -0.3], [0, -0.3]], GOLD);
+      g.add(star, ring, stem, ...balls);
+      plinth(g, -1.1, 1.1);
+      break;
+    }
+    case 'handcuffs': {
+      // Bonnie & Clyde: two golden cuffs, linked — going down together.
+      const cuff = (x: number, tilt: number) => {
+        const c = new THREE.Group();
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.11, 24, 72), GOLD);
+        const lock = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, 0.26), GOLD);
+        lock.position.set(0, -0.58, 0);
+        c.add(ring, lock);
+        c.position.set(x, 0.35, 0);
+        c.rotation.set(0.25, tilt, tilt * 0.6);
+        return c;
+      };
+      const links = [-0.22, 0, 0.22].map((x, i) => {
+        const l = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.035, 16, 32), GOLD);
+        l.position.set(x, -0.25, 0);
+        l.rotation.y = i % 2 ? Math.PI / 2 : 0;
+        return l;
+      });
+      g.add(cuff(-0.62, 0.35), cuff(0.62, -0.35), ...links);
+      plinth(g, -1.15, 1.3);
       break;
     }
     case 'gavel': {

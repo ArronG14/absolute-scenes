@@ -99,14 +99,20 @@ test('Phase 2: the whole production, end to end', async ({ browser }) => {
   await tv.waitForTimeout(2500);
   await shot(tv, '04-tv-host-welcome');
   await shot(pad, '04-ipad-entrance');
-  await primary(pad, /Headmaster/);
+  await primary(pad, /Headmaster Rule/);
   await tv.waitForTimeout(5500);
   await shot(tv, '08-tv-headmaster');
-  await primary(pad, /Act One/);
+  // Director's Cut: House Rules → LEFT HAND ONLY now open the show (the wheel is covered by directorsCut.spec).
+  await primary(pad, /House Rules/);
+  await hostBtn(pad, 'host-first-rule').click();
+  await tv.waitForTimeout(2500);
+  await shot(tv, '12-tv-proclamation');
+  await hostAct(show, 'dismissFront');
+  await hostBtn(pad, 'host-wheel-skip').click();
   await tv.waitForTimeout(4000);
   await shot(tv, '09-tv-act-one');
 
-  // ---- Game 1: title sequence → demo (all four steps) → House Rules → first rule → ready
+  // ---- Game 1: title sequence → demo (all four steps) → ready
   await primary(pad, /Game 1/);
   await tv.waitForTimeout(3000);
   await shot(tv, '10-tv-game1-title');
@@ -118,11 +124,6 @@ test('Phase 2: the whole production, end to end', async ({ browser }) => {
     if (s === 2) await shot(pad, '11-ipad-demo');
     if (s < 4) await hostBtn(pad, 'host-demo-next').click();
   }
-  await hostBtn(pad, 'host-house-rules').click();
-  await hostBtn(pad, 'host-first-rule').click();
-  await tv.waitForTimeout(2500);
-  await shot(tv, '12-tv-proclamation');
-  await hostAct(show, 'dismissFront');
   await hostBtn(pad, 'host-ready').click();
   await tv.waitForTimeout(2000);
   await shot(tv, '13-tv-game1-ready');

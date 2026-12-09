@@ -12,6 +12,7 @@ import type { EngineEnv } from './show';
 import { CEREMONY_HOST_INDEX } from '../shared/production';
 import { actGames, leaderboardGames } from './lineup';
 import { POWER_KINDS } from '../shared/chaos';
+import { readiness } from './missions';
 const POWER_COUNT = POWER_KINDS.length;
 
 export interface ProductionCopy {
@@ -35,6 +36,9 @@ const OVERLAY_NAMES: Record<string, string> = {
   technical: 'Technical difficulties',
   bountyTutorial: 'the bounty explainer',
   powerTutorial: 'a new power’s explainer',
+  memory: 'Were You Paying Attention? (results)',
+  missionClaim: 'the mission verdict',
+  emergency: 'the emergency meeting verdict',
 };
 
 const fill = (t: string | undefined, vars: Record<string, string>) => (t ?? '').replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
@@ -63,9 +67,11 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
 
   switch (s.phase) {
     case 'lobby': {
-      const reg = s.contestants.filter((c) => c.profileAt).length;
-      const all = reg === SHOW_CONFIG.roster.length;
-      nowShowing = all ? 'ALL CONTESTANTS REGISTERED' : `Registration · ${reg} of ${SHOW_CONFIG.roster.length} ready`;
+      // Phase 3.3: ready = profile + phone tour + confidential briefing read + I'M READY.
+      const rd = readiness(s);
+      const ready = Object.values(rd).filter((x) => x === 'ready').length;
+      const all = ready === SHOW_CONFIG.roster.length;
+      nowShowing = all ? 'ALL CONTESTANTS READY' : `Registration · ${ready} of ${SHOW_CONFIG.roster.length} ready`;
       cueText = all ? cue('lobbyReady') : cue('lobby');
       upNext = 'The opening trailer';
       if (all) primary = btn('Start the show ▶', { type: 'show.startTrailer' });
@@ -304,8 +310,9 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
       const cur = a?.list[a.index];
       if (!a || !cur) {
         nowShowing = 'Awards (none qualified)';
-        primary = btn('Start the Grand Finale ▶', { type: 'show.startFinale' }, 'host-start-finale');
-        upNext = 'The Grand Finale';
+        primary = btn('🗂 DECLASSIFIED ▶', { type: 'show.declassified' }, 'host-declassified');
+        secondary.push(btn('Skip DECLASSIFIED → the Grand Finale', { type: 'show.startFinale' }, 'host-start-finale'));
+        upNext = 'DECLASSIFIED: the secret missions';
         break;
       }
       nowShowing = `Award ${a.index + 1} of ${a.list.length}: ${cur.title}`;
@@ -318,10 +325,28 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
         upNext = a.list[a.index + 1].title;
         primary = btn('Next award ▶', { type: 'show.nextAward' }, 'host-next-award');
       } else {
-        cueText = cue('finaleReady');
-        upNext = 'The Grand Finale';
-        primary = btn('Start the Grand Finale ▶', { type: 'show.startFinale' }, 'host-start-finale');
+        cueText = 'The last award is done. Next: DECLASSIFIED — every secret mission revealed.';
+        upNext = 'DECLASSIFIED: the secret missions';
+        primary = btn('🗂 DECLASSIFIED ▶', { type: 'show.declassified' }, 'host-declassified');
+        secondary.push(btn('Skip DECLASSIFIED → the Grand Finale', { type: 'show.startFinale' }, 'host-start-finale'));
       }
+      break;
+    }
+    case 'declassified': {
+      const d = p.declassified;
+      const n = s.contestants.length;
+      const step = d?.step ?? 0;
+      const who = (i: number) => s.contestants[i]?.name ?? '';
+      nowShowing = step === 0 ? 'DECLASSIFIED · title' : step <= n ? `DECLASSIFIED · ${who(step - 1)}’s dossier` : 'DECLASSIFIED · the secret points';
+      cueText = step === 0 ? 'Every secret mission tonight, unsealed. Take them one dossier at a time.' : step <= n ? `Talk through ${who(step - 1)}’s four missions.` : 'Secret totals only — they’ve been added to the championship, but no combined scores until the finale.';
+      if (step < n + 1) {
+        upNext = step < n ? `${who(step)}’s dossier` : 'The secret points';
+        primary = btn(step === 0 ? `Open ${who(0)}’s dossier ▶` : step < n ? `Next: ${who(step)} ▶` : 'The secret points ▶', { type: 'show.declassifiedStep', step: step + 1 }, 'host-declassified-next');
+      } else {
+        upNext = 'The night in numbers → the Grand Finale';
+        primary = btn('The night in numbers ▶', { type: 'show.startFinale' }, 'host-start-finale');
+      }
+      if (step > 0) secondary.push(btn('◀ Back', { type: 'show.declassifiedStep', step: step - 1 }, 'host-declassified-back'));
       break;
     }
     case 'finale': {
@@ -348,7 +373,34 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
   // A held moment on the TV (proclamation, Shot Time, VAR verdict, leaderboard, news…) waits for the host:
   // make clearing it the desk's main button, so the show never looks frozen. The phase's own next step
   // stays available underneath as a secondary.
-  const held = soc.overlays.find((o) => o.shownAt !== null && o.autoMs === null && o.kind !== 'pause' && o.kind !== 'intermission' && o.kind !== 'accusation' && !(o.kind === 'var' && !o.data.decision));
+  const held = soc.overlays.find(
+    (o) =>
+      o.shownAt !== null &&
+      o.autoMs === null &&
+      o.kind !== 'pause' &&
+      o.kind !== 'intermission' &&
+      o.kind !== 'accusation' &&
+      !(o.kind === 'var' && !o.data.decision) &&
+      // Phase 3.3: these hold for the host's decision first; once decided, Continue clears them.
+      !(o.kind === 'memory' && !o.data.results) &&
+      !((o.kind === 'missionClaim' || o.kind === 'emergency') && !o.data.verdict),
+  );
+  // Phase 3.3: a memory challenge / claim / emergency meeting on the TV is the moment.
+  const secretOn = soc.overlays.find((o) => o.shownAt !== null && !held && (o.kind === 'memory' || o.kind === 'missionClaim' || o.kind === 'emergency'));
+  if (secretOn) {
+    if (primary) secondary.unshift({ ...primary, testid: `${primary.testid}-after` });
+    primary = null;
+    const st = String(secretOn.data.stage ?? '');
+    nowShowing = secretOn.kind === 'memory' ? '🧠 WERE YOU PAYING ATTENTION?' : secretOn.kind === 'missionClaim' ? '🤫 MISSION COMPLETED?' : st === 'meeting' ? '🚨 EMERGENCY MEETING' : '📹 VAR · secret mission exposure';
+    cueText =
+      secretOn.kind === 'memory'
+        ? 'Ten seconds on the clock — it scores itself. Continue once the results are up.'
+        : secretOn.kind === 'missionClaim'
+          ? 'Hear them out, then Approve or Deny below (no VAR for completions).'
+          : st === 'meeting'
+            ? 'Let the accuser name ONE specific mission out loud, then start the VAR check below.'
+            : 'Confirm or Deny below. Confirm → pick privately which mission was exposed.';
+  }
   // Phase 3: a contestant's report waits for the Host's verdict (Guilty / Not guilty on the desk).
   const pendingCase = soc.chaos?.cases.find((k) => k.status === 'pending');
   if (pendingCase && !held) {

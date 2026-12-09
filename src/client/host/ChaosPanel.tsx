@@ -151,7 +151,7 @@ function ShotsOwed({ view, client }: { view: HostView; client: ShowClient }) {
   if (!owed.length) return null;
   const rules = new Map(s.incidents.map((i) => [i.id, i.ruleTitle]));
   const titleOf = (o: (typeof owed)[number]) =>
-    o.kind === 'headmaster' ? 'Headmaster detention' : o.kind === 'rule' ? (rules.get(o.id) ?? 'House Rule') : (rules.get((s.chaos?.extras ?? []).find((x) => x.id === o.id)?.incidentId ?? '') ?? 'Shared forfeit');
+    o.kind === 'headmaster' ? 'Headmaster detention' : o.kind === 'rule' ? (rules.get(o.id) ?? 'House Rule') : (s.chaos?.extras ?? []).find((x) => x.id === o.id)?.reason === 'exposure' ? 'Failed emergency meeting' : (rules.get((s.chaos?.extras ?? []).find((x) => x.id === o.id)?.incidentId ?? '') ?? 'Shared forfeit');
   const [confirmCancel, setConfirmCancel] = [cancelId, setCancelId];
   return (
     <section className="chaos-section" data-testid="host-shots-owed">
@@ -252,6 +252,13 @@ export function CaseVerdicts({ view, client }: { view: HostView; client: ShowCli
           <div style={{ fontSize: 20, fontWeight: 800 }}>
             {name(k.reporterId)} says <span style={{ textDecoration: 'underline' }}>{name(k.accusedId)}</span> broke “{k.ruleTitle}”
           </div>
+          {/* Phase 3.3: contextual VAR on this exact report; the same Guilty / Not guilty decides it. */}
+          {(() => {
+            const o = view.social.overlays.find((x) => x.kind === 'accusation' && x.data.caseId === k.id);
+            return o?.shownAt != null && !o.data.varAt ? (
+              <button className="btn" data-testid="host-case-var" disabled={busy} style={{ background: '#1a1714', color: '#f7cd68' }} onClick={() => social({ type: 'caseVar', caseId: k.id })}>📹 Initiate VAR Check</button>
+            ) : o?.data.varAt ? <div className="tag" data-testid="host-case-var-on">📹 VAR check on the TV — give your verdict</div> : null;
+          })()}
           <div className="chaos-row">
             <button className="btn btn-xl" data-testid="host-verdict-guilty" disabled={busy} style={{ flex: 1, background: 'var(--tomato)', color: '#fff', minHeight: 64 }} onClick={() => social({ type: 'verdict', caseId: k.id, guilty: true })}>🔨 Guilty</button>
             <button className="btn btn-xl" data-testid="host-verdict-not-guilty" disabled={busy} style={{ flex: 1, minHeight: 64 }} onClick={() => social({ type: 'verdict', caseId: k.id, guilty: false })}>Not guilty</button>
@@ -464,7 +471,38 @@ function Stats({ view }: { view: HostView }) {
       </table>
       {s.rounds.length > 0 && <div style={{ fontSize: 13, marginTop: 6 }}>Round winners: {s.rounds.map((r) => `${r.title}: ${r.winners.map((id) => r.scores.find((x) => x.id === id)?.name).join(' & ') || '—'}`).join(' · ')}</div>}
       {s.designations.length > 0 && <div style={{ fontSize: 12, marginTop: 4 }}>Immunity rewards: {s.designations.map((d) => d.label ?? d.match).join(' · ')}</div>}
+      <SecretDossiers view={view} />
     </section>
+  );
+}
+
+/** Phase 3.3 (host only): every contestant's four secret missions, statuses and secret points. Collapsed by default. */
+function SecretDossiers({ view }: { view: HostView }) {
+  const [open, setOpen] = useState(false);
+  const m = view.social.missions;
+  if (!m || !view.secret) return null;
+  const st = view.secret.stats as { completed: number; exposed: number; deniedClaims: number; failedExposures: number; varContextual: number; varStandalone: number };
+  return (
+    <div style={{ marginTop: 8 }} data-testid="host-dossiers">
+      <button className="btn btn-small" data-testid="host-dossiers-toggle" onClick={() => setOpen(!open)}>🤫 Secret missions {open ? '▴' : '▾'}</button>
+      {open && (
+        <div className="stack" style={{ marginTop: 6, fontSize: 13 }}>
+          {view.contestants.map((c) => (
+            <div key={c.id}>
+              <b>{c.name}</b> · secret {view.secret.secretTotals[c.id] ?? 0}
+              <ul style={{ margin: '2px 0', paddingLeft: 18 }}>
+                {(m.assigned[c.id] ?? []).map((id) => {
+                  const d = view.secret.defs.find((x) => x.id === id);
+                  const r = m.records[id];
+                  return <li key={id}>{d?.title} ({d?.points}) — <i>{r?.status}{r?.exposedBy ? ` by ${view.contestants.find((x) => x.id === r.exposedBy)?.name}` : ''}</i></li>;
+                })}
+              </ul>
+            </div>
+          ))}
+          <div>Completed {st.completed} · exposed {st.exposed} · denied claims {st.deniedClaims} · failed meetings {st.failedExposures} · VAR: {st.varContextual} contextual / {st.varStandalone} standalone</div>
+        </div>
+      )}
+    </div>
   );
 }
 

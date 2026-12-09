@@ -1,0 +1,17 @@
+{
+  "_comment": "Phase 3.3 — the twelve production Secret Missions (exact names, objectives and values approved by the producer). Assignments are random per show session and live ONLY in the saved show state (data/, git-ignored).",
+  "missions": [
+    { "id": "dogs", "tier": "easy", "points": 10, "title": "Who Let the Dogs Out?", "objective": "Get both other contestants to bark like dogs at least twice each." },
+    { "id": "chairs", "tier": "easy", "points": 10, "title": "Musical Chairs", "objective": "Convince another contestant to swap seats with you, then persuade them to swap back within five minutes." },
+    { "id": "identity-crisis", "tier": "easy", "points": 10, "title": "Identity Crisis", "objective": "Invent a nickname for yourself, get it approved by the host and convince both other contestants to use it at least twice each.", "nickname": true },
+    { "id": "encore", "tier": "medium", "points": 20, "title": "The Encore", "objective": "Get both contestants to sing the same song with you for at least five seconds on two occasions, at least 15 minutes apart, with no music playing and outside music rounds." },
+    { "id": "team-spirit", "tier": "medium", "points": 20, "title": "Team Spirit", "objective": "Get both contestants to join you in two separate three-person group huddles, at least five minutes apart." },
+    { "id": "fortune-teller", "tier": "medium", "points": 20, "title": "The Fortune Teller", "objective": "Convince both contestants to let you read their palms for at least 30 seconds each, giving each a personalised prediction about their future." },
+    { "id": "american", "tier": "hard", "points": 30, "title": "The American", "objective": "Get another contestant to sustain a conversation with you in an American accent for at least 30 seconds without directly asking them to use the accent." },
+    { "id": "spa", "tier": "hard", "points": 30, "title": "Personal Spa", "objective": "Convince another contestant to willingly massage your shoulders for 60 consecutive seconds." },
+    { "id": "identity-theft", "tier": "hard", "points": 30, "title": "Identity Theft", "objective": "Convince both contestants to perform their best impression of each other for at least 15 seconds each." },
+    { "id": "bad-hair", "tier": "extreme", "points": 40, "title": "Bad Hair Day", "objective": "Persuade another contestant that a different hairstyle would suit them better and get them to change it for at least five minutes, without directly asking them to." },
+    { "id": "supreme-authority", "tier": "extreme", "points": 40, "title": "Supreme Authority", "objective": "Convince both contestants to stand alongside you and simultaneously salute the game show host for at least three seconds.", "note": "The salute must be distinct from the Headmaster Rule gesture. Headmaster interactions never count." },
+    { "id": "rest-in-peace", "tier": "extreme", "points": 40, "title": "Rest in Peace", "objective": "Organise a funeral for an inanimate object involving both contestants, including a eulogy delivered by another contestant and a shared moment of silence lasting at least ten seconds." }
+  ]
+}

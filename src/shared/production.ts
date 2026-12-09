@@ -203,6 +203,8 @@ export interface ProductionState {
   /** Replay counter for the round-winner celebration (visual only). */
   roundReplayAt: number | null;
   seq: number;
+  /** Phase 3.3 DECLASSIFIED: host-paced step (0 = title, 1..n = dossiers, n+1 = the secret totals). */
+  declassified?: { step: number; at: number; startedAt: number } | null;
 }
 
 export function emptyProduction(now = 0): ProductionState {

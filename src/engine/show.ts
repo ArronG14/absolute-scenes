@@ -62,6 +62,8 @@ import { reachedChallenges } from './challenges';
 import { actGames, disabledGames, leaderboardGames, skipDisabled } from './lineup';
 import { bountyMax, wheelDemo, bountyView, effectViews, ensureChaos, finishWheel, hasUnused, openSpins, playerChaos, startWheel, stepEffects } from './chaos';
 import { seedSims, simSeats } from './sims';
+import { allocateMissions, defaultOnboarding, callMeeting, claimMission, closeMissions, declassified, ensureMissions, forceReady, missionStats, MISSIONS, onboardAction, pendingEvents, playerMissions, publicReadiness, readiness, secretTotals, settleSecret, stepMissions } from './missions';
+import { armMemory, currentChallenge, ensureMemory, memoryHost, playerMemory, stepChallenge, stepMemory, stepScenes, type MemoryEnv } from './memory';
 
 export interface EngineEnv {
   now: number;
@@ -80,6 +82,8 @@ export interface EngineEnv {
   copy?: ProductionCopy;
   /** Randomness for tied-round draws (server: crypto). Defaults to Math.random. */
   random?: () => number;
+  /** Phase 3.3: memory challenges fire by themselves (default true; browser tests switch it off). */
+  memoryAuto?: boolean;
 }
 
 export interface ViewExtras {
@@ -108,9 +112,41 @@ export function createShowState(env: EngineEnv): ShowState {
     ledger: [],
     game: null,
     rev: 0,
-    social: emptySocial(),
+    social: withMissions(env),
     production: emptyProduction(env.now),
   };
+}
+
+/** Phase 3.3: every new show state (live or rehearsal) gets its own secret mission allocation, once. */
+function withMissions(env: EngineEnv): SocialState {
+  const soc = emptySocial();
+  allocateMissions(soc, env.random ?? Math.random);
+  return soc;
+}
+
+/** Overlays that hold the game: nothing in the round may move while one is on the TV. */
+const HOLDS_GAME = new Set(['memory', 'missionClaim', 'emergency']);
+const gameHeld = (soc: SocialState) => {
+  const o = shownOverlay(soc);
+  return !!o && HOLDS_GAME.has(o.kind);
+};
+
+function memoryEnv(s: ShowState, env: EngineEnv): MemoryEnv {
+  const mod = s.phase === 'game' ? activeModule(s, env) : undefined;
+  return { now: env.now, random: env.random ?? Math.random, safe: isSafe(s, env), complete: !!mod && mod.isComplete(s.game), gameId: (i) => LINEUP[i]?.id ?? '', auto: env.memoryAuto !== false };
+}
+
+/** Phase 3.3 per-change / per-tick steps: scenes on screen, the round's memory challenge, mission events. */
+function stepSecret(s: ShowState, env: EngineEnv): boolean {
+  const soc = s.social;
+  if (!soc) return false;
+  let changed = false;
+  if (!soc.missions || !Object.keys(soc.missions.assigned).length) changed = allocateMissions(soc, env.random ?? Math.random) || changed;
+  if (stepScenes(s, env.now, (i) => LINEUP[i]?.id ?? '')) changed = true;
+  if (stepChallenge(s, env.now)) changed = true;
+  if (stepMemory(s, memoryEnv(s, env))) changed = true;
+  if (stepMissions(s, soc, env.whole, env.now)) changed = true;
+  return changed;
 }
 
 const ROSTER = SHOW_CONFIG.roster;
@@ -214,7 +250,9 @@ function afterChange(s: ShowState, env: EngineEnv) {
     for (const id of reachedChallenges(LINEUP[s.gameIndex]?.id ?? '', s.game)) if (!(prod.challenges ??= []).includes(id)) prod.challenges.push(id);
   }
   announceImmunity(s, env.whole, !!env.rehearsal, env.now);
+  stepSecret(s, env);
   stepOverlays(s, env);
+  stepSecret(s, env);
   // Timed powers stop/start counting the moment a pause/intermission begins or ends.
   stepEffects(s.social!, env.now);
 }
@@ -270,6 +308,8 @@ export function join(state: ShowState, input: { sessionId: string; rosterId: str
   };
   s.contestants.push(contestant);
   s.contestants.sort((a, b) => rosterIndex(a.id) - rosterIndex(b.id));
+  // Phase 3.3: a new claim of the seat starts its own tour + briefing (a simulated seat's "ready" never carries over).
+  if (s.social) ensureMissions(s.social).onboarding[r.id] = defaultOnboarding();
   return { state: commit(s), contestant };
 }
 
@@ -291,6 +331,11 @@ function profileAction(s: ShowState, cid: string, action: { type: string; [k: st
   const c = s.contestants.find((x) => x.id === cid);
   if (!c) reject('Unknown contestant');
   if (s.phase !== 'lobby') reject('Profiles are locked once the show starts');
+  if (action.type === 'onboard') {
+    // Phase 3.3: device orientation → confidential briefing → I'M READY (persisted; never repeated).
+    onboardAction(s, ensureSocial(s), cid, action.step, env.now);
+    return;
+  }
   if (action.type === 'edit') {
     c.profileAt = null;
     return;
@@ -402,6 +447,8 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
     case 'show.startTrailer':
       if (s.phase !== 'lobby') reject('The trailer can only start from the lobby');
       if (s.contestants.length < capacity() || s.contestants.some((c) => !c.profileAt)) reject('Waiting for every contestant to register');
+      // Phase 3.3: everyone has had the phone tour, read their confidential briefing and pressed I'M READY.
+      if (Object.values(readiness(s)).some((x) => x !== 'ready')) reject('Waiting for everyone to read their briefing and press I’M READY');
       setPhase(s, 'trailer', now);
       p.showStartedAt ??= now;
       break;
@@ -547,12 +594,16 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       s.game = mod.create(gameContext(s, env));
       setPhase(s, 'game', now);
       p.roundStartedAt = now;
+      // Phase 3.3: this round's surprise memory challenge, at a random moment.
+      armMemory(soc, s.gameIndex, now, env.random ?? Math.random);
+      ensureMemory(soc).lastGameActionAt = now;
       break;
     }
 
     case 'show.finishGame': {
       if (s.phase !== 'game') reject('No game is running');
       if (soc.paused) reject('Resume first');
+      if (soc.overlays.some((o) => HOLDS_GAME.has(o.kind))) reject('Finish the moment on the TV first');
       if (!finishIfComplete(s, env)) reject('The game is not finished yet');
       break;
     }
@@ -632,6 +683,8 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
     case 'show.startAwards': {
       if (s.phase !== 'transition') reject('The awards come after the last game');
       if (s.gameIndex < lineupNow.length) reject(nextImplemented(env, s.gameIndex) ? 'There are still games to play' : 'Skip the parked game first');
+      // Phase 3.3: mission activity ends before the awards (every claim / meeting resolved first).
+      closeMissions(soc, now);
       const a = computeAwards(s, env.whole);
       p.awards = { ...a, index: 0, revealed: false, at: now, revealAt: null };
       setPhase(s, 'awards', now);
@@ -660,12 +713,39 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       break;
     }
 
-    // ---- Grand finale (Phase 2 §8)
-    case 'show.startFinale': {
-      if (s.phase !== 'awards') reject('The finale follows the awards');
+    // ---- Phase 3.3 DECLASSIFIED (after the awards, before Night in Numbers)
+    case 'show.declassified': {
+      if (s.phase !== 'awards') reject('DECLASSIFIED follows the awards');
       const a = p.awards;
       if (a && a.list.length && !(a.index === a.list.length - 1 && a.revealed)) reject('Finish the awards first');
+      closeMissions(soc, now);
+      // The secret points join the championship exactly once (rebuilt idempotently) — shown nowhere as a total.
+      settleSecret(s, now);
+      p.declassified = { step: 0, at: now, startedAt: now };
+      setPhase(s, 'declassified', now);
+      break;
+    }
+    case 'show.declassifiedStep': {
+      const d = p.declassified;
+      if (s.phase !== 'declassified' || !d) reject('DECLASSIFIED isn’t running');
+      const last = s.contestants.length + 1;
+      if (!Number.isInteger(action.step) || action.step < 0 || action.step > last) reject('Unknown step');
+      d.step = action.step;
+      d.at = now;
+      break;
+    }
+
+    // ---- Grand finale (Phase 2 §8)
+    case 'show.startFinale': {
+      if (s.phase !== 'awards' && s.phase !== 'declassified') reject('The finale follows the awards');
+      const a = p.awards;
+      if (s.phase === 'awards' && a && a.list.length && !(a.index === a.list.length - 1 && a.revealed)) reject('Finish the awards first');
       if (p.finale) reject('The finale has already started');
+      // Skipping DECLASSIFIED still settles the secret points (exactly once).
+      if (s.phase === 'awards') {
+        closeMissions(soc, now);
+        settleSecret(s, now);
+      }
       const tiebreak = null;
       p.finale = { step: 'retro', at: now, startedAt: now, retro: computeRetro(s, now, env.whole), podium: computePodium(s, tiebreak), tiebreak, trailerEndedAt: null };
       setPhase(s, 'finale', now);
@@ -717,6 +797,10 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
         leaderboardOverlay(s, env, false);
         break;
       }
+      if (a.type === 'memoryLaunch' || a.type === 'memorySkip' || a.type === 'memoryVoid' || a.type === 'memoryExcuse') {
+        memoryHost(s, soc, a, memoryEnv(s, env));
+        break;
+      }
       const wasPaused = soc.paused?.kind;
       socialHostAction(s, a, socialEnv(s, env), () => totals(s));
       // Intermission time is tracked privately (host timer + the finale's numbers).
@@ -749,6 +833,9 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
         setPhase(s, 'transition', now);
         s.gameIndex = lineupNow.length;
         s.game = null;
+        clearSecretPresentations(soc);
+        p.declassified = null;
+        if (soc.missions) soc.missions.closedAt = null;
         p.introsDone = true;
         p.leaderboardDue = null;
         p.awards = null;
@@ -780,6 +867,7 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       soc.freeze = null;
       soc.paused = null;
       soc.overlays = soc.overlays.filter((o) => o.kind === 'leaderboard' && o.shownAt === null ? false : !PRIORITY_OVERLAYS.has(o.kind) && o.kind !== 'pause' && o.kind !== 'intermission');
+      clearSecretPresentations(soc);
       // …and, in rehearsal, still gives the round what the real show would: LEFT HAND ONLY in force and its
       // own Wheel of Chaos (straight to the spins — the seven demos belong to the opening segment).
       if (env.rehearsal) {
@@ -823,8 +911,43 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       fresh.sessionId = s.sessionId;
       fresh.contestants = s.contestants.map((c) => ({ ...c }));
       fresh.sim = s.sim;
+      // Phase 3.3: seats keep their dossiers and onboarding (no re-briefing); every mission goes back to active.
+      const old = soc.missions;
+      if (old && Object.keys(old.assigned).length) {
+        const fm = ensureMissions(fresh.social!);
+        fm.assigned = structuredClone(old.assigned);
+        fm.onboarding = structuredClone(old.onboarding);
+        fm.records = Object.fromEntries(Object.entries(old.records).map(([id, r]) => [id, { ...r, status: 'active' as const, resolvedAt: null, exposedBy: null }]));
+      }
       fresh.rev = s.rev;
       return { state: commit(fresh), silent: false };
+    }
+
+    // ---- Phase 3.3 recovery / rehearsal
+    case 'show.forceReady':
+      // Host override for a genuine technical problem (the contestant's dossier stays on the host desk).
+      forceReady(s, soc, String(action.contestantId), now);
+      break;
+
+    case 'show.simMission': {
+      // Rehearsal only: a simulated seat makes a completion claim or calls an emergency meeting through
+      // the same validation as a phone.
+      if (!env.rehearsal) reject('Only available in rehearsal mode');
+      const sims = s.contestants.filter((c) => c.sim);
+      if (!sims.length) reject('No simulated seats');
+      const m = ensureMissions(soc);
+      const rnd = env.random ?? Math.random;
+      if (action.kind === 'claim') {
+        const opts = sims.flatMap((c) => (m.assigned[c.id] ?? []).filter((id) => m.records[id]?.status === 'active').map((id) => ({ c, id })));
+        if (!opts.length) reject('The simulated seats have no active missions left');
+        const pick = opts[Math.floor(rnd() * opts.length)];
+        claimMission(s, soc, pick.c.id, pick.id, now);
+      } else {
+        const by = sims[Math.floor(rnd() * sims.length)];
+        const targets = s.contestants.filter((c) => c.id !== by.id);
+        callMeeting(s, soc, by.id, targets[Math.floor(rnd() * targets.length)].id, now);
+      }
+      break;
     }
 
     case 'show.newSession': {
@@ -858,8 +981,10 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       if (s.phase !== 'game') reject('No game is running');
       if (soc.paused) reject('The game is paused — resume first');
       if (soc.freeze) reject('One moment — the TV is calling out a rule break');
+      if (gameHeld(soc)) reject('Finish the moment on the TV first');
       const mod = activeModule(s, env);
       if (!mod) reject('Game not implemented');
+      ensureMemory(soc).lastGameActionAt = now;
       const before = structuredClone(s.game);
       const ledgerLength = s.ledger.length;
       const eventsLength = p.events.length;
@@ -929,9 +1054,11 @@ export function playerAction(
   if (s.phase !== 'game') reject('Nothing to answer right now');
   if (s.social?.paused) reject('The game is paused');
   if (s.social?.freeze) reject('Hold on — rule break on the telly!');
+  if (s.social && gameHeld(s.social)) reject('Eyes on the telly!');
   const mod = activeModule(s, env);
   if (!mod) reject('Game not implemented');
   const result = mod.player(s.game, contestantId, action, gameContext(s, env));
+  if (s.social && !result?.silent) ensureMemory(s.social).lastGameActionAt = env.now;
   afterChange(s, env);
   return { state: commit(s), silent: !!result?.silent, privateTo: result?.privateToActor ? contestantId : undefined };
 }
@@ -984,6 +1111,26 @@ function stepOverlays(s: ShowState, env: EngineEnv): boolean {
   return changed;
 }
 
+/**
+ * Rehearsal jumps: take any memory challenge / mission presentation off the TV so nothing is left blocking.
+ * An unscored challenge is voided; a mission event goes back to the queue (its priority is unchanged).
+ */
+function clearSecretPresentations(soc: SocialState) {
+  const kill = new Set<string>();
+  for (const c of soc.memory?.challenges ?? []) if (!c.scored && !c.voided && c.overlayId) {
+    c.voided = true;
+    kill.add(c.overlayId);
+  }
+  for (const o of soc.overlays) if (o.kind === 'memory') kill.add(o.id);
+  for (const e of soc.missions?.events ?? []) if (e.overlayId && ['presenting', 'var', 'selecting'].includes(e.status)) {
+    kill.add(e.overlayId);
+    e.status = 'queued';
+    e.overlayId = null;
+  }
+  for (const o of soc.overlays) if ((o.kind === 'missionClaim' || o.kind === 'emergency') && o.data.verdict) kill.add(o.id);
+  soc.overlays = soc.overlays.filter((o) => !kill.has(o.id));
+}
+
 /** Mutates `s` in place for due timers; returns s if anything changed, else null. */
 function tickInPlace(s: ShowState, env: EngineEnv): ShowState | null {
   let changed = false;
@@ -993,6 +1140,11 @@ function tickInPlace(s: ShowState, env: EngineEnv): ShowState | null {
   }
   // Overlays: expire finished ones; show queued ones once the TV is safe (or a call-out may interrupt).
   if (stepOverlays(s, env)) changed = true;
+  // Phase 3.3: scenes seen, the memory challenge clock, mission events reaching the TV.
+  if (stepSecret(s, env)) {
+    changed = true;
+    stepOverlays(s, env);
+  }
   // Phase 3 timed powers count down during active play only.
   if (s.social && stepEffects(s.social, env.now)) changed = true;
   return changed ? s : null;
@@ -1051,6 +1203,15 @@ function phoneMoment(o: Overlay | null, me: string): PhoneMoment | null {
     text: String(d.ruleText ?? d.reason ?? ''),
     amount: typeof d.amount === 'number' ? d.amount : null,
   };
+}
+
+/** Phase 3.3: the claim / emergency meeting on the TV, mirrored on phones (public names; objective only once revealed). */
+function missionMoment(o: Overlay | null, me: string) {
+  if (!o || !o.shownAt || (o.kind !== 'missionClaim' && o.kind !== 'emergency')) return null;
+  const d = o.data as Record<string, unknown>;
+  const by = (d.claimant ?? d.accuser) as { id: string; name: string };
+  const acc = d.accused as { id: string; name: string } | undefined;
+  return { kind: o.kind, stage: String(d.stage ?? ''), verdict: (d.verdict as string | null) ?? null, title: (d.title as string | undefined) ?? null, objective: (d.objective as string | undefined) ?? null, byName: by.name, accusedName: acc?.name ?? null, mine: by.id === me, againstMe: acc?.id === me };
 }
 
 const mediaRef = (extras: ViewExtras, slot: string) => {
@@ -1178,6 +1339,14 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
           awards: prod.awards ? { list: prod.awards.list, skipped: prod.awards.skipped } : null,
           immunityWarnings: extras.immunityWarnings ?? [],
         },
+        secret: {
+          defs: MISSIONS,
+          readiness: readiness(state),
+          secretTotals: secretTotals(state),
+          stats: missionStats(state),
+          memoryPlan: state.phase === 'game' ? (soc.memory?.plan[state.gameIndex] ? { status: soc.memory.plan[state.gameIndex].status, note: soc.memory.plan[state.gameIndex].note } : null) : null,
+          presentable: ['actTitle', 'gameIntro', 'game', 'roundEnd', 'transition'].includes(state.phase) && isSafe(state, env) && !soc.overlays.length,
+        },
         game: gameView(viewer),
       };
     }
@@ -1244,6 +1413,14 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
             : null,
           finale: f ? { step: f.step, at: f.at, startedAt: f.startedAt, retro: f.retro, podium, trailerEndedAt: f.trailerEndedAt } : null,
           credits,
+          readiness: Object.fromEntries(Object.entries(readiness(state)).map(([id, st]) => [id, publicReadiness(st)])),
+          declassified: state.phase === 'declassified' && prod.declassified
+            ? (() => {
+                const all = declassified(state, env.whole);
+                // Only what has been revealed so far: dossier n appears at step n.
+                return { step: prod.declassified.step, at: prod.declassified.at, total: all.length, dossiers: all.slice(0, Math.min(all.length, prod.declassified.step)) };
+              })()
+            : null,
         },
         game: gameView(viewer),
       };
@@ -1266,7 +1443,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
         ...soc.headmaster.filter((h) => !h.voided && h.loserId === me.id && (h.forfeit ?? 'outstanding') === 'outstanding').map((h) => ({ id: h.id, kind: 'headmaster' as const, title: 'Headmaster detention', at: h.at, units: 1, reason: null, canSnitch: false, snitchTarget: null, canFrame: false, canBuy: false })),
         ...(soc.chaos?.extras ?? [])
           .filter((x) => x.holderId === me.id && x.status === 'outstanding')
-          .map((x) => ({ id: x.id, kind: 'extra' as const, title: soc.incidents.find((i) => i.id === x.incidentId)?.ruleTitle ?? 'A forfeit', at: x.at, units: x.units, reason: x.reason, canSnitch: false, snitchTarget: null, canFrame: false, canBuy: true, incidentId: x.incidentId })),
+          .map((x) => ({ id: x.id, kind: 'extra' as const, title: x.reason === 'exposure' ? 'Failed emergency meeting' : (soc.incidents.find((i) => i.id === x.incidentId)?.ruleTitle ?? 'A forfeit'), at: x.at, units: x.units, reason: x.reason, canSnitch: false, snitchTarget: null, canFrame: false, canBuy: x.reason !== 'exposure', incidentId: x.incidentId })),
       ]
         // Only once the TV has called it out (a queued alarm must not tip anyone off early).
         .filter((f) => !soc.overlays.some((o) => o.shownAt === null && (o.data.incidentId === f.id || o.data.lossId === f.id || ('incidentId' in f && o.data.incidentId === f.incidentId))));
@@ -1302,6 +1479,9 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
           forfeits,
           moment: phoneMoment(shown, me.id) ?? privateMoment(soc, me.id, env.now),
           chaos: playerChaos(state, soc, me.id, env.whole, env.now),
+          missions: playerMissions(state, soc, me.id),
+          memory: playerMemory(soc, me.id),
+          missionMoment: missionMoment(shown, me.id),
         },
         game: gameView(viewer),
       };

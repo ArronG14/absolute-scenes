@@ -40,7 +40,7 @@ export async function openShow(
     { name: 'Bartholomew Long', colour: 'cobalt' },
     { name: 'Dee', colour: 'mint' },
   ],
-  opts: { baseURL?: string; photos?: (string | undefined)[]; quotes?: string[] } = {},
+  opts: { baseURL?: string; photos?: (string | undefined)[]; quotes?: string[]; onboardingShots?: (page: Page, step: string) => Promise<void> } = {},
 ): Promise<Show> {
   fs.mkdirSync(SCREEN_DIR, { recursive: true });
   const base = opts.baseURL ? { baseURL: opts.baseURL } : {};
@@ -90,7 +90,7 @@ export async function openShow(
       await page.getByTestId('immunity-explainer-ok').click();
     });
     await page.goto(joinPath);
-    await register(page, ROSTER[players.length], n.name, n.colour, opts.quotes?.[players.length], opts.photos?.[players.length]);
+    await register(page, ROSTER[players.length], n.name, n.colour, opts.quotes?.[players.length], opts.photos?.[players.length], players.length === 0 ? opts.onboardingShots : undefined);
     players.push({ ...n, page, ctx, frames });
   }
 
@@ -113,7 +113,7 @@ export async function openShow(
 export const ROSTER = ['alise', 'keisha', 'keira'];
 
 /** Phase 2 registration on a phone: pick the roster identity, then the private profile (no photo by default). */
-export async function register(page: Page, rosterId: string, name: string, colour: string, quote = `${name} is here to win.`, photo?: string) {
+export async function register(page: Page, rosterId: string, name: string, colour: string, quote = `${name} is here to win.`, photo?: string, shots?: (page: Page, step: string) => Promise<void>) {
   await page.getByTestId(`pick-${rosterId}`).click();
   await page.getByTestId('profile-name').fill(name);
   await page.getByTestId(`colour-${colour}`).click();
@@ -125,6 +125,28 @@ export async function register(page: Page, rosterId: string, name: string, colou
   await page.getByTestId('profile-preview-btn').click();
   await page.getByTestId('profile-submit').click();
   await expect(page.getByTestId('player-name')).toHaveText(name);
+  await completeOnboarding(page, shots);
+}
+
+/** Phase 3.3: the phone tour (six cards), the confidential briefing and I'M READY. */
+export async function completeOnboarding(page: Page, shots?: (page: Page, step: string) => Promise<void>) {
+  await expect(page.getByTestId('onboarding')).toBeVisible();
+  for (let i = 0; i < 6; i++) {
+    if (shots && (i === 0 || i === 4)) {
+      await page.waitForTimeout(500);
+      await shots(page, `onboarding-${i + 1}`);
+    }
+    await page.getByTestId('onboard-next').click();
+  }
+  await expect(page.getByTestId('briefing')).toBeVisible();
+  if (shots) {
+    await page.waitForTimeout(1400);
+    await shots(page, 'briefing');
+  }
+  await page.getByTestId('briefing-ack').click();
+  if (shots) await shots(page, 'ready-step');
+  await page.getByTestId('player-ready').click();
+  await expect(page.getByTestId('player-registered')).toBeVisible();
 }
 
 export const hostBtn = (host: Page, id: string) => host.getByTestId(id);

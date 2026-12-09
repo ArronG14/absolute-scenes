@@ -73,6 +73,8 @@ export function chooseBed(view: TvView, now: number): BedChoice | null {
       return { key: 'lobby', name: 'lobbyLoop', gain: 0.8 };
     case 'awards':
       return { key: 'awards', name: 'awardsLoop' };
+    case 'declassified':
+      return { key: 'declassified', name: 'suspenseLoop', gain: 0.7 };
     case 'finale': {
       const f = p.finale;
       if (!f) return null;

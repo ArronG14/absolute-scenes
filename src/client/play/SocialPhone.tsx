@@ -203,7 +203,7 @@ export function ForfeitCard({ view, client }: { view: PlayerView; client: ShowCl
   if (!f.length) return null;
   const shots = f.reduce((n, x) => n + (x.units ?? 1), 0);
   const people = view.social?.chaos?.accusable ?? [];
-  const why = (x: (typeof f)[number]) => (x.reason === 'partner' ? 'Partners in Crime' : x.reason === 'snitch' ? 'Snitches Get Stitches' : x.reason === 'framed' ? 'I’ve Been Framed!' : x.kind === 'headmaster' ? 'Headmaster detention' : 'House Rule');
+  const why = (x: (typeof f)[number]) => (x.reason === 'partner' ? 'Partners in Crime' : x.reason === 'snitch' ? 'Snitches Get Stitches' : x.reason === 'framed' ? 'I’ve Been Framed!' : x.reason === 'exposure' ? 'Failed emergency meeting' : x.kind === 'headmaster' ? 'Headmaster detention' : 'House Rule');
   const run = async (action: Record<string, unknown>) => {
     const ok = await act.run({ type: 'social', action: action as never });
     if (ok) {
@@ -241,7 +241,7 @@ export function ForfeitCard({ view, client }: { view: PlayerView; client: ShowCl
                 </div>
               ) : (
                 <div className="forfeit-actions">
-                  {bal > 0 && x.kind !== 'headmaster' && (
+                  {bal > 0 && x.kind !== 'headmaster' && x.reason !== 'exposure' && (
                     <button className="btn btn-small" data-testid="redeem-immunity" disabled={act.busy} style={{ background: '#14214a', color: '#f7cd68' }} onClick={() => void run({ type: 'redeemImmunity', kind: x.kind, id: x.id })}>🛡 Immunity ({bal})</button>
                   )}
                   {x.kind === 'rule' && x.canSnitch && (

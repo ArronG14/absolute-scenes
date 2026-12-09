@@ -5,6 +5,7 @@
  * it fails) and an opening quote — preview it, submit. No approval, no
  * filters; secret from everyone (the host too) until your intro.
  */
+import { GuideAgain } from './SecretPhone';
 import { motion } from 'motion/react';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { brand } from '../../config/brand';
@@ -216,6 +217,7 @@ export function Registered({ view, client }: { view: PlayerView; client: ShowCli
       <div className="display" style={{ fontSize: 44, textTransform: 'uppercase' }}>You’re registered!</div>
       <p style={{ fontSize: 18, fontWeight: 650, margin: '10px 0 16px' }}>Your profile is a secret until your intro. Waiting for the show to start…</p>
       <ReviewToggle view={view} />
+      <div style={{ marginBottom: 12 }}><GuideAgain /></div>
       <button className="btn btn-small" data-testid="profile-edit" disabled={act.busy} onClick={() => act.run({ type: 'profile', action: { type: 'edit' } })}>Edit my profile</button>
     </motion.div>
   );

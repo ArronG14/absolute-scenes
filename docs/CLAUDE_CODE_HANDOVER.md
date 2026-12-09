@@ -228,6 +228,8 @@ Suspected / fragile:
 
 **Done (Phase 3.1, `docs/15-phase-3-1.md`):** Game 09 Back Chat (`src/engine/games/backChat/`, `src/client/games/backChat/`, `server/backchat.ts`, `src/shared/wav.ts`), HTTPS + local CA for microphones (`server/tls.ts`, port 3443, `/ca`), lineup switches (`src/engine/lineup.ts`, `whole-show.json → disabledGames`, 06B off), real 06A media (`scripts/import-06a.ts`, full clip).
 
+**Done (local): Phase 3.3** (`docs/17-phase-3-3.md`): `src/engine/missions.ts`, `src/engine/memory.ts`, `src/shared/missions.ts`, `src/shared/memoryBank.ts`, `src/client/play/SecretPhone.tsx`, `src/client/host/SecretDesk.tsx`, `src/client/tv/Secret.tsx`. Feature freeze.
+
 **In progress:** the producer's physical rehearsals (laptop TV, iPad Mini host, his iPhone + two simulated seats). Expect more small UX fixes from him; commit/push only when he asks.
 
 **Not done:** finale trailer file; host portrait/logo artwork (optional); confirm Keira's adjusted cue times by ear; listen to all audio on the TV speakers; 6A/6B real recordings, 6B lyrics/timings; content audits (Games 2–5, 7); private Arsenal bank import; Game 08 reference banks.
@@ -248,6 +250,12 @@ Suspected / fragile:
 - Any new ceremony action must carry and check `ceremony.instance`; never let a retry, a second host device or an old TV report restart a narration or skip a person.
 - Phones/host get the active person's display name only after `revealedAt`/live (`playerCeremony`); the TV gets the card at intro start (needed for the instant reveal). Add a frame check if you change either.
 - `whole.profiles` and Game 01's answers are personal/answer-key data in tracked files: check repo visibility before any push.
+
+### Pitfalls (Phase 3.3 — `docs/17-phase-3-3.md`)
+- Never import `content/show/missions.json` or `src/engine/memoryQuestions.ts` from client code (public bundle = leaked missions / answers).
+- New social moments that hold the game go in `HOLDS_GAME` (show.ts) and the desk's `secretOn` / `held` logic (desk.ts).
+- The Start Show gate is `readiness()` (profile + tour + briefing + I'M READY, or the Host's Mark ready). Tests that join phones must complete onboarding (`completeOnboarding`).
+- Awards → **DECLASSIFIED** (`show.declassified`, `show.declassifiedStep`) → `show.startFinale`; skipping DECLASSIFIED still settles the secret points.
 
 ### Pitfalls (Director's Cut — `docs/16-directors-cut.md`)
 - The opening's House Rules + first wheel live BEFORE Act I now (`desk.ts` hostEntrance/headmaster/houseRulesIntro/wheel). Game 1's wheel is only offered in the opening; later rounds: act title → wheel → game.

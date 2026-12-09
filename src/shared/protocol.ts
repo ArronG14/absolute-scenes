@@ -69,6 +69,11 @@ export type ShowAction =
   | { type: 'show.finaleStep'; step: 'podium' | 'third' | 'champion' | 'standings' }
   | { type: 'show.tiebreak'; order: string[] | null }
   | { type: 'show.credits' }
+  // Phase 3.3
+  | { type: 'show.declassified' }
+  | { type: 'show.declassifiedStep'; step: number }
+  | { type: 'show.forceReady'; contestantId: string }
+  | { type: 'show.simMission'; kind: 'claim' | 'meeting' }
   | { type: 'show.resetProfile'; contestantId: string }
   | { type: 'show.houseRules' }
   | { type: 'show.announceFirstRule' }
@@ -78,7 +83,7 @@ export type ShowAction =
   | { type: 'show.endRound' }
   | { type: 'game'; action: { type: string; [k: string]: unknown } }
   /** Contestant phone: registration profile. */
-  | { type: 'profile'; action: { type: 'submit'; name: string; colour: string; quote: string; portrait: string | null } | { type: 'edit' } }
+  | { type: 'profile'; action: { type: 'submit'; name: string; colour: string; quote: string; portrait: string | null } | { type: 'edit' } | { type: 'onboard'; step: 'orientation' | 'briefing' | 'ready' } }
   /** TV only: an owner video/audio slot finished (or failed) — moves the show on with no extra host click. */
   | { type: 'tv.mediaEnded'; slot: 'openingTrailer' | 'finaleTrailer'; startedAt: number }
   /** TV only (Phase 2.1): an introduction reached its name reveal, or its minimum applause finished. */

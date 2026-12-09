@@ -105,6 +105,7 @@ export function buyFreedom(s: ShowState, soc: SocialState, cid: string, action: 
     const x = c.extras.find((e) => e.id === id);
     if (!x || x.holderId !== cid) reject('That forfeit isn’t yours');
     if (x.status !== 'outstanding') reject('That forfeit is already resolved');
+    if (x.reason === 'exposure') reject('Buy Your Freedom is for House Rule forfeits');
     x.status = 'bought';
     units = x.units;
     ruleTitle = soc.incidents.find((i) => i.id === x.incidentId)?.ruleTitle ?? '';
@@ -257,12 +258,34 @@ export function verdict(s: ShowState, soc: SocialState, action: Record<string, u
     amount = -(k.kind === 'bounty' ? Math.ceil(k.reward / 2) : FALSE_ACCUSATION_PENALTY);
     k.adjustmentId = adjust(s, k.reporterId, amount, k.kind === 'bounty' ? 'Bounty Blunder' : 'Contempt of Quiz', now);
   }
+  // Phase 3.3: the same verdict ends a contextual VAR check on this report, if one is running.
+  const review = [...(soc.varLog ?? [])].reverse().find((v) => v.eventId === k.id && v.outcome === null);
+  if (review) {
+    review.outcome = 'stands';
+    review.verdict = guilty ? 'guilty' : 'notGuilty';
+  }
   const o = soc.overlays.find((x) => x.kind === 'accusation' && x.data.caseId === k.id);
   if (o) {
     o.data = { ...o.data, verdict: guilty ? 'guilty' : 'notGuilty', verdictAt: now, amount, incidentId: k.incidentId };
     o.autoMs = 6000;
     if (o.shownAt !== null) o.endsAt = now + 6000;
   }
+}
+
+/**
+ * Phase 3.3 contextual VAR: the Host sends a report / bounty claim to a VAR check linked to that exact case.
+ * The TV switches to the VAR review; the Host's Guilty / Not guilty then runs the SAME verdict() above.
+ */
+export function caseVar(soc: SocialState, action: Record<string, unknown>, now: number) {
+  const c = ensureChaos(soc);
+  const k = c.cases.find((x) => x.id === action.caseId);
+  if (!k) reject('Unknown report');
+  if (k.status !== 'pending') reject('That verdict has already been given');
+  const o = soc.overlays.find((x) => x.kind === 'accusation' && x.data.caseId === k.id);
+  if (!o || o.shownAt === null) reject('The report isn’t on the TV yet');
+  if (o.data.varAt) reject('The VAR check is already running');
+  soc.varLog = [...(soc.varLog ?? []), { id: newId(soc, 'v'), at: now, outcome: null, context: k.kind === 'bounty' ? 'bounty' : 'houseRule', eventId: k.id }];
+  o.data = { ...o.data, varAt: now };
 }
 
 // ---------------------------------------------------------------- the Host's Bounty

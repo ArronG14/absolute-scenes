@@ -1,5 +1,6 @@
 import type { PersonCard, ShowMediaConfig } from './production';
 import type { ChaosState } from './chaos';
+import type { MemoryState, MissionsState } from './missions';
 
 /**
  * Whole-show layer (docs/10-whole-show.md): round winners, House Rules,
@@ -137,6 +138,11 @@ export interface VarReview {
   id: string;
   at: number;
   outcome: 'stands' | 'overturned' | 'cancelled' | null;
+  /** Phase 3.3 contextual VAR: the social event under review (absent = standalone VAR). */
+  context?: 'houseRule' | 'bounty' | 'mission';
+  eventId?: string;
+  /** Contextual verdict given at the end of the review (guilty / notGuilty / confirmed / denied). */
+  verdict?: string | null;
 }
 
 export interface ImmunityGrant {
@@ -195,7 +201,11 @@ export type OverlayKind =
   | 'bounty'
   | 'bountyTutorial'
   | 'powerTutorial'
-  | 'powerActivated';
+  | 'powerActivated'
+  // Phase 3.3
+  | 'missionClaim'
+  | 'emergency'
+  | 'memory';
 
 export interface Overlay {
   id: string;
@@ -239,6 +249,10 @@ export interface SocialState {
   toasts?: { id: string; kind: 'freedom'; at: number; data: Record<string, unknown> }[];
   /** Director's Cut: private phone-only notices (question-based Diplomatic Immunity) — never on the TV. */
   privateMoments?: { id: string; contestantId: string; kind: 'immunityUnlocked'; at: number }[];
+  /** Phase 3.3: secret missions, claims, emergency meetings, secret points, onboarding. */
+  missions?: MissionsState;
+  /** Phase 3.3: Were You Paying Attention? */
+  memory?: MemoryState;
 }
 
 /** TV audio mix (host-controlled). `stopSeq` bumps to stop everything now. */

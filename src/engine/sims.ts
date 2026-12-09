@@ -18,6 +18,9 @@ import { SHOW_CONFIG } from '../config/show';
 import { CONTESTANT_COLOURS } from '../shared/palette';
 import type { ShowState } from '../shared/types';
 import { buildView, type EngineEnv } from './show';
+import { ensureSocial } from './social';
+import { onboardingOf } from './missions';
+import { currentChallenge } from './memory';
 
 export interface SimAction {
   contestantId: string;
@@ -51,6 +54,10 @@ export function seedSims(s: ShowState, env: EngineEnv): boolean {
       seatReleased: false,
       sim: true,
     });
+    // Phase 3.3: simulated seats have "read" their briefing and are ready.
+    const o = onboardingOf(ensureSocial(s), r.id);
+    o.stage = 'ready';
+    o.orientationAt = o.briefingAckAt = o.readyAt = env.now;
     changed = true;
   }
   if (changed) s.contestants.sort((a, b) => SHOW_CONFIG.roster.findIndex((r) => r.id === a.id) - SHOW_CONFIG.roster.findIndex((r) => r.id === b.id));
@@ -117,6 +124,23 @@ export function simActions(s: ShowState, env: EngineEnv): SimAction[] {
       const p = plan(`${s.sessionId}:${c.id}:wheel:${w.gameIndex}`, now, rnd, { min: 1500, max: 4500 });
       if (due(p, now)) out.push({ contestantId: c.id, channel: 'social', action: { type: 'spin' } });
     }
+  }
+  // Phase 3.3: Were You Paying Attention? — sims answer within the window (mostly right).
+  const mc = s.social ? currentChallenge(s.social) : null;
+  if (mc && mc.openAt !== null && !mc.closedAt && now >= mc.openAt) {
+    for (const c of sims) {
+      if (mc.answers[c.id]) continue;
+      const p = plan(`${s.sessionId}:${c.id}:memory:${mc.id}`, now, rnd, { min: 1500, max: 6000, right: 0.65 });
+      if (due(p, now)) out.push({ contestantId: c.id, channel: 'social', action: { type: 'memoryAnswer', challengeId: mc.id, option: p.right ? mc.answer : (mc.answer + 1 + (p.n % 3)) % mc.options.length } });
+    }
+  }
+  // Phase 3.3: a sim whose emergency meeting failed picks its penalty (alternating points / forfeit).
+  for (const e of s.social?.missions?.events ?? []) {
+    if (e.kind !== 'exposure' || e.status !== 'denied' || !e.consequence || e.consequence.choice) continue;
+    const c = sims.find((x) => x.id === e.by);
+    if (!c) continue;
+    const p = plan(`${s.sessionId}:${c.id}:consequence:${e.id}`, now, rnd, { min: 2500, max: 5000 });
+    if (due(p, now)) out.push({ contestantId: c.id, channel: 'social', action: { type: 'exposureConsequence', eventId: e.id, choice: p.n % 2 ? 'forfeit' : 'points' } });
   }
   if (s.phase !== 'game' || s.social?.paused) return out;
   const gameId = SHOW_CONFIG.lineup[s.gameIndex]?.id;

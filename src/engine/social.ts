@@ -20,7 +20,9 @@ import {
   type WholeShowConfig,
 } from '../shared/social';
 import { reject } from './errors';
-import { accuse, buyFreedom, cancelObligation, confirmOffence, ensureChaos, onIncidentWaived, placeBounty, react, reportableRules, settleExecutive, spin, usePower, verdict, voidOffenceConsequences, withdrawBounty } from './chaos';
+import { callMeeting, chooseConsequence, claimMission, claimVerdict, correctMission, decideNickname, holdEvent, meetingSelect, meetingVar, meetingVerdict, requestNickname, voidEvent } from './missions';
+import { answerChallenge } from './memory';
+import { accuse, buyFreedom, caseVar, cancelObligation, confirmOffence, ensureChaos, onIncidentWaived, placeBounty, react, reportableRules, settleExecutive, spin, usePower, verdict, voidOffenceConsequences, withdrawBounty } from './chaos';
 
 export interface SocialEnv {
   now: number;
@@ -352,6 +354,37 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
     case 'verdict':
       verdict(s, soc, action, cfg, now);
       return;
+    // ---- Phase 3.3: contextual VAR on a report / bounty claim, secret missions and emergency meetings
+    case 'caseVar':
+      caseVar(soc, action, now);
+      return;
+    case 'missionVerdict':
+      claimVerdict(s, soc, action, now);
+      return;
+    case 'meetingVar':
+      meetingVar(soc, action, now);
+      return;
+    case 'meetingVerdict':
+      meetingVerdict(s, soc, action, now);
+      return;
+    case 'meetingSelect':
+      meetingSelect(s, soc, action, now);
+      return;
+    case 'missionConsequence':
+      chooseConsequence(s, soc, action.eventId, action.choice, 'host', null, now);
+      return;
+    case 'missionHold':
+      holdEvent(soc, action);
+      return;
+    case 'missionVoid':
+      voidEvent(soc, action);
+      return;
+    case 'missionCorrect':
+      correctMission(soc, action, now);
+      return;
+    case 'nicknameDecision':
+      decideNickname(soc, action, now);
+      return;
     case 'placeBounty':
       placeBounty(s, soc, action, cfg, now);
       return;
@@ -560,6 +593,7 @@ function redeemExtra(s: ShowState, id: string, by: string, env: SocialEnv) {
   const x = ensureChaos(soc).extras.find((e) => e.id === id);
   if (!x || x.holderId !== by) reject('That forfeit is not yours');
   if (x.status !== 'outstanding') reject('That forfeit is already resolved');
+  if (x.reason === 'exposure') reject('Diplomatic Immunity is for House Rule forfeits');
   const bal = immunityBalances(s, env.config, env.rehearsal)[by]?.balance ?? 0;
   if (bal < 1) reject('No Diplomatic Immunity to use');
   x.status = 'waived';
@@ -595,6 +629,22 @@ export function socialPlayerAction(s: ShowState, cid: string, action: { type: st
       return;
     case 'spin':
       spin(s, soc, cid, env.random, env.now);
+      return;
+    // ---- Phase 3.3
+    case 'memoryAnswer':
+      answerChallenge(s, soc, cid, action, env.now);
+      return;
+    case 'missionClaim':
+      claimMission(s, soc, cid, action.missionId, env.now);
+      return;
+    case 'callMeeting':
+      callMeeting(s, soc, cid, action.accusedId, env.now);
+      return;
+    case 'exposureConsequence':
+      chooseConsequence(s, soc, action.eventId, action.choice, 'contestant', cid, env.now);
+      return;
+    case 'nickname':
+      requestNickname(soc, cid, action.name, env.now);
       return;
   }
   const p = requirePrivilege(soc, action.privilegeId);

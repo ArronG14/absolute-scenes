@@ -66,6 +66,8 @@ export interface HarnessOptions {
   family?: string[] | null;
   /** Start time (default 1_000_000; use a real epoch for code that only shifts real timestamps). */
   startNow?: number;
+  /** Phase 3.3: join() stops after the profile (no tour / briefing / ready). */
+  noOnboarding?: boolean;
 }
 
 export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: HarnessOptions = {}) {
@@ -122,6 +124,8 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
       // Atomic for tests: claim + profile both succeed, or nothing changes.
       const r = join(state, { sessionId: state.sessionId, rosterId }, env());
       state = playerAction(r.state, rosterId, { type: 'submit', name, colour, quote, portrait: null }, env(), 'profile').state;
+      // Phase 3.3: the phone tour, the confidential briefing and I'M READY (unless a test wants to stop short).
+      if (!opts.noOnboarding) for (const step of ['orientation', 'briefing', 'ready']) state = playerAction(state, rosterId, { type: 'onboard', step }, env(), 'profile').state;
       return state.contestants.find((c) => c.id === rosterId)!;
     },
     host(action: ShowAction) {

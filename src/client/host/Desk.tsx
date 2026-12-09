@@ -100,6 +100,9 @@ export function DeskStatus({ view, client }: { view: HostView; client: ShowClien
 }
 
 /** Lobby: registration readiness only (profiles are secret, even from the host). */
+/** Phase 3.3: private registration progress (the TV only shows joining / getting ready / ready). */
+const STAGE: Record<string, string> = { awaiting: 'not joined', profile: '✍️ creating profile', orientation: '📱 phone tour', briefing: '🤫 reading briefing', ready: '✓ READY' };
+
 export function DeskLobby({ view, client }: { view: HostView; client: ShowClient }) {
   const act = useAction(client);
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -109,7 +112,10 @@ export function DeskLobby({ view, client }: { view: HostView; client: ShowClient
       {view.production.roster.map((r) => (
         <div key={r.id} className="seat" data-testid={`host-seat-${r.id}`} style={{ background: r.registered ? 'var(--sunflower)' : r.claimed ? 'var(--paper)' : 'transparent' }}>
           <span className="display" style={{ fontSize: 26 }}>{r.actualName}</span>
-          <span className="tag">{r.registered ? '✓ ready' : r.claimed ? '✍️ registering' : 'not joined'}</span>
+          <span className="tag" data-testid={`host-seat-stage-${r.id}`}>{STAGE[view.secret?.readiness[r.id] ?? 'awaiting']}</span>
+          {r.registered && view.secret?.readiness[r.id] !== 'ready' && (
+            <button className="btn btn-small btn-ghost" data-testid={`host-force-ready-${r.id}`} disabled={act.busy} title="Technical problem: mark them ready" onClick={() => act.run({ type: 'show.forceReady', contestantId: r.id })}>Mark ready</button>
+          )}
           <span className="tag">{r.connected ? '● online' : '○ offline'}</span>
           {r.claimed &&
             (confirm === r.id ? (

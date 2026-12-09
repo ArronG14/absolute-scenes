@@ -11,6 +11,7 @@ import { useShowClient, type ConnStatus, type ShowClient } from '../net/client';
 import './host.css';
 import { useAction } from './shared';
 import { CaseVerdicts, ChaosPanel, HeadmasterFlow, RuleBreakFlow, RuleProposals } from './ChaosPanel';
+import { SecretDesk } from './SecretDesk';
 import { createPortal } from 'react-dom';
 import { padCode } from '../components/RulesScreen';
 import { DeskAwards, DeskLobby, DeskMedia, DeskRound, DeskStandings, DeskStatus, DeskStrip } from './Desk';
@@ -135,6 +136,7 @@ function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
       <>
         <DeskStrip view={view} client={client} compact />
         <CaseVerdicts view={view} client={client} />
+        <SecretDesk view={view} client={client} />
         <RuleProposals view={view} client={client} />
         {mod ? (
           <mod.Host view={view} client={client} undo={<UndoBar view={view} client={client} />}>
@@ -150,6 +152,7 @@ function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
     <main className="host-main">
       <DeskStrip view={view} client={client} />
       <CaseVerdicts view={view} client={client} />
+      <SecretDesk view={view} client={client} />
       <RuleProposals view={view} client={client} />
       <DeskStatus view={view} client={client} />
       {view.phase === 'lobby' && <DeskLobby view={view} client={client} />}
@@ -269,6 +272,12 @@ function RehearsalBanner({ view, client }: { view: HostView; client: ShowClient 
             <button className="btn btn-small" data-testid="host-jump-go" disabled={act.busy || jump === ''} onClick={async () => { await act.run({ type: 'show.jumpToGame', gameIndex: Number(jump) }); setJump(''); }}>
               Go
             </button>
+          </>
+        )}
+        {['headmaster', 'houseRulesIntro', 'actTitle', 'gameIntro', 'game', 'roundEnd', 'transition', 'wheel'].includes(view.phase) && (view.sim?.seated.length ?? 0) > 0 && (
+          <>
+            <button className="btn btn-small" data-testid="host-sim-claim" disabled={act.busy} title="A simulated seat claims one of its secret missions" onClick={() => act.run({ type: 'show.simMission', kind: 'claim' })}>🤖 Sim claim</button>
+            <button className="btn btn-small" data-testid="host-sim-meeting" disabled={act.busy} title="A simulated seat calls an emergency meeting" onClick={() => act.run({ type: 'show.simMission', kind: 'meeting' })}>🤖 Sim meeting</button>
           </>
         )}
         {!confirmReset ? (

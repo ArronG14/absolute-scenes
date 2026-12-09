@@ -122,12 +122,16 @@ test('Director’s Cut: powers, forfeits, Buy Your Freedom, Resume, nine awards,
     if (id) shown.push(id);
     if (id && want[id]) await shot(tv, `09-tv-award-${want[id]}`);
     const label = (await pad.locator('.desk-primary').textContent()) ?? '';
-    if (/Grand Finale/.test(label)) break;
+    if (/DECLASSIFIED|Grand Finale/.test(label)) break;
     await primary(pad, /Next award/);
   }
   expect(shown.slice(0, 3)).toEqual(['Most Wanted', 'The Worst Student', 'Bonnie & Clyde']);
+  // ---- Phase 3.3: DECLASSIFIED sits between the awards and Night in Numbers.
+  await primary(pad, /DECLASSIFIED/);
+  await expect(tv.getByTestId('tv-declassified')).toBeVisible();
+  for (let i = 0; i < 4; i++) await pad.getByTestId('host-declassified-next').click();
   // ---- Night in Numbers: exactly ten screens, then "And it all comes down to this".
-  await primary(pad, /Grand Finale/);
+  await primary(pad, /night in numbers/i);
   const seen: string[] = [];
   for (let i = 0; i < 400 && seen.length < 10; i++) {
     const stat = await tv.locator('[data-stage="retro"]').getAttribute('data-stat').catch(() => null);

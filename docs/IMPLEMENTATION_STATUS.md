@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 9 December 2026 (evening) — **Director's Cut implemented locally (not pushed): `docs/16-directors-cut.md`.** Before that: **Phase 3.1 (Back Chat, 06A real media, 06B off) delivered: `docs/15-phase-3-1.md`.** Previously: Phase 2.1 + 2.2 + the producer's rehearsal-round changes pushed to `main`; **Phase 3 (The Chaos Expansion, `docs/14-phase-3.md`) accepted on automated evidence, committed locally (tag `phase3-baseline`), not pushed.** **In progress: physical rehearsals.** Show date: **Saturday 12 December 2026**.
+Last updated: 9 December 2026 (night) — **Phase 3.3, the final gameplay expansion, implemented locally (not pushed): `docs/17-phase-3-3.md`. FEATURE FREEZE.** Before that: **Director's Cut: `docs/16-directors-cut.md`.** Before that: **Phase 3.1 (Back Chat, 06A real media, 06B off) delivered: `docs/15-phase-3-1.md`.** Previously: Phase 2.1 + 2.2 + the producer's rehearsal-round changes pushed to `main`; **Phase 3 (The Chaos Expansion, `docs/14-phase-3.md`) accepted on automated evidence, committed locally (tag `phase3-baseline`), not pushed.** **In progress: physical rehearsals.** Show date: **Saturday 12 December 2026**.
 
 Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` implemented and verified by automated tests · `[M]` manually verified by the producer · `[?]` outstanding decision/dependency · `[D]` deferred.
 **Automated ≠ physical.** `[x]` means verified in automated browsers (Chromium; WebKit for phone controls) on one machine. Real phones/TV have only been used by the producer for a manual run of Game 01.
@@ -38,6 +38,7 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 - [x] Show name: **The Big Fam Quiz of the Year 2026** (`src/config/brand.ts`).
 - [x] Host discretionary points (championship only), scheduled leaderboards, awards, final podium (Phase 2)
 - [D] Smart lighting
+- [x] Phase 3.3 (automated only): Were You Paying Attention? (34 planted details, seen-scene eligibility, one per round, +20/−5/−5 championship), SHHHHH… Secret Missions (12, onboarding + briefing + I'M READY gate, 🤫 sheet, claims, nickname approval), Emergency Meetings (mandatory VAR → private selection), contextual VAR on reports/bounty, secret ledger, DECLASSIFIED (secret points settled once). [?] Real devices; [~] one combined nine-round automated run with every new feature.
 - [x] Director's Cut (automated only): opening order, seven demos before the first wheel, private acquisitions, one-way Partners, Snitches on the Host, forfeit badge/panel + host-only completion + Buy Your Freedom, power interruptions with Resume, nine awards, ten statistics, content corrections, Q01 immunity bug fixed. [?] Real devices; [?] two Game 03 source caveats; [?] 11 vs 12 immunity designations.
 - [x] Phase 3.1 (automated only): Game 09 Back Chat (`docs/games/09-back-chat.md`), 06B off by default, ten real 06A recordings + full clip, HTTPS microphones. [?] Real-device microphone/certificate test; [?] 06A credits unverified.
 - [x] Phase 3 — The Chaos Expansion (automated only; checklist and producer decisions in `docs/14-phase-3.md`): reports + verdicts, bounty, Wheel of Chaos, seven powers, banners, tutorials, 2-rule cap, eight awards. Forfeits stay a shot (producer decision, 8 Dec, overriding Section 15's optional forfeits).
@@ -58,6 +59,8 @@ Legend: `[ ]` not started · `[~]` implemented, awaiting verification · `[x]` i
 | 9 | Game 9 (to be announced) | — | [D] Separate future package (personalised finale); slot kept and skipped. Don't implement or revive the old Final Gamble. |
 
 ## Verification log
+
+- 2026-12-09 night (Phase 3.3, local — not pushed) — typecheck clean; **311 unit tests** (21 new in `phase33.test.ts`); production build OK (the mission bank and memory answers are not in the client bundle — checked). Baseline first: the full browser run on the Director's Cut showed 48/52 — four 6A steps still pressed Open buzzers after a clip (the app opens them itself since 9 Dec); tests fixed → 52/52, tag `phase3.2-baseline`. **Full Playwright run on Phase 3.3: 49/54** (Chromium + WebKit, 44 min) — the five failures were one real bug: in rehearsal a real phone taking a previously simulated seat inherited the sim's "ready" and skipped the tour/briefing (fixed: a new seat claim resets its onboarding; unit test added); those four spec files re-run **14/14** on both engines. New `phase33.spec.ts` passed on both engines. Screenshots `test-screens/p33-*` reviewed; fixed on the way: DECLASSIFIED outcome stamps over the objective text, the EXPOSED card over the name plates. **Not run on the physical kit.**
 
 - 2026-12-09 late (follow-ups: 5-minute Partners, stacked demos, 6A clips open buzzers, mic-warning links) — typecheck clean; **290 unit tests** (6A and Partners tests updated). Browser suite not re-run for these small changes.
 

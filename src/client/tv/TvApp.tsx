@@ -20,6 +20,7 @@ import { TvCeremony } from './Ceremony';
 import { TvSocialLayer } from './Overlays';
 import { ChaosBanners, FreedomToasts, TvWheel } from './Chaos';
 import { TvRoundEnd } from './RoundEnd';
+import { Declassified, PlantedProp } from './Secret';
 
 export function TvApp() {
   const { client, status, role, view, error } = useShowClient('tv', 'qb.token.tv');
@@ -87,6 +88,31 @@ function SoundPrompt() {
   );
 }
 
+/** Where each planted detail sits — corners the compositions leave free (checked on screenshots). */
+function plantedScene(view: TvView): { scene: string; style: React.CSSProperties } | null {
+  const id = view.lineup[view.gameIndex]?.id ?? '';
+  switch (view.phase) {
+    case 'hostEntrance':
+      return { scene: 'opening:welcome', style: { right: 70, bottom: 70 } };
+    case 'headmaster':
+      return { scene: 'opening:headmaster', style: { right: 120, bottom: 70 } };
+    case 'houseRulesIntro':
+      return { scene: 'opening:houseRules', style: { right: 60, bottom: 50 } };
+    case 'wheel': {
+      const w = view.social?.chaos.wheel;
+      return w && w.first && (w.stage === 'intro' || w.stage === 'demos') ? { scene: 'opening:wheel', style: { left: 60, bottom: 60 } } : null;
+    }
+    case 'gameIntro': {
+      const st = view.production.gameIntro?.stage;
+      if (st === 'title') return { scene: `title:${id}`, style: { right: 80, bottom: 70 } };
+      if (st === 'demo') return { scene: `demo:${id}`, style: { right: 60, top: 40 } };
+      if (st === 'ready') return { scene: `ready:${id}`, style: { left: 50, bottom: 50 } };
+      return null;
+    }
+  }
+  return null;
+}
+
 function sceneKey(view: TvView): string {
   const p = view.production;
   switch (view.phase) {
@@ -112,6 +138,8 @@ function sceneKey(view: TvView): string {
       return `lobby-${p.allRegistered ? 'ready' : 'reg'}`;
     case 'hostEntrance':
       return 'hostEntrance';
+    case 'declassified':
+      return `declassified-${p.declassified?.step ?? 0}`;
     default:
       return `${view.phase}-${view.gameIndex}`;
   }
@@ -191,11 +219,17 @@ function TvScene({ view, client }: { view: TvView; client: ShowClient }) {
     case 'wheel':
       scene = <TvWheel view={view} />;
       break;
+    case 'declassified':
+      scene = <Declassified view={view} />;
+      break;
   }
+  // Phase 3.3: the small production details "Were You Paying Attention?" asks about (same scene keys as the server).
+  const planted = plantedScene(view);
   // The finale's own cuts (blackout, the champion) must be instantaneous — no colour wipe.
   return (
     <SceneWipe sceneKey={sceneKey(view)} plain={view.phase === 'finale' || view.phase === 'trailer' || view.phase === 'contestantIntros'}>
       {scene}
+      {planted && <PlantedProp scene={planted.scene} style={planted.style} />}
     </SceneWipe>
   );
 }

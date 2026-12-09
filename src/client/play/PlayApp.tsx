@@ -13,6 +13,7 @@ import { PickIdentity, ProfileForm, Registered } from './Register';
 import { CeremonyPhone } from './CeremonyPhone';
 import { ChaosStrip, WheelPhone } from './ChaosPhone';
 import { Portrait } from '../components/Portrait';
+import { ConsequenceCard, MemoryPhone, MissionMoment, Onboarding, ShhhButton, ShhhSheet, onboardingDone } from './SecretPhone';
 
 export function PlayApp() {
   const { client, status, view, error } = useShowClient('play', 'qb.token.player');
@@ -38,13 +39,15 @@ export function PlayApp() {
 function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient }) {
   const col = colourById(view.me.colour);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [shhhOpen, setShhhOpen] = useState(false);
   const entry = view.lineup[view.gameIndex];
   // Registration: the profile form takes the whole phone until submitted.
   if (view.phase === 'lobby' && !view.profile.submitted) return <ProfileForm view={view} client={client} />;
   let content: ReactNode;
   switch (view.phase) {
     case 'lobby':
-      content = <Registered view={view} client={client} />;
+      // Phase 3.3: phone tour → confidential briefing → I'M READY, then the registered hold.
+      content = onboardingDone(view) || !view.social?.missions ? <Registered view={view} client={client} /> : <Onboarding view={view} client={client} />;
       break;
     case 'trailer':
       content = <Waiting big="Eyes on the telly" small="The show is about to begin…" />;
@@ -69,6 +72,9 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
       break;
     case 'credits':
       content = <Waiting big="That’s the show!" small="Thanks for playing." />;
+      break;
+    case 'declassified':
+      content = <Waiting big="Declassified" small="Every secret mission, unsealed. Eyes on the telly." />;
       break;
     case 'houseRulesIntro':
       content = <Waiting big="House Rules" small="Tap RULES at the top any time to check them." />;
@@ -97,20 +103,25 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
         <Portrait src={view.me.portrait} name={view.me.name} colour={view.me.colour} size={34} border={3} shadow={false} />
         <span className="play-name" data-testid="player-name">{view.me.name}</span>
         <Shield count={view.social?.immunity ?? 0} />
-        <RulesButton view={view} onOpen={() => setRulesOpen(!rulesOpen)} />
+        <ShhhButton view={view} onOpen={() => { setShhhOpen(!shhhOpen); setRulesOpen(false); }} />
+        <RulesButton view={view} onOpen={() => { setRulesOpen(!rulesOpen); setShhhOpen(false); }} />
         {view.mode === 'rehearsal' && <span className="tag">🎭 Rehearsal</span>}
       </header>
       {/* The sheet floats over the game; the game screen stays mounted (no lost lock-ins or buzzes). */}
       {rulesOpen && <RulesSheet view={view} onClose={() => setRulesOpen(false)} />}
+      {shhhOpen && <ShhhSheet view={view} client={client} onClose={() => setShhhOpen(false)} />}
       <ChaosStrip view={view} client={client} />
       {view.social?.paused && view.phase === 'game' && !view.social.intermission && <div className="paused-strip" data-testid="player-paused">⏸ Paused — hang tight</div>}
       <PhoneMoment view={view} />
+      <MissionMoment view={view} />
       <ImmunityExplainer view={view} />
       <div className="play-body">
+        <ConsequenceCard view={view} client={client} />
         <ForfeitCard view={view} client={client} />
         <PrivilegeCard view={view} client={client} />
         {view.social?.intermission ? <Intermission reason={view.social.intermission.reason} /> : content}
       </div>
+      <MemoryPhone view={view} client={client} />
     </div>
   );
 }

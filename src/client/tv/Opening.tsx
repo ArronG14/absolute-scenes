@@ -45,7 +45,9 @@ export function TvLobby({ view }: { view: TvView }) {
   const p = view.production;
   const regCount = p.roster.filter((r) => r.registered).length;
   useCueOnIncrease(regCount, 'registered');
-  if (p.allRegistered) return <AllRegistered view={view} />;
+  // Phase 3.3: the lobby holds until everyone is READY (briefing read); the TV only knows joining / getting ready / ready.
+  const allReady = p.allRegistered && Object.values(p.readiness ?? {}).every((x) => x === 'ready');
+  if (allReady) return <AllRegistered view={view} />;
   const url = joinUrl(view);
   const noLan = !view.lanAddresses.length;
   return (
@@ -63,7 +65,9 @@ export function TvLobby({ view }: { view: TvView }) {
           <motion.div key={r.id} data-testid={`tv-reg-${r.actualName}`} data-state={r.registered ? 'ready' : r.claimed ? 'registering' : 'waiting'} initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1, rotate: [-2, 1.5, -1][i] }} transition={{ ...spring.soft, delay: 0.3 + i * 0.15 }} style={{ width: 300, background: r.registered ? YELLOW : CREAM, border: `7px solid ${INK}`, boxShadow: `12px 12px 0 ${INK}`, padding: '14px 20px 18px' }}>
             <div className="display" style={{ fontSize: 58, textTransform: 'uppercase', lineHeight: 1 }}>{r.actualName}</div>
             <div style={{ fontSize: 28, fontWeight: 800, marginTop: 6 }}>
-              {r.registered ? '✓ Ready (profile secret)' : r.claimed ? (
+              {r.registered && p.readiness?.[r.id] === 'ready' ? '✓ Ready' : r.registered ? (
+                <motion.span animate={{ opacity: [0.4, 1, 0.4] }} transition={{ duration: 1.4, repeat: Infinity }}>📱 Getting ready…</motion.span>
+              ) : r.claimed ? (
                 <motion.span animate={{ opacity: [0.4, 1, 0.4] }} transition={{ duration: 1.4, repeat: Infinity }}>✍️ Registering…</motion.span>
               ) : 'Scan to join'}
             </div>
@@ -94,7 +98,7 @@ function AllRegistered({ view }: { view: TvView }) {
       </div>
       <div style={{ position: 'absolute', left: 0, right: 0, top: 150 }}>
         <Big size={170} colour={YELLOW} testid="tv-all-registered-title">All contestants</Big>
-        <Big size={220} delay={0.25}>registered</Big>
+        <Big size={220} delay={0.25}>ready</Big>
       </div>
       <div style={{ position: 'absolute', left: 0, right: 0, top: 640, display: 'flex', justifyContent: 'center', gap: 80 }}>
         {view.production.roster.map((r, i) => (

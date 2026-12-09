@@ -20,6 +20,7 @@ import { inkOutline } from '../design/outline';
 import { play, type Cue } from '../design/sound';
 import { useServerNow, type ShowClient } from '../net/client';
 import { Accusation, BountyPoster, BountyTutorial, PowerActivated, PowerTutorial } from './Chaos';
+import { Emergency, MemoryChallenge, MissionClaim } from './Secret';
 import { Big, CREAM, GOLD, INK, MINT, NAVY, NamePlate, PINK, PURPLE, RED, Stamp, Stripes, Sunburst, YELLOW, full } from './kit';
 
 export const colourOf = (id: unknown) => colourOfId(String(id ?? ''));
@@ -140,7 +141,18 @@ function OverlayScreen({ o, view, client }: { o: Overlay; view: TvView; client: 
       break;
     // Phase 3 — the Chaos Expansion
     case 'accusation':
-      body = <Accusation d={d} />;
+      // Phase 3.3: a contextual VAR check on this report, until the Host's verdict lands on the report card.
+      body = d.varAt && !d.verdict ? <Var decision={null} context={d.kind === 'bounty' ? `Checking the eligibility of ${d.reporter.name}’s bounty claim on ${d.accused.name}` : `Checking a potential House Rule violation: ${d.accused.name} — “${d.ruleTitle}”`} people={[d.reporter, d.accused]} testid="ov-case-var" /> : <Accusation d={d} />;
+      break;
+    // Phase 3.3
+    case 'memory':
+      body = <MemoryChallenge d={d} shownAt={o.shownAt!} view={view} client={client} />;
+      break;
+    case 'missionClaim':
+      body = <MissionClaim d={d} shownAt={o.shownAt!} view={view} />;
+      break;
+    case 'emergency':
+      body = <Emergency d={d} shownAt={o.shownAt!} view={view} />;
       break;
     case 'bounty':
       body = <BountyPoster d={d} />;
@@ -392,9 +404,13 @@ function ImmunityFirstDemo({ d }: { d: Record<string, any> }) { // eslint-disabl
 
 // ---------------------------------------------------------------- 4.5 VAR
 
-function Var({ decision }: { decision: 'stands' | 'overturned' | null }) {
+/**
+ * The VAR review. Standalone (decision Stands / Overturned), or Phase 3.3 contextual: `context` names the
+ * social event under review and `people` shows who is involved (the verdict then plays on that event's card).
+ */
+export function Var({ decision, context, people, testid }: { decision: 'stands' | 'overturned' | null; context?: string; people?: { name: string; colour: string; portrait: string | null }[]; testid?: string }) {
   return (
-    <div style={{ ...full, background: '#050b1e' }}>
+    <div style={{ ...full, background: '#050b1e' }} data-testid={testid} data-context={context ? 'true' : undefined}>
       <div style={{ position: 'absolute', left: 160, top: 90, right: 160, bottom: 130, background: 'linear-gradient(180deg, #0f2f7a, #071a48)', border: `14px solid #222`, borderRadius: 24, boxShadow: `0 0 0 6px #000, 0 0 80px rgba(80,140,255,0.35)`, overflow: 'hidden' }}>
         <div aria-hidden style={{ ...full, background: 'repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0 2px, transparent 2px 6px)' }} />
         {!decision && <motion.div aria-hidden animate={{ y: [0, 760, 0] }} transition={{ duration: 3, repeat: Infinity, ease: 'linear' }} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 8, background: '#7fd1ff', boxShadow: '0 0 30px #7fd1ff' }} />}
@@ -409,6 +425,21 @@ function Var({ decision }: { decision: 'stands' | 'overturned' | null }) {
               <br />
               {decision === 'stands' ? 'stands' : 'overturned'}
             </motion.div>
+          ) : context ? (
+            <>
+              <div className="display" style={{ fontSize: 120, color: '#fff', letterSpacing: '0.05em', textShadow: '0 0 30px rgba(127,209,255,0.7)' }}>CHECK IN PROGRESS</div>
+              <div data-testid="ov-var-context" style={{ fontSize: 50, fontWeight: 800, color: '#cfe6ff', margin: '16px 120px 0', lineHeight: 1.15 }}>{context}</div>
+              {people && (
+                <div style={{ display: 'flex', justifyContent: 'center', gap: 60, marginTop: 34 }}>
+                  {people.map((p) => (
+                    <div key={p.name} style={{ textAlign: 'center' }}>
+                      <Portrait src={p.portrait} name={p.name} colour={p.colour} size={150} />
+                      <div className="display" style={{ fontSize: 40, color: '#fff', textTransform: 'uppercase' }}>{p.name}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
           ) : (
             <>
               <div className="display" style={{ fontSize: 150, color: '#fff', letterSpacing: '0.05em', textShadow: '0 0 30px rgba(127,209,255,0.7)' }}>CHECK</div>

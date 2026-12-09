@@ -19,6 +19,7 @@ export type ShowPhase =
   | 'roundEnd' // ROUND COMPLETE hold → round-winner reveal → House Rule privilege
   | 'transition' // between games: "next up"
   | 'awards' // the awards ceremony (after all games, before the finale)
+  | 'declassified' // Phase 3.3: DECLASSIFIED — the secret missions revealed (after the awards, before Night in Numbers)
   | 'finale' // retrospective → blackout → finale trailer → podium → champion → standings
   | 'credits'; // closing credits
 
@@ -180,6 +181,7 @@ export interface HostView extends BaseView {
   media: MediaStatusItem[];
   social: HostSocialView;
   production: HostProductionView;
+  secret: HostSecretView;
   game: unknown;
 }
 
@@ -216,6 +218,18 @@ export interface HostProductionView {
   awards: { list: AwardResult[]; skipped: { id: string; title: string; why: string }[] } | null;
   /** Live designations that don't match any known question (content changed?). */
   immunityWarnings: string[];
+}
+
+/** Phase 3.3 (host only): the mission bank, every dossier, readiness, the event queue's context and private stats. */
+export interface HostSecretView {
+  defs: import('./missions').MissionDef[];
+  readiness: Record<string, 'awaiting' | 'profile' | 'orientation' | 'briefing' | 'ready'>;
+  secretTotals: Record<string, number>;
+  stats: Record<string, unknown>;
+  /** The scene on the TV now and the round's challenge plan (for the host's queue). */
+  memoryPlan: { status: 'armed' | 'fired' | 'skipped'; note: string | null } | null;
+  /** Can the next queued mission event be presented now? */
+  presentable: boolean;
 }
 
 /** TV: what is on screen right now — no queued overlays, no totals outside a leaderboard reveal. */
@@ -257,6 +271,10 @@ export interface TvProductionView {
   awards: { index: number; total: number; at: number; revealed: boolean; revealAt: number | null; title: string; citation: string; trophy: string; winners: AwardWinner[] | null; stat: string | null } | null;
   finale: { step: FinaleStep; at: number; startedAt: number; retro: RetroStat[]; podium: (PodiumEntry | null)[]; trailerEndedAt: number | null } | null;
   credits: { at: number; contestants: { name: string; colour: string }[] } | null;
+  /** Phase 3.3: public readiness per seat (never the onboarding detail). */
+  readiness: Record<string, 'joining' | 'gettingReady' | 'ready'>;
+  /** Phase 3.3 DECLASSIFIED: only the dossiers revealed so far. */
+  declassified: { step: number; at: number; total: number; dossiers: import('../engine/missions').DeclassifiedDossier[] } | null;
 }
 
 export interface CeremonyPerson extends PersonCard {
@@ -327,7 +345,7 @@ export interface PhoneForfeit {
   title: string;
   at: number;
   units: number;
-  reason: 'partner' | 'snitch' | 'framed' | null;
+  reason: 'partner' | 'snitch' | 'framed' | 'exposure' | null;
   canSnitch: boolean;
   /** Director's Cut: who Snitches Get Stitches would hit (the reporter's name, or the Host's). */
   snitchTarget: string | null;
@@ -356,6 +374,11 @@ export interface PlayerSocialView {
   chaos: PlayerChaosView;
   /** The TV's current moment mirrored here; points notices only reach their target (amount + reason, never a total). */
   moment: PhoneMoment | null;
+  /** Phase 3.3: own secret dossier (null until allocated) and the running memory challenge. */
+  missions: import('./missions').PlayerMissionsView | null;
+  memory: import('./missions').PlayerMemoryView | null;
+  /** Phase 3.3: the mission event on the TV right now (public names only), mirrored on the phone. */
+  missionMoment: { kind: 'missionClaim' | 'emergency'; stage: string; verdict: string | null; title: string | null; objective: string | null; byName: string; accusedName: string | null; mine: boolean; againstMe: boolean } | null;
 }
 
 export type { HouseRule, Incident, Overlay, RoundResult, RulePrivilege, SocialState };

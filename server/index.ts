@@ -29,6 +29,7 @@ import {
 } from '../src/engine/show';
 import { seedSims, simActions } from '../src/engine/sims';
 import { immunityWarnings, loadProductionCopy, showMediaStatus } from './content';
+import { validateMissions } from '../src/engine/missions';
 import { handlePortraitUpload, resolvePortraitFile } from './portraits';
 import type { ClientMessage, ServerMessage } from '../src/shared/protocol';
 import type { DeviceInfo, Role, ShowMode, ShowState } from '../src/shared/types';
@@ -75,6 +76,11 @@ const MEDIA_REFS = Object.entries(modules).flatMap(([gameId, m]) => (m.media?.()
 const WHOLE = loadWholeShow(ROOT, TEST_TIMINGS);
 const COPY = loadProductionCopy(ROOT);
 const IMMUNITY_WARNINGS = immunityWarnings(content, WHOLE);
+// Phase 3.3: the twelve production missions must be intact before the show can allocate them.
+{
+  const errs = validateMissions();
+  if (errs.length) throw new Error(`content/show/missions.json: ${errs.join('; ')}`);
+}
 for (const w of IMMUNITY_WARNINGS) console.warn(`[immunity] ${w}`);
 const randomToken = () => crypto.randomBytes(24).toString('base64url');
 const randomCode = () => {
@@ -90,6 +96,8 @@ const env = (): EngineEnv => ({
   code: randomCode,
   rehearsal: mode === 'rehearsal',
   testMode: TEST_TIMINGS,
+  // Phase 3.3: the surprise memory challenge fires by itself in the show; browser tests opt in (QB_MEMORY_AUTO=1).
+  memoryAuto: !TEST_TIMINGS || process.env.QB_MEMORY_AUTO === '1',
   whole: WHOLE,
   copy: COPY,
   random: () => crypto.randomInt(0, 1_000_000) / 1_000_000,

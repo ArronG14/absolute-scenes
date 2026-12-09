@@ -39,6 +39,8 @@
 
 Screenshots for visual review land in `test-screens/` (git-ignored).
 
+- `phase33.spec.ts` (Chromium + WebKit) — Phase 3.3 end to end: phone tour + confidential briefing + I'M READY, TV lobby readiness, own dossier only (also on the wire), planted props on the opening/title/ready scenes, Were You Paying Attention? (intro → open → lock-ins → results → Continue), MISSION COMPLETED? → Approve, EMERGENCY MEETING → contextual VAR → private selection → EXPOSED, failed meeting → penalty choice, contextual VAR on a report, awards → DECLASSIFIED → Night in Numbers. Screenshots `test-screens/p33-*`. Unit: `tests/unit/phase33.test.ts`.
+
 ## Not covered by automation (do these by hand)
 
 - **Physical devices**: real iPhones/Androids on the venue Wi-Fi, the real TV via HDMI. Not done yet.
@@ -48,6 +50,7 @@ Screenshots for visual review land in `test-screens/` (git-ignored).
 - Physical iPhone Safari (WebKit automation covers the engine, not real touch hardware, iOS keyboards or auto-lock).
 - Real touch drag feel in Game 03 on an actual phone.
 - Back Chat on the real kit: certificate profile + trust on each iPhone/iPad, microphone permission, recording in the room, private playback in headphones, TV reveal level; the 06A excerpts on the TV speakers.
+- Phase 3.3 on the real kit: each phone's tour + briefing on a real iPhone (readability of the dossier), the 🤫 sheet during real rounds, a claim / emergency meeting / VAR from the iPad, whether the planted props are legible from the sofa and the memory-challenge sting levels, DECLASSIFIED on the TV.
 - Phase 3 on the real kit: a report sent from a phone mid-question (freeze + verdict from the iPad), a bounty claim, a power used from the phone inventory, the corner banners over each game's TV layout (they sit top-right; check nothing important is hidden), and the wheel/tutorial stings on the TV speakers.
 
 ## Pre-show rehearsal checklist

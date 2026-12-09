@@ -202,6 +202,8 @@ export function createNameThatTune(content: NttContent): GameModule<NttState> {
           r.maxRevealed = Math.max(r.maxRevealed, seconds);
           const from = t.media.startSeconds;
           r.playback = { seq: (r.playback?.seq ?? 0) + 1, kind: 'play', src: t.media.src, from, to: from + seconds, at: now, seconds };
+          // Producer, 9 Dec: playing a clip opens the buzzers too (unless someone is mid-answer).
+          if (!r.buzz) r.buzzOpen = true;
           return;
         }
         case 'playFull': {
@@ -213,6 +215,7 @@ export function createNameThatTune(content: NttContent): GameModule<NttState> {
           r.maxRevealed = Math.max(r.maxRevealed, maxDuration);
           const from = t.media.startSeconds;
           r.playback = { seq: (r.playback?.seq ?? 0) + 1, kind: 'play', src: t.media.src, from, to: from + full, at: now, seconds: full, full: true };
+          if (!r.buzz) r.buzzOpen = true;
           return;
         }
         case 'stop':

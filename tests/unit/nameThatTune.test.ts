@@ -78,11 +78,11 @@ describe('Game 06A — clips and points', () => {
 });
 
 describe('Game 06A — buzzing and judging', () => {
-  it('buzzers are host-controlled; first accepted buzz wins atomically and stops the music', () => {
+  it('playing a clip opens the buzzers (producer, 9 Dec); first accepted buzz wins atomically and stops the music', () => {
     const { h, a, b, g, tv, act, play, buzz } = setup();
+    expect(() => buzz(a)).toThrow(/closed/); // nothing played yet
     play(2);
-    expect(() => buzz(a)).toThrow(/closed/);
-    act('openBuzzers');
+    expect(g().buzzOpen).toBe(true);
     buzz(b);
     expect(() => buzz(a)).toThrow(/Someone else is answering/);
     expect(() => buzz(b)).toThrow(/Someone else is answering/);

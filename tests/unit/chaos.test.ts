@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { harness } from './helpers';
 import { totals } from '../../src/engine/show';
 import { computeAwards } from '../../src/engine/production';
-import { EFFECT_MS } from '../../src/shared/chaos';
+import { EFFECT_MS, PARTNERS_MS } from '../../src/shared/chaos';
 import { wholeShow } from './helpers';
 
 /** Phase 3 — The Chaos Expansion (docs/14-phase-3.md): accusations, bounty, the wheel, the seven powers. */
@@ -259,7 +259,7 @@ describe('Powers', () => {
     expect(t.chaos().effects[0].endedAt).toBeNull();
   });
 
-  it('Partners in Crime (one-way): the OWNER’s offences share the forfeit with the partner; the partner’s own never touch the owner; 3 min, pauses hold', () => {
+  it('Partners in Crime (one-way): the OWNER’s offences share the forfeit with the partner; the partner’s own never touch the owner; 5 min, pauses hold', () => {
     const t = live();
     const tok = t.give(t.a, 'partners');
     t.phone(t.a, { type: 'usePower', tokenId: tok, targetId: t.b });
@@ -279,7 +279,7 @@ describe('Powers', () => {
     t.host({ type: 'pause', kind: 'intermission' });
     t.h.advance(60_000);
     t.host({ type: 'resume' });
-    t.h.advance(EFFECT_MS - 1000);
+    t.h.advance(PARTNERS_MS - 1000);
     expect(t.chaos().effects[0].endedAt).toBeNull();
     t.h.advance(2000);
     expect(t.chaos().effects[0].endedAt).not.toBeNull();

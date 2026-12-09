@@ -462,6 +462,36 @@ describe('Phase 2.1 contestant-led opening ceremony', () => {
     handover(t, t.a);
     expect(t.h.state.production!.ceremony!.index).toBe(1);
   });
+
+  it('intro reactions: only the others, only once revealed, rate-limited, reset per person, no score effect', () => {
+    const t = started();
+    const react = (cid: string, kind = 'heart', instance = t.h.instance) => t.h.ceremony(cid, { type: 'react', instance, kind });
+    const before = JSON.stringify(t.h.state.ledger) + JSON.stringify(t.h.state.production!.adjustments);
+    // Black screen / narration: no buttons, refused.
+    expect(t.pv(t.b).ceremony!.canReact).toBe(false);
+    expect(() => react(t.b)).toThrow(/once the card is revealed/);
+    cue(t, 'reveal');
+    expect(t.pv(t.b).ceremony!.canReact).toBe(true);
+    expect(t.pv(t.a).ceremony!.canReact).toBe(false); // not to your own intro
+    expect(() => react(t.a)).toThrow(/once the card is revealed/);
+    react(t.b, 'heart');
+    expect(() => react(t.b, 'confetti')).toThrow(/Slow down/);
+    react(t.d, 'confetti'); // a different phone is not rate-limited by Keisha's tap
+    t.h.advance(300);
+    react(t.b, 'confetti');
+    expect(() => react(t.b, 'balloon')).toThrow(/Unknown reaction/);
+    expect(() => react(t.b, 'heart', t.h.instance - 1)).toThrow(/Stale/);
+    const tv = t.h.view({ role: 'tv' }) as { production: { ceremony: { reactions: { cid: string; kind: string }[] } } };
+    expect(tv.production.ceremony.reactions.map((r) => [r.cid, r.kind])).toEqual([[t.b, 'heart'], [t.d, 'confetti'], [t.b, 'confetti']]);
+    // Live speech: still open; the next person starts with a clean slate.
+    cue(t, 'applauseDone');
+    t.h.advance(300);
+    react(t.d, 'fire');
+    handover(t, t.a);
+    expect(t.h.state.production!.ceremony!.reactions ?? []).toEqual([]);
+    expect(t.pv(t.a).ceremony!.canReact).toBe(false); // Keisha's card isn't revealed yet
+    expect(JSON.stringify(t.h.state.ledger) + JSON.stringify(t.h.state.production!.adjustments)).toBe(before);
+  });
 });
 
 describe('Desk: a held moment on the TV is the main button (never looks frozen)', () => {

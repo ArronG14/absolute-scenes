@@ -17,8 +17,9 @@
  */
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
-import type { IntroCueSheet } from '../../shared/production';
-import type { TvCeremonyView, TvView } from '../../shared/types';
+import { INTRO_REACTION_EMOJI, type IntroCueSheet, type IntroReactionEvent } from '../../shared/production';
+import { colourById } from '../../shared/palette';
+import type { ContestantPublic, TvCeremonyView, TvView } from '../../shared/types';
 import { playCue, playVoice, stopVoice, voiceClock } from '../audio/showAudio';
 import { Particles } from '../components/Particles';
 import { mediaUrl } from '../media/clips';
@@ -217,6 +218,63 @@ export function TvCeremony({ view, client }: { view: TvView; client: ShowClient 
       )}
       {revealed && !celebrate && <Particles preset="gold" intensity={host ? 0.5 : 0.3} />}
       {c.step === 'live' && c.number !== null && c.liveAt !== null && <HandoverReminder key={c.instance} number={c.number} liveAt={c.liveAt} client={client} />}
+      {revealed && <IntroReactions key={`react-${c.instance}`} reactions={c.reactions} contestants={view.contestants} client={client} />}
+    </div>
+  );
+}
+
+type LiveReaction = IntroReactionEvent & { x: number; drift: number; hex: string; ink: string };
+
+/**
+ * Reactions from the other contestants' phones (FaceTime-style): each one floats up from the bottom in the
+ * sender's colour; 🎉 also fires a small confetti burst. Recent-only: a reconnecting TV never replays old ones.
+ */
+function IntroReactions({ reactions, contestants, client }: { reactions: IntroReactionEvent[]; contestants: ContestantPublic[]; client: ShowClient }) {
+  const seen = useRef(new Set<number>());
+  const [live, setLive] = useState<LiveReaction[]>([]);
+  useEffect(() => {
+    const fresh: LiveReaction[] = [];
+    for (const r of reactions) {
+      if (seen.current.has(r.id)) continue;
+      seen.current.add(r.id);
+      if (client.now() - r.at > 2500) continue;
+      const col = colourById(contestants.find((x) => x.id === r.cid)?.colour);
+      fresh.push({ ...r, x: 140 + Math.random() * 1640, drift: (Math.random() - 0.5) * 220, hex: col.hex, ink: col.ink });
+    }
+    if (!fresh.length) return;
+    setLive((l) => [...l.slice(-30), ...fresh]);
+    const ids = new Set(fresh.map((f) => f.id));
+    setTimeout(() => setLive((l) => l.filter((x) => !ids.has(x.id))), 3600);
+  }, [reactions]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div data-testid="tv-reactions" data-count={live.length} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 40 }}>
+      {live.map((r) => (
+        <div key={r.id}>
+          <motion.div
+            data-testid={`tv-reaction-${r.kind}`}
+            initial={{ x: r.x, y: 1120, scale: 0.4, rotate: 0, opacity: 1 }}
+            animate={{ x: r.x + r.drift, y: 260, scale: [0.4, 1.15, 1], rotate: r.drift / 12, opacity: [1, 1, 0] }}
+            transition={{ duration: 3.2, ease: 'easeOut', opacity: { times: [0, 0.75, 1], duration: 3.2 } }}
+            style={{ position: 'absolute', left: -65, top: 0, width: 130, height: 130, borderRadius: '50%', background: r.hex, border: '6px solid #1a1714', boxShadow: '8px 8px 0 #1a1714', display: 'grid', placeItems: 'center', fontSize: 74, lineHeight: 1 }}
+          >
+            {INTRO_REACTION_EMOJI[r.kind]}
+          </motion.div>
+          {r.kind === 'confetti' &&
+            Array.from({ length: 18 }, (_, i) => {
+              const a = (i / 18) * Math.PI * 2;
+              return (
+                <motion.span
+                  key={i}
+                  aria-hidden
+                  initial={{ x: r.x, y: 900, rotate: 0, opacity: 1 }}
+                  animate={{ x: r.x + Math.cos(a) * (220 + (i % 3) * 70), y: [900, 900 + Math.sin(a) * 260 - 220, 1150], rotate: 540, opacity: [1, 1, 0] }}
+                  transition={{ duration: 1.8, ease: 'easeOut' }}
+                  style={{ position: 'absolute', left: -12, top: 0, width: 24, height: 14, background: ['#ff5a5f', '#ffc93c', '#36c28a', '#3d7dff', '#b46cff'][i % 5], border: '3px solid #1a1714' }}
+                />
+              );
+            })}
+        </div>
+      ))}
     </div>
   );
 }

@@ -199,6 +199,13 @@ test('Phase 2.1: contestant-led opening ceremony, three phones, no host action u
     await expect(A.page.getByTestId('ceremony-your-moment')).toContainText('Stand up and introduce yourself');
     await expect(D.page.getByTestId('ceremony-other-live')).toContainText('Your turn is coming');
     await expect(B.page.getByTestId('ceremony-other-live')).toContainText('up next');
+    // Intro reactions (9 Dec): the others get buttons once the card is revealed, the active phone doesn't; a tap bursts on the TV.
+    await expect(A.page.getByTestId('ceremony-reactions')).toHaveCount(0);
+    await expect(A.page.getByTestId('ceremony-your-moment')).toHaveCSS('color', 'rgb(26, 23, 20)');
+    await D.page.getByTestId('react-confetti').click();
+    await B.page.getByTestId('react-heart').click();
+    await expect(tv.getByTestId('tv-reaction-confetti')).toHaveCount(1);
+    await expect(tv.getByTestId('tv-reaction-heart')).toHaveCount(1);
     await settle(tv, 1500);
     await shot(tv, '10-card-alise-expensive-chaos');
     await shot(A.page, '04-phone-your-moment');

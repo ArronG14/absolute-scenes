@@ -117,6 +117,7 @@ Self-hosted Node `ws` server (agreed deviation from Supabase) holds authoritativ
 - Opening ceremony state lives in `production.ceremony` (`src/engine/ceremony.ts`); every action carries `instance`. Phases: `trailer → contestantIntros (ceremony) → hostEntrance (live welcome) → headmaster`.
 - Ceremony timing follows the narration's actual playback (`voiceClock`); cue sheets in `whole-show.json → media.introCues`; card details in `→ profiles`. Music via `ceremonyBed` in `chooseBed`.
 - Branding only via `brand` / `ShowLogo`; keep it off gameplay and the intro cards.
+- Intro reactions (9 Dec): the other contestants' phones get ❤️ 🎉 👏 😂 🔥 once someone's card is revealed (`ceremony` channel `{type:'react'}`, `canReact`, 250 ms per phone, reset per person); `production.ceremony.reactions` is presentation only (no score/progress effect); the TV animates recent ones only.
 - Approved exceptions to "no auto-advance": the TV's trailer-end and intro-cue reports and the active contestant's ceremony handover (each refused if stale). Live speeches are never time-advanced.
 
 ## Phase 2 conventions

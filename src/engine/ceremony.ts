@@ -15,7 +15,7 @@
  * narration. No scoring, rule or registration side effects.
  */
 import { reject } from './errors';
-import { CEREMONY_HOST_INDEX, type CeremonyState, type ProductionState } from '../shared/production';
+import { CEREMONY_HOST_INDEX, INTRO_REACTIONS, INTRO_REACTION_GAP_MS, INTRO_REACTION_KEEP, type CeremonyState, type IntroReaction, type ProductionState } from '../shared/production';
 import type { ShowState } from '../shared/types';
 
 export const ceremonyOf = (p: ProductionState): CeremonyState | null => p.ceremony ?? null;
@@ -80,7 +80,8 @@ export function ceremonyTvCue(s: ShowState, p: ProductionState, action: { instan
 }
 
 /** Contestant phone: "Introduce contestant 2/3" or "Continue". Only the active contestant, only while live. */
-export function ceremonyPlayer(s: ShowState, p: ProductionState, contestantId: string, action: { type?: unknown; instance?: unknown }, now: number) {
+export function ceremonyPlayer(s: ShowState, p: ProductionState, contestantId: string, action: { type?: unknown; instance?: unknown; kind?: unknown }, now: number) {
+  if (action.type === 'react') return ceremonyReact(s, p, contestantId, action, now);
   if (action.type !== 'handover') reject('Unknown action');
   const c = p.ceremony;
   if (s.phase !== 'contestantIntros' || !c) reject('The introductions have finished');
@@ -124,4 +125,25 @@ export function ceremonyHost(s: ShowState, p: ProductionState, action: { type: s
       return;
   }
   reject('Unknown action');
+}
+
+/** Whether `contestantId` may react right now: someone else's card is revealed (contestant or host). */
+export function canReact(s: ShowState, c: CeremonyState | null | undefined, contestantId: string): boolean {
+  if (s.phase !== 'contestantIntros' || !c || c.step === 'hostReady') return false;
+  const revealed = !!c.revealedAt || c.step === 'live' || c.step === 'hold';
+  if (!revealed) return false;
+  return s.contestants[c.index]?.id !== contestantId;
+}
+
+/** Contestant phone: a reaction to the person being introduced. Presentation only: no score, rule or progress effect. */
+function ceremonyReact(s: ShowState, p: ProductionState, contestantId: string, action: { instance?: unknown; kind?: unknown }, now: number) {
+  const c = p.ceremony;
+  if (!INTRO_REACTIONS.includes(action.kind as IntroReaction)) reject('Unknown reaction');
+  if (s.phase !== 'contestantIntros' || !c || action.instance !== c.instance) reject('Stale');
+  if (!canReact(s, c, contestantId)) reject('Reactions open once the card is revealed');
+  const list = c.reactions ?? [];
+  const last = [...list].reverse().find((r) => r.cid === contestantId);
+  if (last && now - last.at < INTRO_REACTION_GAP_MS) reject('Slow down');
+  const id = (list.at(-1)?.id ?? 0) + 1;
+  c.reactions = [...list, { id, cid: contestantId, kind: action.kind as IntroReaction, at: now }].slice(-INTRO_REACTION_KEEP);
 }

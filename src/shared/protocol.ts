@@ -1,4 +1,5 @@
 import type { AnyView, Role, ShowMode } from './types';
+import type { IntroReaction } from './production';
 
 /** Messages from clients to the server. */
 export type ClientMessage =
@@ -91,6 +92,6 @@ export type ShowAction =
   /** TV only (Phase 2.1): an introduction reached its name reveal, or its minimum applause finished. */
   | { type: 'tv.introCue'; instance: number; cue: 'reveal' | 'applauseDone' }
   /** Contestant phone (Phase 2.1): hand the ceremony on after a live self-introduction. */
-  | { type: 'ceremony'; action: { type: 'handover'; instance: number } }
+  | { type: 'ceremony'; action: { type: 'handover'; instance: number } | { type: 'react'; instance: number; kind: IntroReaction } }
   /** Whole-show layer (host: rules, rule breaks, overlays…; players: House Rule proposals). */
   | { type: 'social'; action: { type: string; [k: string]: unknown } };

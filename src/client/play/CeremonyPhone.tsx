@@ -7,8 +7,9 @@
  * server has accepted it; actionable errors and retry if still eligible.
  * No unrevealed profile data ever reaches this screen (server-filtered).
  */
-import { motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
+import { INTRO_REACTIONS, INTRO_REACTION_EMOJI, type IntroReaction } from '../../shared/production';
 import type { PlayerView } from '../../shared/types';
 import type { ShowClient } from '../net/client';
 
@@ -61,7 +62,7 @@ export function CeremonyPhone({ view, client }: { view: PlayerView; client: Show
     const label = BUTTON[Math.min(c.index, 2)];
     const sending = pending === c.instance;
     return (
-      <motion.div data-testid="ceremony-your-moment" initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="play-waiting" style={{ textAlign: 'center', background: '#fff4dc', border: '5px solid #1a1714', boxShadow: '10px 10px 0 #1a1714', borderRadius: 22 }}>
+      <motion.div data-testid="ceremony-your-moment" initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="play-waiting" style={{ textAlign: 'center', background: '#fff4dc', color: '#1a1714', border: '5px solid #1a1714', boxShadow: '10px 10px 0 #1a1714', borderRadius: 22 }}>
         <motion.div animate={{ rotate: [-2, 2, -2] }} transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }} className="display" style={{ fontSize: 52, lineHeight: 0.95, textTransform: 'uppercase' }}>
           It’s your moment!
         </motion.div>
@@ -107,6 +108,56 @@ export function CeremonyPhone({ view, client }: { view: PlayerView; client: Show
     <div data-testid="ceremony-phone" data-step={c.step} data-index={c.index}>
       {doneBanner}
       {body}
+      {c.canReact && <ReactionBar key={c.instance} instance={c.instance} client={client} />}
     </div>
+  );
+}
+
+const REACTION_LABEL: Record<IntroReaction, string> = { heart: 'Love', confetti: 'Confetti', clap: 'Applause', laugh: 'Laugh', fire: 'Fire' };
+
+/** FaceTime-style reactions to someone else's introduction: each tap pops on this phone and bursts on the TV. */
+function ReactionBar({ instance, client }: { instance: number; client: ShowClient }) {
+  const [pops, setPops] = useState<{ id: number; kind: IntroReaction; x: number }[]>([]);
+  const seq = useRef(0);
+  const send = (kind: IntroReaction, i: number) => {
+    const id = ++seq.current;
+    setPops((p) => [...p.slice(-11), { id, kind, x: (i + 0.5) / INTRO_REACTIONS.length }]);
+    setTimeout(() => setPops((p) => p.filter((x) => x.id !== id)), 1200);
+    // Presentation only: a refusal (too fast, moved on) needs no message.
+    void client.act({ type: 'ceremony', action: { type: 'react', instance, kind } });
+  };
+  return (
+    <motion.div data-testid="ceremony-reactions" initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} style={{ position: 'relative', marginTop: 18, background: '#fff4dc', color: '#1a1714', border: '4px solid #1a1714', borderRadius: 20, boxShadow: '6px 6px 0 #1a1714', padding: '10px 10px 12px' }}>
+      <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 15, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>Send a reaction to the telly</div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+        {INTRO_REACTIONS.map((k, i) => (
+          <motion.button
+            key={k}
+            type="button"
+            data-testid={`react-${k}`}
+            aria-label={REACTION_LABEL[k]}
+            whileTap={{ scale: 0.8 }}
+            onClick={() => send(k, i)}
+            style={{ flex: 1, minWidth: 0, height: 62, fontSize: 34, lineHeight: 1, background: '#fff', border: '3px solid #1a1714', borderRadius: 16, padding: 0, cursor: 'pointer', touchAction: 'manipulation' }}
+          >
+            {INTRO_REACTION_EMOJI[k]}
+          </motion.button>
+        ))}
+      </div>
+      <AnimatePresence>
+        {pops.map((p) => (
+          <motion.span
+            key={p.id}
+            aria-hidden
+            initial={{ y: 0, opacity: 1, scale: 0.6 }}
+            animate={{ y: -160, opacity: 0, scale: 1.5 }}
+            transition={{ duration: 1.1, ease: 'easeOut' }}
+            style={{ position: 'absolute', left: `${p.x * 100}%`, top: 30, marginLeft: -18, fontSize: 36, pointerEvents: 'none' }}
+          >
+            {INTRO_REACTION_EMOJI[p.kind]}
+          </motion.span>
+        ))}
+      </AnimatePresence>
+    </motion.div>
   );
 }

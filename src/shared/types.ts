@@ -2,7 +2,7 @@ import type { BountyView, EffectView } from './chaos';
 import type { PlayerChaosView } from '../engine/chaos';
 /** Core show-level types shared by server and clients. */
 import type { HouseRule, ImmunityDesignation, Incident, Overlay, RoundResult, RulePrivilege, SocialState } from './social';
-import type { AwardResult, AwardWinner, CeremonyStep, FinaleStep, GameIntroState, IntroCueSheet, MediaRefView, PersonCard, PodiumEntry, ProductionState, RetroStat, ShowMediaStatus } from './production';
+import type { AwardResult, AwardWinner, CeremonyStep, IntroReactionEvent, FinaleStep, GameIntroState, IntroCueSheet, MediaRefView, PersonCard, PodiumEntry, ProductionState, RetroStat, ShowMediaStatus } from './production';
 import type { ShowAction } from './protocol';
 
 export type ShowPhase =
@@ -301,6 +301,8 @@ export interface TvCeremonyView {
   person: CeremonyPerson | null;
   cues: IntroCueSheet | null;
   voice: MediaRefView;
+  /** Reactions from the other contestants to this person (the TV animates only recent ones). */
+  reactions: IntroReactionEvent[];
 }
 
 /** What a contestant phone knows about the ceremony (no unrevealed profile data). */
@@ -320,6 +322,8 @@ export interface PlayerCeremonyView {
   activeName: string | null;
   at: number;
   liveAt: number | null;
+  /** The reaction buttons are available (someone else's card is revealed). */
+  canReact: boolean;
 }
 
 /** A TV moment mirrored on the phones (rule break, detention, immunity, points): only once it's on the TV. */

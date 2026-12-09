@@ -57,7 +57,7 @@ import {
   track,
 } from './production';
 import { deskFor, type ProductionCopy } from './desk';
-import { ceremonyHost, ceremonyPlayer, ceremonyTvCue, startIntro } from './ceremony';
+import { canReact, ceremonyHost, ceremonyPlayer, ceremonyTvCue, startIntro } from './ceremony';
 import { reachedChallenges } from './challenges';
 import { actGames, disabledGames, leaderboardGames, skipDisabled } from './lineup';
 import { bountyMax, wheelDemo, bountyView, effectViews, ensureChaos, finishWheel, hasUnused, openSpins, playerChaos, startWheel, stepEffects } from './chaos';
@@ -1303,6 +1303,7 @@ function tvCeremony(state: ShowState, env: EngineEnv, extras: ViewExtras): TvCer
     person,
     cues: env.whole.media?.introCues?.[key] ?? null,
     voice: c.step === 'hostReady' ? { src: null, exists: false } : mediaRef(extras, isHost ? 'hostEntrance' : `introduce-${key}`),
+    reactions: c.reactions ?? [],
   };
 }
 
@@ -1325,6 +1326,7 @@ function playerCeremony(state: ShowState, me: string): PlayerCeremonyView | null
     activeName: revealed ? (who?.name ?? null) : null,
     at: c.at,
     liveAt: c.liveAt,
+    canReact: canReact(state, c, me),
   };
 }
 

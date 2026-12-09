@@ -168,6 +168,23 @@ export interface CeremonyState {
   liveAt: number | null;
   /** Contestant ids who have handed over (or the host did it for them). */
   done: string[];
+  /** Reactions sent by the other contestants to this person's introduction (newest last, capped). */
+  reactions?: IntroReactionEvent[];
+}
+
+/** Intro reactions (rehearsal round, 9 Dec): FaceTime-style bursts the other contestants send to someone's introduction. */
+export const INTRO_REACTIONS = ['heart', 'confetti', 'clap', 'laugh', 'fire'] as const;
+export type IntroReaction = (typeof INTRO_REACTIONS)[number];
+export const INTRO_REACTION_EMOJI: Record<IntroReaction, string> = { heart: '❤️', confetti: '🎉', clap: '👏', laugh: '😂', fire: '🔥' };
+/** One phone can send at most one reaction per this many ms (server-enforced). */
+export const INTRO_REACTION_GAP_MS = 250;
+export const INTRO_REACTION_KEEP = 40;
+export interface IntroReactionEvent {
+  id: number;
+  /** Sender (contestant id); the TV only uses it for the colour of the bubble. */
+  cid: string;
+  kind: IntroReaction;
+  at: number;
 }
 
 export const CEREMONY_HOST_INDEX = 3;

@@ -6,19 +6,23 @@ export const E2E_PIN = '135790';
 /**
  * End-to-end tests drive five independent browser contexts (TV, host, three
  * contestants) against a real server built from this repo, with shortened
- * timers (QB_TEST_TIMINGS=1). Tests share one server, so they run serially.
+ * timers (QB_TEST_TIMINGS=1). Each parallel worker gets its own server (tests/e2e/test.ts).
  */
 export default defineConfig({
   testDir: 'tests/e2e',
+  // Test FILES run in parallel, each worker with its own show server (tests/e2e/test.ts); tests within a file
+  // stay in order. E2E_WORKERS overrides the worker count (1 = the old serial run).
   fullyParallel: false,
-  workers: 1,
+  workers: Number(process.env.E2E_WORKERS ?? 2),
   timeout: 240_000,
   expect: { timeout: 10_000 },
   reporter: [['list']],
+  globalSetup: './tests/e2e/global-setup.ts',
   use: {
-    baseURL: `http://localhost:${E2E_PORT}`,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // A stuck click fails in seconds with a clear error (never hangs to the test timeout).
+    actionTimeout: 15_000,
   },
   projects: [
     { name: 'chromium', use: { browserName: 'chromium' } },
@@ -26,22 +30,4 @@ export default defineConfig({
     // Automated WebKit is NOT a substitute for testing on a physical iPhone.
     { name: 'webkit', use: { browserName: 'webkit' }, grep: /@webkit/ },
   ],
-  webServer: {
-    command: `rm -rf data/e2e && npx vite build && npx tsx server/index.ts`,
-    url: `http://localhost:${E2E_PORT}/api/health`,
-    reuseExistingServer: false,
-    timeout: 120_000,
-    env: {
-      PORT: String(E2E_PORT),
-      QB_DATA_DIR: 'data/e2e',
-      HOST_PIN: E2E_PIN,
-      QB_TEST_TIMINGS: '1',
-      QB_NO_CAFFEINATE: '1',
-      // Owner trailers/narrations stay out of the shared e2e server (fallback paths); phase21.spec spawns its own with real-format test media.
-      QB_SHOW_MEDIA_DIR: 'data/e2e-show-media',
-      // Phase 3.1: the shared server keeps 06B switched on (its tests) and HTTP only; phase31.spec spawns the default show (06B off, HTTPS on).
-      QB_DISABLED_GAMES: '',
-      QB_HTTPS: '0',
-    },
-  },
 });

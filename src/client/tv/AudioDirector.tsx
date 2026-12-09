@@ -29,6 +29,9 @@ export function chooseBed(view: TvView, now: number): BedChoice | null {
   if (o) {
     if (o.kind === 'intermission') return view.social.overlay && p ? { key: 'intermission', name: 'intermissionLoop' } : null;
     if (o.kind === 'var' && !o.data.decision) return { key: `var-${o.id}`, name: 'varLoop' };
+    // Correction 01: a contextual VAR review (report, bounty, claim, meeting) gets the same VAR music until the verdict.
+    const contextualVar = (o.kind === 'accusation' && o.data.varAt && !o.data.verdict) || ((o.kind === 'missionClaim' || o.kind === 'emergency') && o.data.stage === 'var' && !o.data.verdict);
+    if (contextualVar) return { key: `var-${o.id}`, name: 'varLoop' };
     if (o.kind === 'breakingNews') return { key: `news-${o.id}`, name: 'newsLoop', gain: 0.6 };
     if (o.kind === 'leaderboard') return { key: `lb-${o.id}`, name: 'leaderboardRace', offset: sec(now, o.shownAt) };
     if (o.kind === 'shotTime') return { key: `shot-${o.id}`, name: 'creditsMusic', offset: 2.5 };
@@ -75,6 +78,8 @@ export function chooseBed(view: TvView, now: number): BedChoice | null {
       return { key: 'awards', name: 'awardsLoop' };
     case 'declassified':
       return { key: 'declassified', name: 'suspenseLoop', gain: 0.7 };
+    case 'practice':
+      return { key: 'introBed', name: 'introBed', gain: 0.5 };
     case 'finale': {
       const f = p.finale;
       if (!f) return null;

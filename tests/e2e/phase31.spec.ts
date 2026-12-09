@@ -1,8 +1,8 @@
-import { chromium, expect, test, type Page } from '@playwright/test';
+import { chromium, expect, test, type Page } from './test';
 import fs from 'node:fs';
 import { E2E_PIN } from '../../playwright.config';
-import { SCREEN_DIR, jumpToGame, openShow, type Show } from './fixtures';
-import { spawnServer, waitHealthy } from './server';
+import { SCREEN_DIR, jumpToGame, openShow, type Show, settle, SHOTS } from './fixtures';
+import { spawnServer, waitHealthy, wport, wdir } from './server';
 
 /**
  * Phase 3.1 (docs/15-phase-3-1.md) against the DEFAULT show: 06B switched
@@ -18,8 +18,8 @@ import { spawnServer, waitHealthy } from './server';
  */
 test.use({ actionTimeout: 15_000 });
 
-const PORT = 3241;
-const DATA = 'data/e2e-p31';
+const PORT = wport(3241);
+const DATA = wdir('data/e2e-p31');
 const FAMILY = ['Fam Test Alpha', 'Fam Test Bravo', 'Fam Test Charlie'];
 const AAC = fs.readFileSync('tests/fixtures/audio/speech-aac.m4a').toString('base64');
 
@@ -116,7 +116,7 @@ test('Phase 3.1 default show: rehearsal navigation without 06B; HTTPS + certific
   const options = await pad.getByTestId('host-jump-select').locator('option').allTextContents();
   expect(options.join('|')).not.toMatch(/6B|Finish That Lyric/);
   expect(options.join('|')).toMatch(/Back Chat/);
-  await pad.screenshot({ path: `${SCREEN_DIR}/p31-${browserName}-01-ipad-rehearsal-nav.png` });
+  if (SHOTS) await pad.screenshot({ path: `${SCREEN_DIR}/p31-${browserName}-01-ipad-rehearsal-nav.png` });
   await pad.getByTestId('host-exit-rehearsal').click();
   await ctx.close();
 });
@@ -138,24 +138,26 @@ test('Phase 3.1 Back Chat: demo, champion, seat, secret recording, reversal, one
 
   // ---- Title → demo (5 steps) → ready card
   await jumpToGame(show, 9, false);
-  await tv.waitForTimeout(2500);
+  await settle(tv, 2500);
   await shot(tv, '02-tv-ready-card');
   await host.getByTestId('host-demo-again').click();
   await expect(tv.getByTestId('tv-demo')).toBeVisible();
   {
     for (let i = 0; i < 5; i++) {
-      await tv.waitForTimeout(4200);
+      await settle(tv, 4200);
       await shot(tv, `03-tv-demo-${i + 1}`);
       const next = host.getByTestId('host-demo-next');
-      if (await next.isVisible().catch(() => false)) await next.click();
-      else break;
+      if (await next.isVisible().catch(() => false)) {
+        await next.click();
+        await expect(tv.getByTestId('tv-demo')).toHaveAttribute('data-step', String(i + 2)); // the step really moved on
+      } else break;
     }
     const skip = host.getByTestId('host-demo-skip');
     if (await skip.isVisible().catch(() => false)) await skip.click();
   }
   if (!(await tv.getByTestId('tv-game-ready').isVisible())) await host.locator('.desk-primary').click(); // last step → ready
   await expect(tv.getByTestId('tv-game-ready')).toBeVisible();
-  await tv.waitForTimeout(2500);
+  await settle(tv, 2500);
   await shot(tv, '02-tv-ready-card');
   await host.getByTestId('host-start-game').click();
   await expect(tv.getByTestId('bc-tv')).toBeVisible();
@@ -168,7 +170,7 @@ test('Phase 3.1 Back Chat: demo, champion, seat, secret recording, reversal, one
   await shot(tv, '05-tv-choosing');
   await G.page.getByTestId(`bc-champion-${['alise', 'keisha', 'keira'][players.indexOf(others[0])]}`).click();
   await expect(tv.getByTestId('bc-tv')).toHaveAttribute('data-stage', 'seat');
-  await tv.waitForTimeout(900);
+  await settle(tv, 900);
   await shot(tv, '06-tv-guessing-seat');
   await shot(G.page, '07-phone-seat');
   // Nobody has the name before the seat is confirmed.
@@ -182,7 +184,7 @@ test('Phase 3.1 Back Chat: demo, champion, seat, secret recording, reversal, one
   for (const p of [G, others[1]]) expect(await p.page.content()).not.toContain(secret);
   await record(champ.page);
   await expect(G.page.getByTestId('bc-back-to-seat')).toBeVisible();
-  await tv.waitForTimeout(700);
+  await settle(tv, 700);
   await shot(tv, '10-tv-listening');
   // Privacy on the wire: the guesser can fetch the reversal, never the original (before the verdict); the TV neither.
   const orig = (await hostView(host)).game.clips.original.id as string;
@@ -195,7 +197,7 @@ test('Phase 3.1 Back Chat: demo, champion, seat, secret recording, reversal, one
   await record(G.page);
   // Betting opens the instant the attempt lands.
   await expect(tv.getByTestId('bc-casino')).toBeVisible();
-  await tv.waitForTimeout(1600);
+  await settle(tv, 1600);
   await shot(tv, '12-tv-casino-open');
   await expect(others[0].page.getByTestId('bc-bet-slip')).toBeVisible();
   await others[0].page.getByTestId('bc-predict-correct').click();
@@ -216,12 +218,12 @@ test('Phase 3.1 Back Chat: demo, champion, seat, secret recording, reversal, one
   await shot(host, '15-ipad-play-reveal');
   await host.getByTestId('host-bc-play-reveal').click();
   await expect(tv.getByTestId('bc-reveal')).toBeVisible();
-  await tv.waitForTimeout(400);
+  await settle(tv, 400);
   await shot(tv, '16-tv-reconstruction');
   await host.getByTestId('host-bc-correct').click();
   await expect(tv.getByTestId('bc-verdict')).toHaveAttribute('data-correct', 'yes');
   await expect(tv.getByTestId('bc-answer')).toHaveText(secret);
-  await tv.waitForTimeout(2600);
+  await settle(tv, 2600);
   await shot(tv, '17-tv-correct-and-settlement');
   await expect(tv.getByTestId('bc-settlements')).toContainText('+15');
   await shot(others[0].page, '18-phone-settlement');
@@ -243,7 +245,7 @@ test('Phase 3.1 Back Chat: demo, champion, seat, secret recording, reversal, one
   await host.getByTestId('host-bc-incorrect').click();
   await expect(tv.getByTestId('bc-verdict')).toHaveAttribute('data-correct', 'no');
   await expect(tv.getByTestId('bc-original')).toHaveAttribute('data-playing', 'yes');
-  await tv.waitForTimeout(1500);
+  await settle(tv, 1500);
   await shot(tv, '20-tv-incorrect-original');
   await host.getByTestId('host-bc-next').click();
 
@@ -281,7 +283,7 @@ test('Phase 3.1 Back Chat: demo, champion, seat, secret recording, reversal, one
   await host.getByTestId('host-bc-correct').click();
   await expect(tv.getByTestId('bc-verdict')).toHaveAttribute('data-points', '20');
   await expect(tv.getByTestId('bc-points')).toHaveText('+20 points');
-  await tv.waitForTimeout(2600);
+  await settle(tv, 2600);
   await shot(tv, '21-tv-family-correct-20');
   await shot(host, '22-ipad-verdict');
   await show.close();
@@ -303,7 +305,7 @@ test('Phase 3.1 06A with the real recordings: tiers and the optional full clip',
   await shot(host, '23-ipad-06a-real-media');
   await host.getByTestId('host-ntt-play-full').click();
   await expect(tv.getByTestId('ntt-playing')).toHaveText('The full clip');
-  await tv.waitForTimeout(800);
+  await settle(tv, 800);
   await shot(tv, '24-tv-06a-full-clip');
   await expect
     .poll(async () => {
@@ -314,7 +316,7 @@ test('Phase 3.1 06A with the real recordings: tiers and the optional full clip',
   await show.close();
 
   async function shot(p: Page, n: string) {
-    await p.screenshot({ path: `${SCREEN_DIR}/p31-${browserName}-${n}.png` });
+    if (SHOTS) await p.screenshot({ path: `${SCREEN_DIR}/p31-${browserName}-${n}.png` });
   }
 });
 

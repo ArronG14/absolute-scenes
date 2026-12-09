@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
-import { hostBtn, hostScore, jumpToGame, openShow, type Player, type Show, finishRound } from './fixtures';
-import { cleanData, kill9, spawnServer, waitHealthy } from './server';
+import { expect, test, type Page } from './test';
+import { hostBtn, hostScore, jumpToGame, openShow, type Player, type Show, finishRound, settle } from './fixtures';
+import { cleanData, kill9, spawnServer, waitHealthy, wport, wdir } from './server';
 
 /**
  * Games 06A (Name That Tune) and 06B (Finish That Lyric) with the labelled
@@ -47,7 +47,7 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
   await expect(tv.getByTestId('game-intro-title')).toContainText('Name That');
   await expect(tv.getByText('Game 06A · How to play')).toBeVisible();
   await expect(host.getByTestId('host-cue')).toContainText('start the game');
-  await tv.waitForTimeout(3000);
+  await settle(tv, 3000);
   await show.shot(tv, 'g06a-01-rules');
   await expect(tv.getByTestId('rules-screen')).toBeVisible(); // waits for the host
   await prepTv(show);
@@ -63,14 +63,14 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
 
   await expect(tv.getByTestId('ntt-stage')).toHaveAttribute('data-points', '10');
   await expect(host.getByTestId('host-ntt-title')).toHaveText('Flower in a Hurricane');
-  await tv.waitForTimeout(1200);
+  await settle(tv, 1200);
   await show.shot(tv, 'g06a-03-ready');
 
   // 2-second clip: value 7, TV schedules exactly 0→2 s of the track-1 file.
   await hostBtn(host, 'host-ntt-play-2').click();
   await expect(tv.getByTestId('ntt-stage')).toHaveAttribute('data-playing', 'true');
   await expect(tv.getByTestId('ntt-stage')).toHaveAttribute('data-points', '7');
-  await tv.waitForTimeout(500);
+  await settle(tv, 500);
   await show.shot(tv, 'g06a-04-playing');
   await expectClip(tv, 'ntt-01.m4a', 0, 2);
   // Shorter replay: value stays 7; a new clip replaces the old one (never layered).
@@ -87,7 +87,7 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
   await expect(tv.getByTestId('ntt-buzz-worth')).toHaveText('7');
   await expect(B.page.getByTestId('ntt-phone')).toHaveAttribute('data-state', 'locked');
   await expect(A.page.getByTestId('ntt-phone')).toHaveAttribute('data-state', 'answering');
-  await tv.waitForTimeout(600);
+  await settle(tv, 600);
   await show.shot(tv, 'g06a-05-buzz');
   await expect(hostBtn(host, 'host-ntt-submit')).toBeDisabled(); // song must be ticked first
   await show.shot(host, 'g06a-05-host-judge');
@@ -114,7 +114,7 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
   await expect(tv.getByTestId('ntt-answer-title')).toHaveText('Flower in a Hurricane');
   await expect(tv.getByTestId('ntt-total')).toHaveText('+11');
   await expect(tv.getByTestId('ntt-breakdown')).toContainText('Feature: SZA');
-  await tv.waitForTimeout(1500);
+  await settle(tv, 1500);
   await show.shot(tv, 'g06a-08-result');
   expect(await hostScore(host, B.name)).toBe(11);
   // Undo the award, re-judge as song only: exactly one award.
@@ -135,7 +135,7 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
   await expect(tv.getByTestId('ntt-stage')).toHaveAttribute('data-points', '1');
   await hostBtn(host, 'host-ntt-clue2').click();
   await expect(tv.getByTestId('ntt-artist-revealed')).toContainText('ARTIST: Dave');
-  await tv.waitForTimeout(900);
+  await settle(tv, 900);
   await show.shot(tv, 'g06a-09-artist-revealed');
   await expect(tv.getByTestId('ntt-artist-revealed')).toHaveCount(0, { timeout: 6000 });
   await show.shot(tv, 'g06a-10-clues');
@@ -155,7 +155,7 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
   await hostBtn(host, 'host-ntt-unsolved').click();
   await expect(tv.getByTestId('ntt-result')).toHaveAttribute('data-kind', 'unsolved');
   await expect(tv.getByTestId('ntt-answer-title')).toHaveText('Man I Need');
-  await tv.waitForTimeout(1200);
+  await settle(tv, 1200);
   await show.shot(tv, 'g06a-11-unsolved');
   await hostBtn(host, 'host-ntt-next').click();
 
@@ -177,7 +177,7 @@ test('Game 06A Name That Tune: rules, clip tiers, buzz/wrong/reopen, credits, cl
     await hostBtn(host, 'host-ntt-next').click();
   }
   await expect(tv.getByTestId('ntt-recap')).toBeVisible();
-  await tv.waitForTimeout(1500);
+  await settle(tv, 1500);
   await show.shot(tv, 'g06a-12-recap');
   expect(await hostScore(host, A.name)).toBe(35);
   expect(await hostScore(host, D.name)).toBe(3);
@@ -197,7 +197,7 @@ test('Game 06B Finish That Lyric: cue + automatic cut, trapdoor, steal, final ch
   await jumpToGame(show, FTL, false);
   await expect(tv.getByTestId('rules-screen')).toBeVisible();
   await expect(tv.getByText('Game 06B · How to play')).toBeVisible();
-  await tv.waitForTimeout(3000);
+  await settle(tv, 3000);
   await show.shot(tv, 'g06b-01-rules');
   await prepTv(show);
   await hostBtn(host, 'host-start-game').click();
@@ -207,36 +207,36 @@ test('Game 06B Finish That Lyric: cue + automatic cut, trapdoor, steal, final ch
   await expect(tv.getByTestId('ftl-spotlight')).toBeVisible();
   await expect(A.page.getByTestId('ftl-phone')).toHaveAttribute('data-state', 'mine');
   await expect(B.page.getByTestId('ftl-phone')).toHaveAttribute('data-state', 'watching');
-  await tv.waitForTimeout(1200);
+  await settle(tv, 1200);
   await show.shot(tv, 'g06b-02-spotlight');
   await show.shot(host, 'g06b-02-host-ready');
   await hostBtn(host, 'host-ftl-play-big').click();
   await expect(tv.getByTestId('ftl-spotlight')).toHaveAttribute('data-playing', 'true');
   await expectClip(tv, 'placeholder/ftl-01.wav', 0, 8);
-  await tv.waitForTimeout(800);
+  await settle(tv, 800);
   await show.shot(tv, 'g06b-03-playing');
   // The cut happens by itself at cuePause: FINISH THAT LYRIC + last line + 7 blanks.
   await expect(tv.getByTestId('ftl-cut')).toBeVisible({ timeout: 12_000 });
   await expect(tv.getByTestId('ftl-reminder')).toContainText('the last line you just heard (1)');
   await expect(tv.getByTestId('ftl-blanks').locator('> div')).toHaveCount(7);
-  await tv.waitForTimeout(800);
+  await settle(tv, 800);
   await show.shot(tv, 'g06b-04-cut');
 
   // Wrong → THE FLOOR IS OPEN (trapdoor → takeover → stealers sweep in). Buzzers wait for the host.
   await hostBtn(host, 'host-ftl-wrong').click();
   await expect(tv.getByTestId('ftl-floor')).toHaveAttribute('data-step', 'trapdoor');
-  await tv.waitForTimeout(450);
+  await settle(tv, 450);
   await show.shot(tv, 'g06b-05-wobble');
-  await tv.waitForTimeout(800);
+  await settle(tv, 800);
   await show.shot(tv, 'g06b-06-falling');
   await expect(tv.getByTestId('ftl-takeover')).toBeVisible();
-  await tv.waitForTimeout(600);
+  await settle(tv, 600);
   await show.shot(tv, 'g06b-07-floor-is-open');
   await expect(tv.getByTestId('ftl-floor')).toHaveAttribute('data-step', 'settled', { timeout: 6000 });
   await expect(tv.getByTestId(`ftl-stealer-${B.name}`)).toBeVisible();
   await expect(tv.getByTestId(`ftl-stealer-${D.name}`)).toBeVisible();
   await expect(tv.getByTestId(`ftl-stealer-${A.name}`)).toHaveCount(0);
-  await tv.waitForTimeout(900);
+  await settle(tv, 900);
   await show.shot(tv, 'g06b-08-floor-settled');
   await expect(A.page.getByTestId('ftl-phone')).toHaveAttribute('data-state', 'fell');
   await expect(B.page.getByTestId('ftl-phone')).toHaveAttribute('data-state', 'get-ready');
@@ -259,13 +259,13 @@ test('Game 06B Finish That Lyric: cue + automatic cut, trapdoor, steal, final ch
   await expect(tv.getByTestId('ftl-steal-status')).toContainText(`Final chance: ${B.name}`);
   await expect(B.page.getByTestId('ftl-phone')).toHaveAttribute('data-state', 'final');
   await expect(B.page.getByTestId('buzzer')).toHaveCount(0);
-  await tv.waitForTimeout(700);
+  await settle(tv, 700);
   await show.shot(tv, 'g06b-10-final-chance');
   await show.shot(host, 'g06b-10-host-final');
   for (const f of [tvFrames, ...players.map((p) => p.frames)]) expect(f.join('')).not.toContain(LINE1);
   await hostBtn(host, 'host-ftl-final-correct').click();
   await expect(tv.getByTestId('ftl-resolved')).toHaveAttribute('data-winner', B.name);
-  await tv.waitForTimeout(1200);
+  await settle(tv, 1200);
   await show.shot(tv, 'g06b-11-final-win');
   expect(await hostScore(host, B.name)).toBe(5);
   // Reveal: blanks fill with the line, and the same file continues 8 → 18 s.
@@ -274,7 +274,7 @@ test('Game 06B Finish That Lyric: cue + automatic cut, trapdoor, steal, final ch
   await expect(tv.getByTestId('ftl-blanks')).toContainText('goes');
   await expect(tv.getByTestId('ftl-song')).toHaveText('PLACEHOLDER SONG 1');
   await expectClip(tv, 'placeholder/ftl-01.wav', 8, 18);
-  await tv.waitForTimeout(2200);
+  await settle(tv, 2200);
   await show.shot(tv, 'g06b-12-reveal');
   await hostBtn(host, 'host-ftl-next').click();
 
@@ -283,7 +283,7 @@ test('Game 06B Finish That Lyric: cue + automatic cut, trapdoor, steal, final ch
   await expect(tv.getByTestId('ftl-cut')).toBeVisible({ timeout: 12_000 });
   await hostBtn(host, 'host-ftl-correct').click();
   await expect(tv.getByTestId('ftl-winner')).toHaveText(B.name);
-  await tv.waitForTimeout(1000);
+  await settle(tv, 1000);
   await show.shot(tv, 'g06b-13-original-correct');
   await hostBtn(host, 'host-ftl-next-skip').click();
 
@@ -293,7 +293,7 @@ test('Game 06B Finish That Lyric: cue + automatic cut, trapdoor, steal, final ch
   await hostBtn(host, 'host-ftl-open-steal').click();
   await hostBtn(host, 'host-ftl-nowinner').click();
   await expect(tv.getByTestId('ftl-nobody')).toBeVisible();
-  await tv.waitForTimeout(900);
+  await settle(tv, 900);
   await show.shot(tv, 'g06b-14-nobody');
   await hostBtn(host, 'host-ftl-next-skip').click();
 
@@ -306,7 +306,7 @@ test('Game 06B Finish That Lyric: cue + automatic cut, trapdoor, steal, final ch
     await hostBtn(host, 'host-ftl-next-skip').click();
   }
   await expect(tv.getByTestId('ftl-recap')).toBeVisible();
-  await tv.waitForTimeout(1500);
+  await settle(tv, 1500);
   await show.shot(tv, 'g06b-15-recap');
   expect(await hostScore(host, A.name)).toBe(10);
   expect(await hostScore(host, B.name)).toBe(20);
@@ -318,8 +318,8 @@ test('Game 06B Finish That Lyric: cue + automatic cut, trapdoor, steal, final ch
 
 test('Games 06A/06B: phones at 320 px, WebKit decodes the audio, restart keeps a pending guess and steal eligibility @webkit', async ({ browser }) => {
   test.setTimeout(240_000);
-  const PORT = 3203;
-  const DATA = 'data/e2e-restart-g06';
+  const PORT = wport(3203);
+  const DATA = wdir('data/e2e-restart-g06');
   cleanData(DATA);
   let server = spawnServer(PORT, DATA);
   await waitHealthy(PORT);

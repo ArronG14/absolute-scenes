@@ -1,14 +1,14 @@
 {
   "hostName": "Arron",
   "hostFullName": "Arron Gill",
-  "maxRules": 2,
+  "maxRules": 3,
   "bountyMax": 200,
   "disabledGames": [
     "finish-that-lyric"
   ],
   "firstRule": {
     "title": "LEFT HAND ONLY",
-    "text": "You may hold your drink in either hand, but when taking a sip your right hand cannot be touching the glass."
+    "text": "You can only hold and drink your drink with your left hand."
   },
   "media": {
     "_note": "Owner media slots (Phase 2 §11 / 2.1). Paths are under media/ (git-ignored). Missing files fall back gracefully. See media/show/README.md.",

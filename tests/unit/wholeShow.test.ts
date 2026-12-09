@@ -236,11 +236,10 @@ describe('House Rules', () => {
     expect(t.soc().rules).toHaveLength(1);
   });
 
-  it('max TWO rules (Phase 3): a third winner chooses which to replace (incl. the host rule); REPEALED; log kept; host can repeal any', () => {
+  it('max THREE ordinary rules (Phase 4.1): a fourth winner chooses which to replace (incl. the host rule); the Headmaster Rule is never a slot; REPEALED; log kept; host can repeal any', () => {
     const t = opened(FTL);
     const soc = t.h.state.social!;
     const first = soc.rules[0].id;
-    // Fill to three via approved privileges (simulated rounds).
     const give = (holderId: string, title: string, replaceRuleId: string | null = null) => {
       const sx = t.h.state.social!;
       sx.privileges.push({ id: `p-${title}`, holderId, holderName: 'X', holderColour: 'tomato', holderKind: 'contestant', gameIndex: 2, gameTitle: 'Out of Order', status: 'open', proposal: null, note: null, createdAt: 0, resolvedAt: null, ruleId: null });
@@ -249,18 +248,20 @@ describe('House Rules', () => {
       t.social({ type: 'approveRule', privilegeId: `p-${title}` });
     };
     give(t.a, 'Two');
-    expect(ruleIds(t)).toHaveLength(2);
-    expect(() => give(t.b, 'Three')).toThrow(/choose the rule to replace/);
-    t.h.state.social!.privileges = t.h.state.social!.privileges.filter((p) => p.id !== 'p-Three');
-    give(t.b, 'Three', first);
+    give(t.b, 'Three'); // the third slot needs no replacement
+    expect(ruleIds(t)).toHaveLength(3);
+    expect(t.soc().rules.some((r: { title: string }) => /headmaster/i.test(r.title))).toBe(false); // separate, never a slot
     expect(() => give(t.d, 'Four')).toThrow(/choose the rule to replace/);
     t.h.state.social!.privileges = t.h.state.social!.privileges.filter((p) => p.id !== 'p-Four');
-    give(t.d, 'Four', t.soc().rules.find((r: { title: string }) => r.title === 'Three').id);
-    expect(t.soc().rules.map((r: { title: string }) => r.title)).toEqual(['Two', 'Four']);
+    give(t.d, 'Four', first);
+    expect(() => give(t.a, 'Five')).toThrow(/choose the rule to replace/);
+    t.h.state.social!.privileges = t.h.state.social!.privileges.filter((p) => p.id !== 'p-Five');
+    give(t.a, 'Five', t.soc().rules.find((r: { title: string }) => r.title === 'Three').id);
+    expect(t.soc().rules.map((r: { title: string }) => r.title)).toEqual(['Two', 'Four', 'Five']);
     expect(t.soc().ruleLog.filter((l: { type: string }) => l.type === 'replaced')).toEqual([expect.objectContaining({ title: 'LEFT HAND ONLY' }), expect.objectContaining({ title: 'Three' })]);
-    expect(t.soc().overlays.find((o: { kind: string; data: { title: string } }) => o.kind === 'ruleAnnounce' && o.data.title === 'Three').data.repealed).toMatchObject({ title: 'LEFT HAND ONLY' });
+    expect(t.soc().overlays.find((o: { kind: string; data: { title: string } }) => o.kind === 'ruleAnnounce' && o.data.title === 'Four').data.repealed).toMatchObject({ title: 'LEFT HAND ONLY' });
     t.social({ type: 'repealRule', ruleId: t.soc().rules[0].id });
-    expect(t.soc().rules).toHaveLength(1);
+    expect(t.soc().rules).toHaveLength(2);
     expect(t.soc().ruleLog.at(-1)).toMatchObject({ type: 'repealed', title: 'Two' });
   });
 

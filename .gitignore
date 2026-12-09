@@ -15,3 +15,6 @@ media/*
 !media/show/
 media/show/*
 !media/show/README.md
+
+# Frozen client build for a manual rehearsal while tests rebuild dist/
+dist-rehearsal

@@ -136,12 +136,43 @@ export function forceReady(s: ShowState, soc: SocialState, cid: string, now: num
 
 // ---------------------------------------------------------------- claims & emergency meetings
 
-/** Claims and exposures are open once the games are under way, until the awards. */
-const OPEN_PHASES = new Set(['headmaster', 'houseRulesIntro', 'actTitle', 'gameIntro', 'game', 'roundEnd', 'transition', 'wheel']);
-/** Where a claim / meeting may be presented on the TV (it still waits for a safe moment in a game). */
-const PRESENT_PHASES = new Set(['actTitle', 'gameIntro', 'game', 'roundEnd', 'transition']);
+/**
+ * Phase 4.2: genuine claims and exposures are open from the end of Practice Mode (competitive play) until the awards.
+ * (Supersedes the earlier opening at the Headmaster Rule.)
+ */
+const OPEN_PHASES = new Set(['actTitle', 'gameIntro', 'game', 'roundEnd', 'transition', 'wheel']);
+/** Phases where a claim / meeting may go on the TV (still only at a safe checkpoint — see canPresent). */
+const PRESENT_PHASES = new Set(['actTitle', 'gameIntro', 'game', 'roundEnd', 'transition', 'practice']);
+/** In a game, a claim / meeting waits until no game action has happened for this long (reveals and marking done). */
+export const PRESENT_QUIET_MS = 3000;
 
-export const missionsOpen = (s: ShowState) => OPEN_PHASES.has(s.phase) && !s.social?.missions?.closedAt;
+export const missionsOpen = (s: ShowState) => OPEN_PHASES.has(s.phase) && !!s.social?.competitiveAt && !s.social?.missions?.closedAt;
+export const inPractice = (s: ShowState) => s.phase === 'practice';
+
+/**
+ * Phase 4.2 — THE safe-checkpoint rule for putting a claim / emergency meeting on the TV (server and host queue alike):
+ * an allowed phase (a sealed wheel counts; its explainer and live spins don't), nothing live in the game (question,
+ * answer window, clock, buzz, music, recording), no pause or freeze, no other takeover on screen or queued, and in a
+ * game a few quiet seconds since the last game action (so reveals and answer marking have finished).
+ */
+export function canPresent(s: ShowState, safe: boolean, now: number): boolean {
+  const soc = s.social;
+  if (!soc || soc.paused || soc.freeze || soc.overlays.length) return false;
+  const w = soc.chaos?.wheel;
+  const phaseOk = PRESENT_PHASES.has(s.phase) || (s.phase === 'wheel' && w?.stage === 'done');
+  if (!phaseOk || !safe) return false;
+  if (s.phase === 'game' && now - (soc.memory?.lastGameActionAt ?? 0) < PRESENT_QUIET_MS) return false;
+  return true;
+}
+
+/** Phase 4.2 Practice Mode: one practice submission per control per contestant ('report' | 'claim' | 'meeting' | 'bounty'). */
+export function usePractice(soc: SocialState, cid: string, control: string) {
+  const p = soc.practice;
+  if (!p) reject('Practice Mode isn’t on');
+  const used = (p.used[cid] ??= []);
+  if (used.includes(control)) reject('You’ve tried that one — save it for the real thing!');
+  used.push(control);
+}
 const unresolved = (e: MissionEvent) => e.status === 'queued' || e.status === 'presenting' || e.status === 'var' || e.status === 'selecting';
 export const pendingEvents = (m: MissionsState) => m.events.filter(unresolved).sort((a, b) => a.seq - b.seq);
 const eligibleForExposure = (m: MissionsState, accusedId: string) => (m.assigned[accusedId] ?? []).filter((id) => m.records[id] && (m.records[id].status === 'active' || m.records[id].status === 'claimed'));
@@ -153,6 +184,13 @@ function bank(m: MissionsState, key: string, cid: string, amount: number, reason
 
 export function claimMission(s: ShowState, soc: SocialState, cid: string, missionId: unknown, now: number) {
   const m = ensureMissions(soc);
+  if (inPractice(s)) {
+    // A clearly-labelled practice claim: never a real mission (nothing secret is ever involved).
+    if (missionId !== 'practice') reject('In Practice Mode, use the practice claim');
+    usePractice(soc, cid, 'claim');
+    m.events.push({ id: newId(soc, 'm'), seq: ++m.seq, kind: 'claim', by: cid, missionId: null, accusedId: null, at: now, status: 'queued', held: false, verdictAt: null, overlayId: null, consequence: null, note: null, practice: true });
+    return;
+  }
   if (!missionsOpen(s)) reject(m.closedAt ? 'Missions are closed for the night' : 'Mission claims open once the games begin');
   const r = m.records[String(missionId ?? '')];
   if (!r || r.ownerId !== cid) reject('That mission isn’t yours');
@@ -164,6 +202,13 @@ export function claimMission(s: ShowState, soc: SocialState, cid: string, missio
 
 export function callMeeting(s: ShowState, soc: SocialState, cid: string, accusedId: unknown, now: number) {
   const m = ensureMissions(soc);
+  if (inPractice(s)) {
+    const acc = String(accusedId ?? '');
+    if (acc === cid || !s.contestants.some((x) => x.id === acc)) reject('Pick another contestant');
+    usePractice(soc, cid, 'meeting');
+    m.events.push({ id: newId(soc, 'm'), seq: ++m.seq, kind: 'exposure', by: cid, missionId: null, accusedId: acc, at: now, status: 'queued', held: false, verdictAt: null, overlayId: null, consequence: null, note: null, practice: true });
+    return;
+  }
   if (!missionsOpen(s)) reject(m.closedAt ? 'Missions are closed for the night' : 'Emergency meetings open once the games begin');
   const acc = String(accusedId ?? '');
   if (acc === cid) reject('You can’t expose yourself');
@@ -179,14 +224,21 @@ export function callMeeting(s: ShowState, soc: SocialState, cid: string, accused
  * everything behind it). Revalidates first: a claim whose mission was exposed meanwhile, or a meeting
  * against someone with nothing left to expose, is voided (never a failed accusation).
  */
-export function stepMissions(s: ShowState, soc: SocialState, cfg: WholeShowConfig, now: number): boolean {
+export function stepMissions(s: ShowState, soc: SocialState, cfg: WholeShowConfig, now: number, safe = true): boolean {
   const m = soc.missions;
   if (!m) return false;
   let changed = false;
   for (let guard = 0; guard < 10; guard++) {
     const e = pendingEvents(m)[0];
     if (!e || e.status !== 'queued' || e.held) break;
-    if (e.kind === 'claim') {
+    if (e.practice) {
+      if (!inPractice(s)) {
+        e.status = 'void';
+        e.note = 'Practice ended';
+        changed = true;
+        continue;
+      }
+    } else if (e.kind === 'claim') {
       const r = m.records[e.missionId!];
       if (!r || r.status !== 'claimed') {
         e.status = 'void';
@@ -200,12 +252,13 @@ export function stepMissions(s: ShowState, soc: SocialState, cfg: WholeShowConfi
       changed = true;
       continue;
     }
-    if (!PRESENT_PHASES.has(s.phase) || m.closedAt) break;
+    if ((m.closedAt && !e.practice) || !canPresent(s, safe, now)) break;
+    if (!e.practice && inPractice(s)) break;
     const by = personOf(s, e.by, cfg);
     const data: Record<string, unknown> =
       e.kind === 'claim'
-        ? { eventId: e.id, stage: 'announce', claimant: { id: e.by, ...by }, verdict: null }
-        : { eventId: e.id, stage: 'meeting', accuser: { id: e.by, ...by }, accused: { id: e.accusedId, ...personOf(s, e.accusedId!, cfg) }, verdict: null };
+        ? { eventId: e.id, stage: 'announce', claimant: { id: e.by, ...by }, verdict: null, practice: !!e.practice }
+        : { eventId: e.id, stage: 'meeting', accuser: { id: e.by, ...by }, accused: { id: e.accusedId, ...personOf(s, e.accusedId!, cfg) }, verdict: null, practice: !!e.practice };
     const o = enqueue(soc, e.kind === 'claim' ? 'missionClaim' : 'emergency', data, now, null);
     e.overlayId = o.id;
     e.status = 'presenting';
@@ -232,8 +285,20 @@ export function claimVerdict(s: ShowState, soc: SocialState, action: Record<stri
   const m = ensureMissions(soc);
   const e = eventOf(m, action.eventId);
   if (e.kind !== 'claim') reject('That isn’t a completion claim');
-  if (e.status !== 'presenting') reject('That claim has already been decided');
+  if (e.status !== 'presenting' && e.status !== 'var') reject('That claim has already been decided');
   const o = requireOnScreen(soc, e);
+  const review = [...(soc.varLog ?? [])].reverse().find((v) => v.eventId === e.id && v.outcome === null);
+  if (review) {
+    review.outcome = 'stands';
+    review.verdict = action.approve === true ? 'approved' : 'denied';
+  }
+  if (e.practice) {
+    // Practice: a generic verdict — never a real mission, no points, nothing recorded.
+    e.status = action.approve === true ? 'approved' : 'denied';
+    e.verdictAt = now;
+    o.data = { ...o.data, stage: 'verdict', verdict: e.status, verdictAt: now, title: action.approve === true ? 'Practice mission' : null, objective: action.approve === true ? 'Practice only — no points awarded.' : null };
+    return;
+  }
   const r = m.records[e.missionId!];
   const def = missionById(e.missionId!)!;
   if (action.approve === true) {
@@ -242,14 +307,27 @@ export function claimVerdict(s: ShowState, soc: SocialState, action: Record<stri
     r.resolvedAt = now;
     bank(m, `mission:${r.id}`, e.by, def.points, `Completed: ${def.title}`, now, r.id);
     e.status = 'approved';
-    o.data = { ...o.data, verdict: 'approved', verdictAt: now, title: def.title, objective: def.objective };
+    o.data = { ...o.data, stage: 'verdict', verdict: 'approved', verdictAt: now, title: def.title, objective: def.objective };
   } else {
     if (r && r.status === 'claimed') r.status = 'active';
     e.status = 'denied';
     // Denied: the objective stays secret so it can still be attempted.
-    o.data = { ...o.data, verdict: 'denied', verdictAt: now };
+    o.data = { ...o.data, stage: 'verdict', verdict: 'denied', verdictAt: now };
   }
   e.verdictAt = now;
+}
+
+/** Phase 4.2: optional contextual VAR on a completion claim; Approve / Deny then decide it through claimVerdict. */
+export function claimVar(s: ShowState, soc: SocialState, action: Record<string, unknown>, now: number) {
+  const m = ensureMissions(soc);
+  const e = eventOf(m, action.eventId);
+  if (e.kind !== 'claim') reject('That isn’t a completion claim');
+  if (e.status !== 'presenting') reject(e.status === 'var' ? 'The VAR check is already running' : 'That claim has already been decided');
+  const o = requireOnScreen(soc, e);
+  e.status = 'var';
+  soc.varLog = [...(soc.varLog ?? [])].concat({ id: newId(soc, 'v'), at: now, outcome: null, context: 'mission', eventId: e.id, ...(e.practice ? { practice: true } : {}) });
+  o.data = { ...o.data, stage: 'var', varAt: now };
+  void s;
 }
 
 /** Emergency meeting: the accusation has been made in the room → the mandatory contextual VAR check. */
@@ -260,7 +338,7 @@ export function meetingVar(soc: SocialState, action: Record<string, unknown>, no
   if (e.status !== 'presenting') reject(e.status === 'var' || e.status === 'selecting' ? 'The VAR check is already running' : 'That meeting is over');
   const o = requireOnScreen(soc, e);
   e.status = 'var';
-  soc.varLog = [...(soc.varLog ?? []), { id: newId(soc, 'v'), at: now, outcome: null, context: 'mission', eventId: e.id }];
+  soc.varLog = [...(soc.varLog ?? []), { id: newId(soc, 'v'), at: now, outcome: null, context: 'mission', eventId: e.id, ...(e.practice ? { practice: true } : {}) }];
   o.data = { ...o.data, stage: 'var', varAt: now };
 }
 
@@ -277,6 +355,17 @@ export function meetingVerdict(s: ShowState, soc: SocialState, action: Record<st
     return;
   }
   if (e.status !== 'var') reject(e.status === 'presenting' ? 'Start the VAR check first' : 'That meeting has already been decided');
+  if (e.practice) {
+    // Practice: a generic verdict — no mission is ever chosen, revealed or touched; no penalty either way.
+    e.status = action.confirm === true ? 'confirmed' : 'denied';
+    e.verdictAt = now;
+    if (review) {
+      review.outcome = 'stands';
+      review.verdict = e.status;
+    }
+    o.data = { ...o.data, stage: 'verdict', verdict: e.status, verdictAt: now, title: action.confirm === true ? 'Practice exposure' : null, objective: action.confirm === true ? 'Practice only — no mission revealed, no points.' : null };
+    return;
+  }
   if (action.confirm === true) {
     e.status = 'selecting';
     return;
@@ -515,6 +604,7 @@ export function playerMissions(s: ShowState, soc: SocialState, me: string): Play
       return { id, tier: d.tier, points: d.points, title: d.title, objective: d.objective, status: m.records[id]?.status ?? 'active', nickname: !!d.nickname, note: d.note ?? null };
     }),
     secretPoints: m.ledger.filter((e) => e.contestantId === me).reduce((a, e) => a + e.amount, 0),
+    practice: { on: inPractice(s), used: soc.practice?.used[me] ?? [] },
     onboarding: m.onboarding[me] ?? defaultOnboarding(),
     open: missionsOpen(s),
     pendingClaim: claim?.missionId ?? null,
@@ -522,6 +612,6 @@ export function playerMissions(s: ShowState, soc: SocialState, me: string): Play
     consequence: cons ? { eventId: cons.id, accusedName: nm(cons.accusedId) } : null,
     nickname: nick ? { name: nick.name, status: nick.status } : null,
     // Rivals by public name only once the introductions have revealed everyone.
-    rivals: s.production?.introsDone ? s.contestants.filter((x) => x.id !== me).map((x) => ({ id: x.id, name: x.name, colour: x.colour })) : [],
+    rivals: s.production?.introsDone && (missionsOpen(s) || inPractice(s)) ? s.contestants.filter((x) => x.id !== me).map((x) => ({ id: x.id, name: x.name, colour: x.colour })) : [],
   };
 }

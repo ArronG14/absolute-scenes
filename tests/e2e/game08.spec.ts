@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
-import { hostBtn, hostScore, jumpToGame, openShow, type Player, type Show, finishRound, register, ROSTER, allSeatsReal, sealRehearsalWheel } from './fixtures';
-import { kill9, spawnServer, waitHealthy, cleanData } from './server';
+import { expect, test, type Page } from './test';
+import { hostBtn, hostScore, jumpToGame, openShow, type Player, type Show, finishRound, register, ROSTER, allSeatsReal, sealRehearsalWheel, settle } from './fixtures';
+import { kill9, spawnServer, waitHealthy, cleanData, wport, wdir } from './server';
 
 /**
  * Game 08 — The Blind Bet across five browser sessions: native rules screen,
@@ -60,7 +60,7 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   await expect(tv.getByTestId('rules-step-2')).toContainText('3 seconds per answer');
   await expect(tv.getByTestId('rules-footnote')).toContainText('5 seconds an answer');
   await expect(host.getByTestId('host-cue')).toContainText('start the game');
-  await tv.waitForTimeout(3500);
+  await settle(tv, 3500);
   await show.shot(tv, 'g08-01-rules');
   await expect(tv.getByTestId('rules-screen')).toBeVisible(); // no auto-start
   await expect(A.page.getByTestId('player-waiting')).toBeVisible();
@@ -71,7 +71,7 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   await expect(host.getByTestId('host-bb-prompt')).toHaveText('Name countries beginning with S');
   await expect(A.page.getByTestId('player-waiting')).toContainText('Category 1 of 10');
   await expect(tv.locator('body')).not.toContainText('countries');
-  await tv.waitForTimeout(900);
+  await settle(tv, 900);
   await show.shot(tv, 'g08-02-teaser');
   await hostBtn(host, 'host-bb-reveal').click();
   await expect(tv.getByTestId('bb-bidding')).toHaveAttribute('data-bid', '1');
@@ -96,7 +96,7 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   await lockAt(B, 2);
   await raiseTo(host, 3);
   await expect(A.page.getByTestId('bb-locked')).toContainText('1'); // immutable, still 1
-  await tv.waitForTimeout(400);
+  await settle(tv, 400);
   await show.shot(tv, 'g08-04-bidding');
   await show.shot(host, 'g08-04-host-bidding');
   await lockAt(D, 3); // last lock closes bidding
@@ -105,12 +105,12 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   await expect(tv.getByTestId('bb-closed')).toBeVisible();
   await show.shot(tv, 'g08-05-closed');
   await expect(tv.getByTestId('bb-flash-name')).toHaveText(D.name);
-  await tv.waitForTimeout(700);
+  await settle(tv, 700);
   await show.shot(tv, 'g08-06-flash');
   await expect(tv.getByTestId('bb-ready')).toBeVisible({ timeout: 8000 });
   await expect(tv.getByTestId('bb-challenge-text')).toHaveText('Name 3 countries beginning with S');
   await expect(host.getByTestId('host-bb-bids')).toContainText('Alice');
-  await tv.waitForTimeout(800);
+  await settle(tv, 800);
   await show.shot(tv, 'g08-07-ready');
   await show.shot(host, 'g08-07-host-ready');
   await expect(D.page.getByTestId('bb-phone')).toContainText('you’re up');
@@ -150,7 +150,7 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   await expect(tv.getByTestId('bb-challenge')).toHaveAttribute('data-expired', 'true', { timeout: 12_000 });
   await expect(tv.getByTestId('bb-awaiting')).toBeVisible();
   await expect(host.getByTestId('host-bb-expired')).toBeVisible();
-  await tv.waitForTimeout(600);
+  await settle(tv, 600);
   await show.shot(tv, 'g08-09-awaiting');
   await show.shot(host, 'g08-09-host-expired');
   expect(await hostScore(host, D.name)).toBe(0);
@@ -159,7 +159,7 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   await expect(tv.getByTestId('bb-delta')).toHaveText('+3');
   await expect(D.page.getByTestId('player-result')).toContainText('+3');
   await expect(A.page.getByTestId('player-result')).toContainText('0');
-  await tv.waitForTimeout(1500);
+  await settle(tv, 1500);
   await show.shot(tv, 'g08-10-pass');
   expect(await hostScore(host, D.name)).toBe(3);
   // Undo → back to the frozen clock (no new time); then Fail −3. Exactly one ledger entry.
@@ -169,7 +169,7 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   await hostBtn(host, 'host-bb-fail').click();
   await expect(tv.getByTestId('bb-result')).toHaveAttribute('data-kind', 'fail');
   await expect(tv.getByTestId('bb-delta')).toHaveText('−3');
-  await tv.waitForTimeout(1500);
+  await settle(tv, 1500);
   await show.shot(tv, 'g08-11-fail');
   score[D.name] -= 3;
   expect(await hostScore(host, D.name)).toBe(-3);
@@ -180,7 +180,7 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   // ---- Category 2: two-way tie → sudden death (host chooses who starts).
   await bidRound(show, [[D, 1], [A, 2], [B, 2]]);
   await expect(tv.getByTestId('bb-flash')).toContainText('IT’S A TIE!');
-  await tv.waitForTimeout(600);
+  await settle(tv, 600);
   await show.shot(tv, 'g08-12-tie-flash');
   await expect(tv.getByTestId('bb-sd')).toBeVisible({ timeout: 8000 });
   await hostBtn(host, `host-bb-sd-first-${A.name}`).click();
@@ -199,7 +199,7 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   await expect(tv.getByTestId('bb-result')).toHaveAttribute('data-kind', 'suddenDeath');
   await expect(tv.getByTestId('bb-sd-winner')).toHaveText(A.name);
   await expect(tv.getByTestId(`bb-delta-${B.name}`)).toContainText('−2');
-  await tv.waitForTimeout(1600);
+  await settle(tv, 1600);
   await show.shot(tv, 'g08-14-sd-result');
   score[A.name] += 2;
   score[B.name] -= 2;
@@ -214,7 +214,7 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   await hostBtn(host, 'host-bb-sd-eliminate').click();
   await expect(tv.getByTestId(`bb-sd-out-${D.name}`)).toBeVisible();
   await expect(tv.getByTestId('bb-sd-next')).toContainText(A.name);
-  await tv.waitForTimeout(700);
+  await settle(tv, 700);
   await show.shot(tv, 'g08-16-sd-eliminated');
   await hostBtn(host, 'host-bb-sd-start').click();
   await expect(tv.getByTestId('bb-sd-awaiting')).toBeVisible({ timeout: 8000 });
@@ -264,7 +264,7 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   }
   await hostBtn(host, 'host-bb-next').click();
   await expect(tv.getByTestId('bb-recap')).toBeVisible();
-  await tv.waitForTimeout(2200);
+  await settle(tv, 2200);
   await show.shot(tv, 'g08-18-recap');
   for (const p of players) expect(await hostScore(host, p.name)).toBe(score[p.name]);
   await finishRound(host);
@@ -334,8 +334,8 @@ test('Game 08: stale, fabricated, duplicate and wrong-category locks are refused
 
 test('Game 08: crash/restart mid-bidding and mid-challenge restores locks, bid and clock @webkit', async ({ browser }) => {
   test.setTimeout(240_000);
-  const PORT = 3202;
-  const DATA = 'data/e2e-restart-g08';
+  const PORT = wport(3202);
+  const DATA = wdir('data/e2e-restart-g08');
   cleanData(DATA);
   let server = spawnServer(PORT, DATA);
   await waitHealthy(PORT);

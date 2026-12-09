@@ -1,10 +1,10 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from './test';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { E2E_PIN } from '../../playwright.config';
-import { SCREEN_DIR, hostAct, openShow, primary, type Show } from './fixtures';
-import { cleanData, kill9, spawnServer, waitHealthy } from './server';
+import { SCREEN_DIR, hostAct, openShow, primary, type Show, settle } from './fixtures';
+import { cleanData, kill9, spawnServer, waitHealthy, wport, wdir } from './server';
 
 /**
  * Phase 2.1 (docs/12-phase-2-1.md): the contestant-led opening ceremony with
@@ -19,9 +19,9 @@ import { cleanData, kill9, spawnServer, waitHealthy } from './server';
  * Screenshots: test-screens/p21-*.png (all four introduction cards).
  */
 
-const PORT = 3231;
-const DATA = 'data/e2e-p21';
-const MEDIA = 'data/e2e-p21-media';
+const PORT = wport(3231);
+const DATA = wdir('data/e2e-p21');
+const MEDIA = wdir('data/e2e-p21-media');
 
 function prepareMedia() {
   cleanData(MEDIA);
@@ -166,7 +166,7 @@ test('Phase 2.1: contestant-led opening ceremony, three phones, no host action u
     if (await tv.getByTestId('enable-sound').isVisible()) await tv.getByTestId('enable-sound').click();
     await expect(tv.getByTestId('tv-all-registered')).toBeVisible();
     await expect(tv.getByTestId('tv-all-registered-logo')).toBeVisible();
-    await tv.waitForTimeout(1200);
+    await settle(tv, 1200);
     await shot(tv, '02-tv-all-registered');
 
     // ---- Host starts the show and rolls the trailer — and then does NOTHING until host-ready.
@@ -199,7 +199,7 @@ test('Phase 2.1: contestant-led opening ceremony, three phones, no host action u
     await expect(A.page.getByTestId('ceremony-your-moment')).toContainText('Stand up and introduce yourself');
     await expect(D.page.getByTestId('ceremony-other-live')).toContainText('Your turn is coming');
     await expect(B.page.getByTestId('ceremony-other-live')).toContainText('up next');
-    await tv.waitForTimeout(1500);
+    await settle(tv, 1500);
     await shot(tv, '10-card-alise-expensive-chaos');
     await shot(A.page, '04-phone-your-moment');
     await shot(B.page, '05-phone-up-next');
@@ -222,7 +222,7 @@ test('Phase 2.1: contestant-led opening ceremony, three phones, no host action u
     const handB = B.page.getByTestId('ceremony-handover');
     await expect(tv.getByTestId('intro-card')).toHaveAttribute('data-theme', 'organised-mess', { timeout: 15_000 });
     await expect(handB).toHaveText(/Introduce contestant 3/, { timeout: 15_000 });
-    await tv.waitForTimeout(1500);
+    await settle(tv, 1500);
     await shot(tv, '12-card-keisha-organised-mess');
     await B.page.reload();
     await expect(handB).toBeVisible({ timeout: 15_000 });
@@ -237,7 +237,7 @@ test('Phase 2.1: contestant-led opening ceremony, three phones, no host action u
     const handD = D.page.getByTestId('ceremony-handover');
     await expect(tv.getByTestId('intro-card')).toHaveAttribute('data-theme', 'barely-surviving', { timeout: 15_000 });
     await expect(handD).toHaveText(/Continue/, { timeout: 15_000 });
-    await tv.waitForTimeout(1500);
+    await settle(tv, 1500);
     await shot(tv, '13-card-keira-barely-surviving');
     await handD.click();
     await expect(D.page.getByTestId('ceremony-done')).toBeVisible();
@@ -260,12 +260,12 @@ test('Phase 2.1: contestant-led opening ceremony, three phones, no host action u
     await expect(tv.getByTestId('tv-ceremony')).toHaveAttribute('data-instance', hostInst!);
     await expect(tv.getByTestId('intro-card')).toHaveAttribute('data-theme', 'calculated-chaos', { timeout: 15_000 });
     await expect(A.page.getByTestId('ceremony-host-intro')).toBeVisible();
-    await tv.waitForTimeout(2500);
+    await settle(tv, 2500);
     await shot(tv, '14-card-arron-calculated-chaos');
     await primary(pad, /Continue show/);
     await expect(tv.getByTestId('tv-host-entrance')).toBeVisible();
     await expect(tv.getByTestId('tv-welcome-logo')).toBeVisible();
-    await tv.waitForTimeout(2500);
+    await settle(tv, 2500);
     await shot(tv, '15-tv-live-welcome');
     await shot(pad, '09-ipad-welcome');
 
@@ -282,7 +282,7 @@ test('Phase 2.1: contestant-led opening ceremony, three phones, no host action u
     const hasTrailer = fs.existsSync(path.join(MEDIA, 'finale-trailer.mp4'));
     await expect(tv.locator('[data-stage="trailer"], [data-stage="trailer-fallback"]').first()).toBeVisible({ timeout: 90_000 });
     if (hasTrailer && (await tv.locator('[data-stage="trailer"] video').count())) {
-      await tv.waitForTimeout(1000);
+      await settle(tv, 1000);
       await shot(tv, '16-tv-finale-trailer');
     }
     // The TV reports the trailer's end itself → the concealed podium, no host click, no winner leaked.

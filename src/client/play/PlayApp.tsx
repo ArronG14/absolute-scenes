@@ -76,6 +76,9 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
     case 'declassified':
       content = <Waiting big="Declassified" small="Every secret mission, unsealed. Eyes on the telly." />;
       break;
+    case 'practice':
+      content = <Waiting big="Practice mode" small="Nothing counts. Try 🚨 Report above, and 🤫 at the top: a practice mission claim and an emergency meeting." />;
+      break;
     case 'houseRulesIntro':
       content = <Waiting big="House Rules" small="Tap RULES at the top any time to check them." />;
       break;
@@ -106,6 +109,7 @@ function PlayerShell({ view, client }: { view: PlayerView; client: ShowClient })
         <ShhhButton view={view} onOpen={() => { setShhhOpen(!shhhOpen); setRulesOpen(false); }} />
         <RulesButton view={view} onOpen={() => { setRulesOpen(!rulesOpen); setShhhOpen(false); }} />
         {view.mode === 'rehearsal' && <span className="tag">🎭 Rehearsal</span>}
+        {view.phase === 'practice' && <span className="tag" data-testid="player-practice-tag">🧪 Practice</span>}
       </header>
       {/* The sheet floats over the game; the game screen stays mounted (no lost lock-ins or buzzes). */}
       {rulesOpen && <RulesSheet view={view} onClose={() => setRulesOpen(false)} />}

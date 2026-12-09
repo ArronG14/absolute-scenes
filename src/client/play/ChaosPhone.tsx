@@ -48,7 +48,7 @@ function MyCase({ view }: { view: PlayerView }) {
       : k.status === 'guilty'
         ? `🔨 Guilty! ${k.kind === 'bounty' ? 'Bounty claimed 🎯' : 'Certified Grass 🌱'}`
         : k.status === 'notGuilty'
-          ? `🔨 Not guilty — ${k.kind === 'bounty' ? 'Bounty Blunder' : 'Contempt of Quiz (−5)'}`
+          ? `🔨 Not guilty — ${k.kind === 'bounty' ? 'Bounty Blunder' : 'Wasting police time (−5)'}`
           : 'Report withdrawn by the Host';
   return (
     <div className="chaos-case" data-testid="my-case" data-status={k.status}>
@@ -91,7 +91,7 @@ function ReportSheet({ view, client, bounty = false, onClose }: { view: PlayerVi
             </button>
           ))}
           <p style={{ margin: '6px 0 0', fontSize: 13, opacity: 0.8 }}>
-            {bounty ? `Guilty: +${c.bounty?.reward} to you. Not guilty: −${Math.ceil((c.bounty?.reward ?? 0) / 2)} (Bounty Blunder).` : 'Guilty: Certified Grass 🌱. Not guilty: −5 (Contempt of Quiz).'}
+            {bounty ? `Guilty: +${c.bounty?.reward} to you. Not guilty: −${Math.ceil((c.bounty?.reward ?? 0) / 2)} (Bounty Blunder).` : 'Guilty: Certified Grass 🌱. Not guilty: −5 (Wasting police time).'}
           </p>
           {!bounty && <button className="btn btn-small btn-ghost" onClick={() => setWho(null)}>◀ Someone else</button>}
         </>

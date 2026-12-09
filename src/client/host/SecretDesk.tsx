@@ -27,10 +27,29 @@ export function SecretDesk({ view, client }: { view: HostView; client: ShowClien
   const plan = sec.memoryPlan;
   const current = on && (on.kind === 'missionClaim' || on.kind === 'emergency') ? ev(on.data.eventId) : null;
 
-  if (!memOn && !current && !pending.length && !choosing.length && !nicks.length && !(plan && plan.status === 'armed' && view.phase === 'game')) return null;
+  const practice = view.phase === 'practice' ? soc.practice : null;
+  if (!practice && !memOn && !current && !pending.length && !choosing.length && !nicks.length && !(plan && plan.status === 'armed' && view.phase === 'game')) return null;
 
   return (
     <section className="card stack secret-desk" data-testid="host-secret-desk">
+      {practice && (
+        <div className="stack" data-testid="host-practice-panel">
+          <div className="label">🧪 Practice Mode — who has tried what (nothing counts)</div>
+          <table className="scores" style={{ fontSize: 15 }}>
+            <tbody>
+              {view.contestants.map((c) => (
+                <tr key={c.id} data-testid={`host-practice-${c.id}`}>
+                  <td><b>{c.name}</b></td>
+                  {['report', 'claim', 'meeting', 'bounty'].map((k) => (
+                    <td key={k}>{(practice.used[c.id] ?? []).includes(k) ? '✅' : '·'} {k === 'report' ? 'Report' : k === 'claim' ? 'Mission claim' : k === 'meeting' ? 'Meeting' : 'Bounty'}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <small>You can demo “Caught by” (RULE BREAK!), VAR and a practice bounty (Chaos drawer) too. Everything is discarded when you end practice.</small>
+        </div>
+      )}
       {memOn && <MemoryControls view={view} client={client} />}
       {current && <EventControls e={current} view={view} client={client} />}
 
@@ -40,7 +59,7 @@ export function SecretDesk({ view, client }: { view: HostView; client: ShowClien
           {pending.filter((e) => e.id !== current?.id).map((e, i) => (
             <div key={e.id} className="chaos-recent-row" data-testid={`host-secret-event-${e.id}`}>
               <span>
-                <b>{i + 1}.</b> {e.kind === 'claim' ? `${name(e.by)} claims “${def(e.missionId)?.title}”` : `🚨 ${name(e.by)} → emergency meeting on ${name(e.accusedId)}`}
+                <b>{i + 1}.</b> {e.practice ? '🧪 ' : ''}{e.kind === 'claim' ? `${name(e.by)} claims “${e.practice ? 'a practice mission' : def(e.missionId)?.title}”` : `🚨 ${name(e.by)} → emergency meeting on ${name(e.accusedId)}`}
                 <small style={{ display: 'block', opacity: 0.75 }}>{e.held ? '⏸ held by you' : i === 0 && !current ? (sec.presentable ? 'Goes on the TV now' : 'Waits for a safe moment (nothing live)') : 'Behind the one above'}</small>
               </span>
               <span className="row" style={{ gap: 6 }}>
@@ -76,7 +95,7 @@ export function SecretDesk({ view, client }: { view: HostView; client: ShowClien
         <div className="chaos-recent-row" data-testid="host-memory-armed">
           <span>🧠 This round’s <i>Were You Paying Attention?</i> is armed — it pops up by itself at a quiet, safe moment.</span>
           <span className="row" style={{ gap: 6 }}>
-            <button className="btn btn-small" data-testid="host-memory-launch" disabled={busy || !sec.presentable} onClick={() => social({ type: 'memoryLaunch' })}>Now</button>
+            <button className="btn btn-small" data-testid="host-memory-launch" disabled={busy} onClick={() => social({ type: 'memoryLaunch' })}>Now</button>
             <button className="btn btn-small btn-ghost" data-testid="host-memory-skip" disabled={busy} onClick={() => social({ type: 'memorySkip' })}>Skip</button>
           </span>
         </div>
@@ -95,10 +114,20 @@ function EventControls({ e, view, client }: { e: MissionEvent; view: HostView; c
     const d = def(e.missionId);
     return (
       <div className="stack" data-testid="host-claim">
-        <div className="label" style={{ color: '#6b2bb8' }}>🤫 MISSION COMPLETED? — {name(e.by)}</div>
-        <div style={{ fontSize: 20, fontWeight: 800 }}>{d?.title} <span className="tag">{d?.tier} · {d?.points} pts</span></div>
-        <div style={{ fontSize: 16 }}>{d?.objective}</div>
-        {e.status === 'presenting' ? (
+        <div className="label" style={{ color: '#6b2bb8' }}>🤫 MISSION COMPLETED? — {name(e.by)}{e.practice ? ' · 🧪 PRACTICE' : ''}</div>
+        {e.practice ? (
+          <div style={{ fontSize: 16 }}>A practice claim — no real mission involved. Approve, deny or try the VAR; nothing counts.</div>
+        ) : (
+          <>
+            <div style={{ fontSize: 20, fontWeight: 800 }}>{d?.title} <span className="tag">{d?.tier} · {d?.points} pts</span></div>
+            <div style={{ fontSize: 16 }}>{d?.objective}</div>
+          </>
+        )}
+        {e.status === 'presenting' && (
+          <button className="btn" data-testid="host-claim-var" disabled={busy} style={{ background: '#1a1714', color: '#f7cd68' }} onClick={() => social({ type: 'claimVar', eventId: e.id })}>📹 Initiate VAR Check (optional)</button>
+        )}
+        {e.status === 'var' && <div className="tag" data-testid="host-claim-var-on">📹 VAR check on the TV — give your verdict</div>}
+        {e.status === 'presenting' || e.status === 'var' ? (
           <div className="chaos-row">
             <button className="btn btn-xl" data-testid="host-claim-approve" disabled={busy} style={{ flex: 1, background: '#2f8a4e', color: '#fff', minHeight: 64 }} onClick={() => social({ type: 'missionVerdict', eventId: e.id, approve: true })}>✓ Approve</button>
             <button className="btn btn-xl" data-testid="host-claim-deny" disabled={busy} style={{ flex: 1, minHeight: 64 }} onClick={() => social({ type: 'missionVerdict', eventId: e.id, approve: false })}>✕ Deny</button>
@@ -120,8 +149,14 @@ function EventControls({ e, view, client }: { e: MissionEvent; view: HostView; c
       )}
       {e.status === 'var' && (
         <>
-          <div style={{ fontSize: 15 }}>{name(e.accusedId)}’s unresolved missions (private):</div>
-          <ul style={{ margin: 0, paddingLeft: 18 }}>{eligible.map((id) => <li key={id}><b>{def(id)?.title}</b> — {def(id)?.objective}</li>)}</ul>
+          {e.practice ? (
+            <div style={{ fontSize: 15 }}>🧪 Practice meeting — Confirm or Deny; no mission is chosen or revealed, no penalty.</div>
+          ) : (
+            <>
+              <div style={{ fontSize: 15 }}>{name(e.accusedId)}’s unresolved missions (private):</div>
+              <ul style={{ margin: 0, paddingLeft: 18 }}>{eligible.map((id) => <li key={id}><b>{def(id)?.title}</b> — {def(id)?.objective}</li>)}</ul>
+            </>
+          )}
           <div className="chaos-row">
             <button className="btn btn-xl" data-testid="host-meeting-confirm" disabled={busy} style={{ flex: 1, background: '#2f8a4e', color: '#fff', minHeight: 64 }} onClick={() => social({ type: 'meetingVerdict', eventId: e.id, confirm: true })}>Confirm</button>
             <button className="btn btn-xl" data-testid="host-meeting-deny" disabled={busy} style={{ flex: 1, minHeight: 64 }} onClick={() => social({ type: 'meetingVerdict', eventId: e.id, confirm: false })}>Deny</button>

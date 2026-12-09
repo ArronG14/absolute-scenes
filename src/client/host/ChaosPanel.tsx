@@ -36,11 +36,21 @@ export function RuleBreakFlow({ view, client, onDone, startOpen = false }: { vie
   const { social, err } = useSocial(client);
   const [step, setStep] = useState<'closed' | 'who' | 'rule'>(startOpen ? 'who' : 'closed');
   const [who, setWho] = useState<string | null>(null);
+  // Phase 4.1: who caught them (default: the Host himself) and, with a bounty on the offender, claim it or not.
+  const [by, setBy] = useState<string>(HOST_ID);
+  const [asBounty, setAsBounty] = useState(false);
   const people = [...view.contestants.map((c) => ({ id: c.id, name: c.name, colour: c.colour })), { id: HOST_ID, name: s.hostName, colour: 'ink' }];
   const close = () => {
     setStep('closed');
     setWho(null);
+    setBy(HOST_ID);
+    setAsBounty(false);
     onDone?.();
+  };
+  const bountyOnWho = s.chaos?.bounty && s.chaos.bounty.targetId === who ? s.chaos.bounty : null;
+  const record = (ruleId: string) => {
+    void social(by === HOST_ID ? { type: 'ruleBreak', offenderId: who, ruleId, requestId: rid() } : { type: 'verbalReport', offenderId: who, ruleId, reporterId: by, bounty: asBounty && !!bountyOnWho, requestId: rid() });
+    close();
   };
   if (step === 'closed') {
     return (
@@ -64,10 +74,22 @@ export function RuleBreakFlow({ view, client, onDone, startOpen = false }: { vie
           ))}
         </div>
       )}
+      {step === 'rule' && who !== HOST_ID && (
+        <div className="chaos-caught" data-testid="host-rb-caught">
+          <span className="label">Caught by</span>
+          <button className="chaos-caught-btn" aria-pressed={by === HOST_ID} data-testid="host-rb-by-host" onClick={() => { setBy(HOST_ID); setAsBounty(false); }}>🎤 Me</button>
+          {view.contestants.filter((c) => c.id !== who).map((c) => (
+            <button key={c.id} className="chaos-caught-btn" aria-pressed={by === c.id} data-testid={`host-rb-by-${c.name}`} style={by === c.id ? { background: colourById(c.colour).hex, color: colourById(c.colour).ink } : undefined} onClick={() => setBy(c.id)}>{c.name}</button>
+          ))}
+          {bountyOnWho && by !== HOST_ID && (
+            <button className="chaos-caught-btn" aria-pressed={asBounty} data-testid="host-rb-bounty" onClick={() => setAsBounty(!asBounty)}>🎯 Bounty claim ({bountyOnWho.reward})</button>
+          )}
+        </div>
+      )}
       {step === 'rule' && (
         <div className="chaos-rules">
           {[...s.rules, ...((s.chaos?.effects ?? []).some((e) => e.kind === 'silence' && e.endedAt === null && e.ids.includes(who ?? '')) ? [{ id: 'silence', title: 'SILENCE, PEASANT', text: 'Silenced (power): no unnecessary talking.' }] : [])].map((r, i) => (
-            <button key={r.id} className="chaos-rule" data-testid={`host-rb-rule-${i + 1}`} onClick={() => { void social({ type: 'ruleBreak', offenderId: who, ruleId: r.id, requestId: rid() }); close(); }}>
+            <button key={r.id} className="chaos-rule" data-testid={`host-rb-rule-${i + 1}`} onClick={() => record(r.id)}>
               <b>{r.title}</b>
               <span>{r.text}</span>
             </button>
@@ -248,7 +270,7 @@ export function CaseVerdicts({ view, client }: { view: HostView; client: ShowCli
     <section className="card stack desk-verdicts" data-testid="host-verdicts" style={{ margin: '8px 12px 0', border: '4px solid var(--tomato)' }}>
       {cases.map((k) => (
         <div key={k.id} className="stack" data-testid={`host-case-${k.id}`}>
-          <div className="label" style={{ color: 'var(--tomato)' }}>🚨 {k.kind === 'bounty' ? `Bounty claim (${k.reward} pts)` : 'Rule break reported'}</div>
+          <div className="label" style={{ color: 'var(--tomato)' }}>🚨 {k.kind === 'bounty' ? `Bounty claim (${k.reward} pts)` : 'Rule break reported'}{k.channel === 'verbal' ? ' · called out in the room' : ' · from their phone'}{k.practice ? ' · 🧪 PRACTICE (nothing counts)' : ''}</div>
           <div style={{ fontSize: 20, fontWeight: 800 }}>
             {name(k.reporterId)} says <span style={{ textDecoration: 'underline' }}>{name(k.accusedId)}</span> broke “{k.ruleTitle}”
           </div>
@@ -263,6 +285,7 @@ export function CaseVerdicts({ view, client }: { view: HostView; client: ShowCli
             <button className="btn btn-xl" data-testid="host-verdict-guilty" disabled={busy} style={{ flex: 1, background: 'var(--tomato)', color: '#fff', minHeight: 64 }} onClick={() => social({ type: 'verdict', caseId: k.id, guilty: true })}>🔨 Guilty</button>
             <button className="btn btn-xl" data-testid="host-verdict-not-guilty" disabled={busy} style={{ flex: 1, minHeight: 64 }} onClick={() => social({ type: 'verdict', caseId: k.id, guilty: false })}>Not guilty</button>
           </div>
+          <button className="btn btn-small btn-ghost" data-testid="host-case-dismiss" disabled={busy} title="Same incident already dealt with — closed with no reward and no penalty" onClick={() => social({ type: 'dismissCase', caseId: k.id })}>Duplicate — dismiss (no penalty)</button>
           <div style={{ fontSize: 13, opacity: 0.8 }}>{k.kind === 'bounty' ? `Guilty: +${k.reward} to ${name(k.reporterId)}. Not guilty: −${Math.ceil(k.reward / 2)}.` : `Guilty: offence + forfeit, ${name(k.reporterId)} Certified Grass. Not guilty: −5 to ${name(k.reporterId)}.`}</div>
         </div>
       ))}

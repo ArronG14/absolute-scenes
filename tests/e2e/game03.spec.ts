@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import fs from 'node:fs';
-import { hostBtn, hostScore, jumpToGame, openShow, finishRound } from './fixtures';
+import { hostBtn, hostScore, jumpToGame, openShow, finishRound, settle } from './fixtures';
 
 /** Game 03 — Out of Order across five independent browser sessions. */
 const ooo = JSON.parse(fs.readFileSync('content/games/03-out-of-order.json', 'utf8'));
@@ -57,7 +57,7 @@ test('Game 03: five sets, drag/buttons reorder, timeout, automatic chronological
 
   await jumpToGame(show, 2, false);
   await expect(tv.getByTestId('tv-game-ready')).toBeVisible();
-  await tv.waitForTimeout(900);
+  await settle(tv, 900);
   await show.shot(tv, 'g03-01-intro');
   await host.getByTestId('host-start-game').click();
   await expect(tv.getByTestId('ooo-ready')).toBeVisible();
@@ -127,7 +127,7 @@ test('Game 03: five sets, drag/buttons reorder, timeout, automatic chronological
   await D.page.getByTestId('ooo-lock').click(); // untouched initial order, locked explicitly
   await expect(tv.getByTestId(`ooo-perfect-${A.name}`)).toBeVisible({ timeout: 10_000 });
   await expect(tv.getByTestId(`ooo-perfect-${B.name}`)).toBeVisible();
-  await tv.waitForTimeout(6800);
+  await settle(tv, 6800);
   await show.shot(tv, 'g03-08-double-perfect');
   pts[A.name] += 10;
   pts[B.name] += 10;

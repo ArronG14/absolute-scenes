@@ -58,7 +58,7 @@ describe('Accusations and verdicts', () => {
     expect(offences).toHaveLength(1);
     expect(offences[0]).toMatchObject({ offenderId: t.b, source: 'accusation', reporterId: t.a, forfeit: 'outstanding' });
     expect(totals(t.h.state)).toEqual(before); // a commendation, not points
-    expect(t.h.state.social!.overlays.find((o) => o.data.caseId === k.id)).toMatchObject({ autoMs: 6000, data: { verdict: 'guilty' } });
+    expect(t.h.state.social!.overlays.find((o) => o.data.caseId === k.id)).toMatchObject({ autoMs: null, data: { verdict: 'guilty' } }); // Correction 01: held until the Host clears it
   });
 
   it('not guilty: reporter −5 (Contempt of Quiz, championship only), accused gets nothing; round scores untouched', () => {
@@ -107,7 +107,9 @@ describe('Accusations and verdicts', () => {
     expect(() => t.h.player(t.b, { type: 'lock', qid: g().question.id, text: 'x' })).toThrow(/Hold on/);
     t.host({ type: 'verdict', caseId: t.chaos().cases[0].id, guilty: true });
     t.h.advance(6500);
-    expect(t.h.state.social!.freeze).toBeFalsy();
+    expect(t.h.state.social!.freeze).toBeTruthy(); // the verdict holds (Correction 01)…
+    t.host({ type: 'dismissOverlay', overlayId: t.h.state.social!.overlays[0].id });
+    expect(t.h.state.social!.freeze).toBeFalsy(); // …until the Host resumes
   });
 });
 
@@ -333,25 +335,29 @@ describe('Powers', () => {
     expect(t.h.state.social!.incidents.filter((i) => i.offenderId === t.a)).toHaveLength(0);
   });
 
-  it('Snitches on a rule break the HOST caught himself → the Host takes a DOUBLE forfeit (social only: no points); one reaction per forfeit', () => {
+  it('Snitches (Phase 4.2): a rule break the HOST caught himself has no grass to punish — refused, power NOT consumed; a reported one transfers DOUBLE to the reporter, once', () => {
     const t = live();
     t.give(t.b, 'snitches');
     t.host({ type: 'ruleBreak', offenderId: t.b, ruleId: t.rule(), requestId: 'h1' });
     const inc = t.h.state.social!.incidents[0];
+    expect(() => t.phone(t.b, { type: 'react', power: 'snitches', incidentId: inc.id })).toThrow(/Host caught it himself/);
+    expect(t.chaos().tokens.find((x) => x.kind === 'snitches')!.usedAt).toBeNull(); // not consumed
+    expect(t.h.state.social!.incidents[0].forfeit).toBe('outstanding');
+    // Now Keira's report on Keisha (guilty): Keisha's forfeit is cancelled and Keira owes it twice.
+    t.phone(t.d, { type: 'accuse', accusedId: t.b, ruleId: t.rule() });
+    t.host({ type: 'verdict', caseId: t.chaos().cases[0].id, guilty: true });
+    const inc2 = t.h.state.social!.incidents[1];
     const before = JSON.stringify(t.h.state.production!.adjustments);
-    t.phone(t.b, { type: 'react', power: 'snitches', incidentId: inc.id });
-    expect(t.chaos().extras).toEqual([expect.objectContaining({ holderId: 'host', reason: 'snitch', units: 2 })]);
-    expect(t.h.state.social!.incidents[0]).toMatchObject({ offenderId: t.b, forfeit: 'transferred' }); // the offence stays
+    t.phone(t.b, { type: 'react', power: 'snitches', incidentId: inc2.id });
+    expect(t.h.state.social!.incidents[1]).toMatchObject({ offenderId: t.b, forfeit: 'transferred' }); // the offence stays; the forfeit moved
+    expect(t.chaos().extras).toEqual([expect.objectContaining({ holderId: t.d, reason: 'snitch', units: 2, incidentId: inc2.id })]);
     expect(JSON.stringify(t.h.state.production!.adjustments)).toBe(before); // never championship points
     const o = t.h.state.social!.overlays.find((x) => x.kind === 'powerActivated')!;
-    expect(o.data).toMatchObject({ power: 'snitches', host: true, units: 2 });
-    expect(JSON.stringify(o.data)).not.toMatch(/Headmaster/);
-    // The host resolves his own: done, or a safety cancel (recorded as cancelled, not done).
-    t.host({ type: 'cancelForfeit', kind: 'extra', id: t.chaos().extras[0].id });
-    expect(t.chaos().extras[0].status).toBe('cancelled');
-    // No chains: a transferred forfeit can't be redirected again.
-    t.give(t.b, 'framed');
-    expect(() => t.phone(t.b, { type: 'react', power: 'framed', incidentId: inc.id, targetId: t.d })).toThrow(/already been dealt with/);
+    expect(o.data).toMatchObject({ power: 'snitches', units: 2, host: false });
+    // No repeats: the transferred forfeit can't be redirected again (and the token is spent).
+    t.give(t.b, 'snitches');
+    expect(() => t.phone(t.b, { type: 'react', power: 'snitches', incidentId: inc2.id })).toThrow(/already been dealt with/);
+    expect(t.chaos().extras).toHaveLength(1);
   });
 
   it('Snitches never touches Headmaster detentions; I’ve Been Framed works on any confirmed rule break; immunity can waive a redirected forfeit', () => {

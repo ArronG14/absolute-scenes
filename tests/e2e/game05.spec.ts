@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import fs from 'node:fs';
-import { hostBtn, hostScore, jumpToGame, openShow, type Player, type Show, finishRound } from './fixtures';
+import { hostBtn, hostScore, jumpToGame, openShow, type Player, type Show, finishRound, settle } from './fixtures';
 
 /** Game 05 — The Connection across five independent browser sessions. */
 const conn = JSON.parse(fs.readFileSync('content/games/05-the-connection.json', 'utf8'));
@@ -32,7 +32,7 @@ test('Game 05: clues, freezes and thaws at every stage, five scoring tiers, undo
   tv.on('websocket', (ws) => ws.on('framereceived', (f) => tvFrames.push(String(f.payload))));
 
   await jumpToGame(show, 4, false);
-  await tv.waitForTimeout(1500);
+  await settle(tv, 1500);
   await show.shot(tv, 'g05-01-intro');
   await host.getByTestId('host-start-game').click();
   await expect(tv.getByTestId('question-ready')).toBeVisible();
@@ -62,7 +62,7 @@ test('Game 05: clues, freezes and thaws at every stage, five scoring tiers, undo
   await expect(tv.getByTestId(`frost-${first.name}`)).toContainText('until next clue', { ignoreCase: true });
   const others = players.filter((p) => p !== first);
   for (const p of others) await expectState(p, 'reopen'); // never reopened automatically
-  await tv.waitForTimeout(1000);
+  await settle(tv, 1000);
   await show.shot(tv, 'g05-04-frozen-tv');
   await show.shot(first.page, 'g05-04-frozen-phone');
   await hostBtn(host, 'host-reopen').click();
@@ -74,11 +74,11 @@ test('Game 05: clues, freezes and thaws at every stage, five scoring tiers, undo
   await judge(host, false);
   await expect(tv.getByTestId(`frost-${others[0].name}`)).toBeVisible();
   await expect(tv.getByTestId(`frost-${first.name}`)).toBeVisible(); // two frozen simultaneously
-  await tv.waitForTimeout(900);
+  await settle(tv, 900);
   await show.shot(tv, 'g05-05-two-frozen');
   await hostBtn(host, 'host-reveal-clue').click(); // clue 2 thaws both and opens buzzers
   await expect(tv.getByTestId(`frost-${first.name}-shatter`)).toBeVisible();
-  await tv.waitForTimeout(250);
+  await settle(tv, 250);
   await show.shot(tv, 'g05-06-shatter');
   for (const p of players) await expectState(p, 'ready');
   await expect(tv.getByTestId('conn-worth')).toContainText('+7');
@@ -88,7 +88,7 @@ test('Game 05: clues, freezes and thaws at every stage, five scoring tiers, undo
   await expect(tv.getByTestId('conn-answer')).toContainText('52');
   await expect(tv.getByTestId('conn-winner')).toContainText(`${others[1].name} +7`); // clue 2 = 7 (amended)
   await expect(tv.getByTestId('conn-card-3')).toHaveAttribute('data-revealed', 'true'); // full board turned over
-  await tv.waitForTimeout(1800);
+  await settle(tv, 1800);
   await show.shot(tv, 'g05-07-cracked');
   await expect(others[1].page.getByTestId('player-result')).toHaveAttribute('data-correct', 'true');
   await show.shot(others[1].page, 'g05-07-phone-result');
@@ -119,7 +119,7 @@ test('Game 05: clues, freezes and thaws at every stage, five scoring tiers, undo
   await expectState(B, 'frozen-timed');
   await expect(tv.getByTestId(`frost-${B.name}`)).toContainText(/Frozen — \d/);
   await expect(B.page.getByTestId('buzzer-caption')).toContainText(/Frozen — \d/);
-  await B.page.waitForTimeout(1000);
+  await settle(B.page, 1000);
   await show.shot(B.page, 'g05-08-timed-phone');
   await hostBtn(host, 'host-reveal-hint').click(); // hints never clear timed freezes
   await expect(tv.getByTestId('conn-hint-1')).toHaveAttribute('data-revealed', 'true');
@@ -140,7 +140,7 @@ test('Game 05: clues, freezes and thaws at every stage, five scoring tiers, undo
   await hostBtn(host, 'host-reveal-hint').click();
   await hostBtn(host, 'host-reveal-hint').click();
   await expect(tv.getByTestId('conn-worth')).toContainText('+2');
-  await tv.waitForTimeout(800);
+  await settle(tv, 800);
   await show.shot(tv, 'g05-10-all-evidence');
   await buzz(B);
   await judge(host, true);
@@ -161,7 +161,7 @@ test('Game 05: clues, freezes and thaws at every stage, five scoring tiers, undo
   await hostBtn(host, 'host-reveal-answer').click();
   await expect(tv.getByTestId('conn-answer')).toContainText(Q[5].answer);
   await expect(tv.getByTestId('conn-winner')).toHaveCount(0);
-  await tv.waitForTimeout(1600);
+  await settle(tv, 1600);
   await show.shot(tv, 'g05-11-host-reveal');
 
   // ---- Q7–Q11 quick.

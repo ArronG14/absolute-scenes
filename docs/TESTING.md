@@ -4,8 +4,17 @@
 |---|---|---|
 | Types | `npm run typecheck` | Whole repo (client, server, tests). |
 | Unit | `npm test` | Pure engine: every Game 01 rule incl. atomic buzz, freeze/resume, exclusion, steals, grading, deadlines at real durations (30/15/10 s), auto-lock, idempotent scoring, stale actions, full 20-question run, joining rules, token secrecy, seat release, reveal maths, atomic persistence + `.bak` fallback, content validation. |
-| E2E | `npm run test:e2e` | Builds the app, starts a real server (port 3200, test PIN, `QB_TEST_TIMINGS=1` shortens timers), drives **5 independent browser contexts** (TV 1920×1080, host phone, 3 contestant phones). Two projects: `chromium` (everything) and `webkit` (tests tagged `@webkit`). Restart and rate-limit tests spawn their own servers (ports 3201/3202). |
+| E2E | `npm run test:e2e` | Builds the client once (`tests/e2e/global-setup.ts`), then runs test files **in parallel** (default 2 workers; `E2E_WORKERS=n`, 1 = serial — 3+ workers starve the TV pages on this Mac and time-boxed TV moments get missed). Each worker starts its **own** show server (`tests/e2e/test.ts`: port 4100+10n, data `data/e2e-w<n>`, test PIN, `QB_TEST_TIMINGS=1`), so files never share live state; tests inside a file run in order. Specs that start their own servers (restart, rate limit, default show, full show, Phase 2.1 media) offset their port and folder per worker (`wport`/`wdir` in `tests/e2e/server.ts`); every spawned server logs to `<dataDir>.server.log`. Drives **5 independent browser contexts** (TV 1920×1080, host, 3 phones). Projects: `chromium` (everything) and `webkit` (`@webkit`). Never touches port 3000/3443 or `data/*.json` — a manual rehearsal server can run alongside (`QB_DIST_DIR=dist-rehearsal npm run show` keeps it on a frozen build). |
+| E2E + screenshots | `npm run test:e2e:shots` | The same run with `E2E_SHOTS=1`: takes the review screenshots into `test-screens/` and waits for animations to settle before each (`settle()` in `fixtures.ts`). A normal run skips both the pictures and those settle pauses — every functional wait and assertion still runs. |
 | All | `npm run test:all` | All of the above. |
+
+## E2E reliability rules (learned 9 Dec 2026)
+- Drive progression from the **desk's primary label / server state**, never from TV timing (a scene wipe lags behind the state).
+- In polls use instant checks (`locator.count()`, then `isEnabled()`); a locator call on a missing element waits out the action timeout.
+- Long walkthrough specs set `actionTimeout` so a stuck click fails in seconds with a clear error instead of hanging to the test timeout.
+- Config default: `actionTimeout: 15 s`. Full motion always (several specs assert animation states — frost shatter, the 6B trapdoor — that the reduced-motion path rightly skips).
+- A pause is "screenshot only" (`settle`) ONLY if nothing after it depends on time passing. Functional waits stay real `waitForTimeout` with a comment (e.g. a memory-challenge scene must be on screen ≥ 2.5 s).
+- Each worker's server log (`data/e2e-w<n>.server.log`, `<dataDir>.server.log`) is the first place to look when a test reports "Reconnecting…".
 
 ## E2E scenarios (`tests/e2e/`)
 

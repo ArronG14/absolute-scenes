@@ -1340,3 +1340,30 @@ html:has(.host) {
   color: #fff6e5;
   border-radius: 12px;
 }
+
+/* Phase 4.1: RULE BREAK! — who caught them (default: the Host), on the rule step itself. */
+.chaos-caught {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.chaos-caught .label {
+  margin-right: 2px;
+}
+.chaos-caught-btn {
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: var(--cream);
+  font-weight: 800;
+  font-size: 16px;
+  touch-action: manipulation;
+}
+.chaos-caught-btn[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--cream);
+  box-shadow: 3px 3px 0 var(--sunflower);
+}

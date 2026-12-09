@@ -230,14 +230,38 @@ export function ShhhSheet({ view, client, onClose }: { view: PlayerView; client:
     }
     return ok;
   };
-  const rival = m.rivals.find((r) => r.id === expose);
   return (
     <motion.div className="rules-sheet shhh-sheet" data-testid="shhh-sheet" initial={{ y: -30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.15 }}>
       <div className="rules-sheet-head">
         <b>🤫 SHHHHH… <span className="shhh-conf">CONFIDENTIAL</span></b>
         <button className="btn btn-small" data-testid="shhh-close" onClick={onClose}>Close ✕</button>
       </div>
-      {!m.open && <div className="shhh-note" data-testid="shhh-closed">Claims and emergency meetings open once the games begin.</div>}
+      {/* Correction 01: EXPOSE A CONTESTANT sits at the top; tapping a name calls the meeting at once (accuse out loud on the telly). */}
+      <div className="shhh-expose shhh-expose-top">
+        {m.pendingExposure ? (
+          <div className="mission-wait" data-testid="meeting-pending">🚨 Meeting requested against {m.pendingExposure.accusedName} — it comes up on the telly at the next safe moment. Get your accusation ready!</div>
+        ) : expose === 'closed' ? (
+          <button className="btn btn-block ob-pill-red" data-testid="expose-button" disabled={(!m.open && !m.practice.on) || !m.rivals.length || (m.practice.on && m.practice.used.includes('meeting'))} onClick={() => setExpose('pick')}>{m.practice.on ? (m.practice.used.includes('meeting') ? '✓ Practice meeting called' : '🚨 Expose a contestant (practice)') : '🚨 Expose a contestant'}</button>
+        ) : (
+          <>
+            <div className="label">Whose secret mission have you uncovered? Tap to call the meeting.</div>
+            <div className="chaos-grid-phone">
+              {m.rivals.map((r) => (
+                <button key={r.id} className="chaos-person-phone" data-testid={`expose-who-${r.id}`} disabled={act.busy} style={{ background: colourById(r.colour).hex, color: colourById(r.colour).ink }} onClick={() => void run({ type: 'callMeeting', accusedId: r.id })}>{r.name}</button>
+              ))}
+            </div>
+            <button className="btn btn-small" data-testid="expose-cancel" onClick={() => setExpose('closed')}>Cancel</button>
+          </>
+        )}
+      </div>
+      {m.practice.on ? (
+        <div className="shhh-note shhh-practice" data-testid="shhh-practice">
+          🧪 <b>Practice Mode — nothing counts.</b> Your real missions stay secret. Try it:
+          <button className="btn btn-small" data-testid="claim-practice" disabled={act.busy || m.practice.used.includes('claim')} onClick={() => void run({ type: 'missionClaim', missionId: 'practice' })}>{m.practice.used.includes('claim') ? '✓ Practice claim sent' : '🧪 Practice mission claim'}</button>
+        </div>
+      ) : (
+        !m.open && <div className="shhh-note" data-testid="shhh-closed">Claims and emergency meetings open once the games begin.</div>
+      )}
       {m.cards.map((c) => (
         <MissionCard key={c.id} card={c}>
           {c.nickname && c.status !== 'exposed' && c.status !== 'completed' && (
@@ -265,32 +289,6 @@ export function ShhhSheet({ view, client, onClose }: { view: PlayerView; client:
           {c.status === 'claimed' && <div className="mission-wait">⏳ Claimed — it comes up on the telly at the next safe moment.</div>}
         </MissionCard>
       ))}
-      <div className="shhh-expose">
-        {m.pendingExposure ? (
-          <div className="mission-wait" data-testid="meeting-pending">🚨 Your emergency meeting against {m.pendingExposure.accusedName} is waiting for a safe moment.</div>
-        ) : expose === 'closed' ? (
-          <button className="btn btn-block ob-pill-red" data-testid="expose-button" disabled={!m.open || !m.rivals.length} onClick={() => setExpose('pick')}>🚨 Expose a contestant</button>
-        ) : !rival ? (
-          <>
-            <div className="label">Whose secret mission have you uncovered?</div>
-            <div className="chaos-grid-phone">
-              {m.rivals.map((r) => (
-                <button key={r.id} className="chaos-person-phone" data-testid={`expose-who-${r.id}`} style={{ background: colourById(r.colour).hex, color: colourById(r.colour).ink }} onClick={() => setExpose(r.id)}>{r.name}</button>
-              ))}
-            </div>
-            <button className="btn btn-small" onClick={() => setExpose('closed')}>Cancel</button>
-          </>
-        ) : (
-          <div className="mission-confirm">
-            <b>Call an EMERGENCY MEETING against {rival.name}?</b>
-            <span>You’ll have to name ONE specific mission out loud. Wrong = −10 secret points or a forfeit (your choice).</span>
-            <div className="row" style={{ gap: 6 }}>
-              <button className="btn" style={{ background: '#e23b2e', color: '#fff' }} data-testid="expose-confirm" disabled={act.busy} onClick={() => void run({ type: 'callMeeting', accusedId: rival.id })}>Call it 🚨</button>
-              <button className="btn" onClick={() => setExpose('closed')}>Cancel</button>
-            </div>
-          </div>
-        )}
-      </div>
       <div className="shhh-points" data-testid="secret-points">Your secret points so far: <b>{m.secretPoints}</b></div>
       {act.err && <div className="error-text" data-testid="shhh-error">{act.err}</div>}
     </motion.div>

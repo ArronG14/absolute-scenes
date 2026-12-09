@@ -52,7 +52,8 @@ const STATE_FILES: Record<ShowMode, string> = {
 };
 const MODE_FILE = path.join(DATA_DIR, 'mode.json');
 const AUTH_FILE = path.join(DATA_DIR, 'auth.json');
-const DIST_DIR = path.join(ROOT, 'dist');
+// QB_DIST_DIR: serve a frozen copy of the client build (a manual rehearsal while test runs rebuild dist/).
+const DIST_DIR = process.env.QB_DIST_DIR ? path.resolve(ROOT, process.env.QB_DIST_DIR) : path.join(ROOT, 'dist');
 const MEDIA_DIR = path.join(ROOT, 'media');
 const TEST_TIMINGS = process.env.QB_TEST_TIMINGS === '1';
 /** Owner show media (trailers, narrations). Tests point this at their own folder so real files never slow them down. */

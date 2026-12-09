@@ -17,6 +17,7 @@ import { HOST_ID, type Incident, type SocialState, type WholeShowConfig } from '
 import { EFFECT_MS, PARTNERS_MS, POWERS, POWER_KINDS, emptyChaos, type BountyView, type Case, type ChaosEffect, type ChaosState, type EffectView, type PowerKind, type PowerToken, type WheelState } from '../shared/chaos';
 import { reject } from './errors';
 import { enqueue, newId, personOf } from './social';
+import { usePractice } from './missions';
 
 export interface ChaosEnv {
   now: number;
@@ -215,23 +216,56 @@ export function reportableRules(soc: SocialState, accusedId: string): { id: stri
   return out;
 }
 
-const REPORTING_PHASES = new Set(['headmaster', 'actTitle', 'gameIntro', 'houseRulesIntro', 'game', 'roundEnd', 'transition', 'wheel', 'awards']);
+const REPORTING_PHASES = new Set(['headmaster', 'actTitle', 'gameIntro', 'houseRulesIntro', 'game', 'roundEnd', 'transition', 'wheel', 'awards', 'practice']);
 
-export function accuse(s: ShowState, soc: SocialState, reporterId: string, action: Record<string, unknown>, kind: 'accusation' | 'bounty', cfg: WholeShowConfig, now: number) {
+export function accuse(s: ShowState, soc: SocialState, reporterId: string, action: Record<string, unknown>, kind: 'accusation' | 'bounty', cfg: WholeShowConfig, now: number, channel: 'phone' | 'verbal' = 'phone') {
   const c = ensureChaos(soc);
   if (!REPORTING_PHASES.has(s.phase)) reject('Reports open once the games begin');
+  if (channel === 'verbal' && !isContestant(s, reporterId)) reject('Pick who caught them');
   const bounty = kind === 'bounty' ? c.bounty : null;
   if (kind === 'bounty' && !bounty) reject('There is no bounty right now');
   const accusedId = kind === 'bounty' ? bounty!.targetId : String(action.accusedId ?? '');
   if (accusedId === reporterId) reject(kind === 'bounty' ? 'You can’t claim the bounty on yourself' : 'You can’t report yourself');
   if (!isContestant(s, accusedId)) reject('Pick a contestant');
-  if (c.cases.some((k) => k.status === 'pending' && k.reporterId === reporterId)) reject('Your last report is still waiting for the Host’s verdict');
+  if (c.cases.some((k) => k.status === 'pending' && k.reporterId === reporterId)) reject(channel === 'verbal' ? `${personOf(s, reporterId, cfg).name} already has a report waiting for your verdict` : 'Your last report is still waiting for the Host’s verdict');
   const rule = reportableRules(soc, accusedId).find((r) => r.id === action.ruleId);
   if (!rule) reject('That rule isn’t active');
   if (c.cases.some((k) => k.status === 'pending' && k.accusedId === accusedId && k.ruleId === rule.id)) reject('Someone has already reported that — the Host is on it');
-  const k: Case = { id: newId(soc, 'k'), kind, reporterId, accusedId, ruleId: rule.id, ruleTitle: rule.title, ruleText: rule.text, at: now, status: 'pending', verdictAt: null, bountyId: bounty?.id ?? null, reward: bounty?.reward ?? 0, adjustmentId: null, incidentId: null };
+  // Phase 4.2 Practice Mode: the real presentation and verdict, with nothing recorded (one try per contestant control).
+  const practice = s.phase === 'practice';
+  if (practice && channel === 'phone') usePractice(soc, reporterId, kind === 'bounty' ? 'bounty' : 'report');
+  const k: Case = { id: newId(soc, 'k'), kind, reporterId, accusedId, ruleId: rule.id, ruleTitle: rule.title, ruleText: rule.text, at: now, status: 'pending', verdictAt: null, bountyId: bounty?.id ?? null, reward: bounty?.reward ?? 0, adjustmentId: null, incidentId: null, channel, ...(practice ? { practice: true } : {}) };
   c.cases.push(k);
-  enqueue(soc, 'accusation', { caseId: k.id, kind, reporter: person(s, reporterId, cfg), accused: person(s, accusedId, cfg), ruleTitle: rule.title, ruleText: rule.text, reward: k.reward, verdict: null }, now, null);
+  enqueue(soc, 'accusation', { caseId: k.id, kind, channel, practice, reporter: person(s, reporterId, cfg), accused: person(s, accusedId, cfg), ruleTitle: rule.title, ruleText: rule.text, reward: k.reward, verdict: null }, now, null);
+}
+
+/**
+ * Phase 4.1 — a verbal report: someone shouts "Arron! Alise just drank with her right hand!" and the Host logs it
+ * from the RULE BREAK! flow with the reporter's credit. It is the SAME report a phone would make (same checks,
+ * same Guilty / Not guilty / contextual VAR, same rewards, penalties, statistics, bounty settlement and Snitches
+ * target) — only the channel differs. `bounty: true` makes it a bounty claim (only on the active bounty's target).
+ */
+export function verbalReport(s: ShowState, soc: SocialState, action: Record<string, unknown>, cfg: WholeShowConfig, now: number) {
+  const reporterId = String(action.reporterId ?? '');
+  const offenderId = String(action.offenderId ?? '');
+  const bounty = action.bounty === true;
+  const c = ensureChaos(soc);
+  if (bounty && (!c.bounty || c.bounty.targetId !== offenderId)) reject('There’s no bounty on them right now');
+  accuse(s, soc, reporterId, { accusedId: offenderId, ruleId: action.ruleId }, bounty ? 'bounty' : 'accusation', cfg, now, 'verbal');
+}
+
+/** Phase 4.1: the Host closes a pending report as a duplicate of one already dealt with — no reward, no penalty, no stats. */
+export function dismissCase(soc: SocialState, action: Record<string, unknown>, now: number) {
+  const c = ensureChaos(soc);
+  const k = c.cases.find((x) => x.id === action.caseId);
+  if (!k) reject('Unknown report');
+  if (k.status !== 'pending') reject('That verdict has already been given');
+  k.status = 'voided';
+  k.dismissed = true;
+  k.verdictAt = now;
+  soc.overlays = soc.overlays.filter((o) => !(o.kind === 'accusation' && o.data.caseId === k.id));
+  const review = [...(soc.varLog ?? [])].reverse().find((v) => v.eventId === k.id && v.outcome === null);
+  if (review) review.outcome = 'cancelled';
 }
 
 /** The host's verdict. Guilty: offence + forfeit, reporter commended (bounty: reward). Not guilty: reporter penalised. */
@@ -244,7 +278,9 @@ export function verdict(s: ShowState, soc: SocialState, action: Record<string, u
   k.status = guilty ? 'guilty' : 'notGuilty';
   k.verdictAt = now;
   let amount = 0;
-  if (guilty) {
+  if (k.practice) {
+    // Practice: the verdict plays on the TV; no offence, forfeit, points, bounty or statistic.
+  } else if (guilty) {
     const inc = confirmOffence(s, soc, cfg, now, { offenderId: k.accusedId, ruleId: k.ruleId, ruleTitle: k.ruleTitle, ruleText: k.ruleText, source: k.kind, reporterId: k.reporterId, caseId: k.id });
     k.incidentId = inc.id;
     if (k.kind === 'bounty' && c.bounty && c.bounty.id === k.bountyId) {
@@ -266,9 +302,10 @@ export function verdict(s: ShowState, soc: SocialState, action: Record<string, u
   }
   const o = soc.overlays.find((x) => x.kind === 'accusation' && x.data.caseId === k.id);
   if (o) {
+    // Correction 01: the verdict stamp and its consequence stay on the TV until the Host clears it (Continue).
     o.data = { ...o.data, verdict: guilty ? 'guilty' : 'notGuilty', verdictAt: now, amount, incidentId: k.incidentId };
-    o.autoMs = 6000;
-    if (o.shownAt !== null) o.endsAt = now + 6000;
+    o.autoMs = null;
+    o.endsAt = null;
   }
 }
 
@@ -284,7 +321,7 @@ export function caseVar(soc: SocialState, action: Record<string, unknown>, now: 
   const o = soc.overlays.find((x) => x.kind === 'accusation' && x.data.caseId === k.id);
   if (!o || o.shownAt === null) reject('The report isn’t on the TV yet');
   if (o.data.varAt) reject('The VAR check is already running');
-  soc.varLog = [...(soc.varLog ?? []), { id: newId(soc, 'v'), at: now, outcome: null, context: k.kind === 'bounty' ? 'bounty' : 'houseRule', eventId: k.id }];
+  soc.varLog = [...(soc.varLog ?? []), { id: newId(soc, 'v'), at: now, outcome: null, context: k.kind === 'bounty' ? 'bounty' : 'houseRule', eventId: k.id, ...(k.practice ? { practice: true } : {}) }];
   o.data = { ...o.data, varAt: now };
 }
 
@@ -301,7 +338,7 @@ export function placeBounty(s: ShowState, soc: SocialState, action: Record<strin
   const reward = Number(action.reward);
   const max = bountyMax(cfg);
   if (!Number.isInteger(reward) || reward < 1 || reward > max) reject(`Choose a whole-number reward (1–${max})`);
-  const b = { id: newId(soc, 'b'), targetId, reward, at: now, status: 'active' as const, endedAt: null };
+  const b = { id: newId(soc, 'b'), targetId, reward, at: now, status: 'active' as const, endedAt: null, ...(s.phase === 'practice' ? { practice: true } : {}) };
   c.bounty = b;
   c.bounties.push(b);
   const t = person(s, targetId, cfg);
@@ -332,7 +369,7 @@ export function usePower(s: ShowState, soc: SocialState, ownerId: string, action
   if (t.usedAt !== null || t.targetId || t.privilegeId) reject('That power has already been used');
   const info = POWERS[t.kind];
   if (info.reactive) reject(`${info.name} is used from your forfeit when it applies`);
-  if (s.phase === 'lobby' || s.phase === 'trailer' || s.phase === 'contestantIntros') reject('Powers open once the games begin');
+  if (s.phase === 'lobby' || s.phase === 'trailer' || s.phase === 'contestantIntros' || s.phase === 'practice') reject('Powers come alive once the games begin');
   let targetId = '';
   if (info.target) {
     targetId = String(action.targetId ?? '');
@@ -404,6 +441,7 @@ export function react(s: ShowState, soc: SocialState, ownerId: string, action: R
   const c = ensureChaos(soc);
   const kind = action.power === 'snitches' ? 'snitches' : action.power === 'framed' ? 'framed' : null;
   if (!kind) reject('Unknown power');
+  if (s.phase === 'practice') reject('Powers come alive once the games begin');
   const inc = soc.incidents.find((x) => x.id === action.incidentId && !x.voided);
   if (!inc || inc.offenderId !== ownerId) reject('That forfeit isn’t yours');
   if ((inc.forfeit ?? 'outstanding') !== 'outstanding') reject('That forfeit has already been dealt with');
@@ -412,15 +450,12 @@ export function react(s: ShowState, soc: SocialState, ownerId: string, action: R
   let to: string;
   let units = inc.units ?? 1;
   if (kind === 'snitches') {
-    // Whoever identified the offence: the reporting contestant (report or bounty claim), or the Host if he
-    // caught it himself. Merely judging someone else's report doesn't make the Host the snitch.
-    if (inc.source === 'host') {
-      to = HOST_ID;
-      units *= 2; // THE HOST HAS BEEN CAUGHT OUT — double forfeit (social only: never championship points)
-    } else {
-      if (!inc.reporterId || !isContestant(s, inc.reporterId)) reject('Snitches Get Stitches needs whoever caught you');
-      to = inc.reporterId;
-    }
+    // Phase 4.2: "You grassed me up — now you're doing my forfeit, twice." Only the contestant whose successful
+    // report (phone or called out and credited by the Host) led to this forfeit; an offence the Host caught himself
+    // has no grass to punish, so the power isn't consumed. Your forfeit is cancelled (transferred); they owe double.
+    if (!inc.reporterId || !isContestant(s, inc.reporterId) || inc.source === 'host') reject('Nobody grassed you up for this one — the Host caught it himself');
+    to = inc.reporterId;
+    units *= 2;
   } else {
     to = String(action.targetId ?? '');
     if (to === ownerId || !isContestant(s, to)) reject('Pick another contestant');

@@ -36,8 +36,8 @@ export const POWERS: Record<PowerKind, PowerInfo> = {
   immunity: { kind: 'immunity', name: 'Diplomatic Immunity', emoji: '🛡', colour: '#14214a', what: 'Cancel one of your forfeits — the offence still counts.', how: 'When you owe a House Rule forfeit, tap 🛡 on it (not for Headmaster detentions).', target: false, reactive: true },
   partners: { kind: 'partners', name: 'Partners in Crime', emoji: '⛓', colour: '#6b2bb8', what: 'Chain a rival to YOU for five minutes: whenever YOU are caught breaking a House Rule, your partner takes the forfeit too. Their own offences never affect you (one way only).', how: 'Use it from your powers and pick your partner. Only you get the offence on your record.', target: true, reactive: false, durationMs: PARTNERS_MS },
   aboveLaw: { kind: 'aboveLaw', name: 'Above the Law', emoji: '⚖', colour: '#b8860b', what: 'Secretly mark a rival: the next time they’re caught breaking a rule, their forfeit is DOUBLED.', how: 'Use it from your powers, pick your target. Nobody knows until it triggers.', target: true, reactive: false },
-  snitches: { kind: 'snitches', name: 'Snitches Get Stitches', emoji: '🐀', colour: '#2f8a4e', what: 'Caught breaking a House Rule? Send your forfeit to whoever caught you — a reporting player, a bounty claimer, or the Host himself (DOUBLE forfeit for the Host).', how: 'Tap 🐀 on your forfeit. You keep the offence; they take the forfeit. Never for Headmaster detentions.', target: false, reactive: true },
-  executive: { kind: 'executive', name: 'Executive Order', emoji: '📜', colour: '#7a1f3d', what: 'Make a new House Rule without winning a round.', how: 'Use it from your powers, write your rule; the Host approves it. If both slots are full, you choose which rule it replaces.', target: false, reactive: false },
+  snitches: { kind: 'snitches', name: 'Snitches Get Stitches', emoji: '🐀', colour: '#2f8a4e', what: 'Transfer an outstanding forfeit to the contestant who grassed you up. They must complete twice the original forfeit.', how: 'Tap 🐀 on a forfeit from a contestant’s report (phone or called out). Yours is cancelled; they owe double. Not for offences the Host caught himself, or Headmaster detentions.', target: false, reactive: true },
+  executive: { kind: 'executive', name: 'Executive Order', emoji: '📜', colour: '#7a1f3d', what: 'Make a new House Rule without winning a round.', how: 'Use it from your powers, write your rule; the Host approves it. If every slot is full, you choose which rule it replaces.', target: false, reactive: false },
   silence: { kind: 'silence', name: 'Silence, Peasant', emoji: '🤫', colour: '#1f4fd8', what: 'Silence a rival for three minutes: any unnecessary talking is a reportable offence.', how: 'Use it from your powers, pick your target. Answering questions and essential or safety talk are always allowed.', target: true, reactive: false, durationMs: EFFECT_MS },
   framed: { kind: 'framed', name: 'I’ve Been Framed!', emoji: '🖼', colour: '#c2410c', what: 'Found guilty? Pick someone else to take your forfeit.', how: 'After a guilty rule break, tap 🖼 on your forfeit and choose who takes it. You keep the offence on your record.', target: false, reactive: true },
 };
@@ -61,6 +61,12 @@ export interface Case {
   adjustmentId: string | null;
   /** The offence recorded by a guilty verdict. */
   incidentId: string | null;
+  /** Phase 4.1: 'verbal' = called out in the room and logged by the Host with this reporter's credit (default 'phone'). */
+  channel?: 'phone' | 'verbal';
+  /** Phase 4.1: closed by the Host as a duplicate of a report already dealt with — no reward, no penalty. */
+  dismissed?: boolean;
+  /** Phase 4.2 Practice Mode: no offence, points, bounty or statistic; removed when practice ends. */
+  practice?: boolean;
 }
 
 export interface Bounty {
@@ -70,6 +76,8 @@ export interface Bounty {
   at: number;
   status: 'active' | 'claimed' | 'withdrawn';
   endedAt: number | null;
+  /** Phase 4.2: a temporary Practice Mode bounty (pays nothing; removed when practice ends). */
+  practice?: boolean;
 }
 
 export interface PowerToken {

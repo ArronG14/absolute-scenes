@@ -215,7 +215,7 @@ export function Accusation({ d }: { d: D }) {
       {/* reporter → accused */}
       <div style={{ position: 'absolute', left: 120, right: 120, top: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 50 }}>
         <motion.div initial={{ x: -300, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={spring.soft} style={{ textAlign: 'center' }}>
-          <div className="label" style={{ fontSize: 26, color: CREAM, marginBottom: 8 }}>Reported by</div>
+          <div className="label" style={{ fontSize: 26, color: CREAM, marginBottom: 8 }}>{d.channel === 'verbal' ? 'Caught by' : 'Reported by'}</div>
           <Portrait src={d.reporter.portrait} name={d.reporter.name} colour={d.reporter.colour} size={180} />
           <div style={{ marginTop: -10 }}><NamePlate name={d.reporter.name} colour={d.reporter.colour} size={46} delay={0.2} testid="ov-reporter" /></div>
         </motion.div>
@@ -243,9 +243,9 @@ export function Accusation({ d }: { d: D }) {
             </div>
             <div className="display" style={{ fontSize: 60, lineHeight: 1.05, color: '#fff', textShadow: inkOutline(4, INK, 6, 12), maxWidth: 680 }}>
               {/* headline, then "amount → name" on its own line; a name never splits */}
-              <div>{v === 'guilty' ? (bounty ? 'Bounty claimed!' : 'Certified Grass 🌱') : bounty ? 'Bounty Blunder' : 'Contempt of Quiz'}</div>
+              <div>{v === 'guilty' ? (bounty ? 'Bounty claimed!' : 'Certified Grass 🌱') : bounty ? 'Bounty Blunder' : 'Wasting police time!'}</div>
               <div style={{ whiteSpace: 'nowrap' }}>
-                {v === 'guilty' && !bounty ? d.reporter.name : `${d.amount >= 0 ? `+${d.amount}` : `−${Math.abs(d.amount)}`} to ${d.reporter.name}`}
+                {d.practice ? 'Practice — nothing counts' : v === 'guilty' && !bounty ? d.reporter.name : `${d.amount >= 0 ? `+${d.amount}` : `−${Math.abs(d.amount)}`} to ${d.reporter.name}`}
               </div>
             </div>
           </motion.div>
@@ -347,7 +347,7 @@ const POWER_DEMO: Record<PowerKind, { beats: { title: string; text: string; phon
   immunity: { beats: [{ title: 'Caught? That’s a shot…', text: 'Caught breaking a House Rule = a forfeit.' }, { title: 'Tap 🛡 on your forfeit', text: 'Shot cancelled. The offence still counts.', phone: <PhoneButton>🛡 Use Diplomatic Immunity</PhoneButton> }, { title: 'One shield, one shot', text: 'They stack. Yours only. Gone at the end of the night.' }] },
   partners: { beats: [{ title: 'Pick a partner in crime', text: 'Chain a rival to YOU for 5 minutes of play.', phone: <PhoneButton bg="#6b2bb8" fg="#fff">⛓ Partner up with…</PhoneButton> }, { title: 'You get caught…', text: '…your partner takes the forfeit too. Their own slips never touch you.' }, { title: 'One way only', text: 'Only you get the offence. A purple banner shows who’s chained to whom.' }] },
   aboveLaw: { beats: [{ title: 'Secretly mark a rival', text: 'Nobody — not even them — knows.', phone: <PhoneButton bg="#b8860b" fg="#fff">⚖ Mark a rival</PhoneButton> }, { title: 'Their next rule break…', text: '…carries a DOUBLE forfeit.' }, { title: 'Then it’s revealed', text: 'Once only. You can’t stack two on the same person.' }] },
-  snitches: { beats: [{ title: 'Somebody caught you…', text: 'A player’s report, a bounty claim — or the Host himself.' }, { title: 'Snitches get stitches', text: 'Tap 🐀 on your forfeit: whoever caught you takes it. Catch you yourself, Host? DOUBLE.', phone: <PhoneButton bg="#2f8a4e" fg="#fff">🐀 Snitches Get Stitches</PhoneButton> }, { title: 'The offence stays yours', text: 'They keep their reward. Never for Headmaster detentions.' }] },
+  snitches: { beats: [{ title: 'Somebody grassed you up…', text: 'Another contestant reported you — from their phone, or shouted out and credited by the Host.' }, { title: 'Snitches get stitches', text: 'Tap 🐀 on that forfeit: yours is cancelled — THEY do it, TWICE.', phone: <PhoneButton bg="#2f8a4e" fg="#fff">🐀 Snitches Get Stitches</PhoneButton> }, { title: 'The offence stays yours', text: 'They keep their reward. Not if the Host caught you himself; never for Headmaster detentions.' }] },
   executive: { beats: [{ title: 'Make the law', text: 'Write a new House Rule — no round win needed.', phone: <PhoneButton bg="#7a1f3d" fg="#fff">📜 Write a House Rule</PhoneButton> }, { title: 'The Host approves it', text: 'Same as a round winner’s rule.' }, { title: 'Slots full?', text: 'You choose which rule it replaces. The Headmaster Rule is untouchable.' }] },
   silence: { beats: [{ title: 'Silence a rival', text: 'Three minutes of play with no unnecessary talking.', phone: <PhoneButton bg="#1f4fd8" fg="#fff">🤫 Silence…</PhoneButton> }, { title: 'Talk = reportable', text: 'Answers, essential and safety talk are always fine.' }, { title: 'A blue banner counts down', text: 'Report them from your phone if they slip.' }] },
   framed: { beats: [{ title: 'Found guilty?', text: 'A rule break lands on you…' }, { title: 'I’ve been framed!', text: 'Tap 🖼 on your forfeit and pick who takes it.', phone: <PhoneButton bg="#c2410c" fg="#fff">🖼 I’ve Been Framed!</PhoneButton> }, { title: 'The offence stays yours', text: 'They take the forfeit, not the record.' }] },
@@ -413,7 +413,7 @@ const ACTIVATED: Record<string, { title: string; line: (d: D) => string; colour:
   partners: { title: 'Partners in crime!', line: (d) => `${d.owner.name} has chained ${d.target.name} to them for 5 minutes. If ${d.owner.name} gets caught, ${d.target.name} takes the forfeit too.`, colour: '#6b2bb8', emoji: '⛓' },
   silence: { title: 'Silence, peasant!', line: (d) => `${d.target.name} has been silenced by ${d.owner.name}. Any unnecessary talking is reportable.`, colour: '#1f4fd8', emoji: '🤫' },
   aboveLaw: { title: 'Above the law!', line: (d) => `${d.owner.name} had ${d.target.name} marked all along. Double forfeit!`, colour: '#b8860b', emoji: '⚖' },
-  snitches: { title: 'Snitches get stitches!', line: (d) => `${d.owner.name} sends the forfeit straight back to ${d.target.name}.`, colour: '#2f8a4e', emoji: '🐀' },
+  snitches: { title: 'Snitches get stitches!', line: (d) => `${d.target.name} grassed up ${d.owner.name} — now ${d.target.name} does the forfeit, TWICE (×${d.units ?? 2}).`, colour: '#2f8a4e', emoji: '🐀' },
   framed: { title: 'I’ve been framed!', line: (d) => `${d.owner.name} passes the forfeit to ${d.target.name}. The offence stays put.`, colour: '#c2410c', emoji: '🖼' },
 };
 

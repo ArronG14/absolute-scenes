@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import fs from 'node:fs';
 import { E2E_PIN } from '../../playwright.config';
-import { PHONE_VIEWPORT, SCREEN_DIR, TV_VIEWPORT, hostAct, register, sealRehearsalWheel } from './fixtures';
+import { PHONE_VIEWPORT, SCREEN_DIR, TV_VIEWPORT, hostAct, register, sealRehearsalWheel, settle, SHOTS } from './fixtures';
 
 /**
  * Phase 2.2 quick rehearsal: TV + iPad host + ONE real phone, two simulated
@@ -15,7 +15,7 @@ test.use({ actionTimeout: 15_000 });
 test('Phase 2.2: quick rehearsal with one real phone and two simulated contestants @webkit', async ({ browser, browserName }) => {
   test.setTimeout(240_000);
   fs.mkdirSync(SCREEN_DIR, { recursive: true });
-  const shot = (p: import('@playwright/test').Page, n: string) => p.screenshot({ path: `${SCREEN_DIR}/p22-${browserName}-${n}.png` });
+  const shot = (p: import('@playwright/test').Page, n: string) => (SHOTS ? p.screenshot({ path: `${SCREEN_DIR}/p22-${browserName}-${n}.png` }) : Promise.resolve());
   const tvCtx = await browser.newContext({ viewport: TV_VIEWPORT });
   const padCtx = await browser.newContext({ viewport: { width: 1133, height: 744 }, hasTouch: true });
   const phoneCtx = await browser.newContext({ viewport: PHONE_VIEWPORT, hasTouch: true });
@@ -93,7 +93,7 @@ test('Phase 2.2: quick rehearsal with one real phone and two simulated contestan
     // The simulated seats lock their votes by themselves; the real phone sees the normal vote screen.
     await expect(phone.getByTestId('player-shell')).toBeVisible();
     await expect(pad.getByTestId('host-question')).toBeVisible();
-    await pad.waitForTimeout(9000);
+    await settle(pad, 9000);
     await shot(pad, '03-ipad-game2');
 
     // Reset: back to the lobby, seats kept (the phone stays registered).

@@ -125,15 +125,13 @@ describe('Onboarding in rehearsal', () => {
 describe('Completion claims (direct Approve / Deny)', () => {
   it('queued until a presentable moment; approve banks the full value secretly and reveals only the objective', () => {
     const t = show();
-    t.h.openShow();
+    t.toActI(); // Phase 4.2: genuine missions count from competitive play (Act I)
+    t.host({ type: 'pause' }); // nothing can present while paused — the events queue in order
     const mid = t.m().assigned[t.a][1]; // the medium mission
     t.phone(t.a, { type: 'missionClaim', missionId: mid });
     expect(() => t.phone(t.a, { type: 'missionClaim', missionId: mid })).toThrow(/Already claimed/);
-    expect(t.h.state.social!.overlays.some((o) => o.kind === 'missionClaim')).toBe(false); // Headmaster opening: waits
-    t.h.host({ type: 'show.houseRules' });
-    t.h.host({ type: 'show.announceFirstRule' });
-    t.dismiss();
-    t.h.host({ type: 'show.introduceGame' });
+    expect(t.h.state.social!.overlays.some((o) => o.kind === 'missionClaim')).toBe(false); // paused: waits in the queue
+    t.host({ type: 'resume' });
     const o = t.shown()!;
     expect(o.kind).toBe('missionClaim');
     expect(JSON.stringify(t.tv())).not.toContain(MISSIONS.find((x) => x.id === mid)!.objective);
@@ -235,14 +233,12 @@ describe('Emergency meetings: mandatory contextual VAR', () => {
 describe('Competing claims and exposures (server-accepted order)', () => {
   it('Example A (full): claim first, approved, then the meeting can only pick from what is still unresolved', () => {
     const t = show();
-    t.h.openShow();
+    t.toActI(); // Phase 4.2: genuine missions count from competitive play (Act I)
+    t.host({ type: 'pause' }); // nothing can present while paused — the events queue in order
     const mine = t.m().assigned[t.a][2];
     t.phone(t.a, { type: 'missionClaim', missionId: mine });
     t.phone(t.b, { type: 'callMeeting', accusedId: t.a });
-    t.h.host({ type: 'show.houseRules' });
-    t.h.host({ type: 'show.announceFirstRule' });
-    t.dismiss();
-    t.h.host({ type: 'show.introduceGame' });
+    t.host({ type: 'resume' });
     const [claim, meeting] = t.m().events;
     expect(t.shown()!.data.eventId).toBe(claim.id); // order kept
     t.host({ type: 'missionVerdict', eventId: claim.id, approve: true });
@@ -255,14 +251,12 @@ describe('Competing claims and exposures (server-accepted order)', () => {
 
   it('Example B: an exposure before a claim has priority; if it exposes that mission, the claim is void', () => {
     const t = show();
-    t.h.openShow();
+    t.toActI(); // Phase 4.2: genuine missions count from competitive play (Act I)
+    t.host({ type: 'pause' }); // nothing can present while paused — the events queue in order
     const mine = t.m().assigned[t.a][3];
     t.phone(t.b, { type: 'callMeeting', accusedId: t.a });
     t.phone(t.a, { type: 'missionClaim', missionId: mine });
-    t.h.host({ type: 'show.houseRules' });
-    t.h.host({ type: 'show.announceFirstRule' });
-    t.dismiss();
-    t.h.host({ type: 'show.introduceGame' });
+    t.host({ type: 'resume' });
     const [meeting, claim] = t.m().events;
     expect(t.shown()!.data.eventId).toBe(meeting.id);
     t.host({ type: 'meetingVar', eventId: meeting.id });
@@ -275,14 +269,12 @@ describe('Competing claims and exposures (server-accepted order)', () => {
 
   it('holding an event back holds everything behind it (deferral never changes priority)', () => {
     const t = show();
-    t.h.openShow();
+    t.toActI(); // Phase 4.2: genuine missions count from competitive play (Act I)
+    t.host({ type: 'pause' }); // nothing can present while paused — the events queue in order
     t.phone(t.a, { type: 'missionClaim', missionId: t.m().assigned[t.a][0] });
     t.phone(t.b, { type: 'missionClaim', missionId: t.m().assigned[t.b][0] });
     t.host({ type: 'missionHold', eventId: t.m().events[0].id, held: true });
-    t.h.host({ type: 'show.houseRules' });
-    t.h.host({ type: 'show.announceFirstRule' });
-    t.dismiss();
-    t.h.host({ type: 'show.introduceGame' });
+    t.host({ type: 'resume' });
     expect(t.shown()).toBeNull();
     t.host({ type: 'missionHold', eventId: t.m().events[0].id, held: false });
     expect(t.shown()!.data.eventId).toBe(t.m().events[0].id);
@@ -413,7 +405,7 @@ describe('DECLASSIFIED and the final championship', () => {
     t.phone(t.b, { type: 'callMeeting', accusedId: t.d });
     t.h.host({ type: 'show.jumpToGame', gameIndex: t.h.view({ role: 'host' }).lineup.length });
     // A pending meeting blocks the awards until it's resolved or voided.
-    expect(() => t.h.host({ type: 'show.startAwards' })).toThrow(/emergency meeting/);
+    expect(() => t.h.host({ type: 'show.startAwards' })).toThrow(/emergency meeting|moment on the TV/); // the meeting is back on the TV: it must be resolved first
     t.host({ type: 'missionVoid', eventId: t.m().events[1].id });
     const before = totals(t.h.state);
     t.h.host({ type: 'show.startAwards' });

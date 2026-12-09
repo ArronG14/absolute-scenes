@@ -74,6 +74,8 @@ export type ShowAction =
   | { type: 'show.declassifiedStep'; step: number }
   | { type: 'show.forceReady'; contestantId: string }
   | { type: 'show.simMission'; kind: 'claim' | 'meeting' }
+  | { type: 'show.practice' }
+  | { type: 'show.endPractice' }
   | { type: 'show.resetProfile'; contestantId: string }
   | { type: 'show.houseRules' }
   | { type: 'show.announceFirstRule' }

@@ -1,10 +1,10 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { E2E_PIN } from '../../playwright.config';
-import { cleanData, kill9, spawnServer, waitHealthy } from './server';
+import { cleanData, kill9, spawnServer, waitHealthy, wport, wdir } from './server';
 
 /** Brute-force protection. Uses its own server so the 60 s lockout can't affect other tests. */
-const PORT = 3202;
-const DATA = 'data/e2e-ratelimit';
+const PORT = wport(3202);
+const DATA = wdir('data/e2e-ratelimit');
 
 test('host PIN is required and brute force is rate-limited', async ({ browser }) => {
   cleanData(DATA);

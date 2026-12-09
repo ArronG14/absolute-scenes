@@ -82,7 +82,8 @@ export function PrivilegeCard({ view, client }: { view: PlayerView; client: Show
   const [text, setText] = useState('');
   const [replace, setReplace] = useState('');
   if (!p) return null;
-  const canWrite = (p.status === 'open' || p.status === 'revise') && (view.phase !== 'game' || view.social.paused);
+  // Phase 4.1: never during a game or the Wheel of Chaos — the form would push the buzzer / spin button off the screen.
+  const canWrite = (p.status === 'open' || p.status === 'revise') && ((view.phase !== 'game' && view.phase !== 'wheel') || view.social.paused);
   const run = (action: Record<string, unknown>) => act.run({ type: 'social', action: { ...action, privilegeId: p.id } as never });
   if (p.status === 'submitted')
     return <div className="privilege-card" data-testid="privilege-card" data-status="submitted">⏳ Your House Rule <b>“{p.proposal?.title}”</b> is with the host…</div>;
@@ -105,7 +106,7 @@ export function PrivilegeCard({ view, client }: { view: PlayerView; client: Show
       <textarea className="field" rows={3} placeholder="The rule…" maxLength={view.social.limits.ruleText} value={text} onChange={(e) => setText(e.target.value)} data-testid="privilege-text" style={{ minHeight: 90 }} />
       {full && (
         <fieldset className="privilege-replace">
-          <legend>Three rules already — pick one to replace</legend>
+          <legend>{rules.length} rules already — pick one to replace</legend>
           {rules.map((r) => (
             <label key={r.id}>
               <input type="radio" name="replace" checked={replace === r.id} onChange={() => setReplace(r.id)} data-testid={`privilege-replace-${r.title}`} /> {r.title}
@@ -167,7 +168,7 @@ export function PhoneMoment({ view }: { view: PlayerView }) {
         text = m.title;
       } else {
         title = mine ? '🔨 Not guilty — you’re free' : reporter ? `🔨 Not guilty — ${m.amount ?? -5} points` : `🔨 ${m.name}: not guilty`;
-        text = reporter ? 'Contempt of Quiz.' : m.title;
+        text = reporter ? 'Wasting police time (−5).' : m.title;
         bg = '#3a3f4a';
       }
       break;
@@ -245,7 +246,7 @@ export function ForfeitCard({ view, client }: { view: PlayerView; client: ShowCl
                     <button className="btn btn-small" data-testid="redeem-immunity" disabled={act.busy} style={{ background: '#14214a', color: '#f7cd68' }} onClick={() => void run({ type: 'redeemImmunity', kind: x.kind, id: x.id })}>🛡 Immunity ({bal})</button>
                   )}
                   {x.kind === 'rule' && x.canSnitch && (
-                    <button className="btn btn-small" data-testid="react-snitches" disabled={act.busy} style={{ background: '#2f8a4e', color: '#fff' }} onClick={() => void run({ type: 'react', power: 'snitches', incidentId: x.id })}>🐀 Snitches{x.snitchTarget ? ` → ${x.snitchTarget}` : ''}</button>
+                    <button className="btn btn-small" data-testid="react-snitches" disabled={act.busy} style={{ background: '#2f8a4e', color: '#fff' }} onClick={() => void run({ type: 'react', power: 'snitches', incidentId: x.id })}>🐀 {x.snitchTarget ? `${x.snitchTarget} does it ×2` : 'Snitches'}</button>
                   )}
                   {x.kind === 'rule' && x.canFrame && (
                     <button className="btn btn-small" data-testid="react-framed" disabled={act.busy} style={{ background: '#c2410c', color: '#fff' }} onClick={() => setFraming(x.id)}>🖼 Framed!</button>

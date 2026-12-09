@@ -15,6 +15,7 @@ export type ShowPhase =
   | 'gameIntro' // per-game title sequence → animated demo → ready hold
   | 'houseRulesIntro' // Game 1 only: House Rules explained, first rule announced
   | 'wheel' // Phase 3: the Wheel of Chaos before each playable round (phones spin, results private)
+  | 'practice' // Phase 4.2: Practice Mode, immediately before Game 01 — nothing counts
   | 'game' // a game module is running
   | 'roundEnd' // ROUND COMPLETE hold → round-winner reveal → House Rule privilege
   | 'transition' // between games: "next up"

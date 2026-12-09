@@ -62,7 +62,7 @@ import { reachedChallenges } from './challenges';
 import { actGames, disabledGames, leaderboardGames, skipDisabled } from './lineup';
 import { bountyMax, wheelDemo, bountyView, effectViews, ensureChaos, finishWheel, hasUnused, openSpins, playerChaos, startWheel, stepEffects } from './chaos';
 import { seedSims, simSeats } from './sims';
-import { allocateMissions, defaultOnboarding, callMeeting, claimMission, closeMissions, declassified, ensureMissions, forceReady, missionStats, MISSIONS, onboardAction, pendingEvents, playerMissions, publicReadiness, readiness, secretTotals, settleSecret, stepMissions } from './missions';
+import { allocateMissions, canPresent, defaultOnboarding, callMeeting, claimMission, closeMissions, declassified, ensureMissions, forceReady, missionStats, MISSIONS, onboardAction, pendingEvents, playerMissions, publicReadiness, readiness, secretTotals, settleSecret, stepMissions } from './missions';
 import { armMemory, currentChallenge, ensureMemory, memoryHost, playerMemory, stepChallenge, stepMemory, stepScenes, type MemoryEnv } from './memory';
 
 export interface EngineEnv {
@@ -124,6 +124,29 @@ function withMissions(env: EngineEnv): SocialState {
   return soc;
 }
 
+/** Host actions that move the running order on (refused while a secret moment waits for the Host's decision). */
+const PROGRESS_ACTIONS = new Set(['show.introduceGame', 'show.introStage', 'show.demoStep', 'show.startGame', 'show.wheel', 'show.wheelOpen', 'show.wheelFinish', 'show.endRound', 'show.revealRound', 'show.roundRule', 'show.startAwards', 'show.endPractice', 'show.practice']);
+
+/**
+ * Phase 4.2: ends Practice Mode — every practice report, claim, meeting, VAR review, takeover and the temporary
+ * practice bounty is discarded, so nothing pending can ever execute a live consequence. Profiles, readiness, rules
+ * and the genuine mission assignments are untouched.
+ */
+function endPractice(s: ShowState, now: number) {
+  const soc = ensureSocial(s);
+  if (soc.practice) soc.practice.endedAt = now;
+  const c = soc.chaos;
+  if (c) {
+    c.cases = c.cases.filter((k) => !k.practice);
+    if (c.bounty?.practice) c.bounty = null;
+    c.bounties = c.bounties.filter((b) => !b.practice);
+  }
+  if (soc.missions) soc.missions.events = soc.missions.events.filter((e) => !e.practice);
+  soc.varLog = (soc.varLog ?? []).filter((v) => !v.practice);
+  soc.overlays = soc.overlays.filter((o) => !o.data.practice && !(o.kind === 'bounty' && c && !c.bounties.some((b) => b.id === o.data.bountyId)));
+  soc.freeze = null;
+}
+
 /** Overlays that hold the game: nothing in the round may move while one is on the TV. */
 const HOLDS_GAME = new Set(['memory', 'missionClaim', 'emergency']);
 const gameHeld = (soc: SocialState) => {
@@ -145,7 +168,7 @@ function stepSecret(s: ShowState, env: EngineEnv): boolean {
   if (stepScenes(s, env.now, (i) => LINEUP[i]?.id ?? '')) changed = true;
   if (stepChallenge(s, env.now)) changed = true;
   if (stepMemory(s, memoryEnv(s, env))) changed = true;
-  if (stepMissions(s, soc, env.whole, env.now)) changed = true;
+  if (stepMissions(s, soc, env.whole, env.now, isSafe(s, env))) changed = true;
   return changed;
 }
 
@@ -407,6 +430,8 @@ const nextImplemented = (env: EngineEnv, from: number) => lineup(env).slice(from
 /** Introduce the game at gameIndex: act title first if this game opens an act not yet shown. */
 function introduce(s: ShowState, env: EngineEnv) {
   const p = ensureProduction(s, env.now);
+  // Phase 4.2: competitive play (and genuine secret missions) starts with Act I / the first game.
+  ensureSocial(s).competitiveAt ??= env.now;
   const entry = lineup(env)[s.gameIndex];
   if (!entry) reject('There are no more games');
   if (!entry.implemented) reject(`${entry.title} is parked — skip it`);
@@ -442,8 +467,29 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
   const p = ensureProduction(s, env.now);
   const now = env.now;
 
+  // Phase 4.2: a claim / meeting / memory question waiting for the Host's decision holds the running order too.
+  const front = shownOverlay(soc);
+  if (front && HOLDS_GAME.has(front.kind) && !front.data.verdict && !front.data.results && PROGRESS_ACTIONS.has(action.type)) reject('Finish the moment on the TV first');
+
   switch (action.type) {
-    // ---- Opening ceremony (Phase 2 §2)
+    // ---- Phase 4.2 Practice Mode (immediately before Game 01; nothing counts)
+    case 'show.practice': {
+      const w = soc.chaos?.wheel;
+      const fromWheel = s.phase === 'wheel' && w?.stage === 'done' && w.then === 'introduce' && !soc.competitiveAt;
+      const fromRules = s.phase === 'houseRulesIntro' && !!soc.firstRuleAt;
+      if (!fromWheel && !fromRules) reject('Practice Mode comes after the opening, just before Game 01');
+      if (soc.competitiveAt) reject('The games have already begun');
+      soc.practice = { startedAt: now, endedAt: null, used: {} };
+      setPhase(s, 'practice', now);
+      break;
+    }
+    case 'show.endPractice': {
+      if (s.phase !== 'practice') reject('Practice Mode isn’t on');
+      endPractice(s, now);
+      introduce(s, env); // Act I → Game 01, the normal way (genuine missions count from here)
+      break;
+    }
+
     case 'show.startTrailer':
       if (s.phase !== 'lobby') reject('The trailer can only start from the lobby');
       if (s.contestants.length < capacity() || s.contestants.some((c) => !c.profileAt)) reject('Waiting for every contestant to register');
@@ -834,6 +880,8 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
         s.gameIndex = lineupNow.length;
         s.game = null;
         clearSecretPresentations(soc);
+      if (s.phase === 'practice' || soc.practice?.endedAt === null) endPractice(s, now);
+      soc.competitiveAt ??= now;
         p.declassified = null;
         if (soc.missions) soc.missions.closedAt = null;
         p.introsDone = true;
@@ -868,6 +916,8 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       soc.paused = null;
       soc.overlays = soc.overlays.filter((o) => o.kind === 'leaderboard' && o.shownAt === null ? false : !PRIORITY_OVERLAYS.has(o.kind) && o.kind !== 'pause' && o.kind !== 'intermission');
       clearSecretPresentations(soc);
+      if (s.phase === 'practice' || soc.practice?.endedAt === null) endPractice(s, now);
+      soc.competitiveAt ??= now;
       // …and, in rehearsal, still gives the round what the real show would: LEFT HAND ONLY in force and its
       // own Wheel of Chaos (straight to the spins — the seven demos belong to the opening segment).
       if (env.rehearsal) {
@@ -937,6 +987,16 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       if (!sims.length) reject('No simulated seats');
       const m = ensureMissions(soc);
       const rnd = env.random ?? Math.random;
+      if (s.phase === 'practice') {
+        // Practice Mode: the sims make practice submissions (never a real mission), one per control each.
+        const used = (id: string, ctl: string) => (soc.practice?.used[id] ?? []).includes(ctl);
+        const ctl = action.kind === 'claim' ? 'claim' : 'meeting';
+        const by = sims.find((c) => !used(c.id, ctl));
+        if (!by) reject('Every simulated seat has already tried that');
+        if (ctl === 'claim') claimMission(s, soc, by.id, 'practice', now);
+        else callMeeting(s, soc, by.id, s.contestants.find((c) => c.id !== by.id)!.id, now);
+        break;
+      }
       if (action.kind === 'claim') {
         const opts = sims.flatMap((c) => (m.assigned[c.id] ?? []).filter((id) => m.records[id]?.status === 'active').map((id) => ({ c, id })));
         if (!opts.length) reject('The simulated seats have no active missions left');
@@ -1345,7 +1405,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
           secretTotals: secretTotals(state),
           stats: missionStats(state),
           memoryPlan: state.phase === 'game' ? (soc.memory?.plan[state.gameIndex] ? { status: soc.memory.plan[state.gameIndex].status, note: soc.memory.plan[state.gameIndex].note } : null) : null,
-          presentable: ['actTitle', 'gameIntro', 'game', 'roundEnd', 'transition'].includes(state.phase) && isSafe(state, env) && !soc.overlays.length,
+          presentable: canPresent(state, isSafe(state, env), env.now),
         },
         game: gameView(viewer),
       };
@@ -1439,7 +1499,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
       const forfeits = [
         ...soc.incidents
           .filter((i) => !i.voided && i.offenderId === me.id && (i.forfeit ?? (i.waived ? 'waived' : 'outstanding')) === 'outstanding')
-          .map((i) => ({ id: i.id, kind: 'rule' as const, title: i.ruleTitle, at: i.at, units: i.units ?? 1, reason: null, canSnitch: snitch && (i.source === 'host' || !!i.reporterId), snitchTarget: i.source === 'host' ? env.whole.hostName : (s0(i.reporterId)), canFrame: framed, canBuy: true })),
+          .map((i) => ({ id: i.id, kind: 'rule' as const, title: i.ruleTitle, at: i.at, units: i.units ?? 1, reason: null, canSnitch: snitch && i.source !== 'host' && !!i.reporterId, snitchTarget: i.source !== 'host' ? s0(i.reporterId) : null, canFrame: framed, canBuy: true })),
         ...soc.headmaster.filter((h) => !h.voided && h.loserId === me.id && (h.forfeit ?? 'outstanding') === 'outstanding').map((h) => ({ id: h.id, kind: 'headmaster' as const, title: 'Headmaster detention', at: h.at, units: 1, reason: null, canSnitch: false, snitchTarget: null, canFrame: false, canBuy: false })),
         ...(soc.chaos?.extras ?? [])
           .filter((x) => x.holderId === me.id && x.status === 'outstanding')

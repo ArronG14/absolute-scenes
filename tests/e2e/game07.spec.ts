@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import fs from 'node:fs';
-import { hostBtn, hostScore, jumpToGame, openShow, finishRound } from './fixtures';
+import { hostBtn, hostScore, jumpToGame, openShow, finishRound, settle } from './fixtures';
 
 /**
  * Game 07 — The Specialist Round across five browser sessions (QB_TEST_TIMINGS:
@@ -43,18 +43,18 @@ test('Game 07: four timed turns, instant judging, expiry final question, undo, g
   await show.shot(host, 'g07-00-host-import');
 
   await jumpToGame(show, 7, false);
-  await tv.waitForTimeout(1200);
+  await settle(tv, 1200);
   await show.shot(tv, 'g07-01-intro');
   await host.getByTestId('host-start-game').click();
   await expect(tv.getByTestId('spec-select')).toBeVisible();
-  await tv.waitForTimeout(900);
+  await settle(tv, 900);
   await show.shot(tv, 'g07-02-select');
 
   // ---- Turn 1: Alice (Friends) — instant judging, double-tap protection, undo, expiry with a final answer.
   await host.getByTestId(`host-spec-pick-${A.name}`).click();
   await expect(tv.getByTestId('spec-title-card')).toBeVisible();
   await expect(host.getByTestId('host-spec-question')).toHaveText(friends[0].question); // preview
-  await tv.waitForTimeout(1800);
+  await settle(tv, 1800);
   await show.shot(tv, 'g07-03-title-card');
   await host.getByTestId('host-spec-start').click();
   await expect(tv.getByTestId('spec-active')).toBeVisible();
@@ -111,7 +111,7 @@ test('Game 07: four timed turns, instant judging, expiry final question, undo, g
   await expect(tv.getByTestId('spec-active')).toHaveAttribute('data-expired', 'true', { timeout: 15_000 });
   await expect(tv.getByTestId('spec-finish-question')).toBeVisible();
   await expect(host.getByTestId('host-spec-expired')).toBeVisible();
-  await tv.waitForTimeout(500);
+  await settle(tv, 500);
   await show.shot(tv, 'g07-05-finish-question');
   await show.shot(host, 'g07-05-host-expired');
   await host.getByTestId('host-spec-correct').click(); // the final answer
@@ -120,7 +120,7 @@ test('Game 07: four timed turns, instant judging, expiry final question, undo, g
   await expect(tv.getByTestId('spec-points')).toHaveText('15'); // 3 correct × 5 (an incorrect and a pass: no perfect bonus)
   await expect(tv.getByTestId('spec-breakdown')).toContainText('5 of 30 resolved · 75% accuracy');
   await expect(tv.getByTestId('spec-title')).toHaveText('QUESTIONABLE SPECIALISM');
-  await tv.waitForTimeout(1500);
+  await settle(tv, 1500);
   await show.shot(tv, 'g07-06-results');
   await expect(A.page.getByTestId('player-result')).toBeVisible();
   expect(await hostScore(host, A.name)).toBe(15);
@@ -136,7 +136,7 @@ test('Game 07: four timed turns, instant judging, expiry final question, undo, g
   await expect(tv.getByTestId('spec-end-reason')).toHaveText('ALL 30 ANSWERED!');
   await expect(tv.getByTestId('spec-clean-sweep')).toBeVisible();
   await expect(tv.getByTestId('spec-perfect-round')).toHaveCount(0); // superseded, never both
-  await tv.waitForTimeout(2200);
+  await settle(tv, 2200);
   await show.shot(tv, 'g07-07-clean-sweep');
   for (const f of [tvFrames, ...players.map((p) => p.frames)]) expect(f.join('')).not.toContain('Test guest question');
   await openDrawer(host);
@@ -163,7 +163,7 @@ test('Game 07: four timed turns, instant judging, expiry final question, undo, g
   await expect(tv.getByTestId('spec-achievement-perfect-round')).toBeVisible();
   await expect(tv.getByTestId('spec-points')).toHaveText('25');
   await expect(tv.getByTestId('spec-score-breakdown')).toContainText('+10 perfect round');
-  await tv.waitForTimeout(1700);
+  await settle(tv, 1700);
   await show.shot(tv, 'g07-08-perfect-round');
   await hostBtn(host, 'host-spec-next').click();
 
@@ -175,7 +175,7 @@ test('Game 07: four timed turns, instant judging, expiry final question, undo, g
   await expect(tv.getByTestId(`spec-row-${D.name}`)).toHaveAttribute('data-rank', '2');
   await expect(tv.getByTestId(`spec-row-${A.name}`)).toHaveAttribute('data-rank', '3');
   await expect(tv.getByTestId(`spec-row-${B.name}`)).toHaveAttribute('data-rank', '4');
-  await tv.waitForTimeout(2500);
+  await settle(tv, 2500);
   await show.shot(tv, 'g07-09-leaderboard');
   expect(await hostScore(host, A.name)).toBe(15);
   expect(await hostScore(host, D.name)).toBe(25);

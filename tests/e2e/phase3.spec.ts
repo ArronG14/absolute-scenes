@@ -1,7 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import fs from 'node:fs';
 import { E2E_PIN } from '../../playwright.config';
-import { SCREEN_DIR, hostAct, openShow, primary, runCeremony, type Show } from './fixtures';
+import { SCREEN_DIR, hostAct, openShow, primary, runCeremony, type Show, settle } from './fixtures';
 
 /**
  * Phase 3 — The Chaos Expansion, end to end with a TV, an iPad host and three
@@ -44,14 +44,14 @@ test('Phase 3: wheel, reports and verdicts, bounty, powers and banners @webkit',
   await tv.waitForTimeout(4000);
   await expect(tv.getByTestId('tv-host-entrance')).toBeVisible(); // still holding — no auto-advance
   await primary(pad, /Headmaster Rule/);
-  await tv.waitForTimeout(5500);
+  await settle(tv, 5500);
   await shot(tv, '01a-tv-headmaster-rule');
   await primary(pad, /House Rules/);
   await expect(tv.getByTestId('tv-house-rules-intro')).toContainText('Snitch');
-  await tv.waitForTimeout(1800);
+  await settle(tv, 1800);
   await shot(tv, '01-tv-house-rules-reporting');
   await pad.getByTestId('host-first-rule').click();
-  await tv.waitForTimeout(2500);
+  await settle(tv, 2500);
   await shot(tv, '01b-tv-first-rule');
   await hostAct({ ...show, host: pad }, 'dismissFront');
   await primary(pad, /Wheel of Chaos/);
@@ -74,7 +74,7 @@ test('Phase 3: wheel, reports and verdicts, bounty, powers and banners @webkit',
   await shot(A.page, '03-phone-wheel-spin');
   for (const p of players) await p.page.getByTestId('wheel-spin').click();
   await expect(A.page.getByTestId('wheel-phone')).toHaveAttribute('data-state', 'spinning');
-  await A.page.waitForTimeout(1500);
+  await settle(A.page, 1500);
   await shot(A.page, '03b-phone-wheel-spinning');
   await expect(tv.getByTestId('tv-wheel-seat-keira')).toHaveAttribute('data-spun', 'yes');
   await shot(tv, '04-tv-wheel-spinning');
@@ -87,7 +87,10 @@ test('Phase 3: wheel, reports and verdicts, bounty, powers and banners @webkit',
   await expect(tv.getByTestId('ov-power-tutorial')).toHaveCount(0);
   await shot(tv, '06-tv-powers-sealed');
   await shot(pad, '07-ipad-wheel-done');
-  await primary(pad, /Act One/);
+  // Phase 4.2: Practice Mode sits between the sealed first wheel and Act I.
+  await primary(pad, /Practice Mode/);
+  await expect(tv.getByTestId('tv-practice')).toBeVisible();
+  await primary(pad, /END PRACTICE/);
   await expect(tv.getByTestId('tv-act-title')).toBeVisible();
   await primary(pad, /Game 1/);
   await pad.getByTestId('host-show-demo').click();
@@ -99,31 +102,33 @@ test('Phase 3: wheel, reports and verdicts, bounty, powers and banners @webkit',
   await expect(A.page.getByTestId('report-button')).toBeVisible();
   await A.page.getByTestId('report-button').click();
   await A.page.getByTestId('report-who-keisha').click();
-  await A.page.waitForTimeout(400);
+  await settle(A.page, 400);
   await shot(A.page, '08-phone-report-sheet');
   await A.page.locator('[data-testid^="report-rule-"]').first().click();
   await expect(tv.getByTestId('ov-accusation')).toHaveAttribute('data-verdict', 'pending');
   await expect(A.page.getByTestId('my-case')).toHaveAttribute('data-status', 'pending');
-  await tv.waitForTimeout(1500);
+  await settle(tv, 1500);
   await shot(tv, '09-tv-awaiting-verdict');
   await expect(pad.getByTestId('host-verdicts')).toBeVisible();
   await shot(pad, '10-ipad-verdict-desk');
   await pad.getByTestId('host-verdict-guilty').click();
   await expect(tv.getByTestId('ov-accusation')).toHaveAttribute('data-verdict', 'guilty');
-  await tv.waitForTimeout(1200);
+  await settle(tv, 1200);
   await shot(tv, '11-tv-guilty');
   await expect(B.page.getByTestId('forfeit-card')).toBeVisible({ timeout: 10_000 });
   await shot(B.page, '12-phone-forfeit');
-  await expect(tv.getByTestId('ov-accusation')).toHaveCount(0, { timeout: 10_000 });
+  await pad.getByTestId('host-overlay-continue').click(); // Correction 01: the verdict holds until the Host clears it
+  await expect(tv.getByTestId('ov-accusation')).toHaveCount(0);
   await D.page.getByTestId('report-button').click();
   await D.page.getByTestId('report-who-alise').click();
   await D.page.locator('[data-testid^="report-rule-"]').first().click();
   await pad.getByTestId('host-verdict-not-guilty').click();
   await expect(tv.getByTestId('ov-accusation')).toHaveAttribute('data-verdict', 'notGuilty');
-  await tv.waitForTimeout(1200);
+  await settle(tv, 1200);
   await shot(tv, '13-tv-not-guilty');
   await expect(D.page.getByTestId('my-case')).toHaveAttribute('data-status', 'notGuilty');
-  await expect(tv.getByTestId('ov-accusation')).toHaveCount(0, { timeout: 10_000 });
+  await pad.getByTestId('host-overlay-continue').click(); // Correction 01: the verdict holds until the Host clears it
+  await expect(tv.getByTestId('ov-accusation')).toHaveCount(0);
 
   // ---- The Headmaster's Bounty: wanted poster → first-time tutorial (real amounts) → banner → successful claim
   await pad.getByTestId('host-fab-chaos').click();
@@ -132,11 +137,11 @@ test('Phase 3: wheel, reports and verdicts, bounty, powers and banners @webkit',
   await shot(pad, '14-ipad-bounty-control');
   await pad.getByTestId('host-bounty-place').click();
   await expect(tv.getByTestId('ov-bounty')).toBeVisible();
-  await tv.waitForTimeout(2000);
+  await settle(tv, 2000);
   await shot(tv, '15-tv-wanted-poster');
   await expect(tv.getByTestId('ov-bounty-tutorial')).toBeVisible({ timeout: 12_000 });
   await expect(tv.locator('[data-testid="ov-bounty-tutorial"][data-beat="3"]')).toBeVisible({ timeout: 16_000 });
-  await tv.waitForTimeout(800);
+  await settle(tv, 800);
   await shot(tv, '16-tv-bounty-tutorial-stakes');
   await pad.getByTestId('host-overlay-continue').click();
   await expect(tv.getByTestId('tv-bounty-banner')).toBeVisible();
@@ -148,12 +153,12 @@ test('Phase 3: wheel, reports and verdicts, bounty, powers and banners @webkit',
   await hostAct({ ...show, host: pad }, { type: 'test.givePower', contestantId: 'keisha', kind: 'silence' });
   await hostAct({ ...show, host: pad }, { type: 'test.givePower', contestantId: 'keisha', kind: 'framed' });
   await A.page.getByTestId('powers-button').click();
-  await A.page.waitForTimeout(400);
+  await settle(A.page, 400);
   await shot(A.page, '17-phone-inventory');
   await A.page.getByTestId('power-use-partners').first().click();
   await A.page.getByTestId('power-target-keira').click();
   await expect(tv.getByTestId('ov-power-activated')).toHaveAttribute('data-power', 'partners');
-  await tv.waitForTimeout(1500);
+  await settle(tv, 1500);
   await shot(tv, '18-tv-partners-announced');
   await B.page.getByTestId('powers-button').click();
   await B.page.getByTestId('power-use-silence').first().click();
@@ -161,7 +166,7 @@ test('Phase 3: wheel, reports and verdicts, bounty, powers and banners @webkit',
   await expect(tv.getByTestId('tv-effect-silence')).toBeVisible({ timeout: 12_000 });
   await expect(tv.getByTestId('tv-effect-partners')).toBeVisible();
   await expect(tv.getByTestId('ov-power-activated')).toHaveCount(0, { timeout: 12_000 });
-  await tv.waitForTimeout(800);
+  await settle(tv, 800);
   await shot(tv, '19-tv-banners-over-ready');
   // A bounty claim on Kiki (whom Lisey chained to herself): guilty → reward. One-way Partners: Kiki's own offence
   // never reaches Lisey (only Lisey's offences would be shared with Kiki).
@@ -169,7 +174,7 @@ test('Phase 3: wheel, reports and verdicts, bounty, powers and banners @webkit',
   await B.page.locator('[data-testid^="report-rule-"]').first().click();
   await pad.getByTestId('host-verdict-guilty').click();
   await expect(tv.getByTestId('ov-accusation')).toHaveAttribute('data-verdict', 'guilty');
-  await tv.waitForTimeout(1200);
+  await settle(tv, 1200);
   await shot(tv, '20-tv-bounty-claimed');
   await expect(tv.getByTestId('tv-bounty-banner')).toHaveCount(0);
   await expect(D.page.getByTestId('forfeit-card')).toBeVisible({ timeout: 10_000 });

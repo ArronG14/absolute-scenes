@@ -5,6 +5,15 @@ import { E2E_PIN } from '../../playwright.config';
 export const TV_VIEWPORT = { width: 1920, height: 1080 };
 export const PHONE_VIEWPORT = { width: 390, height: 844 };
 export const SCREEN_DIR = 'test-screens';
+/**
+ * Screenshots for visual review are taken only when E2E_SHOTS=1 (npm run test:e2e:shots). A normal regression
+ * skips them AND the pauses that only let an animation settle for the picture (settle()); every functional wait
+ * and assertion still runs.
+ */
+export const SHOTS = process.env.E2E_SHOTS === '1';
+export async function settle(page: Page, ms: number) {
+  if (SHOTS) await page.waitForTimeout(ms);
+}
 
 export interface Player {
   name: string;
@@ -102,7 +111,7 @@ export async function openShow(
     contexts,
     joinUrl,
     async shot(page, name) {
-      await page.screenshot({ path: `${SCREEN_DIR}/${name}.png` });
+      if (SHOTS) await page.screenshot({ path: `${SCREEN_DIR}/${name}.png` });
     },
     async close() {
       await Promise.all(contexts.map((c) => c.close()));

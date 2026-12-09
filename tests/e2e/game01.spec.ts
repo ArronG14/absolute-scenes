@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { hostBtn, hostScore, next, openShow, startGame01, type Player, type Show, finishRound } from './fixtures';
+import { expect, test, type Page } from './test';
+import { hostBtn, hostScore, next, openShow, startGame01, type Player, type Show, finishRound, settle } from './fixtures';
 
 /**
  * Full Game 01 run across five independent browser contexts:
@@ -168,7 +168,7 @@ test('Game 01: all 20 questions, four stages, host-controlled, correct points', 
   pts[A.name] += 10;
   await expect(tv.getByTestId('revealed-answer')).toHaveCount(3);
   await expect(tv.getByTestId('answer-banner')).toContainText('Spain');
-  await tv.waitForTimeout(3200);
+  await settle(tv, 3200);
   await show.shot(tv, '09-tv-typed-reveal');
   await expect(A.page.getByTestId('player-result')).toContainText('+10');
   await next(show);
@@ -229,7 +229,7 @@ test('Game 01: all 20 questions, four stages, host-controlled, correct points', 
     pts[A.name] += 10;
     if (i > 0) pts[D.name] += 10;
     if (i === 0) {
-      await tv.waitForTimeout(1500);
+      await settle(tv, 1500);
       await show.shot(tv, '11-tv-mc-reveal');
       await expect(D.page.getByTestId('player-result')).toHaveAttribute('data-correct', 'false');
     }

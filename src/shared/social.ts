@@ -13,7 +13,7 @@ export interface WholeShowConfig {
   hostName: string;
   /** Full name for the host entrance / credits. */
   hostFullName: string;
-  /** Ordinary House Rules active at once (Phase 3: two; the Headmaster is separate). */
+  /** Ordinary House Rules active at once (Phase 4.1: three; the Headmaster is separate). */
   maxRules: number;
   /**
    * Phase 3.1: lineup ids left out of this show (the game stays in the code, content and tests).
@@ -143,6 +143,8 @@ export interface VarReview {
   eventId?: string;
   /** Contextual verdict given at the end of the review (guilty / notGuilty / confirmed / denied). */
   verdict?: string | null;
+  /** Phase 4.2: made during Practice Mode (removed when practice ends; never in any statistic). */
+  practice?: boolean;
 }
 
 export interface ImmunityGrant {
@@ -253,6 +255,10 @@ export interface SocialState {
   missions?: MissionsState;
   /** Phase 3.3: Were You Paying Attention? */
   memory?: MemoryState;
+  /** Phase 4.2: Practice Mode (immediately before Game 01) — participation and the temporary practice bounty. */
+  practice?: { startedAt: number; endedAt: number | null; used: Record<string, string[]> } | null;
+  /** Phase 4.2: competitive play has begun (Practice Mode ended, or Act I / a rehearsal jump) — genuine missions count. */
+  competitiveAt?: number | null;
 }
 
 /** TV audio mix (host-controlled). `stopSeq` bumps to stop everything now. */

@@ -116,12 +116,16 @@ export function MissionClaim({ d, shownAt, view }: { d: D; shownAt: number; view
   const v = d.verdict as 'approved' | 'denied' | null;
   useOnce(`${d.eventId}:in`, shownAt, view.serverNow, () => playCue('suspense', { duck: true }));
   useOnce(v ? `${d.eventId}:${v}` : null, d.verdictAt, view.serverNow, () => playCue(v === 'approved' ? 'applauseHuge' : 'sadTrombone', { duck: true }));
+  useOnce(d.stage === 'var' ? `${d.eventId}:var` : null, d.varAt, view.serverNow, () => playCue('varSting', { duck: true }));
   const c = d.claimant;
+  // Phase 4.2: the optional contextual VAR on a completion claim (the verdict then lands on this card).
+  if (d.stage === 'var' && !v) return <Var decision={null} context={`Checking the eligibility of ${c.name}’s secret mission completion claim`} people={[c]} testid="ov-claim-var" />;
+  const practice = !!d.practice;
   return (
-    <div style={{ ...full, background: v === 'approved' ? '#1d5a35' : v === 'denied' ? '#3a3f4a' : '#1a1714' }} data-testid="ov-mission-claim" data-verdict={v ?? 'pending'}>
+    <div style={{ ...full, background: v === 'approved' ? '#1d5a35' : v === 'denied' ? '#3a3f4a' : '#1a1714' }} data-testid="ov-mission-claim" data-verdict={v ?? 'pending'} data-practice={practice ? 'yes' : 'no'}>
       <ClassifiedTexture />
       <div style={{ position: 'absolute', left: 0, right: 0, top: 70 }}>
-        <Big size={150} colour={v === 'denied' ? CREAM : GOLD}>{v === 'approved' ? 'Mission complete!' : v === 'denied' ? 'Claim denied' : 'Mission completed?'}</Big>
+        <Big size={150} colour={v === 'denied' ? CREAM : GOLD}>{v === 'approved' ? (practice ? 'Mission approved' : 'Mission complete!') : v === 'denied' ? 'Claim denied' : 'Mission completed?'}</Big>
       </div>
       <div style={{ position: 'absolute', left: 140, top: 330, display: 'flex', alignItems: 'center', gap: 50 }}>
         <motion.div initial={{ scale: 0, rotate: -8 }} animate={{ scale: 1, rotate: -3 }} transition={spring.pop} style={{ textAlign: 'center' }}>
@@ -135,14 +139,20 @@ export function MissionClaim({ d, shownAt, view }: { d: D; shownAt: number; view
               <motion.div animate={{ opacity: [0.5, 1, 0.5] }} transition={{ duration: 1.6, repeat: Infinity }} className="display" style={{ fontSize: 60, color: YELLOW, marginTop: 30, textShadow: inkOutline(4, INK, 6, 10) }}>AWAITING THE HOST’S VERDICT</motion.div>
             </>
           )}
-          {v === 'approved' && (
+          {v === 'approved' && practice && (
+            <div className="display" data-testid="ov-mission-practice" style={{ fontSize: 66, color: '#fff', lineHeight: 1.05 }}>
+              {c.name} successfully completed a practice secret mission.
+              <div style={{ fontSize: 44, color: GOLD, marginTop: 16 }}>Practice only — no points awarded.</div>
+            </div>
+          )}
+          {v === 'approved' && !practice && (
             <motion.div initial={{ y: 40, opacity: 0, rotate: 2 }} animate={{ y: 0, opacity: 1, rotate: -1 }} transition={spring.soft} style={{ ...dossierCard, maxWidth: 1080 }} data-testid="ov-mission-revealed">
               <div className="label" style={{ fontSize: 26, color: RED }}>Declassified objective</div>
               <div className="display" style={{ fontSize: 80, lineHeight: 0.95, textTransform: 'uppercase' }}>{d.title}</div>
               <div style={{ fontSize: 40, fontWeight: 700, marginTop: 12, lineHeight: 1.2 }}>{d.objective}</div>
             </motion.div>
           )}
-          {v === 'denied' && <div className="display" style={{ fontSize: 70, color: CREAM, lineHeight: 1.05 }}>Not this time. The mission stays secret… and stays live.</div>}
+          {v === 'denied' && <div className="display" style={{ fontSize: 70, color: CREAM, lineHeight: 1.05 }}>{practice ? 'Not this time. (Practice only — nothing counts.)' : 'Not this time. The mission stays secret… and stays live.'}</div>}
         </div>
       </div>
       {v && <Stamp colour={v === 'approved' ? MINT : RED} size={150} rotate={-12} style={{ position: 'absolute', right: 110, bottom: 90 }} testid="ov-mission-stamp">{v === 'approved' ? 'APPROVED' : 'DENIED'}</Stamp>}
@@ -189,14 +199,46 @@ export function Emergency({ d, shownAt, view }: { d: D; shownAt: number; view: T
           </motion.div>
         ) : v === 'confirmed' ? (
           <motion.div initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring.soft} style={{ ...dossierCard, maxWidth: 1500 }} data-testid="ov-exposed-objective">
-            <div className="label" style={{ fontSize: 26, color: RED }}>{b.name}’s secret mission</div>
+            <div className="label" style={{ fontSize: 26, color: RED }}>{d.practice ? 'Practice only — no real mission revealed' : `${b.name}’s secret mission`}</div>
             <div className="display" style={{ fontSize: 70, lineHeight: 0.95, textTransform: 'uppercase' }}>{d.title}</div>
             <div style={{ fontSize: 36, fontWeight: 700, marginTop: 8, lineHeight: 1.2 }}>{d.objective}</div>
           </motion.div>
         ) : (
-          <div className="display" style={{ fontSize: 64, color: CREAM, textAlign: 'center', lineHeight: 1.05 }}>No mission revealed. {a.name} pays the price.</div>
+          <div className="display" style={{ fontSize: 64, color: CREAM, textAlign: 'center', lineHeight: 1.05 }}>{d.practice ? 'No mission revealed. (Practice only — no penalty.)' : `No mission revealed. ${a.name} pays the price.`}</div>
         )}
       </div>
+    </div>
+  );
+}
+
+// ================================================================= PRACTICE MODE (Phase 4.2)
+
+export function PracticeScene({ view }: { view: TvView }) {
+  useOnce('practice-in', view.production.phaseAt, view.serverNow, () => playCue('gameTitle', { duck: false }));
+  return (
+    <div style={{ ...full, background: '#0f5c4d' }} data-testid="tv-practice">
+      <Sunburst colour="rgba(255,255,255,0.06)" rays={26} speed={90} />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 56, borderBottom: `8px solid ${INK}`, overflow: 'hidden' }}><Stripes a={MINT} b={INK} /></div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 200 }}>
+        <Big size={230} colour={MINT}>Practice mode</Big>
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8 }} className="serif" style={{ textAlign: 'center', fontSize: 70, color: '#fff', marginTop: 24 }}>All the drama. None of the consequences.</motion.div>
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.6 }} className="display" style={{ textAlign: 'center', fontSize: 64, color: GOLD, marginTop: 40, textTransform: 'uppercase' }}>Nothing counts. Try out your controls.</motion.div>
+      </div>
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 90, display: 'flex', justifyContent: 'center', gap: 40 }}>
+        {['🚨 Report', '🤫 Mission claim', '🚨 Emergency meeting'].map((x, i) => (
+          <motion.div key={x} initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 2 + i * 0.15, ...spring.soft }} className="display" style={{ background: CREAM, color: INK, border: `7px solid ${INK}`, boxShadow: `9px 9px 0 ${INK}`, borderRadius: 16, padding: '10px 26px 14px', fontSize: 44 }}>{x}</motion.div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A clear PRACTICE indicator on every TV screen (scene and takeovers) while Practice Mode is on. */
+export function PracticeBadge({ view }: { view: TvView }) {
+  if (view.phase !== 'practice') return null;
+  return (
+    <div data-testid="tv-practice-badge" className="display" style={{ position: 'absolute', left: 40, top: 0, zIndex: 96, background: MINT, color: INK, border: `5px solid ${INK}`, borderTop: 0, padding: '4px 24px 8px', fontSize: 34, textTransform: 'uppercase' }}>
+      🧪 Practice · nothing counts
     </div>
   );
 }

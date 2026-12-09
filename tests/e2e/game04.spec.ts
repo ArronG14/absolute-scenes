@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import fs from 'node:fs';
-import { hostBtn, hostScore, jumpToGame, openShow, finishRound } from './fixtures';
+import { hostBtn, hostScore, jumpToGame, openShow, finishRound, settle } from './fixtures';
 import { scoreShot } from '../../src/engine/games/shotInTheDark/engine';
 
 /** Game 04 — A Shot in the Dark across five independent browser sessions. */
@@ -23,7 +23,7 @@ test('Game 04: guesses held before the answer, rolling reveal, precision tiers, 
   };
 
   await jumpToGame(show, 3, false);
-  await tv.waitForTimeout(1300);
+  await settle(tv, 1300);
   await show.shot(tv, 'g04-01-intro');
   await host.getByTestId('host-start-game').click();
   await expect(tv.getByTestId('question-ready')).toBeVisible();
@@ -45,7 +45,7 @@ test('Game 04: guesses held before the answer, rolling reveal, precision tiers, 
   await expect(tv.getByTestId('sitd-stage')).toHaveAttribute('data-phase', 'guesses', { timeout: 12_000 });
   await expect(tv.getByTestId(`sitd-guess-${D.name}`)).toHaveText('2,700');
   await expect(tv.getByTestId(`sitd-guess-${A.name}`)).toHaveText('2,617');
-  await tv.waitForTimeout(1500);
+  await settle(tv, 1500);
   await show.shot(tv, 'g04-03-guesses-held');
   // The answer stays hidden — no automatic reveal, not even in the network payloads.
   await expect(tv.getByTestId('sitd-answer')).toHaveCount(0);
@@ -66,7 +66,7 @@ test('Game 04: guesses held before the answer, rolling reveal, precision tiers, 
   await expect(tv.getByTestId(`sitd-total-${B.name}`)).toHaveText('+11');
   await expect(tv.getByTestId(`sitd-total-${D.name}`)).toHaveText('+1');
   await expect(tv.getByTestId(`sitd-bullseye-${A.name}`)).toBeVisible({ timeout: 6000 });
-  await tv.waitForTimeout(900);
+  await settle(tv, 900);
   await show.shot(tv, 'g04-06-bullseye');
   tally(0, { [A.name]: 2617, [B.name]: 2600, [D.name]: 2700 });
   await expect(A.page.getByTestId('player-result')).toHaveAttribute('data-total', '23');
@@ -89,7 +89,7 @@ test('Game 04: guesses held before the answer, rolling reveal, precision tiers, 
   await hostBtn(host, 'host-reveal').click();
   await expect(tv.getByTestId(`sitd-bullseye-${A.name}`)).toBeVisible({ timeout: 8000 });
   await expect(tv.getByTestId(`sitd-bullseye-${B.name}`)).toBeVisible({ timeout: 8000 });
-  await tv.waitForTimeout(800);
+  await settle(tv, 800);
   await show.shot(tv, 'g04-08-second-bullseye');
   tally(1, { [A.name]: answers[1], [B.name]: answers[1] + 1, [D.name]: 0 });
 
@@ -105,7 +105,7 @@ test('Game 04: guesses held before the answer, rolling reveal, precision tiers, 
   await expect(tv.getByTestId(`sitd-card-${B.name}`)).toHaveAttribute('data-tier', 'impressive');
   await expect(tv.getByTestId(`sitd-card-${A.name}`)).toHaveAttribute('data-tier', 'ridiculous');
   tally(2, { [A.name]: a3 + Math.floor(a3 * 0.008), [B.name]: Math.round(a3 * 1.025), [D.name]: null });
-  await tv.waitForTimeout(4500);
+  await settle(tv, 4500);
   await show.shot(tv, 'g04-09-impressive-missing');
 
   // ---- Q4–Q10: quick rounds.

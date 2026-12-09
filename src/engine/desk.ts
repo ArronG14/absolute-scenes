@@ -24,7 +24,7 @@ type Btn = { label: string; action: ShowAction; testid: string };
 
 const OVERLAY_NAMES: Record<string, string> = {
   powerActivated: 'a power going off',
-  accusation: 'a report',
+  accusation: 'the report verdict',
   ruleAnnounce: 'the House Rule proclamation',
   ruleRepealed: 'the repeal',
   shotTime: 'Shot Time',
@@ -227,10 +227,25 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
         cueText = 'Everyone spins on their phone. Prizes are secret until used.';
         if (spun >= n) primary = btn('Seal the wheel ▶', { type: 'show.wheelFinish' }, 'host-wheel-finish');
         else secondary.push(btn('Spin for anyone missing & seal', { type: 'show.wheelFinish' }, 'host-wheel-finish'));
+      } else if (w.then === 'introduce' && !soc.competitiveAt) {
+        // Phase 4.2: the first wheel closes the opening → Practice Mode, then Game 01.
+        cueText = 'Powers sealed. Now a practice: nothing counts — try your controls, grass each other up, call an emergency meeting.';
+        upNext = 'Practice Mode, then Game 01';
+        primary = btn('🧪 Practice Mode ▶', { type: 'show.practice' }, 'host-practice');
+        secondary.push(btn(`Skip practice → ${nextGameLabel()}`, { type: 'show.introduceGame' }, 'host-wheel-next'));
       } else {
         cueText = 'Powers sealed. On with the show.';
         primary = btn(`${w.then === 'ready' ? 'Game 1 — ready to play' : nextGameLabel()} ▶`, { type: 'show.introduceGame' }, 'host-wheel-next');
       }
+      break;
+    }
+    case 'practice': {
+      const used = soc.practice?.used ?? {};
+      const tried = Object.values(used).reduce((n, x) => n + x.length, 0);
+      nowShowing = '🧪 PRACTICE MODE — nothing counts';
+      cueText = 'Nothing counts yet. Try out your controls, grass each other up and call an emergency meeting. Demo a called-out report with “Caught by”, VAR, and a practice bounty if you like.';
+      upNext = `${nextGameLabel()} (${tried} practice ${tried === 1 ? 'try' : 'tries'} so far)`;
+      primary = btn('END PRACTICE & BEGIN GAME 01 ▶', { type: 'show.endPractice' }, 'host-end-practice');
       break;
     }
     case 'game':
@@ -379,7 +394,7 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
       o.autoMs === null &&
       o.kind !== 'pause' &&
       o.kind !== 'intermission' &&
-      o.kind !== 'accusation' &&
+      !(o.kind === 'accusation' && !o.data.verdict) &&
       !(o.kind === 'var' && !o.data.decision) &&
       // Phase 3.3: these hold for the host's decision first; once decided, Continue clears them.
       !(o.kind === 'memory' && !o.data.results) &&
@@ -391,12 +406,12 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
     if (primary) secondary.unshift({ ...primary, testid: `${primary.testid}-after` });
     primary = null;
     const st = String(secretOn.data.stage ?? '');
-    nowShowing = secretOn.kind === 'memory' ? '🧠 WERE YOU PAYING ATTENTION?' : secretOn.kind === 'missionClaim' ? '🤫 MISSION COMPLETED?' : st === 'meeting' ? '🚨 EMERGENCY MEETING' : '📹 VAR · secret mission exposure';
+    nowShowing = secretOn.kind === 'memory' ? '🧠 WERE YOU PAYING ATTENTION?' : secretOn.kind === 'missionClaim' ? (st === 'var' ? '📹 VAR · mission completion claim' : '🤫 MISSION COMPLETED?') : st === 'meeting' ? '🚨 EMERGENCY MEETING' : '📹 VAR · secret mission exposure';
     cueText =
       secretOn.kind === 'memory'
         ? 'Ten seconds on the clock — it scores itself. Continue once the results are up.'
         : secretOn.kind === 'missionClaim'
-          ? 'Hear them out, then Approve or Deny below (no VAR for completions).'
+          ? (st === 'var' ? 'VAR check on the TV — Approve or Deny below.' : 'Hear them out, then Approve or Deny below — or send it to the VAR first (optional).')
           : st === 'meeting'
             ? 'Let the accuser name ONE specific mission out loud, then start the VAR check below.'
             : 'Confirm or Deny below. Confirm → pick privately which mission was exposed.';

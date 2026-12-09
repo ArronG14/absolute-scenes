@@ -1,7 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import fs from 'node:fs';
 import { E2E_PIN } from '../../playwright.config';
-import { SCREEN_DIR, hostAct, openShow, primary, runCeremony, type Show } from './fixtures';
+import { SCREEN_DIR, hostAct, openShow, primary, runCeremony, type Show, settle, SHOTS } from './fixtures';
 
 /**
  * Phase 3.3 (docs/17-phase-3-3.md) end to end, iPad-size host. Screenshots: test-screens/p33-<browser>-*.png.
@@ -23,7 +23,7 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
       { name: 'K-Dawg', colour: 'teal' },
       { name: 'Kiki', colour: 'tangerine' },
     ],
-    { onboardingShots: async (page, step) => void (await page.screenshot({ path: `${SCREEN_DIR}/${shotName(`01-phone-${step}`)}.png` })) },
+    { onboardingShots: async (page, step) => void (SHOTS && (await page.screenshot({ path: `${SCREEN_DIR}/${shotName(`01-phone-${step}`)}.png` }))) },
   );
   const { tv, players } = show;
   const [A, B, D] = players;
@@ -62,7 +62,7 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
   await runCeremony(S, { fast: true });
   await primary(pad, /Headmaster Rule/);
   await expect(tv.getByTestId('planted')).toHaveAttribute('data-scene', 'opening:headmaster');
-  await tv.waitForTimeout(3200);
+  await tv.waitForTimeout(3200); // functional: a detail only counts once its scene has been on the TV for 2.5 s
   await shot(tv, '04-tv-headmaster-chalk');
   await primary(pad, /House Rules/);
   await pad.getByTestId('host-first-rule').click();
@@ -70,12 +70,12 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
   await pad.getByTestId('host-wheel-skip').click();
   await primary(pad, /Game 1/);
   await expect(tv.getByTestId('planted')).toHaveAttribute('data-scene', 'title:big-fat-quiz');
-  await tv.waitForTimeout(1200);
+  await settle(tv, 1200);
   await shot(tv, '05-tv-title-sticker');
   await pad.getByTestId('host-show-demo').click();
   await pad.getByTestId('host-demo-skip').click();
   await expect(tv.getByTestId('tv-game-ready')).toBeVisible();
-  await tv.waitForTimeout(800);
+  await settle(tv, 800);
   await shot(tv, '06-tv-ready-stamp');
   await pad.getByTestId('host-start-game').click();
   await expect(tv.getByTestId('stage-intro')).toBeVisible();
@@ -84,7 +84,7 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
   await expect(pad.getByTestId('host-memory-armed')).toBeVisible();
   await pad.getByTestId('host-memory-launch').click();
   await expect(tv.getByTestId('ov-memory')).toHaveAttribute('data-stage', 'intro');
-  await tv.waitForTimeout(1800);
+  await settle(tv, 1800);
   await shot(tv, '07-tv-memory-intro');
   await expect(tv.getByTestId('ov-memory')).toHaveAttribute('data-stage', 'open', { timeout: 8000 });
   await expect(A.page.getByTestId('memory-phone')).toBeVisible();
@@ -96,7 +96,7 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
   await shot(tv, '09-tv-memory-open');
   await shot(pad, '10-ipad-memory');
   await expect(tv.getByTestId('ov-memory')).toHaveAttribute('data-stage', 'results', { timeout: 14_000 });
-  await tv.waitForTimeout(1200);
+  await settle(tv, 1200);
   await shot(tv, '11-tv-memory-results');
   await expect(A.page.getByTestId('memory-result')).toBeVisible();
   await shot(A.page, '12-phone-memory-result');
@@ -114,12 +114,12 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
   await A.page.getByTestId('shhh-close').click();
   await expect(tv.getByTestId('ov-mission-claim')).toHaveAttribute('data-verdict', 'pending');
   expect(B.frames.join('')).not.toContain(firstObjective!);
-  await tv.waitForTimeout(800);
+  await settle(tv, 800);
   await shot(tv, '14-tv-mission-claim');
   await shot(pad, '15-ipad-claim');
   await pad.getByTestId('host-claim-approve').click();
   await expect(tv.getByTestId('ov-mission-revealed')).toContainText(firstObjective!);
-  await tv.waitForTimeout(1200);
+  await settle(tv, 1200);
   await shot(tv, '16-tv-mission-approved');
   await primary(pad, /Continue/);
 
@@ -128,15 +128,14 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
   await B.page.getByTestId('expose-button').click();
   await B.page.getByTestId('expose-who-alise').click();
   await shot(B.page, '17-phone-expose-confirm');
-  await B.page.getByTestId('expose-confirm').click();
   await B.page.getByTestId('shhh-close').click();
   await expect(tv.getByTestId('ov-emergency')).toHaveAttribute('data-stage', 'meeting');
-  await tv.waitForTimeout(1200);
+  await settle(tv, 1200);
   await shot(tv, '18-tv-emergency-meeting');
   await pad.getByTestId('host-meeting-var').click();
   await expect(tv.getByTestId('ov-emergency-var')).toBeVisible();
   await expect(tv.getByTestId('ov-var-context')).toContainText('secret mission exposure');
-  await tv.waitForTimeout(800);
+  await settle(tv, 800);
   await shot(tv, '19-tv-emergency-var');
   await pad.getByTestId('host-meeting-confirm').click();
   await expect(tv.getByTestId('ov-emergency-var')).toBeVisible(); // still VAR until the selection
@@ -144,7 +143,7 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
   const pick = pad.locator('[data-testid^="host-meeting-pick-"]').first();
   await pick.click();
   await expect(tv.getByTestId('ov-exposed-objective')).toBeVisible();
-  await tv.waitForTimeout(1200);
+  await settle(tv, 1200);
   await shot(tv, '21-tv-exposed');
   await primary(pad, /Continue/);
 
@@ -152,12 +151,11 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
   await D.page.getByTestId('shhh-button').click();
   await D.page.getByTestId('expose-button').click();
   await D.page.getByTestId('expose-who-keisha').click();
-  await D.page.getByTestId('expose-confirm').click();
   await D.page.getByTestId('shhh-close').click();
   await pad.getByTestId('host-meeting-var').click();
   await pad.getByTestId('host-meeting-deny').click();
   await expect(tv.getByTestId('ov-emergency')).toHaveAttribute('data-verdict', 'denied');
-  await tv.waitForTimeout(1000);
+  await settle(tv, 1000);
   await shot(tv, '22-tv-meeting-failed');
   await expect(D.page.getByTestId('consequence-card')).toBeVisible();
   await shot(D.page, '23-phone-consequence');
@@ -172,13 +170,13 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
   await expect(tv.getByTestId('ov-accusation')).toBeVisible();
   await pad.getByTestId('host-case-var').click();
   await expect(tv.getByTestId('ov-case-var')).toBeVisible();
-  await tv.waitForTimeout(800);
+  await settle(tv, 800);
   await shot(tv, '24-tv-report-var');
   await pad.getByTestId('host-verdict-guilty').click();
   await expect(tv.getByTestId('ov-accusation')).toHaveAttribute('data-verdict', 'guilty');
 
   // ---- Missions close before the awards; DECLASSIFIED reveals all twelve, then Night in Numbers.
-  await pad.waitForTimeout(6500);
+  await pad.getByTestId('host-overlay-continue').click(); // the verdict holds until the Host clears it
   await act({ type: 'show.jumpToGame', gameIndex: 10 });
   await primary(pad, /Start the awards/);
   for (let i = 0; i < 12; i++) {
@@ -192,19 +190,19 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
   }
   await primary(pad, /DECLASSIFIED/);
   await expect(tv.getByTestId('tv-declassified')).toHaveAttribute('data-step', '0');
-  await tv.waitForTimeout(2000);
+  await settle(tv, 2000);
   await shot(tv, '25-tv-declassified-title');
   await pad.getByTestId('host-declassified-next').click();
   await expect(tv.getByTestId('tv-declassified')).toHaveAttribute('data-step', '1');
   await expect(tv.locator('[data-testid^="tv-dossier-"][data-status]')).toHaveCount(4);
   await expect(tv.getByTestId(`tv-dossier-${firstId}`)).toHaveAttribute('data-status', 'completed');
-  await tv.waitForTimeout(3500);
+  await settle(tv, 3500);
   await shot(tv, '26-tv-declassified-dossier');
-  await pad.getByTestId('host-declassified-next').click();
-  await pad.getByTestId('host-declassified-next').click();
-  await pad.getByTestId('host-declassified-next').click();
-  await expect(tv.getByTestId('tv-declassified')).toHaveAttribute('data-step', '4');
-  await tv.waitForTimeout(2500);
+  for (const step of ['2', '3', '4']) {
+    await pad.getByTestId('host-declassified-next').click();
+    await expect(tv.getByTestId('tv-declassified')).toHaveAttribute('data-step', step);
+  }
+  await settle(tv, 2500);
   await shot(tv, '27-tv-secret-totals');
   await shot(pad, '28-ipad-declassified');
   await primary(pad, /night in numbers/i);

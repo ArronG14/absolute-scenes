@@ -20,9 +20,9 @@ import {
   type WholeShowConfig,
 } from '../shared/social';
 import { reject } from './errors';
-import { callMeeting, chooseConsequence, claimMission, claimVerdict, correctMission, decideNickname, holdEvent, meetingSelect, meetingVar, meetingVerdict, requestNickname, voidEvent } from './missions';
+import { callMeeting, chooseConsequence, claimMission, claimVar, claimVerdict, correctMission, decideNickname, holdEvent, meetingSelect, meetingVar, meetingVerdict, requestNickname, voidEvent } from './missions';
 import { answerChallenge } from './memory';
-import { accuse, buyFreedom, caseVar, cancelObligation, confirmOffence, ensureChaos, onIncidentWaived, placeBounty, react, reportableRules, settleExecutive, spin, usePower, verdict, voidOffenceConsequences, withdrawBounty } from './chaos';
+import { accuse, buyFreedom, caseVar, cancelObligation, confirmOffence, dismissCase, verbalReport, ensureChaos, onIncidentWaived, placeBounty, react, reportableRules, settleExecutive, spin, usePower, verdict, voidOffenceConsequences, withdrawBounty } from './chaos';
 
 export interface SocialEnv {
   now: number;
@@ -295,6 +295,11 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
       const recent = soc.incidents.find((i) => !i.voided && i.offenderId === offenderId && i.ruleId === rule.id && now - i.at < 2500);
       if (recent) reject('Already recorded');
       const who = personOf(s, offenderId, cfg);
+      if (s.phase === 'practice') {
+        // Phase 4.2 Practice Mode: the alarm plays, nothing is recorded (no offence, forfeit or statistic).
+        enqueue(soc, 'ruleBreak', { incidentId: null, practice: true, offenderId, name: who.name, colour: who.colour, portrait: who.portrait, ruleTitle: rule.title, ruleText: rule.text, units: 1 }, now);
+        return;
+      }
       const inc = confirmOffence(s, soc, cfg, now, { offenderId, ruleId: rule.id, ruleTitle: rule.title, ruleText: rule.text, source: 'host' });
       // Never a running count on screen (offence totals stay secret until the awards).
       enqueue(soc, 'ruleBreak', { incidentId: inc.id, offenderId, name: who.name, colour: who.colour, portrait: who.portrait, ruleTitle: rule.title, ruleText: rule.text, units: inc.units ?? 1 }, now);
@@ -316,6 +321,10 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
       const recent = soc.headmaster.find((h) => !h.voided && h.loserId === loserId && now - h.at < 2500);
       if (recent) reject('Already recorded');
       const who = personOf(s, loserId, cfg);
+      if (s.phase === 'practice') {
+        enqueue(soc, 'headmaster', { lossId: null, practice: true, loserId, name: who.name, colour: who.colour, portrait: who.portrait }, now);
+        return;
+      }
       const id = newId(soc, 'h');
       soc.headmaster.push({ id, loserId, loserName: who.name, at: now, gameIndex: s.gameIndex, voided: false, waived: false, forfeit: 'outstanding' });
       enqueue(soc, 'headmaster', { lossId: id, loserId, name: who.name, colour: who.colour, portrait: who.portrait }, now);
@@ -358,8 +367,18 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
     case 'caseVar':
       caseVar(soc, action, now);
       return;
+    // ---- Phase 4.1: a report called out in the room, logged by the Host with the reporter's credit
+    case 'verbalReport':
+      verbalReport(s, soc, action, cfg, now);
+      return;
+    case 'dismissCase':
+      dismissCase(soc, action, now);
+      return;
     case 'missionVerdict':
       claimVerdict(s, soc, action, now);
+      return;
+    case 'claimVar':
+      claimVar(s, soc, action, now);
       return;
     case 'meetingVar':
       meetingVar(soc, action, now);
@@ -446,6 +465,7 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
     case 'overlay': {
       const kind = action.kind as OverlayKind;
       if (!OVERLAY_KINDS.includes(kind)) reject('Unknown TV takeover');
+      if (kind === 'leaderboard' && s.phase === 'practice') reject('No leaderboards in Practice Mode');
       let data: Record<string, unknown> = {};
       if (kind === 'breakingNews' || kind === 'tvMessage') data = { text: cleanText(action.text, cfg.limits.message, 'message') };
       if (kind === 'breakingNews' && typeof action.portraitId === 'string' && action.portraitId) {
@@ -455,7 +475,7 @@ export function socialHostAction(s: ShowState, action: { type: string; [k: strin
         data = { ...data, person: { id: pid, name: who.name, colour: who.colour, portrait: who.portrait } };
       }
       if (kind === 'var') {
-        const review = { id: newId(soc, 'v'), at: now, outcome: null };
+        const review = { id: newId(soc, 'v'), at: now, outcome: null, ...(s.phase === 'practice' ? { practice: true } : {}) };
         soc.varLog = [...(soc.varLog ?? []), review];
         data = { reviewId: review.id, decision: null, decidedAt: null };
       }

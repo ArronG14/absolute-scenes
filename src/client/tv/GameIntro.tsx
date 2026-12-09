@@ -178,13 +178,22 @@ export function TvHouseRulesIntro({ view }: { view: TvView }) {
       <div style={{ position: 'absolute', left: 70, right: 70, top: 340, display: 'flex', gap: 28 }}>
         {[
           ['Win a round', 'Make the law: the round winner writes a House Rule. The Host approves it. Rules last all night.'],
-          [`${view.social.maxRules === 2 ? 'Two' : view.social.maxRules} at a time`, `Up to ${view.social.maxRules} rules, plus the Headmaster Rule (always, separate). When full, the winner chooses one to replace.`],
+          [`${['Zero', 'One', 'Two', 'Three', 'Four'][view.social.maxRules] ?? view.social.maxRules} at a time`, `Up to ${view.social.maxRules} rules, plus the Headmaster Rule (always, separate). When full, the winner chooses one to replace.`],
           ['Break one?', 'RULE BREAK! Called out on the telly — that’s a shot, outstanding until it’s dealt with. Powers or Buy Your Freedom can help.'],
-          ['🚨 Snitch!', 'Report a rule break from your phone. The Host gives the verdict. Guilty: Certified Grass. Wrong: −5, Contempt of Quiz.'],
+          ['🚨 Snitch!', 'Shout it out to the Host, or tap 🚨 Report on your phone. The Host gives the verdict. Guilty: Certified Grass. Wrong: −5, wasting police time.'],
+          // Correction 01: bounties explained here (no practice bounty needed).
+          ['🎯 Bounties', 'The Host can put a bounty on a rule. Catch someone breaking it: bonus points. Claim it on your phone — or just shout it.'],
         ].map(([h, b], i) => (
-          <motion.div key={h} initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1, rotate: i % 2 ? 1 : -1 }} transition={{ ...spring.soft, delay: 0.4 + i * 0.3 }} style={{ flex: 1, background: CREAM, color: INK, border: `7px solid ${INK}`, boxShadow: `14px 14px 0 #f7cd68`, padding: '20px 26px 26px' }}>
-            <div className="display" style={{ fontSize: 46, textTransform: 'uppercase' }}>{h}</div>
-            <div style={{ fontSize: 29, fontWeight: 650, lineHeight: 1.25, marginTop: 10 }}>{b}</div>
+          <motion.div key={h} data-testid={`tv-house-rules-card-${i + 1}`} initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1, rotate: i % 2 ? 1 : -1 }} transition={{ ...spring.soft, delay: 0.4 + i * 0.3 }} style={{ flex: 1, background: CREAM, color: INK, border: `7px solid ${INK}`, boxShadow: `14px 14px 0 #f7cd68`, padding: '18px 22px 22px', position: 'relative' }}>
+            <div className="display" style={{ fontSize: 40, textTransform: 'uppercase' }}>{h}</div>
+            <div style={{ fontSize: 25, fontWeight: 650, lineHeight: 1.25, marginTop: 8 }}>{b}</div>
+            {i === 4 && (
+              // Where an active bounty appears on the phone: the 🎯 Claim button beside 🚨 Report.
+              <motion.div data-testid="tv-bounty-phone-hint" animate={{ scale: [1, 1.06, 1] }} transition={{ duration: 1.4, repeat: Infinity }} style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+                <span style={{ border: `3px solid ${INK}`, borderRadius: 10, padding: '4px 8px', fontWeight: 800, fontSize: 20, background: '#fff', whiteSpace: 'nowrap' }}>🚨 Report</span>
+                <span style={{ border: `3px solid ${INK}`, borderRadius: 10, padding: '4px 8px', fontWeight: 800, fontSize: 20, background: '#f5b700', whiteSpace: 'nowrap', boxShadow: `0 0 0 5px rgba(245,183,0,0.35)` }}>🎯 Claim 20</span>
+              </motion.div>
+            )}
           </motion.div>
         ))}
       </div>

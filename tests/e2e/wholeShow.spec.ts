@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { finishRound, hostBtn, jumpToGame, openShow, startGame01, type Player, type Show, register, ROSTER, hostAct, allSeatsReal } from './fixtures';
+import { expect, test, type Page } from './test';
+import { finishRound, hostBtn, jumpToGame, openShow, startGame01, type Player, type Show, register, ROSTER, hostAct, allSeatsReal, settle } from './fixtures';
 
 /**
  * Whole-show layer (docs/10-whole-show.md) across five browser sessions:
@@ -68,7 +68,7 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   await ruleBreak(host, 'Arron');
   await expect(overlay(tv)).toHaveAttribute('data-kind', 'ruleBreak');
   await expect(tv.getByTestId('ov-offender')).toHaveText('Arron');
-  await tv.waitForTimeout(700);
+  await settle(tv, 700);
   await show.shot(tv, 'ws-03-rule-break');
   await expect(overlay(tv)).toHaveCount(0, { timeout: 6000 });
   await expect(tv.getByTestId('stage-intro')).toBeVisible(); // the game screen underneath, untouched
@@ -83,7 +83,7 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   await hostBtn(host, 'host-headmaster').click();
   await hostBtn(host, `host-hm-${B.name}`).click();
   await expect(tv.getByTestId('ov-headmaster')).toBeVisible();
-  await tv.waitForTimeout(800);
+  await settle(tv, 800);
   await show.shot(tv, 'ws-04-headmaster');
   await expect(overlay(tv)).toHaveCount(0, { timeout: 6000 });
 
@@ -100,7 +100,7 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   await host.getByTestId('host-message-text').fill('Keira has been spotted with a second drink');
   await hostBtn(host, 'host-breaking-news').click();
   await expect(tv.getByTestId('ov-news-text')).toHaveText('Keira has been spotted with a second drink');
-  await tv.waitForTimeout(900);
+  await settle(tv, 900);
   await show.shot(tv, 'ws-06-breaking-news');
   await hostBtn(host, 'host-overlay-dismiss').click();
   await hostBtn(host, 'host-show-rules').click();
@@ -110,7 +110,7 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   expect(tvFrames.join('')).not.toContain('"rows"');
   await hostBtn(host, 'host-leaderboard').click();
   await expect(tv.getByTestId('ov-leaderboard')).toBeVisible();
-  await tv.waitForTimeout(4500);
+  await settle(tv, 4500);
   await show.shot(tv, 'ws-08-leaderboard');
   await hostBtn(host, 'host-overlay-dismiss').click();
   await expect(host.getByTestId('host-leaderboard')).toContainText('shown 1');
@@ -130,7 +130,7 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   await expect(tv.getByTestId('ov-paused')).toHaveCount(0);
   await hostBtn(host, 'host-intermission').click();
   await expect(tv.getByTestId('ov-intermission')).toBeVisible();
-  await tv.waitForTimeout(800);
+  await settle(tv, 800);
   await show.shot(tv, 'ws-10-intermission');
   await show.shot(host, 'ws-10-ipad-intermission');
   await hostBtn(host, 'host-resume').click();
@@ -163,7 +163,7 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   await expect(tv.getByTestId('tv-round-complete')).toBeVisible(); // the results hold first
   await host.getByTestId('host-reveal-round').click();
   await expect(tv.getByTestId('tv-round-end')).toHaveAttribute('data-winners', `${A.name},${B.name}`);
-  await tv.waitForTimeout(1500);
+  await settle(tv, 1500);
   await show.shot(tv, 'ws-12-round-tie');
   await show.shot(host, 'ws-12-ipad-round');
   await hostBtn(host, 'host-round-draw').click();
@@ -190,7 +190,7 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   await hostBtn(host, 'host-approve-rule').scrollIntoViewIfNeeded();
   await hostBtn(host, 'host-approve-rule').dispatchEvent('click');
   await expect(tv.getByTestId('ov-new-rule')).toBeVisible();
-  await tv.waitForTimeout(1200);
+  await settle(tv, 1200);
   await show.shot(tv, 'ws-16-new-rule');
   await expect(A.page.getByTestId('rules-button')).toHaveText('RULES (2)');
   await expect(maker.page.getByTestId('privilege-card')).toHaveAttribute('data-status', 'approved');

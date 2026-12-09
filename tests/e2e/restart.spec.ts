@@ -1,15 +1,15 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import fs from 'node:fs';
 import { hostBtn, hostScore, jumpToGame, openShow } from './fixtures';
-import { kill9, spawnServer, waitHealthy as waitUp } from './server';
+import { kill9, spawnServer, waitHealthy as waitUp, wport, wdir } from './server';
 
 /**
  * Crash recovery: the server is SIGKILLed mid-game (no graceful save) and
  * restarted. Every device must reconnect on its own and the session, scores,
  * locked answers and drafts must survive.
  */
-const PORT = 3201;
-const DATA = 'data/e2e-restart';
+const PORT = wport(3201);
+const DATA = wdir('data/e2e-restart');
 const base = `http://localhost:${PORT}`;
 
 const startServer = () => spawnServer(PORT, DATA);

@@ -20,7 +20,7 @@ import { TvCeremony } from './Ceremony';
 import { TvSocialLayer } from './Overlays';
 import { ChaosBanners, FreedomToasts, TvWheel } from './Chaos';
 import { TvRoundEnd } from './RoundEnd';
-import { Declassified, PlantedProp } from './Secret';
+import { Declassified, PlantedProp, PracticeBadge, PracticeScene } from './Secret';
 
 export function TvApp() {
   const { client, status, role, view, error } = useShowClient('tv', 'qb.token.tv');
@@ -36,6 +36,7 @@ export function TvApp() {
         <ChaosBanners view={view} client={client} />
         <FreedomToasts view={view} />
         <TvSocialLayer view={view} client={client} />
+        <PracticeBadge view={view} />
         <MediaPreloader client={client} media={view.media} />
         {view.mode === 'rehearsal' && (
           <div
@@ -221,6 +222,9 @@ function TvScene({ view, client }: { view: TvView; client: ShowClient }) {
       break;
     case 'declassified':
       scene = <Declassified view={view} />;
+      break;
+    case 'practice':
+      scene = <PracticeScene view={view} />;
       break;
   }
   // Phase 3.3: the small production details "Were You Paying Attention?" asks about (same scene keys as the server).

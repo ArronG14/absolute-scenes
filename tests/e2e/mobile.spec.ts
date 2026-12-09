@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import fs from 'node:fs';
 import { hostBtn, jumpToGame, openShow } from './fixtures';
 

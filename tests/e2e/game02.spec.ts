@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { hostBtn, hostScore, jumpToGame, openShow, type Player, finishRound } from './fixtures';
+import { expect, test } from './test';
+import { hostBtn, hostScore, jumpToGame, openShow, type Player, finishRound, settle } from './fixtures';
 import fs from 'node:fs';
 const bob = JSON.parse(fs.readFileSync('content/games/02-bullshit-or-britain.json', 'utf8'));
 
@@ -21,7 +21,7 @@ test('Game 02: ten headlines, automatic voting/verdict, host progression, scorin
 
   await jumpToGame(show, 1, false);
   await expect(tv.getByTestId('tv-game-ready')).toBeVisible();
-  await tv.waitForTimeout(1000);
+  await settle(tv, 1000);
   await show.shot(tv, 'g02-01-intro');
   await host.getByTestId('host-start-game').click();
   await expect(tv.getByTestId('bob-ready')).toBeVisible();
@@ -44,7 +44,7 @@ test('Game 02: ten headlines, automatic voting/verdict, host progression, scorin
   for (const p of players) expect(p.frames.join('')).not.toContain('suspended sentence');
   await vote(D, 'britain'); // all locked → automatic verdict
   await expect(tv.getByTestId('bob-stamp')).toHaveAttribute('data-verdict', 'britain');
-  await tv.waitForTimeout(500);
+  await settle(tv, 500);
   await show.shot(tv, 'g02-04a-stamp-slam');
   await expect(tv.getByTestId(`bob-winner-${A.name}`)).toContainText(`+${PTS}`);
   await expect(tv.getByTestId(`bob-winner-${D.name}`)).toBeVisible();
@@ -56,7 +56,7 @@ test('Game 02: ten headlines, automatic voting/verdict, host progression, scorin
   await expect(B.page.getByTestId('player-result')).toHaveAttribute('data-correct', 'false');
   pts[A.name] += PTS;
   pts[D.name] += PTS;
-  await tv.waitForTimeout(2800);
+  await settle(tv, 2800);
   await show.shot(tv, 'g02-04-reveal');
   await show.shot(A.page, 'g02-04-phone-result');
   // Reconnect during the reveal: state restored, no replayed points.
@@ -79,7 +79,7 @@ test('Game 02: ten headlines, automatic voting/verdict, host progression, scorin
   await expect(tv.locator('[data-testid^="bob-winner-"]')).toHaveCount(0);
   await expect(tv.getByTestId('bob-explanation')).toContainText('Completely made up');
   await expect(tv.getByTestId('bob-attribution')).toHaveCount(0);
-  await tv.waitForTimeout(2800);
+  await settle(tv, 2800);
   await show.shot(tv, 'g02-05-nobody-bullshit');
 
   // ---- Headline 3: timeout. A selects without locking (auto-submitted); others never vote.
@@ -101,7 +101,7 @@ test('Game 02: ten headlines, automatic voting/verdict, host progression, scorin
     if (i === 3) {
       for (const p of players) await vote(p, ans);
       await expect(tv.locator('[data-testid^="bob-winner-"]')).toHaveCount(3);
-      await tv.waitForTimeout(2600);
+      await settle(tv, 2600);
       await show.shot(tv, 'g02-07-everyone-correct');
       for (const p of players) pts[p.name] += PTS;
     } else {

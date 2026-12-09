@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import fs from 'node:fs';
 import { hostBtn, hostScore, openShow, startGame01, type Show, finishRound, introduceNext } from './fixtures';
 import { scoreShot } from '../../src/engine/games/shotInTheDark/engine';

@@ -274,7 +274,7 @@ function RehearsalBanner({ view, client }: { view: HostView; client: ShowClient 
             </button>
           </>
         )}
-        {['headmaster', 'houseRulesIntro', 'actTitle', 'gameIntro', 'game', 'roundEnd', 'transition', 'wheel'].includes(view.phase) && (view.sim?.seated.length ?? 0) > 0 && (
+        {['actTitle', 'gameIntro', 'game', 'roundEnd', 'transition', 'wheel', 'practice'].includes(view.phase) && (view.sim?.seated.length ?? 0) > 0 && (
           <>
             <button className="btn btn-small" data-testid="host-sim-claim" disabled={act.busy} title="A simulated seat claims one of its secret missions" onClick={() => act.run({ type: 'show.simMission', kind: 'claim' })}>🤖 Sim claim</button>
             <button className="btn btn-small" data-testid="host-sim-meeting" disabled={act.busy} title="A simulated seat calls an emergency meeting" onClick={() => act.run({ type: 'show.simMission', kind: 'meeting' })}>🤖 Sim meeting</button>

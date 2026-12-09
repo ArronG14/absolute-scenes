@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { E2E_PIN, E2E_PORT } from '../../playwright.config';
+import { expect, test, type Page } from './test';
+import { E2E_PIN } from '../../playwright.config';
 import { hostBtn, hostScore, next, openShow, PHONE_VIEWPORT, startGame01 } from './fixtures';
 
 /** Sends raw protocol messages from a page, as a malicious/modified client could. */
@@ -154,12 +154,12 @@ test('seat release: a contestant who loses their phone rejoins from a new device
   await show.close();
 });
 
-test('QR join URL is reachable on the laptop LAN address, not just localhost', async ({ browser, request }) => {
+test('QR join URL is reachable on the laptop LAN address, not just localhost', async ({ browser, request, baseURL }) => {
   const show = await openShow(browser);
   const url = show.joinUrl;
   const lan = new URL(url!);
   expect(lan.hostname).not.toMatch(/^(localhost|127\.)/);
-  const res = await request.get(`http://${lan.hostname}:${E2E_PORT}/api/health`);
+  const res = await request.get(`http://${lan.hostname}:${new URL(baseURL!).port}/api/health`);
   expect(res.ok()).toBe(true);
   const page = await browser.newPage();
   await page.goto(url!);

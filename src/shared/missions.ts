@@ -63,6 +63,8 @@ export interface MissionEvent {
   consequence: null | { choice: 'points' | 'forfeit' | null; at: number | null; by: 'contestant' | 'host' | null; forfeitId: string | null };
   /** Why it was voided (technical, stale, mission no longer eligible…). */
   note: string | null;
+  /** Phase 4.2 Practice Mode: never touches a real mission, secret points or forfeits; discarded when practice ends. */
+  practice?: boolean;
 }
 
 /** Secret points: completions, exposures, failed-exposure penalties and corrections. Idempotent by key. */
@@ -138,6 +140,8 @@ export interface PlayerMissionsView {
   /** Own pending claim / exposure (so the phone can say "waiting"). */
   pendingClaim: string | null;
   pendingExposure: { id: string; accusedName: string } | null;
+  /** Phase 4.2 Practice Mode: on, and which of this contestant's practice controls are used up. */
+  practice: { on: boolean; used: string[] };
   /** Own failed exposure waiting for a consequence choice. */
   consequence: { eventId: string; accusedName: string } | null;
   nickname: { name: string; status: NicknameRequest['status'] } | null;

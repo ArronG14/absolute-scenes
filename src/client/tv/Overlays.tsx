@@ -58,14 +58,19 @@ export function TvSocialLayer({ view, client }: { view: TvView; client: ShowClie
 
 function useOverlayCue(o: Overlay | null, serverNow: number) {
   const played = useRef<string | null>(null);
-  const key = o ? `${o.id}:${o.shownAt}:${String(o.data.decision ?? '')}` : null;
+  const key = o ? `${o.id}:${o.shownAt}:${String(o.data.decision ?? '')}:${o.kind === 'accusation' && o.data.varAt && !o.data.verdict ? 'var' : ''}` : null;
   useEffect(() => {
     if (!o || !key || played.current === key) return;
     played.current = key;
-    const at = (o.data.decidedAt as number | null) ?? o.shownAt;
+    const at = (o.kind === 'accusation' && o.data.varAt && !o.data.verdict ? (o.data.varAt as number) : null) ?? (o.data.decidedAt as number | null) ?? o.shownAt;
     if (!isRecent(at, serverNow, 3000)) return;
     if (o.kind === 'var' && o.data.decision) {
       playCue(o.data.decision === 'overturned' ? 'verdictOverturned' : 'verdictStands', { duck: true });
+      return;
+    }
+    // Correction 01: the contextual VAR on a report / bounty claim starts with the same VAR sting.
+    if (o.kind === 'accusation' && o.data.varAt && !o.data.verdict) {
+      playCue('varSting', { duck: true });
       return;
     }
     if (o.kind === 'pointsAdjust') {

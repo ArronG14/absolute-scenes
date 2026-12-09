@@ -40,7 +40,7 @@ export function SecretDesk({ view, client }: { view: HostView; client: ShowClien
               {view.contestants.map((c) => (
                 <tr key={c.id} data-testid={`host-practice-${c.id}`}>
                   <td><b>{c.name}</b></td>
-                  {['report', 'claim', 'meeting', 'bounty'].map((k) => (
+                  {['report', 'bounty'].map((k) => (
                     <td key={k}>{(practice.used[c.id] ?? []).includes(k) ? '✅' : '·'} {k === 'report' ? 'Report' : k === 'claim' ? 'Mission claim' : k === 'meeting' ? 'Meeting' : 'Bounty'}</td>
                   ))}
                 </tr>

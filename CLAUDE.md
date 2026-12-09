@@ -78,7 +78,7 @@ Self-hosted Node `ws` server (agreed deviation from Supabase) holds authoritativ
 - `maxRules` is 3 (`whole-show.json`); never hard-code a rule count in UI text.
 - A credited call-out is the same Case a phone makes (`verbalReport` → `accuse(…, 'verbal')`); never add a parallel report path. Host-only offences stay `ruleBreak` (source 'host').
 - Claims/meetings reach the TV only through `stepMissions` + `canPresent` (the one safe-checkpoint rule; the host queue label uses it too). A moment awaiting the Host's decision blocks game actions (`HOLDS_GAME`) and running-order actions (`PROGRESS_ACTIONS`).
-- Practice Mode is phase `practice` (after the sealed first wheel, before Act I). Anything created there carries `practice: true` and must settle with NO live effect; `endPractice` (show.ts) discards it all. Genuine missions count only from `social.competitiveAt` (set by `introduce`/`endPractice`/rehearsal jumps).
+- Practice Mode is phase `practice` (after the sealed first wheel, before Act I); it has NO mission claim/meeting exercises (refinement 9 Dec — taught in the briefing, SHHH readable but locked until Game 01). Anything created there carries `practice: true` and must settle with NO live effect; `endPractice` (show.ts) discards it all. Genuine missions count only from `social.competitiveAt` (set by `introduce`/`endPractice`/rehearsal jumps).
 - Snitches Get Stitches: only on a forfeit from a contestant's successful report; transfer and double; refuse (power kept) otherwise. Snitches on the Host no longer exists.
 
 ## Phase 3.3 conventions (secret missions, memory challenges, contextual VAR)

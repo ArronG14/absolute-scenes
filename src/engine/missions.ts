@@ -184,14 +184,8 @@ function bank(m: MissionsState, key: string, cid: string, amount: number, reason
 
 export function claimMission(s: ShowState, soc: SocialState, cid: string, missionId: unknown, now: number) {
   const m = ensureMissions(soc);
-  if (inPractice(s)) {
-    // A clearly-labelled practice claim: never a real mission (nothing secret is ever involved).
-    if (missionId !== 'practice') reject('In Practice Mode, use the practice claim');
-    usePractice(soc, cid, 'claim');
-    m.events.push({ id: newId(soc, 'm'), seq: ++m.seq, kind: 'claim', by: cid, missionId: null, accusedId: null, at: now, status: 'queued', held: false, verdictAt: null, overlayId: null, consequence: null, note: null, practice: true });
-    return;
-  }
-  if (!missionsOpen(s)) reject(m.closedAt ? 'Missions are closed for the night' : 'Mission claims open once the games begin');
+  // Onboarding refinement (producer, 9 Dec): no mission exercises in Practice Mode — the briefing teaches them.
+  if (!missionsOpen(s)) reject(m.closedAt ? 'Missions are closed for the night' : 'Secret missions become active when Game 01 starts');
   const r = m.records[String(missionId ?? '')];
   if (!r || r.ownerId !== cid) reject('That mission isn’t yours');
   if (r.status === 'claimed') reject('Already claimed — waiting for the Host');
@@ -202,14 +196,7 @@ export function claimMission(s: ShowState, soc: SocialState, cid: string, missio
 
 export function callMeeting(s: ShowState, soc: SocialState, cid: string, accusedId: unknown, now: number) {
   const m = ensureMissions(soc);
-  if (inPractice(s)) {
-    const acc = String(accusedId ?? '');
-    if (acc === cid || !s.contestants.some((x) => x.id === acc)) reject('Pick another contestant');
-    usePractice(soc, cid, 'meeting');
-    m.events.push({ id: newId(soc, 'm'), seq: ++m.seq, kind: 'exposure', by: cid, missionId: null, accusedId: acc, at: now, status: 'queued', held: false, verdictAt: null, overlayId: null, consequence: null, note: null, practice: true });
-    return;
-  }
-  if (!missionsOpen(s)) reject(m.closedAt ? 'Missions are closed for the night' : 'Emergency meetings open once the games begin');
+  if (!missionsOpen(s)) reject(m.closedAt ? 'Missions are closed for the night' : 'Secret missions become active when Game 01 starts');
   const acc = String(accusedId ?? '');
   if (acc === cid) reject('You can’t expose yourself');
   if (!s.contestants.some((x) => x.id === acc)) reject('Pick a contestant');

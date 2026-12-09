@@ -109,10 +109,17 @@ describe('Practice Mode (immediately before Game 01)', () => {
   it('placement: after the sealed first wheel; END PRACTICE → Act I → Game 01; genuine missions only count afterwards', () => {
     const t = show();
     t.toSealedWheel();
-    expect(() => t.phone(t.a, { type: 'missionClaim', missionId: t.m().assigned[t.a][0] })).toThrow(/open once the games begin/);
+    expect(() => t.phone(t.a, { type: 'missionClaim', missionId: t.m().assigned[t.a][0] })).toThrow(/active when Game 01 starts/);
     t.h.host({ type: 'show.practice' });
     expect(t.h.state.phase).toBe('practice');
-    expect(() => t.phone(t.a, { type: 'missionClaim', missionId: t.m().assigned[t.a][0] })).toThrow(/practice claim/);
+    // Onboarding refinement: no mission exercises in Practice Mode (taught in the briefing instead).
+    expect(() => t.phone(t.a, { type: 'missionClaim', missionId: t.m().assigned[t.a][0] })).toThrow(/active when Game 01 starts/);
+    expect(() => t.phone(t.a, { type: 'missionClaim', missionId: 'practice' })).toThrow(/active when Game 01 starts/);
+    expect(() => t.phone(t.a, { type: 'callMeeting', accusedId: t.b })).toThrow(/active when Game 01 starts/);
+    expect(t.m().events).toHaveLength(0);
+    // The SHHH menu is readable (dossier) but its controls are locked until competitive play.
+    expect(t.h.view({ role: 'player', contestantId: t.a }).social.missions).toMatchObject({ open: false });
+    expect(t.h.view({ role: 'player', contestantId: t.a }).social.missions.cards.length).toBeGreaterThan(0);
     t.h.host({ type: 'show.endPractice' });
     expect(t.h.state.phase).toBe('actTitle');
     expect(t.soc().competitiveAt).toBeTruthy();
@@ -121,32 +128,12 @@ describe('Practice Mode (immediately before Game 01)', () => {
     expect(t.m().events.at(-1)!.missionId).toBe(t.m().assigned[t.a][0]);
   });
 
-  it('the genuine TV sequences with generic practice verdicts; one try per control; complete isolation; everything discarded at the end', () => {
+  it('reports and bounties still practise with the genuine TV sequences; one try per control; complete isolation; everything discarded at the end', () => {
     const t = show();
     t.toSealedWheel();
     const before = { totals: totals(t.h.state), records: JSON.stringify(t.m().records), retro: JSON.stringify(computeRetro(t.h.state, t.h.now, t.h.env().whole).filter((x) => x.id !== 'duration')) };
     t.h.host({ type: 'show.practice' });
     const rule = t.soc().rules[0].id;
-    // Practice claim → MISSION COMPLETED? → VAR → approved: generic, no real mission, no points.
-    t.phone(t.a, { type: 'missionClaim', missionId: 'practice' });
-    expect(() => t.phone(t.a, { type: 'missionClaim', missionId: 'practice' })).toThrow(/tried that one/);
-    expect(t.tvOverlay()).toMatchObject({ kind: 'missionClaim', data: { practice: true } });
-    const c = t.m().events[0];
-    t.host({ type: 'claimVar', eventId: c.id });
-    t.host({ type: 'missionVerdict', eventId: c.id, approve: true });
-    expect(t.tvOverlay()!.data).toMatchObject({ verdict: 'approved', title: 'Practice mission' });
-    for (const def of MISSIONS) expect(JSON.stringify(t.h.view({ role: 'tv' }))).not.toContain(def.objective);
-    t.dismiss();
-    // Practice emergency meeting → mandatory VAR → confirm: generic, no selection, nothing touched.
-    t.phone(t.b, { type: 'callMeeting', accusedId: t.a });
-    const e = t.m().events[1];
-    expect(t.tvOverlay()).toMatchObject({ kind: 'emergency' });
-    expect(() => t.host({ type: 'meetingVerdict', eventId: e.id, confirm: true })).toThrow(/VAR/);
-    t.host({ type: 'meetingVar', eventId: e.id });
-    t.host({ type: 'meetingVerdict', eventId: e.id, confirm: true });
-    expect(t.m().events[1].status).toBe('confirmed');
-    expect(t.tvOverlay()!.data).toMatchObject({ verdict: 'confirmed', title: 'Practice exposure' });
-    t.dismiss();
     // Practice digital report (Guilty) and a verbal one (Not guilty): no offence, no points, no statistics.
     t.phone(t.d, { type: 'accuse', accusedId: t.a, ruleId: rule });
     t.host({ type: 'verdict', caseId: t.soc().chaos!.cases[0].id, guilty: true });
@@ -169,9 +156,7 @@ describe('Practice Mode (immediately before Game 01)', () => {
     t.soc().chaos!.tokens.push({ id: 'tp', ownerId: t.a, kind: 'silence', gotAt: t.h.now, gameIndex: 0, usedAt: null, targetId: null, privilegeId: null });
     expect(() => t.phone(t.a, { type: 'usePower', tokenId: 'tp', targetId: t.b })).toThrow(/once the games begin/);
     // Host participation view.
-    expect(t.soc().practice!.used).toEqual({ [t.a]: ['claim'], [t.b]: ['meeting', 'bounty'], [t.d]: ['report'] });
-    // A pending practice claim left over when practice ends can never execute.
-    t.phone(t.d, { type: 'missionClaim', missionId: 'practice' });
+    expect(t.soc().practice!.used).toEqual({ [t.b]: ['bounty'], [t.d]: ['report'] });
     t.h.host({ type: 'show.endPractice' });
     expect(t.m().events.some((x) => x.practice)).toBe(false);
     expect(t.soc().chaos!.cases).toHaveLength(0);
@@ -193,10 +178,11 @@ describe('Practice Mode (immediately before Game 01)', () => {
     const t = show();
     t.toSealedWheel();
     t.h.host({ type: 'show.practice' });
-    t.phone(t.a, { type: 'missionClaim', missionId: 'practice' });
+    const rule = t.soc().rules[0].id;
+    t.phone(t.a, { type: 'accuse', accusedId: t.b, ruleId: rule });
     t.h.state = structuredClone(t.h.state);
     expect(t.h.state.phase).toBe('practice');
-    expect(t.tvOverlay()).toMatchObject({ kind: 'missionClaim', data: { practice: true } });
-    expect(t.h.view({ role: 'player', contestantId: t.a }).social.missions.practice).toEqual({ on: true, used: ['claim'] });
+    expect(t.tvOverlay()).toMatchObject({ kind: 'accusation' });
+    expect(t.soc().practice!.used[t.a]).toEqual(['report']);
   });
 });

@@ -987,16 +987,7 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       if (!sims.length) reject('No simulated seats');
       const m = ensureMissions(soc);
       const rnd = env.random ?? Math.random;
-      if (s.phase === 'practice') {
-        // Practice Mode: the sims make practice submissions (never a real mission), one per control each.
-        const used = (id: string, ctl: string) => (soc.practice?.used[id] ?? []).includes(ctl);
-        const ctl = action.kind === 'claim' ? 'claim' : 'meeting';
-        const by = sims.find((c) => !used(c.id, ctl));
-        if (!by) reject('Every simulated seat has already tried that');
-        if (ctl === 'claim') claimMission(s, soc, by.id, 'practice', now);
-        else callMeeting(s, soc, by.id, s.contestants.find((c) => c.id !== by.id)!.id, now);
-        break;
-      }
+      if (s.phase === 'practice') reject('Practice Mode has no secret-mission exercises — missions become active when Game 01 starts');
       if (action.kind === 'claim') {
         const opts = sims.flatMap((c) => (m.assigned[c.id] ?? []).filter((id) => m.records[id]?.status === 'active').map((id) => ({ c, id })));
         if (!opts.length) reject('The simulated seats have no active missions left');

@@ -54,38 +54,14 @@ test('Phase 4.2: Practice Mode with real phones, then a genuine claim with optio
   await shot(tv, '01-tv-practice-mode');
   await shot(pad, '02-ipad-practice');
 
-  // ---- Practice mission claim (phone) → MISSION COMPLETED? on the TV → VAR → approved: generic, no real mission.
+  // ---- Onboarding refinement: SHHH is readable in practice, but its controls are locked until Game 01; no mission drills.
   await A.page.getByTestId('shhh-button').click();
-  await expect(A.page.getByTestId('shhh-practice')).toBeVisible();
-  await expect(A.page.locator('[data-testid^="claim-"]:not([data-testid="claim-practice"])')).toHaveCount(0); // real claims hidden
-  await shot(A.page, '03-phone-shhh-practice');
-  await A.page.getByTestId('claim-practice').click();
+  await expect(A.page.getByTestId('shhh-closed')).toContainText('Game 01');
+  await expect(A.page.locator('[data-testid^="expose-who-"]').first()).toBeDisabled();
+  await expect(A.page.locator('.mission-claim').first()).toBeDisabled();
+  await expect(A.page.getByTestId('claim-practice')).toHaveCount(0);
+  await shot(A.page, '03-phone-shhh-locked');
   await A.page.getByTestId('shhh-close').click();
-  await expect(tv.getByTestId('ov-mission-claim')).toHaveAttribute('data-practice', 'yes');
-  await expect(tv.getByTestId('tv-practice-badge')).toBeVisible(); // the indicator stays over takeovers
-  await pad.getByTestId('host-claim-var').click();
-  await expect(tv.getByTestId('ov-claim-var')).toBeVisible();
-  await expect(tv.getByTestId('ov-var-context')).toContainText('mission completion claim');
-  await settle(tv, 800);
-  await shot(tv, '04-tv-practice-claim-var');
-  await pad.getByTestId('host-claim-approve').click();
-  await expect(tv.getByTestId('ov-mission-practice')).toContainText('practice secret mission');
-  await settle(tv, 1000);
-  await shot(tv, '05-tv-practice-mission-approved');
-  await primary(pad, /Continue/);
-
-  // ---- Practice emergency meeting → VAR (mandatory) → confirm: no mission chosen or revealed.
-  await B.page.getByTestId('shhh-button').click();
-  await B.page.getByTestId('expose-who-keira').click();
-  await B.page.getByTestId('shhh-close').click();
-  await expect(tv.getByTestId('ov-emergency')).toHaveAttribute('data-stage', 'meeting');
-  await pad.getByTestId('host-meeting-var').click();
-  await expect(tv.getByTestId('ov-emergency-var')).toBeVisible();
-  await pad.getByTestId('host-meeting-confirm').click();
-  await expect(tv.getByTestId('ov-exposed-objective')).toContainText('Practice only');
-  await settle(tv, 1000);
-  await shot(tv, '06-tv-practice-exposed');
-  await primary(pad, /Continue/);
 
   // ---- Practice digital report → verdict "Practice — nothing counts".
   await D.page.getByTestId('report-button').click();
@@ -112,17 +88,10 @@ test('Phase 4.2: Practice Mode with real phones, then a genuine claim with optio
   await pad.getByTestId('host-overlay-continue').click(); // Correction 01: the verdict holds until the Host clears it
   await expect(tv.getByTestId('ov-accusation')).toHaveCount(0);
 
-  // ---- Host participation panel; END PRACTICE & BEGIN GAME 01 (a leftover practice claim never executes).
-  await expect(pad.getByTestId('host-practice-alise')).toContainText('✅ Mission claim');
-  await expect(pad.getByTestId('host-practice-keisha')).toContainText('✅ Meeting');
+  // ---- Host participation panel; END PRACTICE & BEGIN GAME 01.
   await expect(pad.getByTestId('host-practice-keira')).toContainText('✅ Report');
+  await expect(pad.getByTestId('host-practice-alise')).not.toContainText('Mission claim');
   await shot(pad, '08-ipad-practice-panel');
-  await D.page.getByTestId('shhh-button').click();
-  await D.page.getByTestId('claim-practice').click();
-  await D.page.getByTestId('shhh-close').click();
-  await expect(tv.getByTestId('ov-mission-claim')).toBeVisible();
-  await pad.getByTestId('host-claim-deny').click();
-  await primary(pad, /Continue/);
   await primary(pad, /END PRACTICE/);
   await expect(tv.getByTestId('tv-act-title')).toBeVisible();
   await expect(tv.getByTestId('tv-practice-badge')).toHaveCount(0);

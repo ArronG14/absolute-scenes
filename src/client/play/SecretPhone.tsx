@@ -138,9 +138,14 @@ export function Onboarding({ view, client }: { view: PlayerView; client: ShowCli
         </div>
         <div className="dossier-rules" data-testid="briefing-rules">
           <p><b>Completing your missions — or exposing someone else’s — earns secret points towards the final championship result.</b></p>
-          <p className="dossier-rule-main">Every stated completion condition must be satisfied. Partial completion does not count. All completion claims are subject to host approval. Exposing another contestant requires a VAR review.</p>
+          <ol className="dossier-how" data-testid="briefing-how">
+            <li><b>Do it quietly.</b> Work it into the evening naturally — every condition met, nothing partial — without anyone clocking it.</li>
+            <li><b>Claim it:</b> tap 🤫 at the top → <i>Claim completion</i>. The Host reviews it and approves or denies.</li>
+            <li><b>Rumbled someone?</b> Tap 🤫 → their name. At the emergency meeting, <b>say out loud which mission you think they’re on</b>.</li>
+            <li><b>Right:</b> you take that mission’s points. <b>Wrong:</b> you choose −5 secret points or a shot.</li>
+          </ol>
           <ul>
-            <li>Missions only become active when the official show begins — nothing before the show counts.</li>
+            <li>🔒 Missions become active when <b>Game 01</b> starts — your 🤫 menu is open now so you can have a look.</li>
             <li>Never disclose an objective to get help. No mission collusion or trading assistance.</li>
             <li>Don’t sabotage or deliberately interrupt the quiz.</li>
             <li>You may ask people directly — unless your mission says otherwise.</li>
@@ -206,7 +211,8 @@ function MissionCard({ card, delay = 0, children }: { card: PlayerMissionCard; d
 
 export function ShhhButton({ view, onOpen }: { view: PlayerView; onOpen: () => void }) {
   const m = view.social?.missions;
-  if (!m || !onboardingDone(view)) return null;
+  // Onboarding refinement: available from the confidential briefing on (read-only until Game 01).
+  if (!m || !(onboardingDone(view) || !!m.onboarding.orientationAt)) return null;
   const alert = !!m.consequence;
   return (
     <button className={`shhh-btn${alert ? ' alert' : ''}`} data-testid="shhh-button" aria-label="Secret missions" onClick={onOpen}>
@@ -238,27 +244,18 @@ export function ShhhSheet({ view, client, onClose }: { view: PlayerView; client:
       <div className="shhh-expose shhh-expose-top" data-testid="expose-section">
         {m.pendingExposure ? (
           <div className="mission-wait" data-testid="meeting-pending">🚨 Meeting requested against {m.pendingExposure.accusedName} — it comes up on the telly at the next safe moment. Get your accusation ready!</div>
-        ) : (m.open || m.practice.on) && m.rivals.length && !(m.practice.on && m.practice.used.includes('meeting')) ? (
+        ) : m.rivals.length ? (
           <>
-            <div className="label">🚨 Expose a contestant{m.practice.on ? ' (practice)' : ''} — tap who:</div>
+            <div className="label">🚨 Expose a contestant — tap who:</div>
             <div className="chaos-grid-phone">
               {m.rivals.map((r) => (
-                <button key={r.id} className="chaos-person-phone" data-testid={`expose-who-${r.id}`} disabled={act.busy} style={{ background: colourById(r.colour).hex, color: colourById(r.colour).ink }} onClick={() => void run({ type: 'callMeeting', accusedId: r.id })}>{r.name}</button>
+                <button key={r.id} className="chaos-person-phone" data-testid={`expose-who-${r.id}`} disabled={act.busy || !m.open} style={{ background: colourById(r.colour).hex, color: colourById(r.colour).ink, opacity: m.open ? 1 : 0.45 }} onClick={() => void run({ type: 'callMeeting', accusedId: r.id })}>{r.name}</button>
               ))}
             </div>
           </>
-        ) : m.practice.on ? (
-          <div className="mission-wait">✓ Practice meeting called</div>
         ) : null}
       </div>
-      {m.practice.on ? (
-        <div className="shhh-note shhh-practice" data-testid="shhh-practice">
-          🧪 <b>Practice Mode — nothing counts.</b> Your real missions stay secret. Try it:
-          <button className="btn btn-small" data-testid="claim-practice" disabled={act.busy || m.practice.used.includes('claim')} onClick={() => void run({ type: 'missionClaim', missionId: 'practice' })}>{m.practice.used.includes('claim') ? '✓ Practice claim sent' : '🧪 Practice mission claim'}</button>
-        </div>
-      ) : (
-        !m.open && <div className="shhh-note" data-testid="shhh-closed">Claims and emergency meetings open once the games begin.</div>
-      )}
+      {!m.open && <div className="shhh-note" data-testid="shhh-closed">🔒 Missions become active when <b>Game 01</b> starts. Have a look round — claims and emergency meetings unlock then.</div>}
       {m.cards.map((c) => (
         <MissionCard key={c.id} card={c}>
           {c.nickname && c.status !== 'exposed' && c.status !== 'completed' && (
@@ -272,6 +269,7 @@ export function ShhhSheet({ view, client, onClose }: { view: PlayerView; client:
               )}
             </div>
           )}
+          {c.status === 'active' && !m.open && <button className="btn btn-small mission-claim" data-testid={`claim-${c.id}`} disabled>🔒 Claim completion (from Game 01)</button>}
           {c.status === 'active' && m.open && (confirm === c.id ? (
             <div className="mission-confirm">
               <b>Every condition met? The Host decides.</b>

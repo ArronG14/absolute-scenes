@@ -472,3 +472,8 @@ Status:
 - Random selection from eligible props when fired, scoring, THE VERDICT, the evidence reveal and excuse/void unchanged.
 - Answer window **17 s** (was 10); it closes as soon as every contestant who isn't excused has answered, straight to the verdict.
 - `QB_MEMORY_AUTO` / `memoryAuto` no longer has any effect.
+
+## Production Acceptance — Secret Mission onboarding refinement (producer, 9 Dec 2026)
+- 🤫 SHHH is available from the confidential briefing onwards (not only after I'M READY): the dossier is readable, but the expose names and Claim completion buttons are disabled with "🔒 Missions become active when Game 01 starts" until competitive play (`competitiveAt`, unchanged). The server refuses claims/meetings with the same message.
+- The briefing adds four concise numbered steps: complete it quietly; claim via 🤫 → Claim completion (the Host approves); expose via 🤫 → their name and say the suspected mission out loud at the emergency meeting; right = that mission's points, wrong = −5 secret points or a shot.
+- Practice Mode no longer has mission-claim or emergency-meeting exercises (engine refuses them; phone, TV practice card, host participation table, desk cue text and rehearsal Sim claim/meeting in practice updated). Reports, "Caught by", VAR and practice bounties are unchanged. Mission assignment, scoring, eligibility, adjudication, VAR and confidentiality unchanged.

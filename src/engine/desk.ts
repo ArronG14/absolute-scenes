@@ -229,7 +229,7 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
         else secondary.push(btn('Spin for anyone missing & seal', { type: 'show.wheelFinish' }, 'host-wheel-finish'));
       } else if (w.then === 'introduce' && !soc.competitiveAt) {
         // Phase 4.2: the first wheel closes the opening → Practice Mode, then Game 01.
-        cueText = 'Powers sealed. Now a practice: nothing counts — try your controls, grass each other up, call an emergency meeting.';
+        cueText = 'Powers sealed. Now a practice: nothing counts — try your controls and grass each other up.';
         upNext = 'Practice Mode, then Game 01';
         primary = btn('🧪 Practice Mode ▶', { type: 'show.practice' }, 'host-practice');
         secondary.push(btn(`Skip practice → ${nextGameLabel()}`, { type: 'show.introduceGame' }, 'host-wheel-next'));
@@ -243,7 +243,7 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
       const used = soc.practice?.used ?? {};
       const tried = Object.values(used).reduce((n, x) => n + x.length, 0);
       nowShowing = '🧪 PRACTICE MODE — nothing counts';
-      cueText = 'Nothing counts yet. Try out your controls, grass each other up and call an emergency meeting. Demo a called-out report with “Caught by”, VAR, and a practice bounty if you like.';
+      cueText = 'Nothing counts yet. Try out your controls and grass each other up. Demo a called-out report with “Caught by”, VAR, and a practice bounty if you like. (Secret missions aren’t practised — they go live with Game 01.)';
       upNext = `${nextGameLabel()} (${tried} practice ${tried === 1 ? 'try' : 'tries'} so far)`;
       primary = btn('END PRACTICE & BEGIN GAME 01 ▶', { type: 'show.endPractice' }, 'host-end-practice');
       break;

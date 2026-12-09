@@ -357,7 +357,7 @@ export function PracticeScene({ view }: { view: TvView }) {
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.6 }} className="display" style={{ textAlign: 'center', fontSize: 64, color: GOLD, marginTop: 40, textTransform: 'uppercase' }}>Nothing counts. Try out your controls.</motion.div>
       </div>
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 90, display: 'flex', justifyContent: 'center', gap: 40 }}>
-        {['🚨 Report', '🤫 Mission claim', '🚨 Emergency meeting'].map((x, i) => (
+        {['🚨 Report a rule break', '🎯 Bounty claim', '📹 VAR'].map((x, i) => (
           <motion.div key={x} initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 2 + i * 0.15, ...spring.soft }} className="display" style={{ background: CREAM, color: INK, border: `7px solid ${INK}`, boxShadow: `9px 9px 0 ${INK}`, borderRadius: 16, padding: '10px 26px 14px', fontSize: 44 }}>{x}</motion.div>
         ))}
       </div>

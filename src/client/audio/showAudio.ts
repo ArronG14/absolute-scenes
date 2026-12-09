@@ -39,6 +39,15 @@ function graph(): AudioContext | null {
     voiceBus = ctx.createGain();
     voiceBus.connect(master);
     applyMix();
+    // Fix (9 Dec): a bed chosen while sound was still locked (e.g. the lobby loop on a freshly loaded TV) never started,
+    // because the director only calls setBed when the bed CHANGES. When the context starts running, start it now.
+    ctx.addEventListener('statechange', () => {
+      if (ctx.state !== 'running' || bed || !wanted || wanted.key !== wantedKey) return;
+      const w = wanted;
+      wantedKey = null; // let setBed run again for the same key
+      const offset = w.opts.offset !== undefined ? w.opts.offset + (performance.now() - w.at) / 1000 : undefined;
+      setBed(w.key, w.name, { ...w.opts, offset });
+    });
   }
   return ctx;
 }
@@ -148,6 +157,8 @@ interface Bed {
 }
 let bed: Bed | null = null;
 let wantedKey: string | null = null;
+/** The bed the TV wants right now (so it can start once sound is unlocked — see onstatechange in graph()). */
+let wanted: { key: string; name: string; opts: { offset?: number; fade?: number; gain?: number }; at: number } | null = null;
 
 /**
  * Declarative: set the bed that should be playing now. Same key → keep
@@ -157,6 +168,7 @@ let wantedKey: string | null = null;
 export function setBed(key: string | null, name: string | null, opts: { offset?: number; fade?: number; gain?: number } = {}) {
   if (key === wantedKey) return;
   wantedKey = key;
+  wanted = key && name ? { key, name, opts, at: performance.now() } : null;
   const ctx = graph();
   const fade = opts.fade ?? 0.8;
   if (bed && ctx) {
@@ -173,7 +185,7 @@ export function setBed(key: string | null, name: string | null, opts: { offset?:
   }
   if (!key || !name || !ctx) return;
   const start = (buf: AudioBuffer) => {
-    if (wantedKey !== key || ctx.state !== 'running') return;
+    if (wantedKey !== key || ctx.state !== 'running' || bed?.key === key) return; // never the same bed twice
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = !!MANIFEST[name]?.loop;

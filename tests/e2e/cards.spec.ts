@@ -38,10 +38,12 @@ test('Disciplinary cards: opening explainer, yellow and red takeovers, phone pen
   await settle(tv, 1500);
   await shot(tv, '03-intro-final');
   await expect(tv.getByTestId('ov-cards-final')).toContainText('decision is final');
-  // Held until the Host continues (no practice exercise), then on as normal.
-  await hostBtn(host, 'host-overlay-continue').click();
-  await expect(intro).toHaveCount(0);
+  // Held at the Host's pace (no practice exercise). Production acceptance, 10 Dec: no "clear the TV" back to the
+  // House Rules screen — the main button is the Wheel of Chaos, and moving on takes the explainer off the TV.
+  await expect(hostBtn(host, 'host-overlay-continue')).toHaveCount(0);
+  await expect(host.getByTestId('host-wheel')).toBeVisible();
   await hostBtn(host, 'host-wheel-skip').click();
+  await expect(intro).toHaveCount(0);
   await primary(host, /Game 1/);
   await hostBtn(host, 'host-show-demo').click();
   await hostBtn(host, 'host-demo-skip').click();

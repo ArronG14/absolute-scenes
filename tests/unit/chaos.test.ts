@@ -3,7 +3,7 @@ import { lineupIndex } from '../../src/config/show';
 import { harness } from './helpers';
 import { totals } from '../../src/engine/show';
 import { computeAwards } from '../../src/engine/production';
-import { EFFECT_MS, PARTNERS_MS } from '../../src/shared/chaos';
+import { EFFECT_MS, PARTNERS_MS, POWER_KINDS, WHEEL_ODDS, WHEEL_POWERS, pickWheelPower, wheelSlices } from '../../src/shared/chaos';
 import { wholeShow } from './helpers';
 
 /** Phase 3 — The Chaos Expansion (docs/14-phase-3.md): accusations, bounty, the wheel, the seven powers. */
@@ -186,13 +186,14 @@ describe('The Wheel of Chaos', () => {
     t.h.host({ type: 'show.wheel' });
     expect(t.h.state.phase).toBe('wheel');
     expect(() => t.phone(t.a, { type: 'spin' })).toThrow(/isn’t open/);
-    // The first wheel: explainer → all seven demos, host-paced, before anyone spins.
-    expect(t.h.view({ role: 'host' }).production.primary.testid).toBe('host-wheel-demos');
-    for (let i = 0; i < 7; i++) {
+    // The first wheel: explainer → the six enabled powers' demos (no Above the Law), host-paced, before anyone spins.
+    expect(t.h.view({ role: 'host' }).production.primary).toMatchObject({ testid: 'host-wheel-demos', label: 'The six powers ▶' });
+    for (let i = 0; i < WHEEL_POWERS.length; i++) {
       t.h.host({ type: 'show.wheelDemo', step: i });
       expect(t.h.view({ role: 'tv' }).social.chaos.wheel).toMatchObject({ stage: 'demos', demo: i });
       expect(() => t.phone(t.a, { type: 'spin' })).toThrow(/isn’t open/);
     }
+    expect(() => t.h.host({ type: 'show.wheelDemo', step: WHEEL_POWERS.length })).toThrow(/Unknown power/);
     expect(t.h.view({ role: 'host' }).production.primary.testid).toBe('host-wheel-open');
     t.h.host({ type: 'show.wheelOpen' });
     t.phone(t.a, { type: 'spin' });
@@ -416,5 +417,49 @@ describe('Powers', () => {
 describe('Rehearsal: simulated seats spin the wheel', () => {
   it('is covered with the sims tests', () => {
     expect(FTL).toBe(lineupIndex('finish-that-lyric'));
+  });
+});
+
+describe('Wheel of Chaos odds (production acceptance, 10 Dec)', () => {
+  it('six enabled powers: 19 % each, Executive Order 5 %, Above the Law 0 % (kept, never newly awarded)', () => {
+    expect(WHEEL_ODDS.reduce((a, o) => a + o.percent, 0)).toBe(100);
+    expect(Object.fromEntries(WHEEL_ODDS.map((o) => [o.kind, o.percent]))).toEqual({ immunity: 19, partners: 19, snitches: 19, executive: 5, silence: 19, framed: 19 });
+    expect(WHEEL_POWERS).not.toContain('aboveLaw');
+    expect(POWER_KINDS).toContain('aboveLaw'); // the power itself is preserved for saved shows
+    // Exact distribution over a fine uniform grid.
+    const counts: Record<string, number> = {};
+    const N = 100_000;
+    for (let i = 0; i < N; i++) {
+      const k = pickWheelPower((i + 0.5) / N); // cell centres (avoids float edges like 0.57 * 100 = 56.999…)
+      counts[k] = (counts[k] ?? 0) + 1;
+    }
+    expect(counts).toEqual({ immunity: 19_000, partners: 19_000, snitches: 19_000, executive: 5_000, silence: 19_000, framed: 19_000 });
+    expect(pickWheelPower(0)).toBe('immunity');
+    expect(pickWheelPower(0.999999999)).toBe('framed');
+    expect(pickWheelPower(1)).toBe('framed');
+    // The drawn slices match the odds exactly.
+    for (const sl of wheelSlices()) expect(sl.size).toBeCloseTo(WHEEL_ODDS.find((o) => o.kind === sl.kind)!.percent / 100, 10);
+    expect(wheelSlices().reduce((a, x) => a + x.size, 0)).toBeCloseTo(1, 10);
+  });
+
+  it('the server spin uses the weights: every random value is a weighted, enabled power', () => {
+    let r = 0;
+    const t = show(() => r);
+    t.h.host({ type: 'show.wheel' });
+    t.h.host({ type: 'show.wheelOpen' });
+    for (const [id, x] of [[t.a, 0.18], [t.b, 0.6], [t.d, 0.62]] as const) {
+      r = x;
+      t.phone(id, { type: 'spin' });
+    }
+    expect(t.chaos().tokens.map((x) => x.kind)).toEqual(['immunity', 'executive', 'silence']);
+    expect(pickWheelPower(0.6)).toBe('executive');
+    expect(pickWheelPower(0.62)).toBe('silence');
+  });
+
+  it('a saved show’s Above the Law still works (compatibility)', () => {
+    const t = show();
+    const tok = t.give(t.a, 'aboveLaw');
+    t.phone(t.a, { type: 'usePower', tokenId: tok, targetId: t.b });
+    expect(t.chaos().tokens.find((x) => x.id === tok)).toMatchObject({ targetId: t.b });
   });
 });

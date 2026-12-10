@@ -13,7 +13,7 @@
  */
 import { motion } from 'motion/react';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { POWERS, POWER_KINDS, type EffectView, type PowerKind } from '../../shared/chaos';
+import { POWERS, POWER_KINDS, WHEEL_POWERS, wheelSlices, type EffectView, type PowerKind } from '../../shared/chaos';
 import type { TvView } from '../../shared/types';
 import { playCue } from '../audio/showAudio';
 import { Glossy3D } from '../components/Glossy3D';
@@ -62,11 +62,14 @@ const PhoneButton = ({ children, bg = '#14214a', fg = GOLD, press = 1.1 }: { chi
 
 // ================================================================= the Wheel of Chaos (scene)
 
+const POWER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
+/** Segment colours by POWER_KINDS position (each power keeps its colour whatever the enabled pool). */
 const SEG_COLOURS = ['#e8513a', '#2f4fd8', '#f5b700', '#36c28a', '#f78fb3', '#ff8a1f', '#7e2f7a'];
 
 export function Wheel({ size, spinning, still = 0, duration = 1.6 }: { size: number; spinning: boolean; still?: number; duration?: number }) {
   const r = size / 2;
-  const n = POWER_KINDS.length;
+  // Slices in proportion to the real odds (WHEEL_ODDS): Executive Order's is the thin one.
+  const slices = wheelSlices();
   return (
     <div style={{ position: 'relative', width: size, height: size }}>
       <motion.svg
@@ -79,16 +82,20 @@ export function Wheel({ size, spinning, still = 0, duration = 1.6 }: { size: num
         style={{ filter: `drop-shadow(18px 22px 0 ${INK})` }}
       >
         <circle cx={r} cy={r} r={r - 4} fill={INK} />
-        {POWER_KINDS.map((k, i) => {
-          const a0 = (i / n) * Math.PI * 2 - Math.PI / 2;
-          const a1 = ((i + 1) / n) * Math.PI * 2 - Math.PI / 2;
+        {slices.map(({ kind: k, start, size: frac }) => {
+          const a0 = start * Math.PI * 2 - Math.PI / 2;
+          const a1 = (start + frac) * Math.PI * 2 - Math.PI / 2;
           const R = r - 16;
           const path = `M ${r} ${r} L ${r + Math.cos(a0) * R} ${r + Math.sin(a0) * R} A ${R} ${R} 0 0 1 ${r + Math.cos(a1) * R} ${r + Math.sin(a1) * R} Z`;
           const am = (a0 + a1) / 2;
+          // A thin (rare) slice carries a smaller emoji further out, where the slice is widest.
+          const thin = frac < 0.1;
+          const at = R * (thin ? 0.8 : 0.66);
+          const fs = size * (thin ? 0.055 : 0.09);
           return (
             <g key={k}>
-              <path d={path} fill={SEG_COLOURS[i]} stroke={INK} strokeWidth={6} />
-              <text x={r + Math.cos(am) * R * 0.66} y={r + Math.sin(am) * R * 0.66 + size * 0.03} fontSize={size * 0.09} textAnchor="middle">{POWERS[k].emoji}</text>
+              <path d={path} fill={SEG_COLOURS[POWER_KINDS.indexOf(k)]} stroke={INK} strokeWidth={thin ? 4 : 6} />
+              <text x={r + Math.cos(am) * at} y={r + Math.sin(am) * at + fs * 0.33} fontSize={fs} textAnchor="middle">{POWERS[k].emoji}</text>
             </g>
           );
         })}
@@ -107,7 +114,7 @@ export function Wheel({ size, spinning, still = 0, duration = 1.6 }: { size: num
 
 /**
  * Director's Cut wheel scene. The TV wheel is a shared piece of theatre: it never lands on, lists or hints at
- * anyone's actual power. First wheel: an explainer (5 beats) → the seven power demos (host-paced) → spins.
+ * anyone's actual power. First wheel: an explainer (5 beats) → the enabled powers' demos (host-paced) → spins.
  * Later wheels open straight onto the spins. Statuses are public (Ready / Spinning / Sealed), prizes never.
  */
 export function TvWheel({ view }: { view: TvView }) {
@@ -120,7 +127,10 @@ export function TvWheel({ view }: { view: TvView }) {
     if (w?.stage === 'spinning' && w.spun.length) playCue('wheelTick', { duck: true });
   }, [w?.spun.length]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!w) return null;
-  if (w.stage === 'demos') return <PowerTutorial key={w.demo ?? 0} d={{ power: POWER_KINDS[w.demo ?? 0], index: w.demo ?? 0 }} />;
+  if (w.stage === 'demos') {
+    const i = Math.min(WHEEL_POWERS.length - 1, w.demo ?? 0);
+    return <PowerTutorial key={i} d={{ power: WHEEL_POWERS[i], index: i }} />;
+  }
   const contestants = view.contestants;
   const beat = Math.min(4, Math.floor(t / 4.5));
   const now = Date.now();
@@ -144,7 +154,7 @@ export function TvWheel({ view }: { view: TvView }) {
             {beat === 1 && <WheelBeat emoji="🤫" title="Totally private" text="Only you see what you won. Nobody knows what anyone else is holding." />}
             {beat === 2 && <WheelBeat emoji="🎁" title="Collect and save" text="Duplicates allowed. Unused powers carry on all night." />}
             {beat === 3 && <WheelBeat emoji="⚡" title="Each one works once" text="Every power has its own moment — use it when it hurts most." />}
-            {beat === 4 && <WheelBeat emoji="7️⃣" title="Seven powers" text="Here they are…" />}
+            {beat === 4 && <WheelBeat emoji={`${WHEEL_POWERS.length}\uFE0F\u20E3`} title={`${POWER_WORDS[WHEEL_POWERS.length] ?? WHEEL_POWERS.length} powers`} text="Here they are…" />}
           </motion.div>
         )}
         {!intro && (
@@ -354,7 +364,7 @@ const POWER_DEMO: Record<PowerKind, { beats: { title: string; text: string; phon
 };
 
 /**
- * Director's Cut: the seven power demonstrations, shown once in the opening (before anyone spins), host-paced.
+ * Director's Cut: the power demonstrations (every enabled power), shown once in the opening (before anyone spins), host-paced.
  * ~2.4 s per beat (≈7 s each), then it holds for the host's own explanation. Never tied to an acquisition.
  */
 export function PowerTutorial({ d }: { d: D }) {
@@ -377,7 +387,7 @@ export function PowerTutorial({ d }: { d: D }) {
           {info.emoji}
         </motion.div>
         <div>
-          <div className="display" style={{ fontSize: 34, letterSpacing: '0.3em', color: CREAM, opacity: 0.85 }}>{typeof d.index === 'number' ? `POWER ${(d.index as number) + 1} OF 7` : 'THE POWERS'}</div>
+          <div className="display" style={{ fontSize: 34, letterSpacing: '0.3em', color: CREAM, opacity: 0.85 }}>{typeof d.index === 'number' ? `POWER ${(d.index as number) + 1} OF ${WHEEL_POWERS.length}` : 'THE POWERS'}</div>
           <div className="display" style={{ fontSize: 110, lineHeight: 0.9, color: '#fff', textShadow: inkOutline(6, INK, 12, 16), textTransform: 'uppercase' }} data-testid="ov-power-name">{info.name}</div>
           <div className="serif" style={{ fontSize: 36, color: CREAM, marginTop: 8 }}>{info.how}</div>
         </div>

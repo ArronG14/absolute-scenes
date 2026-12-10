@@ -11,9 +11,10 @@ import type { LineupView, ShowState } from '../shared/types';
 import type { EngineEnv } from './show';
 import { CEREMONY_HOST_INDEX } from '../shared/production';
 import { actGames, leaderboardGames } from './lineup';
-import { POWER_KINDS } from '../shared/chaos';
+import { WHEEL_POWERS } from '../shared/chaos';
 import { readiness } from './missions';
-const POWER_COUNT = POWER_KINDS.length;
+const POWER_COUNT = WHEEL_POWERS.length;
+const POWER_WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'][POWER_COUNT] ?? String(POWER_COUNT);
 
 export interface ProductionCopy {
   cues: Record<string, string>;
@@ -126,7 +127,7 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
     }
     case 'hostEntrance':
       // Director's Cut opening: welcome (holds) → Headmaster Rule → House Rules → LEFT HAND ONLY → the wheel
-      // explainer → all seven power demos → first wheel → Act I → Game 1.
+      // explainer → the power demos → first wheel → Act I → Game 1.
       nowShowing = 'Your live welcome (holding screen)';
       cueText = cue('hostEntrance');
       upNext = 'The Headmaster Rule';
@@ -203,7 +204,7 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
         break;
       }
       if (soc.firstRuleAt && !wheelDone(s.gameIndex)) {
-        upNext = 'The Wheel of Chaos: how it works, the seven powers, then everyone spins';
+        upNext = `The Wheel of Chaos: how it works, the ${POWER_WORD} powers, then everyone spins`;
         primary = btn('🎡 The Wheel of Chaos ▶', { type: 'show.wheel' }, 'host-wheel');
         secondary.push(btn(`Skip the wheel → ${nextGameLabel()}`, { type: 'show.introduceGame' }, 'host-wheel-skip'));
         break;
@@ -219,9 +220,9 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
       nowShowing = `🎡 The Wheel of Chaos${w?.stage === 'spinning' ? ` · ${spun} of ${n} spun` : w?.stage === 'done' ? ' · sealed' : w?.stage === 'demos' ? ` · power ${(w.demo ?? 0) + 1} of ${POWER_COUNT}` : ''}`;
       upNext = w?.then === 'ready' ? 'Game 1 — ready to play' : nextGameLabel();
       if (!w || w.stage === 'intro') {
-        cueText = 'Explain the wheel: one new secret power each before every round; save them, duplicates allowed, single use; nobody knows what anyone else holds. Then the seven powers.';
-        upNext = 'The seven powers';
-        primary = btn('The seven powers ▶', { type: 'show.wheelDemo', step: 0 }, 'host-wheel-demos');
+        cueText = `Explain the wheel: one new secret power each before every round; save them, duplicates allowed, single use; nobody knows what anyone else holds. Then the ${POWER_WORD} powers.`;
+        upNext = `The ${POWER_WORD} powers`;
+        primary = btn(`The ${POWER_WORD} powers ▶`, { type: 'show.wheelDemo', step: 0 }, 'host-wheel-demos');
         secondary.push(btn('Skip the powers → open the wheel', { type: 'show.wheelOpen' }, 'host-wheel-open'));
       } else if (w.stage === 'demos') {
         const d = w.demo ?? 0;
@@ -438,7 +439,12 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
     cueText = `Your verdict: did ${nm(pendingCase.accusedId)} break “${pendingCase.ruleTitle}”? Guilty or Not guilty below.`;
     primary = null;
   }
-  if (held) {
+  if (held && held.kind === 'cardsIntro' && s.phase === 'houseRulesIntro' && primary) {
+    // Production acceptance, 10 Dec: the cards explainer stays up at the Host's pace; the next step (the Wheel
+    // of Chaos) takes it off the TV itself — no "clear the TV" back to the House Rules screen.
+    nowShowing = `On the TV: ${OVERLAY_NAMES.cardsIntro} · ${nowShowing}`;
+    cueText = 'Explain the yellow and red cards at your own pace — then on to the Wheel of Chaos.';
+  } else if (held) {
     if (primary) secondary.unshift({ ...primary, testid: `${primary.testid}-after` });
     nowShowing = `On the TV: ${OVERLAY_NAMES[held.kind] ?? 'a held moment'} · ${nowShowing}`;
     cueText = 'The TV is holding this moment until you continue.';

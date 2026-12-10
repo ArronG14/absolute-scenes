@@ -14,7 +14,7 @@
  */
 import type { ShowState } from '../shared/types';
 import { HOST_ID, type Incident, type SocialState, type WholeShowConfig } from '../shared/social';
-import { EFFECT_MS, PARTNERS_MS, POWERS, POWER_KINDS, emptyChaos, type BountyView, type Case, type ChaosEffect, type ChaosState, type EffectView, type PowerKind, type PowerToken, type WheelState } from '../shared/chaos';
+import { EFFECT_MS, PARTNERS_MS, POWERS, WHEEL_POWERS, emptyChaos, pickWheelPower, type BountyView, type Case, type ChaosEffect, type ChaosState, type EffectView, type PowerKind, type PowerToken, type WheelState } from '../shared/chaos';
 import { reject } from './errors';
 import { enqueue, newId, personOf } from './social';
 import { usePractice } from './missions';
@@ -484,16 +484,16 @@ export function startWheel(s: ShowState, soc: SocialState, then: WheelState['the
   const c = ensureChaos(soc);
   if (c.wheelsDone.includes(s.gameIndex)) reject('This round’s wheel has already been spun');
   const first = !c.discovered.includes('wheel');
-  // Only the night's first wheel stops for the explainer and the seven demos; later wheels open straight away.
+  // Only the night's first wheel stops for the explainer and the power demos; later wheels open straight away.
   c.wheel = { gameIndex: s.gameIndex, stage: first ? 'intro' : 'spinning', at: now, spins: {}, first, then };
   if (first) c.discovered.push('wheel');
 }
 
-/** The first wheel: the seven power demos, one at a time, host-paced (before anyone spins). */
+/** The first wheel: the enabled powers' demos (WHEEL_POWERS), one at a time, host-paced (before anyone spins). */
 export function wheelDemo(soc: SocialState, step: unknown, now: number) {
   const w = ensureChaos(soc).wheel;
   if (!w || (w.stage !== 'intro' && w.stage !== 'demos')) reject('The demos come before the first spins');
-  if (!Number.isInteger(step) || (step as number) < 0 || (step as number) >= POWER_KINDS.length) reject('Unknown power');
+  if (!Number.isInteger(step) || (step as number) < 0 || (step as number) >= WHEEL_POWERS.length) reject('Unknown power');
   w.stage = 'demos';
   w.demo = step as number;
   w.at = now;
@@ -512,7 +512,8 @@ export function spin(s: ShowState, soc: SocialState, cid: string, random: () => 
   const w = c.wheel;
   if (s.phase !== 'wheel' || !w || w.stage !== 'spinning') reject('The wheel isn’t open');
   if (w.spins[cid]) reject('You’ve already spun this round');
-  const kind = POWER_KINDS[Math.min(POWER_KINDS.length - 1, Math.floor(random() * POWER_KINDS.length))];
+  // Weighted, enabled powers only (WHEEL_ODDS): Above the Law can never be newly won; Executive Order is rare.
+  const kind = pickWheelPower(random());
   const t: PowerToken = { id: newId(soc, 't'), ownerId: cid, kind, gotAt: now, gameIndex: w.gameIndex, usedAt: null, targetId: null, privilegeId: null };
   c.tokens.push(t);
   w.spins[cid] = { tokenId: t.id, at: now };
@@ -529,7 +530,7 @@ export function finishWheel(s: ShowState, soc: SocialState, random: () => number
   w.stage = 'done';
   w.at = now;
   c.wheelsDone.push(w.gameIndex);
-  // Director's Cut: no acquisition-triggered tutorials or announcements — all seven powers were demonstrated
+  // Director's Cut: no acquisition-triggered tutorials or announcements — every enabled power was demonstrated
   // once before the first spin, so nothing here can hint at which powers are in circulation.
 }
 

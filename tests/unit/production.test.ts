@@ -403,6 +403,7 @@ describe('Phase 2.1 contestant-led opening ceremony', () => {
     const inst = t.h.instance;
     expect(() => t.h.host({ type: 'show.startHostIntro' })).toThrow(/already started/);
     expect(t.h.instance).toBe(inst);
+    expect(t.tv().production.ceremony.person.actualName).toBeUndefined();
     expect(t.tv().production.ceremony).toMatchObject({ number: null, person: { isHost: true, theme: 'Calculated Chaos', icks: ['Men wearing flip-flops', 'People running for buses'] }, cues: { reveal: 83, applause: 18 } });
     expect(() => t.h.host({ type: 'show.continueShow' })).toThrow(/still playing/);
     cue(t, 'reveal');
@@ -419,7 +420,8 @@ describe('Phase 2.1 contestant-led opening ceremony', () => {
 
   it('TV card details: theme, representation and Biggest Ick from config; phones never get another person’s card', () => {
     const t = started();
-    expect(t.tv().production.ceremony.person).toMatchObject({ name: 'Lisey', representing: 'The Reading Rastas', theme: 'Expensive Chaos', icks: [expect.stringContaining('Weaponised incompetence')] });
+    // Production acceptance, 10 Dec: the card shows the actual name AND the chosen nickname.
+    expect(t.tv().production.ceremony.person).toMatchObject({ name: 'Lisey', actualName: 'Alise', representing: 'The Reading Rastas', theme: 'Expensive Chaos', icks: [expect.stringContaining('Weaponised incompetence')] });
     // Introductions are a surprise: no phone ever gets card details, not even its own.
     expect(t.pv(t.a).profile.card).toBeNull();
     expect(JSON.stringify(t.pv(t.a))).not.toContain('Expensive Chaos');
@@ -518,11 +520,13 @@ describe('Desk: a held moment on the TV is the main button (never looks frozen)'
     expect(d.secondary[0]).toMatchObject({ testid: 'host-disciplinary-powers-after' });
     t.h.host(d.primary.action);
     expect(t.host().production.primary).toMatchObject({ testid: 'host-disciplinary-powers' });
-    // The explainer holds on the TV until the Host continues; then the wheel.
+    // The explainer holds on the TV at the Host's pace; the main button goes straight on to the wheel
+    // (production acceptance, 10 Dec — no "clear the TV" back to the House Rules screen).
     t.h.host({ type: 'show.disciplinaryPowers' });
     const d2 = t.host().production;
-    expect(d2.primary).toMatchObject({ testid: 'host-overlay-continue' });
+    expect(d2.primary).toMatchObject({ testid: 'host-wheel' });
     t.h.host(d2.primary.action);
-    expect(t.host().production.primary).toMatchObject({ testid: 'host-wheel' });
+    expect(t.h.state.phase).toBe('wheel');
+    expect(t.h.state.social!.overlays.some((o) => o.kind === 'cardsIntro')).toBe(false);
   });
 });

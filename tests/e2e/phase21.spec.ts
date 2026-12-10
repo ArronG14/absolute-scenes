@@ -194,6 +194,10 @@ test('Phase 2.1: contestant-led opening ceremony, three phones, no host action u
 
     // ---- Reveal → applause → Alise's live moment.
     await expect(tv.getByTestId('intro-card')).toHaveAttribute('data-theme', 'expensive-chaos', { timeout: 15_000 });
+    // Production acceptance, 10 Dec: the card names her (actual name) AND gives her nickname its own piece.
+    await expect(tv.getByTestId('intro-name')).toContainText('Alise');
+    await expect(tv.getByTestId('intro-name')).not.toContainText('Lisey');
+    await expect(tv.getByTestId('intro-nickname-text')).toHaveText('Lisey');
     await expect(B.page.getByTestId('ceremony-other-revealed').or(B.page.getByTestId('ceremony-other-live'))).toContainText('Lisey');
     const handA = A.page.getByTestId('ceremony-handover');
     await expect(handA).toHaveText(/Introduce contestant 2/, { timeout: 15_000 });
@@ -247,6 +251,7 @@ test('Phase 2.1: contestant-led opening ceremony, three phones, no host action u
     // ---- Keisha: her phone reconnects mid-live and gets the handover control back.
     const handB = B.page.getByTestId('ceremony-handover');
     await expect(tv.getByTestId('intro-card')).toHaveAttribute('data-theme', 'organised-mess', { timeout: 15_000 });
+    await expect(tv.getByTestId('intro-nickname')).toBeVisible();
     await expect(handB).toHaveText(/Introduce contestant 3/, { timeout: 15_000 });
     await settle(tv, 1500);
     await shot(tv, '12-card-keisha-organised-mess');
@@ -262,6 +267,7 @@ test('Phase 2.1: contestant-led opening ceremony, three phones, no host action u
     await expect(tv.getByTestId('tv-ceremony')).toHaveAttribute('data-instance', String(inst + 1));
     const handD = D.page.getByTestId('ceremony-handover');
     await expect(tv.getByTestId('intro-card')).toHaveAttribute('data-theme', 'barely-surviving', { timeout: 15_000 });
+    await expect(tv.getByTestId('intro-nickname')).toBeVisible();
     await expect(handD).toHaveText(/Continue/, { timeout: 15_000 });
     await settle(tv, 1500);
     await shot(tv, '13-card-keira-barely-surviving');
@@ -285,6 +291,7 @@ test('Phase 2.1: contestant-led opening ceremony, three phones, no host action u
     await expect(hostAct(show, { type: 'show.startHostIntro' })).rejects.toThrow(/already started/);
     await expect(tv.getByTestId('tv-ceremony')).toHaveAttribute('data-instance', hostInst!);
     await expect(tv.getByTestId('intro-card')).toHaveAttribute('data-theme', 'calculated-chaos', { timeout: 15_000 });
+    await expect(tv.getByTestId('intro-nickname')).toHaveCount(0); // the Host has no nickname piece
     await expect(A.page.getByTestId('ceremony-host-intro')).toBeVisible();
     await settle(tv, 2500);
     await shot(tv, '14-card-arron-calculated-chaos');

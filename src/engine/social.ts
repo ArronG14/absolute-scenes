@@ -155,7 +155,7 @@ export function announceImmunity(s: ShowState, cfg: WholeShowConfig, rehearsal: 
   for (const g of immunityGrants(s, cfg, rehearsal)) {
     if (soc.immunityAnnounced.includes(g.key)) continue;
     // Director's Cut: question-based immunity is a PRIVATE acquisition — a notice on the winner's phone only,
-    // never a TV announcement (the seven powers were all explained before the first wheel).
+    // never a TV announcement (every enabled power was explained before the first wheel).
     soc.immunityAnnounced.push(g.key);
     soc.privateMoments = [...(soc.privateMoments ?? []).filter((m) => now - m.at < 60_000), { id: newId(soc, 'p'), contestantId: g.contestantId, kind: 'immunityUnlocked', at: now }];
   }

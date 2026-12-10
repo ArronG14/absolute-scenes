@@ -87,7 +87,7 @@ describe('Opening order and the first House Rule', () => {
     expect(h.view({ role: 'host' }).production.primary.testid).toBe('host-wheel');
     h.host({ type: 'show.wheel' });
     expect(h.view({ role: 'tv' }).social.chaos.wheel).toMatchObject({ stage: 'intro', first: true });
-    for (let i = 0; i < 7; i++) h.host({ type: 'show.wheelDemo', step: i });
+    for (let i = 0; i < 6; i++) h.host({ type: 'show.wheelDemo', step: i }); // six enabled powers (Above the Law is off)
     h.host({ type: 'show.wheelOpen' });
     h.host({ type: 'show.wheelFinish' });
     expect(h.view({ role: 'tv' }).social.chaos.wheel.stage).toBe('done');

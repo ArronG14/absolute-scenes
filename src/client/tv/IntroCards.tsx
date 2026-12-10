@@ -44,6 +44,18 @@ export interface CardProps {
 /** Largest font size (px) that fits `text` in `width` for a display face (approximate advance). */
 export const fitSize = (text: string, width: number, max: number, perChar = 0.56) => Math.max(40, Math.min(max, Math.floor(width / Math.max(1, text.length * perChar))));
 
+/**
+ * Production acceptance, 10 Dec: the card names who is being introduced (their actual name, the hero type the
+ * narration lands on) AND the nickname the show calls them from now on — each card gives the nickname its own
+ * bespoke piece (gilt plaque, HELLO sticker, boarding pass). No nickname chosen = the card as before.
+ */
+export const heroName = (p: CeremonyPerson) => (p.actualName || p.name).trim();
+export const nicknameOf = (p: CeremonyPerson): string | null => {
+  if (p.isHost || !p.actualName) return null;
+  const n = p.name.trim();
+  return n && n.toLowerCase() !== p.actualName.trim().toLowerCase() ? n : null;
+};
+
 const extrude = (depth: number, side: string, outline: number) =>
   [inkOutline(outline, INK, 0, 16), ...Array.from({ length: depth }, (_, i) => `${i + 1}px ${i + 1}px 0 ${side}`), `${depth + 2}px ${depth + 2}px 0 ${INK}`].join(', ');
 
@@ -162,7 +174,11 @@ function ShoppingBag({ s = 150, colour }: { s?: number; colour: string }) {
 
 export const AliseCard = memo(function AliseCard({ p, fresh }: CardProps) {
   const col = colourOfId(p.colour);
-  const nameSize = fitSize(p.name, 960, 210, 0.6);
+  const hero = heroName(p);
+  const nick = nicknameOf(p);
+  const nameSize = fitSize(hero, 960, nick ? 160 : 210, 0.6);
+  // With a nickname plaque under the name, the receipt and the invitation drop to make room.
+  const dy = nick ? 84 : 0;
   const ick = icksText(p)[0] ?? '';
   return (
     <div data-testid="intro-card" data-theme="expensive-chaos" style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: 'radial-gradient(ellipse at 30% 40%, #2a1d12 0%, #120c08 55%, #050403 100%)' }}>
@@ -221,10 +237,28 @@ export const AliseCard = memo(function AliseCard({ p, fresh }: CardProps) {
           <div className="display" style={{ fontSize: fitSize(p.representing, 960, 74, 0.55), color: CREAM, textTransform: 'uppercase', lineHeight: 1, marginTop: 10, textShadow: `4px 4px 0 ${INK}` }}>{p.representing}</div>
         </Plane>
         <Plane x={872} y={200} z={120} fresh={fresh} enter={{ x: 500, scale: 1.4 }} delay={0.25}>
-          <MetalText size={nameSize} face={GOLD_FACE} side="#6b4a10" depth={14} outline={7} testid="intro-name">{p.name}</MetalText>
+          <MetalText size={nameSize} face={GOLD_FACE} side="#6b4a10" depth={14} outline={7} testid="intro-name">{hero}</MetalText>
         </Plane>
+        {/* the nickname: a gilt-framed black-lacquer plaque with a gold seal */}
+        {nick && (
+          <Plane x={872} y={372} z={150} rot={-1.5} fresh={fresh} enter={{ x: 600, rotate: 8 }} delay={0.55} testid="intro-nickname">
+            <div style={{ display: 'inline-flex', alignItems: 'center', padding: 8, background: GOLD_BAND, border: `6px solid ${INK}`, borderRadius: 14, boxShadow: `16px 18px 0 ${INK}, 30px 40px 60px rgba(0,0,0,0.55)` }}>
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 26, background: 'linear-gradient(180deg, #1d140c 0%, #0b0806 100%)', border: `4px solid ${INK}`, borderRadius: 8, padding: '14px 40px 18px 22px', boxShadow: 'inset 0 0 0 2px rgba(255,216,106,0.35)' }}>
+                <div aria-hidden style={{ flex: 'none', width: 92, height: 92, borderRadius: '50%', background: 'radial-gradient(circle at 35% 30%, #fff3bf 0%, #e9c46a 35%, #a8740f 80%)', border: `5px solid ${INK}`, display: 'grid', placeItems: 'center', boxShadow: 'inset 0 0 0 6px rgba(110,74,12,0.45)' }}>
+                  <span className="display" style={{ fontSize: 30, color: '#3b2a0a', letterSpacing: '0.04em' }}>AKA</span>
+                </div>
+                <div>
+                  <div style={{ fontFamily: MONO, fontSize: 22, letterSpacing: 7, color: '#e9c46a', whiteSpace: 'nowrap' }}>✦ NICKNAME ✦</div>
+                  <div className="display" data-testid="intro-nickname-text" style={{ fontSize: fitSize(nick, 760, 104, 0.58), lineHeight: 0.95, color: CREAM, textTransform: 'uppercase', whiteSpace: 'nowrap', marginTop: 4, textShadow: `0 3px 0 #6b4a10, 0 6px 0 ${INK}` }}>{nick}</div>
+                </div>
+              </div>
+            </div>
+            {/* specular sweep across the plaque */}
+            <motion.div aria-hidden initial={{ x: -500 }} animate={{ x: 900 }} transition={{ duration: 2.2, delay: fresh ? 1.8 : 0, ease: 'easeInOut' }} style={{ position: 'absolute', inset: 0, background: 'linear-gradient(105deg, transparent 42%, rgba(255,255,255,0.28) 50%, transparent 58%)', pointerEvents: 'none' }} />
+          </Plane>
+        )}
         {/* receipt: the Biggest Ick */}
-        <Plane x={890} y={470} z={90} rot={3} fresh={fresh} enter={{ y: 300, rotate: -20 }} delay={1.4} testid="intro-ick">
+        <Plane x={890} y={470 + dy} z={90} rot={3} fresh={fresh} enter={{ y: 300, rotate: -20 }} delay={1.4} testid="intro-ick">
           <div style={{ width: 420, background: '#fbfaf3', color: INK, fontFamily: MONO, padding: '22px 26px 46px', border: `5px solid ${INK}`, borderBottom: 'none', clipPath: 'polygon(0 0, 100% 0, 100% 100%, 95% 97%, 90% 100%, 85% 97%, 80% 100%, 75% 97%, 70% 100%, 65% 97%, 60% 100%, 55% 97%, 50% 100%, 45% 97%, 40% 100%, 35% 97%, 30% 100%, 25% 97%, 20% 100%, 15% 97%, 10% 100%, 5% 97%, 0 100%)', boxShadow: `14px 16px 0 rgba(0,0,0,0.5)` }}>
             <div style={{ textAlign: 'center', fontSize: 22, letterSpacing: 4 }}>★ RECEIPT ★</div>
             <div style={{ borderTop: `3px dashed ${INK}`, margin: '12px 0' }} />
@@ -236,7 +270,7 @@ export const AliseCard = memo(function AliseCard({ p, fresh }: CardProps) {
         </Plane>
         {/* invitation card: opening message */}
         {p.quote && (
-          <Plane x={1350} y={455} z={70} rot={-2} fresh={fresh} enter={{ y: 300, rotate: 15 }} delay={1.7} testid="intro-quote">
+          <Plane x={1350} y={455 + dy} z={70} rot={-2} fresh={fresh} enter={{ y: 300, rotate: 15 }} delay={1.7} testid="intro-quote">
             <div style={{ width: 500, padding: 10, background: GOLD_BAND, border: `6px solid ${INK}`, boxShadow: `14px 16px 0 ${INK}` }}>
               <div style={{ background: CREAM, border: `3px solid ${INK}`, padding: '20px 26px 26px', position: 'relative' }}>
                 <Label colour="#8a6212" size={20}>Opening message</Label>
@@ -278,7 +312,9 @@ function Pushpin({ colour = '#e4362b' }: { colour?: string }) {
 
 export const KeishaCard = memo(function KeishaCard({ p, fresh }: CardProps) {
   const col = colourOfId(p.colour);
-  const nameSize = fitSize(p.name, 860, 150, 0.68);
+  const hero = heroName(p);
+  const nick = nicknameOf(p);
+  const nameSize = fitSize(hero, 860, 150, 0.68);
   const ick = icksText(p)[0] ?? '';
   return (
     <div data-testid="intro-card" data-theme="organised-mess" style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#b98a4e' }}>
@@ -300,7 +336,7 @@ export const KeishaCard = memo(function KeishaCard({ p, fresh }: CardProps) {
         <Plane x={150} y={190} z={120} rot={-5} fresh={fresh} enter={{ y: -700, rotate: 25 }} delay={0.4} testid="intro-frame">
           <div style={{ background: '#fffef8', padding: '30px 30px 110px', border: `5px solid ${INK}`, boxShadow: `18px 22px 0 ${INK}, 30px 50px 60px rgba(0,0,0,0.45)`, position: 'relative' }}>
             <Portrait src={p.portrait} name={p.name} colour={p.colour} size={470} shape="square" border={5} shadow={false} style={{ borderRadius: 2, height: 520 }} testid="intro-portrait" />
-            <div className="serif" style={{ position: 'absolute', left: 0, right: 0, bottom: 26, textAlign: 'center', fontSize: 46, color: INK, transform: 'rotate(-2deg)' }}>exhibit A: {p.name}</div>
+            {!nick && <div className="serif" style={{ position: 'absolute', left: 0, right: 0, bottom: 26, textAlign: 'center', fontSize: 46, color: INK, transform: 'rotate(-2deg)' }}>exhibit A: {p.name}</div>}
             <div style={{ position: 'absolute', left: '50%', top: -26, marginLeft: -27 }}><Pushpin /></div>
             {/* washi tape */}
             <div aria-hidden style={{ position: 'absolute', right: -46, top: 18, width: 160, height: 46, background: `repeating-linear-gradient(45deg, ${col.hex}cc 0 14px, #ffffffaa 14px 28px)`, transform: 'rotate(38deg)', border: `2px solid rgba(26,23,20,0.4)` }} />
@@ -322,9 +358,26 @@ export const KeishaCard = memo(function KeishaCard({ p, fresh }: CardProps) {
         {/* label-maker name */}
         <Plane x={810} y={290} z={140} rot={-2.5} fresh={fresh} enter={{ x: 900 }} delay={0.3}>
           <div data-testid="intro-name" style={{ display: 'inline-block', background: `linear-gradient(180deg, ${col.hex} 0%, ${col.hex} 70%, rgba(0,0,0,0.25) 100%)`, border: `6px solid ${INK}`, borderRadius: 8, padding: '10px 40px 16px', boxShadow: `14px 14px 0 ${INK}` }}>
-            <span className="display" style={{ fontSize: nameSize, lineHeight: 1, letterSpacing: '0.12em', textTransform: 'uppercase', color: col.ink, whiteSpace: 'nowrap', textShadow: col.ink === '#FFFFFF' ? `0 -2px 0 rgba(0,0,0,0.5), 0 3px 0 rgba(255,255,255,0.35)` : `0 3px 0 rgba(255,255,255,0.55), 0 -2px 0 rgba(0,0,0,0.25)` }}>{p.name}</span>
+            <span className="display" style={{ fontSize: nameSize, lineHeight: 1, letterSpacing: '0.12em', textTransform: 'uppercase', color: col.ink, whiteSpace: 'nowrap', textShadow: col.ink === '#FFFFFF' ? `0 -2px 0 rgba(0,0,0,0.5), 0 3px 0 rgba(255,255,255,0.35)` : `0 3px 0 rgba(255,255,255,0.55), 0 -2px 0 rgba(0,0,0,0.25)` }}>{hero}</span>
           </div>
         </Plane>
+        {/* the nickname: a HELLO name sticker slapped across the bottom of the polaroid */}
+        {nick && (
+          <Plane x={250} y={668} z={190} rot={-6} fresh={fresh} enter={{ y: 300, scale: 1.6, rotate: -30 }} delay={0.75} testid="intro-nickname">
+            <div style={{ width: 640, background: '#fff', border: `6px solid ${INK}`, borderRadius: 28, overflow: 'hidden', boxShadow: `14px 16px 0 ${INK}, 24px 34px 40px rgba(0,0,0,0.35)` }}>
+              <div style={{ background: '#e4362b', borderBottom: `5px solid ${INK}`, padding: '8px 0 10px', textAlign: 'center', color: '#fff' }}>
+                <div style={{ fontFamily: SANS, fontWeight: 900, fontSize: 56, lineHeight: 0.9, letterSpacing: '0.06em' }}>HELLO</div>
+                <div style={{ fontFamily: SANS, fontWeight: 700, fontSize: 26, letterSpacing: '0.04em' }}>my nickname is</div>
+              </div>
+              <div style={{ position: 'relative', height: 134, display: 'grid', placeItems: 'center', padding: '0 24px' }}>
+                {/* highlighter swipe behind the marker writing */}
+                <div aria-hidden style={{ position: 'absolute', left: 34, right: 34, top: 44, height: 62, background: `${col.hex}66`, transform: 'rotate(-1.5deg)', borderRadius: 6 }} />
+                <div className="display" data-testid="intro-nickname-text" style={{ position: 'relative', fontSize: fitSize(nick, 580, 108, 0.6), lineHeight: 1, color: INK, textTransform: 'uppercase', whiteSpace: 'nowrap', transform: 'rotate(-2deg)' }}>{nick}</div>
+              </div>
+              <div aria-hidden style={{ height: 18, background: '#e4362b', borderTop: `5px solid ${INK}` }} />
+            </div>
+          </Plane>
+        )}
         {/* folder divider: the theme */}
         <Plane x={1250} y={555} z={160} rot={3} fresh={fresh} enter={{ y: 400 }} delay={0.9} testid="intro-theme">
           <div style={{ position: 'relative', width: 560, background: '#f3d99b', border: `5px solid ${INK}`, borderRadius: 8, padding: '22px 28px', boxShadow: `10px 10px 0 rgba(0,0,0,0.4)` }}>
@@ -410,7 +463,11 @@ function Plane747({ w = 260 }: { w?: number }) {
 
 export const KeiraCard = memo(function KeiraCard({ p, fresh }: CardProps) {
   const col = colourOfId(p.colour);
-  const nameSize = fitSize(p.name, 930, 200, 0.6);
+  const hero = heroName(p);
+  const nick = nicknameOf(p);
+  const nameSize = fitSize(hero, 930, nick ? 170 : 200, 0.6);
+  // With the boarding pass under the name, the hazard board and the daydream drop to make room.
+  const dy = nick ? 120 : 0;
   const ick = icksText(p)[0] ?? '';
   return (
     <div data-testid="intro-card" data-theme="barely-surviving" style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: 'linear-gradient(180deg, #23214f 0%, #5a3b7a 38%, #e26d5c 70%, #ffb36b 100%)' }}>
@@ -470,11 +527,31 @@ export const KeiraCard = memo(function KeiraCard({ p, fresh }: CardProps) {
         {/* name */}
         <Plane x={870} y={310} z={150} rot={-2} fresh={fresh} enter={{ y: -300, rotate: 10 }} delay={0.3}>
           <motion.div animate={{ rotate: [-0.6, 0.6, -0.6] }} transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}>
-            <div data-testid="intro-name" className="display" style={{ fontSize: nameSize, lineHeight: 0.92, textTransform: 'uppercase', color: col.hex, whiteSpace: 'nowrap', textShadow: extrude(14, '#2a1a3a', 7) }}>{p.name}</div>
+            <div data-testid="intro-name" className="display" style={{ fontSize: nameSize, lineHeight: 0.92, textTransform: 'uppercase', color: col.hex, whiteSpace: 'nowrap', textShadow: extrude(14, '#2a1a3a', 7) }}>{hero}</div>
           </motion.div>
         </Plane>
+        {/* the nickname: a Heathrow boarding pass, one-way */}
+        {nick && (
+          <Plane x={884} y={478} z={170} rot={1.5} fresh={fresh} enter={{ x: 900, rotate: 20 }} delay={0.6} testid="intro-nickname">
+            <div style={{ display: 'flex', width: 700, background: CREAM, border: `6px solid ${INK}`, borderRadius: 16, overflow: 'hidden', boxShadow: `14px 14px 0 ${INK}` }}>
+              <div style={{ flex: 1, padding: '12px 24px 16px', minWidth: 0 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: MONO, fontSize: 18, letterSpacing: 2, color: '#5a3b7a', fontWeight: 800 }}>
+                  <span>BOARDING PASS</span>
+                  <span>LHR → ANYWHERE</span>
+                </div>
+                <div style={{ fontFamily: MONO, fontSize: 18, letterSpacing: 3, color: INK, marginTop: 8, opacity: 0.75 }}>NICKNAME</div>
+                <div className="display" data-testid="intro-nickname-text" style={{ fontSize: fitSize(nick, 540, 96, 0.58), lineHeight: 0.98, color: INK, textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{nick}</div>
+              </div>
+              {/* the torn-off stub */}
+              <div style={{ flex: 'none', width: 118, background: col.hex, borderLeft: `5px dashed ${INK}`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, color: col.ink }}>
+                <span style={{ fontSize: 44, lineHeight: 1 }}>✈</span>
+                <span style={{ fontFamily: MONO, fontSize: 16, fontWeight: 800, letterSpacing: 2 }}>ONE WAY</span>
+              </div>
+            </div>
+          </Plane>
+        )}
         {/* hazard board: Biggest Ick */}
-        <Plane x={880} y={560} z={100} rot={2} fresh={fresh} enter={{ y: 500 }} delay={1.3} testid="intro-ick">
+        <Plane x={880} y={560 + dy} z={100} rot={2} fresh={fresh} enter={{ y: 500 }} delay={1.3} testid="intro-ick">
           <div style={{ width: 440, background: '#ffd23f', border: `6px solid ${INK}`, boxShadow: `14px 14px 0 ${INK}` }}>
             <div aria-hidden style={{ height: 30, background: 'repeating-linear-gradient(45deg, #1a1714 0 18px, #ffd23f 18px 36px)', borderBottom: `5px solid ${INK}` }} />
             <div style={{ padding: '16px 24px 22px' }}>
@@ -485,7 +562,7 @@ export const KeiraCard = memo(function KeiraCard({ p, fresh }: CardProps) {
         </Plane>
         {/* daydream cloud: opening message */}
         {p.quote && (
-          <Plane x={1330} y={440} z={120} rot={-1} fresh={fresh} enter={{ scale: 0.3, y: 200 }} delay={1.6} testid="intro-quote">
+          <Plane x={1330} y={440 + dy} z={120} rot={-1} fresh={fresh} enter={{ scale: 0.3, y: 200 }} delay={1.6} testid="intro-quote">
             <Float amp={8} dur={6.5}>
               <div style={{ position: 'relative', width: 560, height: 400 }}>
                 <svg width="560" height="400" viewBox="0 0 560 400" aria-hidden style={{ position: 'absolute', inset: 0, overflow: 'visible', filter: 'drop-shadow(12px 14px 0 rgba(0,0,0,0.3))' }}>

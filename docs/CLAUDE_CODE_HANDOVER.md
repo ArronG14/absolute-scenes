@@ -279,6 +279,7 @@ Suspected / fragile:
 - The TV re-renders at 10 fps except the stopwatch reveal (rAF) — re-rendering the whole TV every frame made it lag behind the phones.
 
 ### Pitfalls (Phase 3)
+- Wheel of Chaos odds: `WHEEL_ODDS` in `src/shared/chaos.ts` (six enabled powers, Executive Order 5 %, Above the Law disabled but kept) — `docs/22-production-acceptance.md`.
 - All Phase 3 state is `social.chaos` (`src/engine/chaos.ts`). Every confirmed rule break must go through `confirmOffence` (Above the Law, Partners) and every void/undo through `voidOffenceConsequences` — never push incidents directly.
 - Points from reports/bounties are `production.adjustments` only (championship); never ledger.
 - Inventories are private: `playerChaos` is the only place token data reaches a phone; TV gets `bounty`, `effects`, `wheel` (no results). Tutorials are anonymous. Add a frame check if you change any of these.

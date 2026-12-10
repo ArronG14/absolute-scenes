@@ -45,6 +45,29 @@ function show() {
 }
 
 describe('Disciplinary cards', () => {
+  it('opening: the cards explainer leads straight to the Wheel of Chaos (never back to the House Rules screen)', () => {
+    const t = show();
+    t.h.openShow();
+    t.h.host({ type: 'show.houseRules' });
+    t.h.host({ type: 'show.announceFirstRule' });
+    t.dismiss();
+    t.h.host({ type: 'show.disciplinaryPowers' });
+    expect(t.tvOverlay()).toMatchObject({ kind: 'cardsIntro' });
+    // Held at the Host's pace: the main button is the wheel, not "clear the TV"; nothing starts by itself.
+    const desk = t.h.view({ role: 'host' }).production;
+    expect(desk.primary).toMatchObject({ testid: 'host-wheel', label: '🎡 The Wheel of Chaos ▶' });
+    expect([desk.primary, ...desk.secondary].map((b) => b?.testid)).not.toContain('host-overlay-continue');
+    expect(desk.secondary.map((b: { testid: string }) => b.testid)).toContain('host-wheel-skip');
+    expect(t.h.state.phase).toBe('houseRulesIntro');
+    // The wheel takes the explainer off the TV and opens on its own introduction.
+    t.h.host({ type: 'show.wheel' });
+    expect(t.h.state.phase).toBe('wheel');
+    expect(t.soc().overlays.some((o) => o.kind === 'cardsIntro')).toBe(false);
+    expect(t.h.view({ role: 'tv' }).social.overlay).toBeNull();
+    expect(t.h.view({ role: 'tv' }).social.chaos.wheel).toMatchObject({ stage: 'intro', first: true });
+    expect(t.h.view({ role: 'host' }).production.primary?.testid).toBe('host-wheel-demos');
+  });
+
   it('not in Practice Mode; issued from Game 01 with no rule, report or VAR; queued until safe; never interrupts a live question', () => {
     const t = show();
     t.h.openShow();

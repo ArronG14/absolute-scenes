@@ -1,14 +1,54 @@
 /**
  * Phase 3 — The Chaos Expansion (docs/14-phase-3.md, Phase 2 spec §15):
  * contestant accusations with host verdicts, the Host's Bounty, the
- * Wheel of Chaos and seven collectible powers. Lives in
+ * Wheel of Chaos and its collectible powers. Lives in
  * ShowState.social.chaos. Championship points only ever move through
  * production.adjustments (never the game ledger, round scores or winners).
  */
 
 export type PowerKind = 'immunity' | 'partners' | 'aboveLaw' | 'snitches' | 'executive' | 'silence' | 'framed';
 
+/** Every power that has ever existed (saved shows may hold any of them; their behaviour is kept). */
 export const POWER_KINDS: PowerKind[] = ['immunity', 'partners', 'aboveLaw', 'snitches', 'executive', 'silence', 'framed'];
+
+/**
+ * Production acceptance, 10 Dec: the wheel's enabled pool, in wheel/demo order, with its odds in percent
+ * (total 100). Above the Law is switched off (0 %: never newly awarded, no demo, no wheel slice; tokens
+ * already won keep working). Executive Order is rare. The server picks with these weights and the wheels
+ * draw each slice in proportion, so the picture matches the real odds.
+ */
+export const WHEEL_ODDS: { kind: PowerKind; percent: number }[] = [
+  { kind: 'immunity', percent: 19 },
+  { kind: 'partners', percent: 19 },
+  { kind: 'snitches', percent: 19 },
+  { kind: 'executive', percent: 5 },
+  { kind: 'silence', percent: 19 },
+  { kind: 'framed', percent: 19 },
+];
+export const WHEEL_POWERS: PowerKind[] = WHEEL_ODDS.map((o) => o.kind);
+
+/** The power for a uniform random number in [0, 1), by the weighted odds. */
+export function pickWheelPower(r: number): PowerKind {
+  const total = WHEEL_ODDS.reduce((a, o) => a + o.percent, 0);
+  const x = Math.min(Math.max(r, 0), 0.999999) * total;
+  let upTo = 0;
+  for (const o of WHEEL_ODDS) {
+    upTo += o.percent;
+    if (x < upTo) return o.kind;
+  }
+  return WHEEL_ODDS[WHEEL_ODDS.length - 1].kind;
+}
+
+/** Each enabled slice as fractions of a turn from the top (start, size), for drawing and landing the wheels. */
+export function wheelSlices(): { kind: PowerKind; start: number; size: number }[] {
+  const total = WHEEL_ODDS.reduce((a, o) => a + o.percent, 0);
+  let at = 0;
+  return WHEEL_ODDS.map((o) => {
+    const slice = { kind: o.kind, start: at / total, size: o.percent / total };
+    at += o.percent;
+    return slice;
+  });
+}
 
 export interface PowerInfo {
   kind: PowerKind;
@@ -127,7 +167,7 @@ export interface ExtraForfeit {
 
 export interface WheelState {
   gameIndex: number;
-  /** Director's Cut: the first wheel adds 'demos' (all seven powers explained, host-paced) before anyone spins. */
+  /** Director's Cut: the first wheel adds 'demos' (every enabled power explained, host-paced) before anyone spins. */
   stage: 'intro' | 'demos' | 'spinning' | 'done';
   /** Which power demo is on screen (0–6) during 'demos'. */
   demo?: number;

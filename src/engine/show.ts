@@ -255,6 +255,9 @@ function ruleWindowOpen(s: ShowState, env: EngineEnv): boolean {
 
 /** Phase change bookkeeping. */
 function setPhase(s: ShowState, phase: ShowState['phase'], now: number) {
+  // Production acceptance, 10 Dec: the cards explainer belongs to the House Rules segment. Moving on (the
+  // Wheel of Chaos, or a skip) takes it off the TV, so the opening never steps back to the House Rules screen.
+  if (s.phase === 'houseRulesIntro' && phase !== 'houseRulesIntro' && s.social) s.social.overlays = s.social.overlays.filter((o) => o.kind !== 'cardsIntro');
   s.phase = phase;
   ensureProduction(s, now).phaseAt = now;
 }
@@ -577,7 +580,7 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       break;
     }
     case 'show.wheelDemo':
-      // The first wheel: the seven power demos (host-paced) before anyone spins.
+      // The first wheel: the power demos (host-paced) before anyone spins.
       if (s.phase !== 'wheel') reject('The wheel isn’t on');
       wheelDemo(soc, action.step, now);
       break;
@@ -943,7 +946,7 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       if (s.phase === 'practice' || soc.practice?.endedAt === null) endPractice(s, now);
       soc.competitiveAt ??= now;
       // …and, in rehearsal, still gives the round what the real show would: LEFT HAND ONLY in force and its
-      // own Wheel of Chaos (straight to the spins — the seven demos belong to the opening segment).
+      // own Wheel of Chaos (straight to the spins — the power demos belong to the opening segment).
       if (env.rehearsal) {
         if (!soc.firstRuleAt) {
           announceFirstRule(s, socialEnv(s, env));
@@ -1316,7 +1319,7 @@ function tvCeremony(state: ShowState, env: EngineEnv, extras: ViewExtras): TvCer
       : isHost
         ? { id: HOST_ID, name: env.whole.hostFullName ?? env.whole.hostName, colour: 'ink', portrait: hostPortraitUrl(env.whole), quote: '', isHost: true, ...card }
         : who
-          ? { id: who.id, name: who.name, colour: who.colour, portrait: who.portrait, quote: who.quote, isHost: false, ...card }
+          ? { id: who.id, name: who.name, actualName: who.actualName, colour: who.colour, portrait: who.portrait, quote: who.quote, isHost: false, ...card }
           : null;
   return {
     instance: c.instance,

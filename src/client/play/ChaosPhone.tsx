@@ -8,7 +8,7 @@
  */
 import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
-import { POWERS, POWER_KINDS, type PowerKind } from '../../shared/chaos';
+import { POWERS, wheelSlices, type PowerKind } from '../../shared/chaos';
 import { colourById } from '../../shared/palette';
 import type { PlayerView } from '../../shared/types';
 import { useAction } from '../host/shared';
@@ -192,10 +192,11 @@ export function WheelPhone({ view, client }: { view: PlayerView; client: ShowCli
     setTapped(Date.now());
     if (!(await act.run({ type: 'social', action: { type: 'spin' } }))) setTapped(null);
   };
-  const n = POWER_KINDS.length;
-  const idx = w.result ? POWER_KINDS.indexOf(w.result) : -1;
-  // Land the server's power under the pointer: segment i's centre sits at (i + 0.5)/n of a turn from the top.
-  const target = idx >= 0 ? 360 * 6 + (360 - ((idx + 0.5) * 360) / n) : 0;
+  // Land the server's power under the pointer: a slice's centre sits at start + size/2 of a turn from the top
+  // (slices are sized by the real odds). A power with no slice (an old Above the Law) just spins on.
+  const slice = w.result ? wheelSlices().find((x) => x.kind === w.result) : undefined;
+  const idx = slice ? 0 : -1;
+  const target = slice ? 360 * 6 + (360 - (slice.start + slice.size / 2) * 360) : 0;
   const showResult = !!(w.spun && w.result && (revealed || !fresh));
   const info = w.result ? POWERS[w.result] : null;
   const turning = (tapped !== null || fresh) && !showResult;

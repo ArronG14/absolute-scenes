@@ -55,13 +55,14 @@ test('Phase 3: wheel, reports and verdicts, bounty, powers and banners @webkit',
   await shot(tv, '01b-tv-first-rule');
   await hostAct({ ...show, host: pad }, 'dismissFront');
   await primary(pad, /Disciplinary Powers/);
-  await primary(pad, /Continue/);
+  // Straight on to the wheel from the explainer (no Continue back to the House Rules screen).
   await primary(pad, /Wheel of Chaos/);
+  await expect(tv.getByTestId('ov-cards-intro')).toHaveCount(0);
   await expect(tv.getByTestId('tv-wheel')).toHaveAttribute('data-stage', 'intro');
   await expect(tv.locator('[data-testid="tv-wheel-explainer"][data-beat="2"]')).toBeVisible({ timeout: 12_000 });
   await shot(tv, '02-tv-wheel-explainer');
-  await primary(pad, /seven powers/);
-  for (let i = 0; i < 7; i++) {
+  await primary(pad, /six powers/);
+  for (let i = 0; i < 6; i++) {
     const demo = tv.getByTestId('ov-power-tutorial');
     await expect(demo).toBeVisible();
     await tv.waitForTimeout(i === 1 ? 7600 : 1200);
@@ -70,7 +71,7 @@ test('Phase 3: wheel, reports and verdicts, bounty, powers and banners @webkit',
     if (i === 3) await shot(pad, '02d-ipad-next-power');
     // No phone can spin while the powers are being explained.
     await expect(A.page.getByTestId('wheel-spin')).toHaveCount(0);
-    await primary(pad, i < 6 ? /Next power/ : /Open the wheel/);
+    await primary(pad, i < 5 ? /Next power/ : /Open the wheel/);
   }
   await expect(A.page.getByTestId('wheel-spin')).toBeVisible();
   await shot(A.page, '03-phone-wheel-spin');

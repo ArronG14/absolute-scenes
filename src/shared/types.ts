@@ -283,7 +283,10 @@ export interface TvProductionView {
 
 export interface CeremonyPerson extends PersonCard {
   id: string;
+  /** The name the show uses from now on (a contestant's chosen nickname; the host's full name). */
   name: string;
+  /** Contestants: their actual roster name, shown with the nickname on the intro card (production acceptance, 10 Dec). */
+  actualName?: string;
   colour: string;
   portrait: string | null;
   /** Contestants: their opening message. Host: empty. */

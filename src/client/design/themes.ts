@@ -85,6 +85,14 @@ export const GAME_THEMES: Record<string, GameTheme> = {
     accent2: '#f7cd68',
     accent3: '#e23b2e',
   },
+  // Outlasted: survival show (charcoal, bone, survival orange)
+  outlasted: {
+    bg: '#121417',
+    surface: '#efe6d2',
+    accent: '#ff6a13',
+    accent2: '#2fbf71',
+    accent3: '#e23b2e',
+  },
   // Perfect Timing: retro timing board (charcoal, signal orange, LCD yellow)
   'perfect-timing': {
     bg: '#15171c',

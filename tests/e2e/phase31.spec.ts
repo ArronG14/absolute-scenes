@@ -1,4 +1,5 @@
 import { chromium, expect, test, type Page } from './test';
+import { lineupIndex } from '../../src/config/show';
 import fs from 'node:fs';
 import { E2E_PIN } from '../../playwright.config';
 import { SCREEN_DIR, jumpToGame, openShow, type Show, settle, SHOTS } from './fixtures';
@@ -145,7 +146,7 @@ test('Phase 3.1 Back Chat: demo, champion, seat, secret recording, reversal, one
   if (await enable.isVisible()) await enable.click();
 
   // ---- Title → demo (5 steps) → ready card
-  await jumpToGame(show, 9, false);
+  await jumpToGame(show, lineupIndex('back-chat'), false);
   await settle(tv, 2500);
   await shot(tv, '02-tv-ready-card');
   await host.getByTestId('host-demo-again').click();
@@ -309,7 +310,7 @@ test('Phase 3.1 06A with the real recordings: tiers and the optional full clip',
   await tv.evaluate(() => ((globalThis as { __qbClips?: unknown[] }).__qbClips = []));
   const enable = tv.getByTestId('enable-sound');
   if (await enable.isVisible()) await enable.click();
-  await jumpToGame(show, 5);
+  await jumpToGame(show, lineupIndex('name-that-tune'));
   // Curated order (final pass): Work It (ntt-15, 5.6 s) opens the round.
   await expect(host.getByTestId('media-badge-ntt-15')).toHaveAttribute('data-state', 'real', { timeout: 15_000 });
   await host.getByTestId('host-ntt-play-2').click();
@@ -338,7 +339,7 @@ test('Phase 3.1 real microphone path (Chromium fake device): MediaRecorder → d
   try {
     const show = await openShow(b, undefined, { baseURL: BASE });
     for (const c of show.contexts) await c.grantPermissions(['microphone'], { origin: BASE });
-    await jumpToGame(show, 9);
+    await jumpToGame(show, lineupIndex('back-chat'));
     const gi = await guesserIndex(show);
     const others = show.players.filter((_, i) => i !== gi);
     await show.players[gi].page.getByTestId(`bc-champion-${['alise', 'keisha', 'keira'][show.players.indexOf(others[0])]}`).click();

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { lineupIndex } from '../../src/config/show';
 import { harness } from './helpers';
 import { totals } from '../../src/engine/show';
 import { computeAwards } from '../../src/engine/production';
@@ -7,7 +8,7 @@ import { wholeShow } from './helpers';
 
 /** Phase 3 — The Chaos Expansion (docs/14-phase-3.md): accusations, bounty, the wheel, the seven powers. */
 
-const FTL = 6;
+const FTL = lineupIndex('finish-that-lyric');
 
 function show(random?: () => number) {
   const h = harness({}, { random });
@@ -414,6 +415,6 @@ describe('Powers', () => {
 
 describe('Rehearsal: simulated seats spin the wheel', () => {
   it('is covered with the sims tests', () => {
-    expect(FTL).toBe(6);
+    expect(FTL).toBe(lineupIndex('finish-that-lyric'));
   });
 });

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { lineupIndex } from '../../src/config/show';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -178,7 +179,7 @@ describe('Rehearsal: jump to game', () => {
   it('rejects unimplemented or unknown games', () => {
     const h = harness({}, { rehearsal: true });
     h.startGame();
-    expect(() => h.host({ type: 'show.jumpToGame', gameIndex: 10 })).toThrow(/switched off/); // 06B is off by default (kept last since Perfect Timing)
+    expect(() => h.host({ type: 'show.jumpToGame', gameIndex: lineupIndex('finish-that-lyric') })).toThrow(/switched off/); // 06B is off by default
     expect(() => h.host({ type: 'show.jumpToGame', gameIndex: 99 })).toThrow(/No such game/);
     expect(h.state.phase).toBe('game');
   });

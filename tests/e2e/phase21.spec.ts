@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from './test';
+import { lineupIndex } from '../../src/config/show';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -295,7 +296,7 @@ test('Phase 2.1: contestant-led opening ceremony, three phones, no host action u
     await shot(pad, '09-ipad-welcome');
 
     // ---- Finale trailer path (supplied video if decodable, else the native fallback) → podium, no host click.
-    await hostAct(show, { type: 'show.jumpToGame', gameIndex: 11 });
+    await hostAct(show, { type: 'show.jumpToGame', gameIndex: lineupIndex('finish-that-lyric') + 1 });
     await expect(tv.getByTestId('tv-transition-awards')).toBeVisible();
     await primary(pad, /Start the awards/);
     for (let i = 0; i < 8 && (await pad.getByTestId('host-reveal-award').isVisible()); i++) {

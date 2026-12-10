@@ -1148,7 +1148,7 @@ export function playerAction(
  * reveals and freezes carry on exactly where they stopped.
  */
 // Perfect Timing: nothing may interrupt a reaction test or a stopwatch attempt (they wait for the game's next non-live moment).
-const NO_INTERRUPT_GAMES = new Set(['name-that-tune', 'finish-that-lyric', 'perfect-timing']);
+const NO_INTERRUPT_GAMES = new Set(['name-that-tune', 'finish-that-lyric', 'perfect-timing', 'outlasted']);
 const canInterrupt = (s: ShowState) => s.phase === 'game' && !s.social?.paused && !NO_INTERRUPT_GAMES.has(LINEUP[s.gameIndex]?.id ?? '');
 
 function shiftTimes(x: unknown, from: number, delta: number): unknown {

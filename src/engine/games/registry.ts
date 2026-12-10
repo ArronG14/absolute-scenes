@@ -20,6 +20,8 @@ import { validateBbContent, type BbContent } from './blindBet/content';
 import { createBackChat, BC_ID } from './backChat/engine';
 import { createPerfectTiming, PT_ID } from './perfectTiming/engine';
 import { validatePtContent, type PtContent } from './perfectTiming/content';
+import { createOutlasted, OL_ID } from './outlasted/engine';
+import { validateOlContent, type OlContent } from './outlasted/content';
 import { validateBcContent, type BcContent } from './backChat/content';
 
 /** All content the implemented games need, loaded from /content at startup. */
@@ -35,6 +37,7 @@ export interface GameContentBundle {
   finishThatLyric: FtlContent;
   backChat: BcContent;
   perfectTiming: PtContent;
+  outlasted: OlContent;
 }
 
 export interface RegistryOptions {
@@ -61,6 +64,7 @@ export function createRegistry(content: GameContentBundle, opts: RegistryOptions
   check('Game 06B', validateFtlContent(content.finishThatLyric));
   check('Game 09', validateBcContent(content.backChat));
   check('Perfect Timing', validatePtContent(content.perfectTiming));
+  check('Outlasted', validateOlContent(content.outlasted));
   return {
     [BFQ_ID]: createBigFatQuiz(content.bigFatQuiz),
     [BOB_ID]: createBullshitOrBritain(content.bullshitOrBritain),
@@ -73,5 +77,6 @@ export function createRegistry(content: GameContentBundle, opts: RegistryOptions
     [FTL_ID]: createFinishThatLyric(content.finishThatLyric),
     [BC_ID]: createBackChat(content.backChat, opts.getBackChatFamily),
     [PT_ID]: createPerfectTiming(content.perfectTiming),
+    [OL_ID]: createOutlasted(content.outlasted),
   };
 }

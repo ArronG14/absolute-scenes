@@ -928,7 +928,7 @@ Legend: `[x]` verified by automated tests · `[~]` implemented, awaiting physica
 - Engine: `src/engine/games/perfectTiming/` (`engine.ts`, `content.ts`); shared helpers `src/shared/perfectTiming.ts` (target parsing, points, display precision, reveal timelines — the server uses the same durations to keep reveals "live").
 - Content/settings: `content/games/10-perfect-timing.json` (no questions, no media).
 - Clients: `src/client/games/perfectTiming/` (`PtTv.tsx` incl. the rules ready card, `PtHost.tsx`, `PtPlay.tsx`, `pt.css`); demo `pt` in `src/client/games/demos/demos.tsx` (4 steps — stopwatch only; the reaction test and Act II stay a surprise).
-- Lineup: index **6** (Finish That Lyric's slot), display code **7**. Finish That Lyric moved to the END of the lineup (index 10, code 6B) and stays switched off (`whole-show.json → disabledGames`), so Specialist / Blind Bet / Back Chat keep indexes 7 / 8 / 9 and saved state stays valid. Display codes are now 1–10. The second scheduled leaderboard follows Perfect Timing (`leaderboardAfter`).
+- Lineup (final order, 10 Dec, with Outlasted): index **7**, display **Game 8**, after Name That Tune, closing Act II. Finish That Lyric is kept last and switched off. The second scheduled leaderboard follows Perfect Timing (`leaderboardAfter`). See `docs/games/11-outlasted.md` for the full order.
 - Tests: `tests/unit/perfectTiming.test.ts` (21), `tests/e2e/perfectTiming.spec.ts` (Chromium + WebKit, screenshots `test-screens/pt-*`).
 
 ### Gameplay

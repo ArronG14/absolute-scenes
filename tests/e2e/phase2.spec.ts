@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './test';
+import { lineupIndex } from '../../src/config/show';
 import fs from 'node:fs';
 import { E2E_PIN } from '../../playwright.config';
 import { SCREEN_DIR, hostAct, hostBtn, jumpToGame, openShow, primary, type Show, settle } from './fixtures';
@@ -129,7 +130,7 @@ test('Phase 2: the whole production, end to end', async ({ browser }) => {
   await shot(tv, '13-tv-game1-ready');
 
   // ---- A real round: Game 6B (host-driven; switched off in the show, kept last in the lineup), Lisey wins
-  await jumpToGame(show, 10, false);
+  await jumpToGame(show, lineupIndex('finish-that-lyric'), false);
   await settle(tv, 1500);
   await shot(tv, '14-tv-6b-ready');
   await hostBtn(host, 'host-start-game').click();
@@ -216,7 +217,7 @@ test('Phase 2: the whole production, end to end', async ({ browser }) => {
   await hostAct(show, 'dismissFront');
 
   // ---- Awards (jump past the remaining games, as in rehearsal)
-  await hostAct(show, { type: 'show.jumpToGame', gameIndex: 11 });
+  await hostAct(show, { type: 'show.jumpToGame', gameIndex: lineupIndex('finish-that-lyric') + 1 });
   await expect(tv.getByTestId('tv-transition-awards')).toBeVisible();
   await shot(tv, '33-tv-games-done');
   await primary(pad, /Start the awards/);

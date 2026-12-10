@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { lineupIndex } from '../../src/config/show';
 import { harness } from './helpers';
 import { join, playerAction } from '../../src/engine/show';
 import { seedSims, simActions } from '../../src/engine/sims';
@@ -151,7 +152,7 @@ describe('Quick rehearsal: simulated seats', () => {
   it('Blind Bet: simulated bids lock as the host raises, so bidding always closes', () => {
     const { h, step } = rehearsal();
     step();
-    h.jump(8);
+    h.jump(lineupIndex('blind-bet'));
     h.host({ type: 'show.startGame' });
     h.game({ type: 'reveal', index: h.hostGame().index });
     for (let i = 0; i < 12 && h.hostGame().phase === 'bidding'; i++) {
@@ -165,7 +166,7 @@ describe('Quick rehearsal: simulated seats', () => {
   it('Back Chat: simulated seats pick champions, record (fixtures), bet or skip and get ready — the host only drives', () => {
     const { h, step, run } = rehearsal();
     step();
-    h.jump(9);
+    h.jump(lineupIndex('back-chat'));
     h.host({ type: 'show.startGame' });
     const g = () => h.hostGame();
     const turn = () => g().turn;

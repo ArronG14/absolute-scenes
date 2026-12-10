@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { lineupIndex } from '../../src/config/show';
 import { bbContent, harness } from './helpers';
 import { totals } from '../../src/engine/show';
 import { challengeText, validateBbContent } from '../../src/engine/games/blindBet/content';
 import { defaultOrder, nextAlive } from '../../src/engine/games/blindBet/engine';
 
-const GAME_INDEX = 8; // 0-based lineup position of Game 08 (after 6A and 6B)
+const GAME_INDEX = lineupIndex('blind-bet');
 
 function setup(opts: { rehearsal?: boolean } = {}) {
   const h = harness({}, { rehearsal: opts.rehearsal });
@@ -300,7 +301,7 @@ describe('Game 08 — main challenge', () => {
     expect(h.state.phase).toBe('roundEnd'); // round-winner celebration first
     h.host({ type: 'show.endRound' });
     expect(h.state.phase).toBe('transition');
-    expect(h.state.gameIndex).toBe(9);
+    expect(h.state.gameIndex).toBe(lineupIndex('back-chat'));
   });
 });
 

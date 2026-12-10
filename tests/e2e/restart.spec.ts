@@ -1,4 +1,5 @@
 import { expect, test } from './test';
+import { lineupIndex } from '../../src/config/show';
 import fs from 'node:fs';
 import { hostBtn, hostScore, jumpToGame, openShow } from './fixtures';
 import { kill9, spawnServer, waitHealthy as waitUp, wport, wdir } from './server';
@@ -121,7 +122,7 @@ test('server killed mid Specialist turn: clock keeps its deadline, question and 
     const show = await openShow(browser, undefined, { baseURL: base });
     const { tv, host, players } = show;
     const [A] = players;
-    await jumpToGame(show, 7);
+    await jumpToGame(show, lineupIndex('specialist-round'));
     await host.getByTestId(`host-spec-pick-${A.name}`).click();
     await host.getByTestId('host-spec-start').click();
     await host.getByTestId('host-spec-correct').click();

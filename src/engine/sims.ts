@@ -256,6 +256,17 @@ export function simActions(s: ShowState, env: EngineEnv): SimAction[] {
         }
         break;
       }
+      case 'outlasted': {
+        // Answers from the category's known list (so they sometimes match the Host), or a coin-flip 50/50.
+        const r = g.round;
+        if (g.stage !== 'round' || !r || r.revealedAt || !r.players.includes(c.id) || g.myAnswer) break;
+        const p = plan(k(`r${r.n}`), now, rnd, { min: 1500, max: 5000 });
+        const list: string[] = hv.suggestions ?? [];
+        if (!due(p, now)) break;
+        if (r.options) push({ type: 'answer', n: r.n, option: p.n % 2 });
+        else if (list.length) push({ type: 'answer', n: r.n, text: list[p.n % list.length] });
+        break;
+      }
       case 'perfect-timing': {
         // Believable, never perfect: reactions 190–420 ms with the odd false start; stopwatches
         // mostly within ±12% of the target, sometimes well off; Act II targets anywhere 1–30 s.

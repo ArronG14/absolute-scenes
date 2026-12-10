@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './test';
+import { lineupIndex } from '../../src/config/show';
 import { SCREEN_DIR, SHOTS, hostAct, hostBtn, jumpToGame, openShow, settle, type Player } from './fixtures';
 
 /**
@@ -7,7 +8,7 @@ import { SCREEN_DIR, SHOTS, hostAct, hostBtn, jumpToGame, openShow, settle, type
  * (pause/resume, reload recovery) → LET'S UP THE ODDS: private keypad targets + the Host's → the secret order,
  * the Host's Special last → round end with the ordinary House Rule. Screens at TV, iPad and phone sizes.
  */
-const GAME = 6; // Finish That Lyric's former slot
+const GAME = lineupIndex('perfect-timing');
 const IPAD = { width: 1133, height: 744 };
 
 test('Perfect Timing: reaction bonus, hidden stopwatches, Act II targets, both House Rules @webkit', async ({ browser, browserName }) => {

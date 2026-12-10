@@ -45,22 +45,23 @@ export const SHOW_CONFIG = {
     { id: 'out-of-order', title: 'Out of Order', code: '3' },
     { id: 'shot-in-the-dark', title: 'A Shot in the Dark', code: '4' },
     { id: 'the-connection', title: 'The Connection', code: '5' },
-    { id: 'name-that-tune', title: 'Name That Tune', code: '6' },
-    // Perfect Timing (10 Dec 2026, docs/games/10-perfect-timing.md) takes Finish That Lyric's slot. Positions are
-    // array indexes and are saved in show state, so Specialist / Blind Bet / Back Chat keep indexes 7 / 8 / 9.
-    { id: 'perfect-timing', title: 'Perfect Timing', code: '7' },
-    { id: 'specialist-round', title: 'The Specialist Round', code: '8' },
-    { id: 'blind-bet', title: 'The Blind Bet', code: '9' },
+    // Final running order (10 Dec 2026): Outlasted (docs/games/11-outlasted.md) after The Connection, then Name That
+    // Tune and Perfect Timing (docs/games/10-perfect-timing.md) close Act II. Positions are array indexes saved in
+    // show state — use lineupIndex(id) rather than a number anywhere outside this list.
+    { id: 'outlasted', title: 'Outlasted', code: '6' },
+    { id: 'name-that-tune', title: 'Name That Tune', code: '7' },
+    { id: 'perfect-timing', title: 'Perfect Timing', code: '8' },
+    { id: 'specialist-round', title: 'The Specialist Round', code: '9' },
+    { id: 'blind-bet', title: 'The Blind Bet', code: '10' },
     // Back Chat (Phase 3.1, docs/15-phase-3-1.md).
-    { id: 'back-chat', title: 'Back Chat', code: '10' },
-    // Finish That Lyric (06B) is preserved but switched off (whole-show.json → disabledGames). It sits last so no
-    // other game's saved index moves; if it were ever re-enabled it would play after Back Chat.
+    { id: 'back-chat', title: 'Back Chat', code: '11' },
+    // Finish That Lyric (06B) is preserved but switched off (whole-show.json → disabledGames), kept last.
     { id: 'finish-that-lyric', title: 'Finish That Lyric', code: '6B' },
   ] satisfies LineupEntry[],
   /** Phase 2 §3: three on-screen acts. Subtitles are creative copy (delegated). */
   acts: [
     { id: 'act1', numeral: 'I', title: 'Act One', subtitle: 'Questionable Beginnings', games: ['big-fat-quiz', 'bullshit-or-britain', 'out-of-order'] },
-    { id: 'act2', numeral: 'II', title: 'Act Two', subtitle: 'Things Get Personal', games: ['shot-in-the-dark', 'the-connection', 'name-that-tune', 'perfect-timing'] },
+    { id: 'act2', numeral: 'II', title: 'Act Two', subtitle: 'Things Get Personal', games: ['shot-in-the-dark', 'the-connection', 'outlasted', 'name-that-tune', 'perfect-timing'] },
     { id: 'act3', numeral: 'III', title: 'Act Three', subtitle: 'No Way Back', games: ['specialist-round', 'blind-bet', 'back-chat', 'finish-that-lyric'] },
   ] satisfies ActConfig[],
   /**
@@ -70,5 +71,8 @@ export const SHOW_CONFIG = {
    */
   leaderboardAfter: ['out-of-order', 'perfect-timing'],
 } as const;
+
+/** 0-based lineup position of a game (tests, tools): never hard-code a number. */
+export const lineupIndex = (id: string) => SHOW_CONFIG.lineup.findIndex((g) => g.id === id);
 
 export const actOf = (gameId: string) => SHOW_CONFIG.acts.find((a) => (a.games as readonly string[]).includes(gameId)) ?? null;

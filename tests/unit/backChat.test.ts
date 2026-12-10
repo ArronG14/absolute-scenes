@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { lineupIndex } from '../../src/config/show';
 import { describe, expect, it } from 'vitest';
 import { bcContent, harness, TEST_FAMILY } from './helpers';
 import { buildSchedule, canHear, type BcState } from '../../src/engine/games/backChat/engine';
@@ -8,7 +9,7 @@ import { totals } from '../../src/engine/show';
 
 /** Phase 3.1 — Game 09 Back Chat (docs/15-phase-3-1.md). */
 
-const BC = 9;
+const BC = lineupIndex('back-chat');
 const IDS = ['alise', 'keisha', 'keira'];
 
 function rng(seed: number) {

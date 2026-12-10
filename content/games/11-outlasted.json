@@ -1,0 +1,2544 @@
+{
+ "gameTitle": "Outlasted",
+ "_note": "Final locked bank (producer, 10 Dec 2026): 32 regular categories (8 per tier) and 20 Sudden Death pairs — ids and wording exactly as supplied. 'answers' are implementation aids (matching + simulated contestants), not a judgement list: 'closed' lists flag unrecognised answers to the Host only; the Host's SAFE/OUT toggle always decides. 'strip' words are ignored when comparing (e.g. 'Chris', 'line', 'ocean').",
+ "settings": {
+  "heats": 4,
+  "perTier": 2,
+  "survivePoints": 5,
+  "winBonus": 20,
+  "reducedBonus": 10
+ },
+ "tiers": {
+  "easy": [
+   {
+    "id": "E01",
+    "text": "Name a fast food restaurant.",
+    "closed": false,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "McDonald's",
+      "aliases": [
+       "maccies",
+       "maccys",
+       "maccy d's",
+       "maccy ds",
+       "mickey d's",
+       "mcds",
+       "mc donalds"
+      ]
+     },
+     {
+      "answer": "KFC",
+      "aliases": [
+       "kentucky fried chicken",
+       "kentucky"
+      ]
+     },
+     {
+      "answer": "Burger King",
+      "aliases": [
+       "bk"
+      ]
+     },
+     {
+      "answer": "Subway",
+      "aliases": []
+     },
+     {
+      "answer": "Greggs",
+      "aliases": []
+     },
+     {
+      "answer": "Five Guys",
+      "aliases": []
+     },
+     {
+      "answer": "Domino's",
+      "aliases": [
+       "dominos pizza"
+      ]
+     },
+     {
+      "answer": "Pizza Hut",
+      "aliases": []
+     },
+     {
+      "answer": "Taco Bell",
+      "aliases": []
+     },
+     {
+      "answer": "Nando's",
+      "aliases": []
+     },
+     {
+      "answer": "Wendy's",
+      "aliases": []
+     },
+     {
+      "answer": "Popeyes",
+      "aliases": []
+     },
+     {
+      "answer": "Wimpy",
+      "aliases": []
+     },
+     {
+      "answer": "Leon",
+      "aliases": []
+     },
+     {
+      "answer": "Chick-fil-A",
+      "aliases": []
+     },
+     {
+      "answer": "Wingstop",
+      "aliases": []
+     },
+     {
+      "answer": "Papa John's",
+      "aliases": []
+     },
+     {
+      "answer": "Chicken Cottage",
+      "aliases": []
+     }
+    ]
+   },
+   {
+    "id": "E02",
+    "text": "Name a chocolate bar.",
+    "closed": false,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Twix",
+      "aliases": []
+     },
+     {
+      "answer": "Mars",
+      "aliases": []
+     },
+     {
+      "answer": "Snickers",
+      "aliases": [
+       "marathon"
+      ]
+     },
+     {
+      "answer": "KitKat",
+      "aliases": [
+       "kit kat"
+      ]
+     },
+     {
+      "answer": "Bounty",
+      "aliases": []
+     },
+     {
+      "answer": "Galaxy",
+      "aliases": []
+     },
+     {
+      "answer": "Dairy Milk",
+      "aliases": [
+       "cadbury dairy milk",
+       "cadburys dairy milk"
+      ]
+     },
+     {
+      "answer": "Twirl",
+      "aliases": []
+     },
+     {
+      "answer": "Wispa",
+      "aliases": []
+     },
+     {
+      "answer": "Crunchie",
+      "aliases": []
+     },
+     {
+      "answer": "Double Decker",
+      "aliases": []
+     },
+     {
+      "answer": "Boost",
+      "aliases": []
+     },
+     {
+      "answer": "Yorkie",
+      "aliases": []
+     },
+     {
+      "answer": "Lion",
+      "aliases": [
+       "lion bar"
+      ]
+     },
+     {
+      "answer": "Picnic",
+      "aliases": []
+     },
+     {
+      "answer": "Milky Way",
+      "aliases": []
+     },
+     {
+      "answer": "Topic",
+      "aliases": []
+     },
+     {
+      "answer": "Toffee Crisp",
+      "aliases": []
+     },
+     {
+      "answer": "Aero",
+      "aliases": []
+     },
+     {
+      "answer": "Flake",
+      "aliases": []
+     },
+     {
+      "answer": "Star Bar",
+      "aliases": []
+     },
+     {
+      "answer": "Fudge",
+      "aliases": []
+     },
+     {
+      "answer": "Freddo",
+      "aliases": []
+     },
+     {
+      "answer": "Time Out",
+      "aliases": []
+     },
+     {
+      "answer": "Drifter",
+      "aliases": []
+     },
+     {
+      "answer": "Caramac",
+      "aliases": []
+     },
+     {
+      "answer": "Kinder Bueno",
+      "aliases": [
+       "bueno"
+      ]
+     },
+     {
+      "answer": "Ripple",
+      "aliases": []
+     },
+     {
+      "answer": "Turkish Delight",
+      "aliases": []
+     },
+     {
+      "answer": "Fry's Chocolate Cream",
+      "aliases": []
+     }
+    ]
+   },
+   {
+    "id": "E03",
+    "text": "Name a clothing brand.",
+    "closed": false,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Nike",
+      "aliases": []
+     },
+     {
+      "answer": "Adidas",
+      "aliases": []
+     },
+     {
+      "answer": "Puma",
+      "aliases": []
+     },
+     {
+      "answer": "Gucci",
+      "aliases": []
+     },
+     {
+      "answer": "Prada",
+      "aliases": []
+     },
+     {
+      "answer": "Zara",
+      "aliases": []
+     },
+     {
+      "answer": "H&M",
+      "aliases": [
+       "h and m",
+       "hm"
+      ]
+     },
+     {
+      "answer": "Primark",
+      "aliases": []
+     },
+     {
+      "answer": "Gap",
+      "aliases": []
+     },
+     {
+      "answer": "Levi's",
+      "aliases": [
+       "levis",
+       "levi"
+      ]
+     },
+     {
+      "answer": "Ralph Lauren",
+      "aliases": [
+       "polo ralph lauren"
+      ]
+     },
+     {
+      "answer": "Tommy Hilfiger",
+      "aliases": [
+       "tommy"
+      ]
+     },
+     {
+      "answer": "Calvin Klein",
+      "aliases": [
+       "ck"
+      ]
+     },
+     {
+      "answer": "The North Face",
+      "aliases": [
+       "north face"
+      ]
+     },
+     {
+      "answer": "Burberry",
+      "aliases": []
+     },
+     {
+      "answer": "Louis Vuitton",
+      "aliases": [
+       "lv"
+      ]
+     },
+     {
+      "answer": "Chanel",
+      "aliases": []
+     },
+     {
+      "answer": "Versace",
+      "aliases": []
+     },
+     {
+      "answer": "Under Armour",
+      "aliases": []
+     },
+     {
+      "answer": "Lacoste",
+      "aliases": []
+     },
+     {
+      "answer": "Fila",
+      "aliases": []
+     },
+     {
+      "answer": "Reebok",
+      "aliases": []
+     },
+     {
+      "answer": "Uniqlo",
+      "aliases": []
+     },
+     {
+      "answer": "Superdry",
+      "aliases": []
+     },
+     {
+      "answer": "Next",
+      "aliases": []
+     },
+     {
+      "answer": "River Island",
+      "aliases": []
+     },
+     {
+      "answer": "Boohoo",
+      "aliases": []
+     },
+     {
+      "answer": "PrettyLittleThing",
+      "aliases": [
+       "pretty little thing",
+       "plt"
+      ]
+     },
+     {
+      "answer": "ASOS",
+      "aliases": []
+     },
+     {
+      "answer": "Shein",
+      "aliases": []
+     },
+     {
+      "answer": "Balenciaga",
+      "aliases": []
+     },
+     {
+      "answer": "Dior",
+      "aliases": []
+     },
+     {
+      "answer": "Off-White",
+      "aliases": []
+     }
+    ]
+   },
+   {
+    "id": "E04",
+    "text": "Name a breed of dog.",
+    "closed": false,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Labrador",
+      "aliases": [
+       "labrador retriever",
+       "lab"
+      ]
+     },
+     {
+      "answer": "Golden Retriever",
+      "aliases": []
+     },
+     {
+      "answer": "German Shepherd",
+      "aliases": [
+       "alsatian"
+      ]
+     },
+     {
+      "answer": "French Bulldog",
+      "aliases": [
+       "frenchie"
+      ]
+     },
+     {
+      "answer": "Bulldog",
+      "aliases": [
+       "english bulldog",
+       "british bulldog"
+      ]
+     },
+     {
+      "answer": "Pug",
+      "aliases": []
+     },
+     {
+      "answer": "Poodle",
+      "aliases": []
+     },
+     {
+      "answer": "Chihuahua",
+      "aliases": []
+     },
+     {
+      "answer": "Dachshund",
+      "aliases": [
+       "sausage dog"
+      ]
+     },
+     {
+      "answer": "Beagle",
+      "aliases": []
+     },
+     {
+      "answer": "Border Collie",
+      "aliases": []
+     },
+     {
+      "answer": "Cocker Spaniel",
+      "aliases": []
+     },
+     {
+      "answer": "Springer Spaniel",
+      "aliases": []
+     },
+     {
+      "answer": "Staffordshire Bull Terrier",
+      "aliases": [
+       "staffy",
+       "staffie",
+       "staffordshire terrier",
+       "staff"
+      ]
+     },
+     {
+      "answer": "Jack Russell",
+      "aliases": [
+       "jack russell terrier"
+      ]
+     },
+     {
+      "answer": "Husky",
+      "aliases": [
+       "siberian husky"
+      ]
+     },
+     {
+      "answer": "Rottweiler",
+      "aliases": []
+     },
+     {
+      "answer": "Dalmatian",
+      "aliases": []
+     },
+     {
+      "answer": "Great Dane",
+      "aliases": []
+     },
+     {
+      "answer": "Boxer",
+      "aliases": []
+     },
+     {
+      "answer": "Yorkshire Terrier",
+      "aliases": [
+       "yorkie"
+      ]
+     },
+     {
+      "answer": "Shih Tzu",
+      "aliases": []
+     },
+     {
+      "answer": "Cockapoo",
+      "aliases": []
+     },
+     {
+      "answer": "Labradoodle",
+      "aliases": []
+     },
+     {
+      "answer": "Greyhound",
+      "aliases": []
+     },
+     {
+      "answer": "Whippet",
+      "aliases": []
+     },
+     {
+      "answer": "Dobermann",
+      "aliases": [
+       "doberman"
+      ]
+     },
+     {
+      "answer": "Corgi",
+      "aliases": []
+     },
+     {
+      "answer": "Pomeranian",
+      "aliases": []
+     },
+     {
+      "answer": "Bichon Frise",
+      "aliases": [
+       "bichon"
+      ]
+     },
+     {
+      "answer": "Cavalier King Charles Spaniel",
+      "aliases": [
+       "cavalier",
+       "king charles spaniel",
+       "king charles"
+      ]
+     },
+     {
+      "answer": "West Highland Terrier",
+      "aliases": [
+       "westie",
+       "west highland white terrier"
+      ]
+     },
+     {
+      "answer": "Maltese",
+      "aliases": []
+     },
+     {
+      "answer": "Akita",
+      "aliases": []
+     },
+     {
+      "answer": "Saint Bernard",
+      "aliases": [
+       "st bernard"
+      ]
+     },
+     {
+      "answer": "Shiba Inu",
+      "aliases": []
+     },
+     {
+      "answer": "Weimaraner",
+      "aliases": []
+     }
+    ]
+   },
+   {
+    "id": "E05",
+    "text": "Name a pizza topping.",
+    "closed": false,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Pepperoni",
+      "aliases": []
+     },
+     {
+      "answer": "Mushroom",
+      "aliases": []
+     },
+     {
+      "answer": "Ham",
+      "aliases": []
+     },
+     {
+      "answer": "Pineapple",
+      "aliases": []
+     },
+     {
+      "answer": "Cheese",
+      "aliases": [
+       "mozzarella"
+      ]
+     },
+     {
+      "answer": "Onion",
+      "aliases": [
+       "red onion"
+      ]
+     },
+     {
+      "answer": "Peppers",
+      "aliases": [
+       "pepper",
+       "green pepper",
+       "red pepper",
+       "bell pepper"
+      ]
+     },
+     {
+      "answer": "Olives",
+      "aliases": [
+       "black olives",
+       "green olives"
+      ]
+     },
+     {
+      "answer": "Sweetcorn",
+      "aliases": [
+       "corn"
+      ]
+     },
+     {
+      "answer": "Chicken",
+      "aliases": []
+     },
+     {
+      "answer": "Sausage",
+      "aliases": []
+     },
+     {
+      "answer": "Bacon",
+      "aliases": []
+     },
+     {
+      "answer": "Jalapeños",
+      "aliases": [
+       "jalapeno"
+      ]
+     },
+     {
+      "answer": "Anchovies",
+      "aliases": [
+       "anchovy"
+      ]
+     },
+     {
+      "answer": "Spinach",
+      "aliases": []
+     },
+     {
+      "answer": "Tomato",
+      "aliases": []
+     },
+     {
+      "answer": "Beef",
+      "aliases": [
+       "mince",
+       "ground beef",
+       "spicy beef"
+      ]
+     },
+     {
+      "answer": "Chorizo",
+      "aliases": []
+     },
+     {
+      "answer": "Tuna",
+      "aliases": []
+     },
+     {
+      "answer": "Rocket",
+      "aliases": []
+     },
+     {
+      "answer": "Basil",
+      "aliases": []
+     },
+     {
+      "answer": "Prawns",
+      "aliases": []
+     },
+     {
+      "answer": "Salami",
+      "aliases": []
+     },
+     {
+      "answer": "Meatballs",
+      "aliases": []
+     }
+    ]
+   },
+   {
+    "id": "E06",
+    "text": "Name a fruit.",
+    "closed": false,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Apple",
+      "aliases": []
+     },
+     {
+      "answer": "Banana",
+      "aliases": []
+     },
+     {
+      "answer": "Orange",
+      "aliases": []
+     },
+     {
+      "answer": "Strawberry",
+      "aliases": []
+     },
+     {
+      "answer": "Grape",
+      "aliases": []
+     },
+     {
+      "answer": "Mango",
+      "aliases": []
+     },
+     {
+      "answer": "Pineapple",
+      "aliases": []
+     },
+     {
+      "answer": "Pear",
+      "aliases": []
+     },
+     {
+      "answer": "Peach",
+      "aliases": []
+     },
+     {
+      "answer": "Cherry",
+      "aliases": []
+     },
+     {
+      "answer": "Kiwi",
+      "aliases": []
+     },
+     {
+      "answer": "Lemon",
+      "aliases": []
+     },
+     {
+      "answer": "Lime",
+      "aliases": []
+     },
+     {
+      "answer": "Watermelon",
+      "aliases": []
+     },
+     {
+      "answer": "Melon",
+      "aliases": []
+     },
+     {
+      "answer": "Raspberry",
+      "aliases": []
+     },
+     {
+      "answer": "Blueberry",
+      "aliases": []
+     },
+     {
+      "answer": "Blackberry",
+      "aliases": []
+     },
+     {
+      "answer": "Plum",
+      "aliases": []
+     },
+     {
+      "answer": "Apricot",
+      "aliases": []
+     },
+     {
+      "answer": "Pomegranate",
+      "aliases": []
+     },
+     {
+      "answer": "Coconut",
+      "aliases": []
+     },
+     {
+      "answer": "Papaya",
+      "aliases": []
+     },
+     {
+      "answer": "Passion Fruit",
+      "aliases": []
+     },
+     {
+      "answer": "Grapefruit",
+      "aliases": []
+     },
+     {
+      "answer": "Lychee",
+      "aliases": []
+     },
+     {
+      "answer": "Fig",
+      "aliases": []
+     },
+     {
+      "answer": "Nectarine",
+      "aliases": []
+     },
+     {
+      "answer": "Satsuma",
+      "aliases": []
+     },
+     {
+      "answer": "Clementine",
+      "aliases": []
+     },
+     {
+      "answer": "Tangerine",
+      "aliases": []
+     },
+     {
+      "answer": "Dragon Fruit",
+      "aliases": []
+     },
+     {
+      "answer": "Avocado",
+      "aliases": []
+     }
+    ]
+   },
+   {
+    "id": "E07",
+    "text": "Name a car manufacturer.",
+    "closed": false,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Ford",
+      "aliases": []
+     },
+     {
+      "answer": "BMW",
+      "aliases": []
+     },
+     {
+      "answer": "Mercedes",
+      "aliases": [
+       "mercedes benz",
+       "merc",
+       "benz"
+      ]
+     },
+     {
+      "answer": "Audi",
+      "aliases": []
+     },
+     {
+      "answer": "Volkswagen",
+      "aliases": [
+       "vw"
+      ]
+     },
+     {
+      "answer": "Toyota",
+      "aliases": []
+     },
+     {
+      "answer": "Honda",
+      "aliases": []
+     },
+     {
+      "answer": "Nissan",
+      "aliases": []
+     },
+     {
+      "answer": "Vauxhall",
+      "aliases": []
+     },
+     {
+      "answer": "Kia",
+      "aliases": []
+     },
+     {
+      "answer": "Hyundai",
+      "aliases": []
+     },
+     {
+      "answer": "Tesla",
+      "aliases": []
+     },
+     {
+      "answer": "Ferrari",
+      "aliases": []
+     },
+     {
+      "answer": "Lamborghini",
+      "aliases": [
+       "lambo"
+      ]
+     },
+     {
+      "answer": "Porsche",
+      "aliases": []
+     },
+     {
+      "answer": "Fiat",
+      "aliases": []
+     },
+     {
+      "answer": "Peugeot",
+      "aliases": []
+     },
+     {
+      "answer": "Renault",
+      "aliases": []
+     },
+     {
+      "answer": "Citroën",
+      "aliases": [
+       "citroen"
+      ]
+     },
+     {
+      "answer": "Volvo",
+      "aliases": []
+     },
+     {
+      "answer": "Jaguar",
+      "aliases": []
+     },
+     {
+      "answer": "Land Rover",
+      "aliases": []
+     },
+     {
+      "answer": "Range Rover",
+      "aliases": []
+     },
+     {
+      "answer": "Mini",
+      "aliases": []
+     },
+     {
+      "answer": "Bentley",
+      "aliases": []
+     },
+     {
+      "answer": "Rolls-Royce",
+      "aliases": [
+       "rolls royce",
+       "rolls"
+      ]
+     },
+     {
+      "answer": "Aston Martin",
+      "aliases": []
+     },
+     {
+      "answer": "Mazda",
+      "aliases": []
+     },
+     {
+      "answer": "Suzuki",
+      "aliases": []
+     },
+     {
+      "answer": "Skoda",
+      "aliases": []
+     },
+     {
+      "answer": "Seat",
+      "aliases": []
+     },
+     {
+      "answer": "Lexus",
+      "aliases": []
+     },
+     {
+      "answer": "Mitsubishi",
+      "aliases": []
+     },
+     {
+      "answer": "Chevrolet",
+      "aliases": [
+       "chevy"
+      ]
+     },
+     {
+      "answer": "Dacia",
+      "aliases": []
+     },
+     {
+      "answer": "Alfa Romeo",
+      "aliases": []
+     },
+     {
+      "answer": "Maserati",
+      "aliases": []
+     },
+     {
+      "answer": "McLaren",
+      "aliases": []
+     },
+     {
+      "answer": "Bugatti",
+      "aliases": []
+     },
+     {
+      "answer": "Subaru",
+      "aliases": []
+     },
+     {
+      "answer": "Jeep",
+      "aliases": []
+     },
+     {
+      "answer": "Cupra",
+      "aliases": []
+     },
+     {
+      "answer": "Polestar",
+      "aliases": []
+     },
+     {
+      "answer": "MG",
+      "aliases": []
+     }
+    ]
+   },
+   {
+    "id": "E08",
+    "text": "Name a female singer.",
+    "closed": false,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Beyoncé",
+      "aliases": [
+       "beyonce knowles",
+       "queen b",
+       "bey"
+      ]
+     },
+     {
+      "answer": "Rihanna",
+      "aliases": [
+       "riri"
+      ]
+     },
+     {
+      "answer": "Taylor Swift",
+      "aliases": [
+       "taylor",
+       "tswift"
+      ]
+     },
+     {
+      "answer": "Adele",
+      "aliases": []
+     },
+     {
+      "answer": "Lady Gaga",
+      "aliases": [
+       "gaga"
+      ]
+     },
+     {
+      "answer": "Ariana Grande",
+      "aliases": [
+       "ariana"
+      ]
+     },
+     {
+      "answer": "Dua Lipa",
+      "aliases": []
+     },
+     {
+      "answer": "Whitney Houston",
+      "aliases": [
+       "whitney"
+      ]
+     },
+     {
+      "answer": "Mariah Carey",
+      "aliases": [
+       "mariah"
+      ]
+     },
+     {
+      "answer": "Britney Spears",
+      "aliases": [
+       "britney"
+      ]
+     },
+     {
+      "answer": "Madonna",
+      "aliases": []
+     },
+     {
+      "answer": "Katy Perry",
+      "aliases": []
+     },
+     {
+      "answer": "Billie Eilish",
+      "aliases": []
+     },
+     {
+      "answer": "Sabrina Carpenter",
+      "aliases": []
+     },
+     {
+      "answer": "Olivia Rodrigo",
+      "aliases": []
+     },
+     {
+      "answer": "Nicki Minaj",
+      "aliases": []
+     },
+     {
+      "answer": "Cardi B",
+      "aliases": []
+     },
+     {
+      "answer": "Doja Cat",
+      "aliases": []
+     },
+     {
+      "answer": "SZA",
+      "aliases": []
+     },
+     {
+      "answer": "Miley Cyrus",
+      "aliases": [
+       "miley"
+      ]
+     },
+     {
+      "answer": "Celine Dion",
+      "aliases": []
+     },
+     {
+      "answer": "Amy Winehouse",
+      "aliases": []
+     },
+     {
+      "answer": "Shakira",
+      "aliases": []
+     },
+     {
+      "answer": "Jennifer Lopez",
+      "aliases": [
+       "jlo",
+       "j lo"
+      ]
+     },
+     {
+      "answer": "Christina Aguilera",
+      "aliases": []
+     },
+     {
+      "answer": "Kylie Minogue",
+      "aliases": [
+       "kylie"
+      ]
+     },
+     {
+      "answer": "Cher",
+      "aliases": []
+     },
+     {
+      "answer": "Tina Turner",
+      "aliases": []
+     },
+     {
+      "answer": "Alicia Keys",
+      "aliases": []
+     },
+     {
+      "answer": "Lizzo",
+      "aliases": []
+     },
+     {
+      "answer": "Raye",
+      "aliases": []
+     },
+     {
+      "answer": "Jess Glynne",
+      "aliases": []
+     },
+     {
+      "answer": "Rita Ora",
+      "aliases": []
+     },
+     {
+      "answer": "Ellie Goulding",
+      "aliases": []
+     },
+     {
+      "answer": "Charli XCX",
+      "aliases": []
+     },
+     {
+      "answer": "Chappell Roan",
+      "aliases": []
+     },
+     {
+      "answer": "Mabel",
+      "aliases": []
+     },
+     {
+      "answer": "Lana Del Rey",
+      "aliases": []
+     },
+     {
+      "answer": "Sia",
+      "aliases": []
+     },
+     {
+      "answer": "Pink",
+      "aliases": [
+       "p!nk"
+      ]
+     }
+    ]
+   }
+  ],
+  "medium": [
+   {
+    "id": "M01",
+    "text": "Name a country beginning with S.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Spain",
+      "aliases": []
+     },
+     {
+      "answer": "Sweden",
+      "aliases": []
+     },
+     {
+      "answer": "Switzerland",
+      "aliases": []
+     },
+     {
+      "answer": "Scotland",
+      "aliases": []
+     },
+     {
+      "answer": "Serbia",
+      "aliases": []
+     },
+     {
+      "answer": "Slovakia",
+      "aliases": []
+     },
+     {
+      "answer": "Slovenia",
+      "aliases": []
+     },
+     {
+      "answer": "Somalia",
+      "aliases": []
+     },
+     {
+      "answer": "South Africa",
+      "aliases": []
+     },
+     {
+      "answer": "South Korea",
+      "aliases": []
+     },
+     {
+      "answer": "South Sudan",
+      "aliases": []
+     },
+     {
+      "answer": "Sudan",
+      "aliases": []
+     },
+     {
+      "answer": "Sri Lanka",
+      "aliases": []
+     },
+     {
+      "answer": "Saudi Arabia",
+      "aliases": []
+     },
+     {
+      "answer": "Senegal",
+      "aliases": []
+     },
+     {
+      "answer": "Singapore",
+      "aliases": []
+     },
+     {
+      "answer": "Syria",
+      "aliases": []
+     },
+     {
+      "answer": "Suriname",
+      "aliases": []
+     },
+     {
+      "answer": "Seychelles",
+      "aliases": []
+     },
+     {
+      "answer": "Sierra Leone",
+      "aliases": []
+     },
+     {
+      "answer": "Samoa",
+      "aliases": []
+     },
+     {
+      "answer": "San Marino",
+      "aliases": []
+     },
+     {
+      "answer": "São Tomé and Príncipe",
+      "aliases": []
+     },
+     {
+      "answer": "Solomon Islands",
+      "aliases": []
+     },
+     {
+      "answer": "Saint Lucia",
+      "aliases": [
+       "st lucia"
+      ]
+     },
+     {
+      "answer": "Saint Kitts and Nevis",
+      "aliases": [
+       "st kitts and nevis"
+      ]
+     },
+     {
+      "answer": "Saint Vincent and the Grenadines",
+      "aliases": [
+       "st vincent and the grenadines"
+      ]
+     },
+     {
+      "answer": "Eswatini",
+      "aliases": [
+       "swaziland"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "M02",
+    "text": "Name a celebrity called Chris.",
+    "closed": false,
+    "strip": [
+     "chris",
+     "christopher",
+     "kris"
+    ],
+    "answers": [
+     {
+      "answer": "Chris Pratt",
+      "aliases": []
+     },
+     {
+      "answer": "Chris Evans",
+      "aliases": []
+     },
+     {
+      "answer": "Chris Hemsworth",
+      "aliases": []
+     },
+     {
+      "answer": "Chris Rock",
+      "aliases": []
+     },
+     {
+      "answer": "Chris Brown",
+      "aliases": []
+     },
+     {
+      "answer": "Chris Martin",
+      "aliases": []
+     },
+     {
+      "answer": "Chris Pine",
+      "aliases": []
+     },
+     {
+      "answer": "Chris Tucker",
+      "aliases": []
+     },
+     {
+      "answer": "Chris Eubank",
+      "aliases": []
+     },
+     {
+      "answer": "Chris Moyles",
+      "aliases": []
+     },
+     {
+      "answer": "Chris Hughes",
+      "aliases": []
+     },
+     {
+      "answer": "Chris Kamara",
+      "aliases": []
+     },
+     {
+      "answer": "Chris Packham",
+      "aliases": []
+     },
+     {
+      "answer": "Chris Columbus",
+      "aliases": []
+     },
+     {
+      "answer": "Chris Hoy",
+      "aliases": []
+     },
+     {
+      "answer": "Chris Jericho",
+      "aliases": []
+     },
+     {
+      "answer": "Kris Jenner",
+      "aliases": [
+       "jenner"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "M03",
+    "text": "Name a flavour of Walkers crisps.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Ready Salted",
+      "aliases": [
+       "plain",
+       "salted"
+      ]
+     },
+     {
+      "answer": "Salt & Vinegar",
+      "aliases": []
+     },
+     {
+      "answer": "Cheese & Onion",
+      "aliases": []
+     },
+     {
+      "answer": "Prawn Cocktail",
+      "aliases": [
+       "prawn"
+      ]
+     },
+     {
+      "answer": "Smoky Bacon",
+      "aliases": [
+       "smokey bacon",
+       "bacon"
+      ]
+     },
+     {
+      "answer": "Roast Chicken",
+      "aliases": [
+       "chicken"
+      ]
+     },
+     {
+      "answer": "Worcester Sauce",
+      "aliases": [
+       "worcestershire sauce",
+       "worcester"
+      ]
+     },
+     {
+      "answer": "Pickled Onion",
+      "aliases": []
+     },
+     {
+      "answer": "Marmite",
+      "aliases": []
+     },
+     {
+      "answer": "Sweet Chilli",
+      "aliases": []
+     },
+     {
+      "answer": "Beef & Onion",
+      "aliases": []
+     },
+     {
+      "answer": "Tomato Ketchup",
+      "aliases": [
+       "ketchup"
+      ]
+     },
+     {
+      "answer": "Lamb & Mint",
+      "aliases": []
+     },
+     {
+      "answer": "Steak & Onion",
+      "aliases": []
+     }
+    ]
+   },
+   {
+    "id": "M04",
+    "text": "Name a British supermarket.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Tesco",
+      "aliases": []
+     },
+     {
+      "answer": "Sainsbury's",
+      "aliases": [
+       "sainsbury"
+      ]
+     },
+     {
+      "answer": "Asda",
+      "aliases": []
+     },
+     {
+      "answer": "Morrisons",
+      "aliases": []
+     },
+     {
+      "answer": "Aldi",
+      "aliases": []
+     },
+     {
+      "answer": "Lidl",
+      "aliases": []
+     },
+     {
+      "answer": "Waitrose",
+      "aliases": []
+     },
+     {
+      "answer": "Co-op",
+      "aliases": [
+       "coop",
+       "co operative",
+       "cooperative"
+      ]
+     },
+     {
+      "answer": "Iceland",
+      "aliases": []
+     },
+     {
+      "answer": "Marks & Spencer",
+      "aliases": [
+       "m&s",
+       "m and s",
+       "marks",
+       "marks and sparks"
+      ]
+     },
+     {
+      "answer": "Ocado",
+      "aliases": []
+     },
+     {
+      "answer": "Budgens",
+      "aliases": []
+     },
+     {
+      "answer": "Spar",
+      "aliases": []
+     },
+     {
+      "answer": "Farmfoods",
+      "aliases": []
+     },
+     {
+      "answer": "Booths",
+      "aliases": []
+     },
+     {
+      "answer": "Costco",
+      "aliases": []
+     },
+     {
+      "answer": "Nisa",
+      "aliases": []
+     },
+     {
+      "answer": "Londis",
+      "aliases": []
+     },
+     {
+      "answer": "Whole Foods",
+      "aliases": []
+     }
+    ]
+   },
+   {
+    "id": "M05",
+    "text": "Name a Disney princess.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Snow White",
+      "aliases": []
+     },
+     {
+      "answer": "Cinderella",
+      "aliases": []
+     },
+     {
+      "answer": "Aurora",
+      "aliases": [
+       "sleeping beauty"
+      ]
+     },
+     {
+      "answer": "Ariel",
+      "aliases": [
+       "the little mermaid",
+       "little mermaid"
+      ]
+     },
+     {
+      "answer": "Belle",
+      "aliases": []
+     },
+     {
+      "answer": "Jasmine",
+      "aliases": []
+     },
+     {
+      "answer": "Pocahontas",
+      "aliases": []
+     },
+     {
+      "answer": "Mulan",
+      "aliases": []
+     },
+     {
+      "answer": "Tiana",
+      "aliases": []
+     },
+     {
+      "answer": "Rapunzel",
+      "aliases": []
+     },
+     {
+      "answer": "Merida",
+      "aliases": []
+     },
+     {
+      "answer": "Moana",
+      "aliases": []
+     },
+     {
+      "answer": "Raya",
+      "aliases": []
+     }
+    ]
+   },
+   {
+    "id": "M06",
+    "text": "Name a London Underground line.",
+    "closed": true,
+    "strip": [
+     "line"
+    ],
+    "answers": [
+     {
+      "answer": "Bakerloo",
+      "aliases": []
+     },
+     {
+      "answer": "Central",
+      "aliases": []
+     },
+     {
+      "answer": "Circle",
+      "aliases": []
+     },
+     {
+      "answer": "District",
+      "aliases": []
+     },
+     {
+      "answer": "Hammersmith & City",
+      "aliases": [
+       "hammersmith"
+      ]
+     },
+     {
+      "answer": "Jubilee",
+      "aliases": []
+     },
+     {
+      "answer": "Metropolitan",
+      "aliases": []
+     },
+     {
+      "answer": "Northern",
+      "aliases": []
+     },
+     {
+      "answer": "Piccadilly",
+      "aliases": []
+     },
+     {
+      "answer": "Victoria",
+      "aliases": []
+     },
+     {
+      "answer": "Waterloo & City",
+      "aliases": [
+       "waterloo"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "M07",
+    "text": "Name a month with 31 days.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "January",
+      "aliases": [
+       "jan"
+      ]
+     },
+     {
+      "answer": "March",
+      "aliases": [
+       "mar"
+      ]
+     },
+     {
+      "answer": "May",
+      "aliases": []
+     },
+     {
+      "answer": "July",
+      "aliases": [
+       "jul"
+      ]
+     },
+     {
+      "answer": "August",
+      "aliases": [
+       "aug"
+      ]
+     },
+     {
+      "answer": "October",
+      "aliases": [
+       "oct"
+      ]
+     },
+     {
+      "answer": "December",
+      "aliases": [
+       "dec"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "M08",
+    "text": "Name a zodiac sign.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Aries",
+      "aliases": []
+     },
+     {
+      "answer": "Taurus",
+      "aliases": []
+     },
+     {
+      "answer": "Gemini",
+      "aliases": []
+     },
+     {
+      "answer": "Cancer",
+      "aliases": []
+     },
+     {
+      "answer": "Leo",
+      "aliases": []
+     },
+     {
+      "answer": "Virgo",
+      "aliases": []
+     },
+     {
+      "answer": "Libra",
+      "aliases": []
+     },
+     {
+      "answer": "Scorpio",
+      "aliases": []
+     },
+     {
+      "answer": "Sagittarius",
+      "aliases": []
+     },
+     {
+      "answer": "Capricorn",
+      "aliases": []
+     },
+     {
+      "answer": "Aquarius",
+      "aliases": []
+     },
+     {
+      "answer": "Pisces",
+      "aliases": []
+     }
+    ]
+   }
+  ],
+  "hard": [
+   {
+    "id": "H01",
+    "text": "Name a member of the Spice Girls.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Scary Spice",
+      "aliases": [
+       "mel b",
+       "melanie brown",
+       "scary",
+       "mel brown"
+      ]
+     },
+     {
+      "answer": "Sporty Spice",
+      "aliases": [
+       "mel c",
+       "melanie chisholm",
+       "sporty",
+       "melanie c"
+      ]
+     },
+     {
+      "answer": "Baby Spice",
+      "aliases": [
+       "emma",
+       "emma bunton",
+       "baby"
+      ]
+     },
+     {
+      "answer": "Ginger Spice",
+      "aliases": [
+       "geri",
+       "geri halliwell",
+       "ginger",
+       "geri horner"
+      ]
+     },
+     {
+      "answer": "Posh Spice",
+      "aliases": [
+       "victoria",
+       "victoria beckham",
+       "posh",
+       "victoria adams"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "H02",
+    "text": "Name a vowel.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "A",
+      "aliases": []
+     },
+     {
+      "answer": "E",
+      "aliases": []
+     },
+     {
+      "answer": "I",
+      "aliases": []
+     },
+     {
+      "answer": "O",
+      "aliases": []
+     },
+     {
+      "answer": "U",
+      "aliases": []
+     }
+    ]
+   },
+   {
+    "id": "H03",
+    "text": "Name one of the six main characters from Friends.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Rachel",
+      "aliases": [
+       "rachel green",
+       "rach"
+      ]
+     },
+     {
+      "answer": "Monica",
+      "aliases": [
+       "monica geller"
+      ]
+     },
+     {
+      "answer": "Phoebe",
+      "aliases": [
+       "phoebe buffay",
+       "pheebs"
+      ]
+     },
+     {
+      "answer": "Joey",
+      "aliases": [
+       "joey tribbiani",
+       "joseph"
+      ]
+     },
+     {
+      "answer": "Chandler",
+      "aliases": [
+       "chandler bing"
+      ]
+     },
+     {
+      "answer": "Ross",
+      "aliases": [
+       "ross geller"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "H04",
+    "text": "Name a day of the week.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Monday",
+      "aliases": [
+       "mon"
+      ]
+     },
+     {
+      "answer": "Tuesday",
+      "aliases": [
+       "tue",
+       "tues"
+      ]
+     },
+     {
+      "answer": "Wednesday",
+      "aliases": [
+       "wed",
+       "weds"
+      ]
+     },
+     {
+      "answer": "Thursday",
+      "aliases": [
+       "thu",
+       "thurs"
+      ]
+     },
+     {
+      "answer": "Friday",
+      "aliases": [
+       "fri"
+      ]
+     },
+     {
+      "answer": "Saturday",
+      "aliases": [
+       "sat"
+      ]
+     },
+     {
+      "answer": "Sunday",
+      "aliases": [
+       "sun"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "H05",
+    "text": "Name one of the seven continents.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Africa",
+      "aliases": []
+     },
+     {
+      "answer": "Antarctica",
+      "aliases": []
+     },
+     {
+      "answer": "Asia",
+      "aliases": []
+     },
+     {
+      "answer": "Australia",
+      "aliases": [
+       "oceania",
+       "australasia"
+      ]
+     },
+     {
+      "answer": "Europe",
+      "aliases": []
+     },
+     {
+      "answer": "North America",
+      "aliases": []
+     },
+     {
+      "answer": "South America",
+      "aliases": []
+     }
+    ]
+   },
+   {
+    "id": "H06",
+    "text": "Name a colour of the rainbow.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Red",
+      "aliases": []
+     },
+     {
+      "answer": "Orange",
+      "aliases": []
+     },
+     {
+      "answer": "Yellow",
+      "aliases": []
+     },
+     {
+      "answer": "Green",
+      "aliases": []
+     },
+     {
+      "answer": "Blue",
+      "aliases": []
+     },
+     {
+      "answer": "Indigo",
+      "aliases": []
+     },
+     {
+      "answer": "Violet",
+      "aliases": [
+       "purple"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "H07",
+    "text": "Name an ocean.",
+    "closed": true,
+    "strip": [
+     "ocean"
+    ],
+    "answers": [
+     {
+      "answer": "Pacific",
+      "aliases": []
+     },
+     {
+      "answer": "Atlantic",
+      "aliases": []
+     },
+     {
+      "answer": "Indian",
+      "aliases": []
+     },
+     {
+      "answer": "Arctic",
+      "aliases": []
+     },
+     {
+      "answer": "Southern",
+      "aliases": [
+       "antarctic"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "H08",
+    "text": "Name a Kardashian-Jenner sister.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Kourtney",
+      "aliases": [
+       "kourtney kardashian",
+       "kourt"
+      ]
+     },
+     {
+      "answer": "Kim",
+      "aliases": [
+       "kim kardashian",
+       "kimberly"
+      ]
+     },
+     {
+      "answer": "Khloé",
+      "aliases": [
+       "khloe kardashian",
+       "koko"
+      ]
+     },
+     {
+      "answer": "Kendall",
+      "aliases": [
+       "kendall jenner"
+      ]
+     },
+     {
+      "answer": "Kylie",
+      "aliases": [
+       "kylie jenner"
+      ]
+     }
+    ]
+   }
+  ],
+  "brutal": [
+   {
+    "id": "B01",
+    "text": "Name a colour on the Jamaican flag.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Black",
+      "aliases": []
+     },
+     {
+      "answer": "Green",
+      "aliases": []
+     },
+     {
+      "answer": "Gold",
+      "aliases": [
+       "yellow"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "B02",
+    "text": "Name a season of the year.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Spring",
+      "aliases": []
+     },
+     {
+      "answer": "Summer",
+      "aliases": []
+     },
+     {
+      "answer": "Autumn",
+      "aliases": [
+       "fall"
+      ]
+     },
+     {
+      "answer": "Winter",
+      "aliases": []
+     }
+    ]
+   },
+   {
+    "id": "B03",
+    "text": "Name a medal awarded at the Olympics.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Gold",
+      "aliases": []
+     },
+     {
+      "answer": "Silver",
+      "aliases": []
+     },
+     {
+      "answer": "Bronze",
+      "aliases": []
+     }
+    ]
+   },
+   {
+    "id": "B04",
+    "text": "Name a country within the United Kingdom.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "England",
+      "aliases": []
+     },
+     {
+      "answer": "Scotland",
+      "aliases": []
+     },
+     {
+      "answer": "Wales",
+      "aliases": []
+     },
+     {
+      "answer": "Northern Ireland",
+      "aliases": [
+       "n ireland",
+       "ni"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "B05",
+    "text": "Name a standard playing card suit.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Hearts",
+      "aliases": []
+     },
+     {
+      "answer": "Diamonds",
+      "aliases": []
+     },
+     {
+      "answer": "Clubs",
+      "aliases": []
+     },
+     {
+      "answer": "Spades",
+      "aliases": []
+     }
+    ]
+   },
+   {
+    "id": "B06",
+    "text": "Name one of the four main compass directions.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "North",
+      "aliases": [
+       "n"
+      ]
+     },
+     {
+      "answer": "East",
+      "aliases": [
+       "e"
+      ]
+     },
+     {
+      "answer": "South",
+      "aliases": [
+       "s"
+      ]
+     },
+     {
+      "answer": "West",
+      "aliases": [
+       "w"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "B07",
+    "text": "Name a colour on the French flag.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Blue",
+      "aliases": []
+     },
+     {
+      "answer": "White",
+      "aliases": []
+     },
+     {
+      "answer": "Red",
+      "aliases": []
+     }
+    ]
+   },
+   {
+    "id": "B08",
+    "text": "Name a traffic light colour.",
+    "closed": true,
+    "strip": [],
+    "answers": [
+     {
+      "answer": "Red",
+      "aliases": []
+     },
+     {
+      "answer": "Amber",
+      "aliases": [
+       "yellow",
+       "orange"
+      ]
+     },
+     {
+      "answer": "Green",
+      "aliases": []
+     }
+    ]
+   }
+  ]
+ },
+ "suddenDeath": [
+  {
+   "id": "SD01",
+   "options": [
+    "Heads",
+    "Tails"
+   ]
+  },
+  {
+   "id": "SD02",
+   "options": [
+    "Nike",
+    "Adidas"
+   ]
+  },
+  {
+   "id": "SD03",
+   "options": [
+    "Beyoncé",
+    "Rihanna"
+   ]
+  },
+  {
+   "id": "SD04",
+   "options": [
+    "Ant",
+    "Dec"
+   ]
+  },
+  {
+   "id": "SD05",
+   "options": [
+    "Salt",
+    "Pepper"
+   ]
+  },
+  {
+   "id": "SD06",
+   "options": [
+    "Mario",
+    "Luigi"
+   ]
+  },
+  {
+   "id": "SD07",
+   "options": [
+    "Apple",
+    "Samsung"
+   ]
+  },
+  {
+   "id": "SD08",
+   "options": [
+    "Tea",
+    "Coffee"
+   ]
+  },
+  {
+   "id": "SD09",
+   "options": [
+    "Summer",
+    "Winter"
+   ]
+  },
+  {
+   "id": "SD10",
+   "options": [
+    "Sweet",
+    "Savoury"
+   ]
+  },
+  {
+   "id": "SD11",
+   "options": [
+    "Left",
+    "Right"
+   ]
+  },
+  {
+   "id": "SD12",
+   "options": [
+    "Sun",
+    "Moon"
+   ]
+  },
+  {
+   "id": "SD13",
+   "options": [
+    "Coca-Cola",
+    "Pepsi"
+   ]
+  },
+  {
+   "id": "SD14",
+   "options": [
+    "Odd",
+    "Even"
+   ]
+  },
+  {
+   "id": "SD15",
+   "options": [
+    "Cats",
+    "Dogs"
+   ]
+  },
+  {
+   "id": "SD16",
+   "options": [
+    "EastEnders",
+    "Coronation Street"
+   ]
+  },
+  {
+   "id": "SD17",
+   "options": [
+    "Marvel",
+    "DC"
+   ]
+  },
+  {
+   "id": "SD18",
+   "options": [
+    "McDonald's",
+    "Burger King"
+   ]
+  },
+  {
+   "id": "SD19",
+   "options": [
+    "Love",
+    "Money"
+   ]
+  },
+  {
+   "id": "SD20",
+   "options": [
+    "True",
+    "False"
+   ]
+  }
+ ]
+}

@@ -18,6 +18,8 @@ import type { FtlContent } from '../../src/engine/games/finishThatLyric/content'
 import bcJson from '../../content/games/09-back-chat.json';
 import ptJson from '../../content/games/10-perfect-timing.json';
 import type { PtContent } from '../../src/engine/games/perfectTiming/content';
+import olJson from '../../content/games/11-outlasted.json';
+import type { OlContent } from '../../src/engine/games/outlasted/content';
 import type { BcContent } from '../../src/engine/games/backChat/content';
 import wholeJson from '../../content/show/whole-show.json';
 import type { WholeShowConfig } from '../../src/shared/social';
@@ -47,6 +49,7 @@ export const specContent = specJson as SpecContent;
 export const bbContent = bbJson as BbContent;
 export const nttContent = nttJson as NttContent;
 export const ptContent = ptJson as PtContent;
+export const olContent = olJson as unknown as OlContent;
 export const ftlContent = ftlJson as FtlContent;
 export const bcContent = bcJson as unknown as BcContent;
 /** Test-only family names (the real ones live in data/private, never in the repository). */
@@ -90,6 +93,7 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
     finishThatLyric: ftlContent,
     backChat: bcContent,
     perfectTiming: opts.pt ?? ptContent,
+    outlasted: olContent,
   }, { getPrivateGuestBank: opts.privateGuestBank, getBackChatFamily: () => (opts.family === undefined ? TEST_FAMILY : opts.family) });
   let n = 0;
   let now = opts.startNow ?? 1_000_000;

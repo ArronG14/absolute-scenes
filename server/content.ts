@@ -40,6 +40,7 @@ export function loadAllContent(root: string, testTimings: boolean): GameContentB
     finishThatLyric: read(root, '06b-finish-that-lyric.json'),
     backChat: read(root, '09-back-chat.json'),
     perfectTiming: read(root, '10-perfect-timing.json'),
+    outlasted: read(root, '11-outlasted.json'),
   };
   if (testTimings) {
     Object.assign(bundle.bigFatQuiz.settings, { revealMsPerWord: 50, typedSeconds: 6, multipleChoiceSeconds: 4, trueFalseSeconds: 4 });

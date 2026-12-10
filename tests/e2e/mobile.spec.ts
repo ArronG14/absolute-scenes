@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './test';
+import { lineupIndex } from '../../src/config/show';
 import fs from 'node:fs';
 import { hostBtn, jumpToGame, openShow } from './fixtures';
 
@@ -110,7 +111,7 @@ test('phone controllers: G02 vote, G03 drag + buttons, G04 numeric input, reload
   await expect(A.page.getByTestId('conn-phone')).toHaveAttribute('data-state', 'ready');
 
   // ---- Game 07: rapid-fire host panel at 320 px — buttons always on screen, no scrolling needed.
-  await jumpToGame(show, 7);
+  await jumpToGame(show, lineupIndex('specialist-round'));
   await host.setViewportSize({ width: 320, height: 568 });
   await host.getByTestId(`host-spec-pick-${A.name}`).click();
   await host.getByTestId('host-spec-start').click();

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './test';
+import { lineupIndex } from '../../src/config/show';
 import { finishRound, hostBtn, jumpToGame, openShow, startGame01, type Player, type Show, register, ROSTER, hostAct, allSeatsReal, settle } from './fixtures';
 
 /**
@@ -9,7 +10,7 @@ import { finishRound, hostBtn, jumpToGame, openShow, startGame01, type Player, t
  * proposal → approval, the phone Rules button, and payload privacy.
  */
 const IPAD = { width: 1133, height: 744 };
-const FTL = 10; // 06B: switched off in the show, kept last in the lineup (Perfect Timing took index 6); the e2e server enables it
+const FTL = lineupIndex('finish-that-lyric'); // 06B: off in the show, kept last; the e2e server enables it
 
 const overlay = (tv: Page) => tv.getByTestId('tv-overlay');
 

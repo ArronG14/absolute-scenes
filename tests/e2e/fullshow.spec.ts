@@ -4,7 +4,7 @@ import { finishRound, hostAct, hostBtn, openShow, primary, runCeremony, type Sho
 import { spawnServer, waitHealthy, wport, wdir } from './server';
 
 /**
- * Phase 4.1 acceptance A — natural full-show progression on the DEFAULT show (06B off, ten rounds incl. Perfect Timing):
+ * Phase 4.1 acceptance A — natural full-show progression on the DEFAULT show (06B off, eleven rounds incl. Outlasted and Perfect Timing):
  * registration (tour + briefing + I'M READY) → opening → every round with its Wheel of Chaos spun on the phones →
  * scheduled leaderboards → the awards → DECLASSIFIED → Night in Numbers → finale → credits.
  * Nobody uses an optional feature: no power, no report, no bounty, no mission claim, no emergency meeting —
@@ -277,7 +277,23 @@ test('Phase 4.1 natural full show: nine rounds, every wheel spun, no optional so
   }
   await finishRound(host);
 
-  // ---- Game 6 Name That Tune (Perfect Timing follows, then the leaderboard and Act III)
+  // ---- Game 6 Outlasted: four heats, two out at once in each (the Host's answer is the one to avoid)
+  await nextRound(show);
+  for (let heat = 1; heat <= 4; heat++) {
+    if (heat > 1) await host.getByTestId('host-ol-next-heat').click();
+    for (const [i, p] of players.entries()) {
+      await p.page.getByTestId('ol-input').fill(i === 0 ? 'Something else' : 'The same thing');
+      await p.page.getByTestId('ol-lock').click();
+    }
+    await host.getByTestId('host-ol-input').fill('the same thing');
+    await host.getByTestId('host-ol-lock').click();
+    await host.getByTestId('host-ol-reveal').click();
+    await host.getByTestId('host-ol-next').click();
+    await expect(show.tv.getByTestId('ol-tv-heat-won')).toBeVisible({ timeout: 10_000 });
+  }
+  await finishRound(host);
+
+  // ---- Game 7 Name That Tune (Perfect Timing follows, then the leaderboard and Act III)
   await nextRound(show);
   for (let i = 0; i < 23; i++) { // Name That Tune: 23 tracks (final pass)
     const p = players[i % 3];
@@ -290,12 +306,12 @@ test('Phase 4.1 natural full show: nine rounds, every wheel spun, no optional so
   }
   await finishRound(host);
 
-  // ---- Game 7 Perfect Timing: reaction test, seven stopwatches, Act II targets (the bonus House Rule is deferred)
+  // ---- Game 8 Perfect Timing: reaction test, seven stopwatches, Act II targets (the bonus House Rule is deferred)
   await nextRound(show);
   await perfectTiming(show);
   await finishRound(host);
 
-  // ---- Game 8 Specialist Round (the Host's guest turn included; the scheduled leaderboard plays on the way in)
+  // ---- Game 9 Specialist Round (the Host's guest turn included; the scheduled leaderboard plays on the way in)
   await nextRound(show);
   for (const name of [A.name, B.name, D.name, 'Arron']) {
     await host.getByTestId(`host-spec-pick-${name}`).click();

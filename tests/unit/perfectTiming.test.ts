@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { lineupIndex } from '../../src/config/show';
 import { harness, ptContent, wholeShow } from './helpers';
 import { playerAction, totals } from '../../src/engine/show';
 import { seedSims, simActions } from '../../src/engine/sims';
@@ -8,7 +9,7 @@ import { leaderboardGames } from '../../src/engine/lineup';
 import { reachedChallenges } from '../../src/engine/challenges';
 
 /** Perfect Timing (docs/games/10-perfect-timing.md). */
-const GAME_INDEX = 6; // Finish That Lyric's former slot; Specialist/Blind Bet/Back Chat keep 7/8/9
+const GAME_INDEX = lineupIndex('perfect-timing');
 
 function setup(opts: { random?: () => number; rehearsal?: boolean } = {}) {
   const h = harness({}, { random: opts.random ?? (() => 0), rehearsal: opts.rehearsal });
@@ -87,14 +88,11 @@ describe('Perfect Timing — helpers and content', () => {
 });
 
 describe('Perfect Timing — lineup', () => {
-  it('ten enabled games in order, Perfect Timing seventh; Finish That Lyric kept but off; leaderboard after Perfect Timing', () => {
+  it('Perfect Timing is Game 8 (after Name That Tune, closing Act II); the second leaderboard follows it', () => {
     const h = harness();
     const lineup = h.view({ role: 'host' }).lineup as { id: string; code: string; implemented: boolean; disabled: boolean }[];
-    expect(lineup.filter((x) => x.implemented).map((x) => `${x.code}:${x.id}`)).toEqual([
-      '1:big-fat-quiz', '2:bullshit-or-britain', '3:out-of-order', '4:shot-in-the-dark', '5:the-connection',
-      '6:name-that-tune', '7:perfect-timing', '8:specialist-round', '9:blind-bet', '10:back-chat',
-    ]);
-    expect(lineup[GAME_INDEX]).toMatchObject({ id: 'perfect-timing', implemented: true });
+    expect(lineup[GAME_INDEX]).toMatchObject({ id: 'perfect-timing', code: '8', implemented: true });
+    expect(lineup[GAME_INDEX - 1].id).toBe('name-that-tune');
     expect(lineup.find((x) => x.id === 'finish-that-lyric')).toMatchObject({ disabled: true, implemented: false });
     expect(leaderboardGames(wholeShow)).toEqual(['out-of-order', 'perfect-timing']);
   });

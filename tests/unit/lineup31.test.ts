@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { harness, wholeShow } from './helpers';
+import { lineupIndex as at_ } from '../../src/config/show';
 
 /** Phase 3.1: the nine-round default show (06B off), optional 06B restoration, leaderboards and wheels. */
 
@@ -11,33 +12,41 @@ function at(index: number, whole = wholeShow) {
   return h;
 }
 
-describe('Lineup (Phase 3.1, Perfect Timing 10 Dec)', () => {
-  it('default: Name That Tune → Perfect Timing (no leaderboard) → leaderboard → Specialist Round', () => {
-    const h = at(5);
-    h.host({ type: 'show.endRound' });
-    expect(h.state).toMatchObject({ phase: 'transition', gameIndex: 6 });
-    expect(h.state.production!.leaderboardDue).toBeNull();
-    const h2 = at(6);
+describe('Final running order (10 Dec): eleven games, Outlasted and Perfect Timing in Act II', () => {
+  const OL = at_('outlasted'), NTT = at_('name-that-tune'), PT = at_('perfect-timing'), SPEC = at_('specialist-round'), BB = at_('blind-bet'), BC = at_('back-chat'), FTL = at_('finish-that-lyric');
+
+  it('The Connection → Outlasted → Name That Tune → Perfect Timing: no leaderboard until after Perfect Timing, then Act III', () => {
+    expect([at_('the-connection'), OL, NTT, PT, SPEC]).toEqual([4, 5, 6, 7, 8]);
+    for (const [from, to] of [[4, OL], [OL, NTT], [NTT, PT]]) {
+      const h = at(from);
+      h.host({ type: 'show.endRound' });
+      expect(h.state).toMatchObject({ phase: 'transition', gameIndex: to });
+      expect(h.state.production!.leaderboardDue).toBeNull();
+    }
+    const h2 = at(PT);
     h2.host({ type: 'show.endRound' });
-    expect(h2.state).toMatchObject({ phase: 'transition', gameIndex: 7 });
+    expect(h2.state).toMatchObject({ phase: 'transition', gameIndex: SPEC });
     expect(h2.state.production!.leaderboardDue).toBe('perfect-timing');
     expect(h2.view({ role: 'host' }).production.primary.testid).toBe('host-leaderboard-due');
+    const h3 = at(2);
+    h3.host({ type: 'show.endRound' });
+    expect(h3.state.production!.leaderboardDue).toBe('out-of-order');
   });
 
   it('06B restored (kept last): Back Chat → Finish That Lyric → awards; the leaderboards don’t move', () => {
     const whole = { ...wholeShow, disabledGames: [] };
-    const h = at(9, whole);
+    const h = at(BC, whole);
     h.host({ type: 'show.endRound' });
-    expect(h.state).toMatchObject({ phase: 'transition', gameIndex: 10 });
-    const h2 = at(6, whole);
+    expect(h.state).toMatchObject({ phase: 'transition', gameIndex: FTL });
+    const h2 = at(PT, whole);
     h2.host({ type: 'show.endRound' });
     expect(h2.state.production!.leaderboardDue).toBe('perfect-timing');
   });
 
-  it('a Wheel of Chaos before every enabled round: 10 by default (30 spins), 11 with 06B', () => {
+  it('a Wheel of Chaos before every enabled round: 11 by default (33 spins), 12 with 06B', () => {
     const count = (whole: typeof wholeShow) => {
       let wheels = 0;
-      for (let i = 1; i < 11; i++) {
+      for (let i = 1; i <= FTL; i++) {
         const h = harness({}, { whole });
         h.startAt(0);
         h.state = { ...h.state, phase: 'transition', game: null, gameIndex: i };
@@ -50,37 +59,38 @@ describe('Lineup (Phase 3.1, Perfect Timing 10 Dec)', () => {
       }
       return wheels + 1; // + Game 1's wheel after LEFT HAND ONLY
     };
-    expect(count(wholeShow)).toBe(10);
-    expect(count({ ...wholeShow, disabledGames: [] })).toBe(11);
+    expect(count(wholeShow)).toBe(11);
+    expect(count(wholeShow) * 3).toBe(33);
+    expect(count({ ...wholeShow, disabledGames: [] })).toBe(12);
   });
 
-  it('Blind Bet → Back Chat (with its wheel) → awards and finale; no wheel after the last round', () => {
-    const h = at(8);
+  it('Blind Bet → Back Chat (with its wheel) → awards; no wheel after the last round', () => {
+    const h = at(BB);
     h.host({ type: 'show.endRound' });
-    expect(h.state).toMatchObject({ phase: 'transition', gameIndex: 9 });
+    expect(h.state).toMatchObject({ phase: 'transition', gameIndex: BC });
     expect(h.view({ role: 'host' }).production.primary.testid).toBe('host-wheel');
-    const h2 = at(9);
+    const h2 = at(BC);
     h2.host({ type: 'show.endRound' });
-    expect(h2.state).toMatchObject({ phase: 'transition', gameIndex: 11 }); // 06B (10) is stepped over
+    expect(h2.state).toMatchObject({ phase: 'transition', gameIndex: FTL + 1 }); // 06B is stepped over
     expect(() => h2.host({ type: 'show.wheel' })).toThrow();
     expect(h2.view({ role: 'host' }).production.primary.testid).toBe('host-start-awards');
     h2.host({ type: 'show.startAwards' });
     expect(h2.state.phase).toBe('awards');
   });
 
-  it('act cards and rehearsal navigation leave 06B out unless it is enabled; Perfect Timing closes Act II', () => {
+  it('act cards and rehearsal navigation: Act II = 4, 5, 6, 7, 8; Act III = 9, 10, 11; 06B never offered', () => {
     const h = harness({}, { rehearsal: true });
     h.startAt(4);
     h.state = { ...h.state, phase: 'transition', game: null, gameIndex: 5 };
     const lineup = h.view({ role: 'host' }).lineup as { id: string; implemented: boolean }[];
     expect(lineup.filter((g) => g.implemented).map((g) => g.id)).not.toContain('finish-that-lyric');
     const progress = h.view({ role: 'host' }).production.progress;
-    expect(progress.find((a: { id: string }) => a.id === 'act2').games.map((g: { code: string }) => g.code)).toEqual(['4', '5', '6', '7']);
-    expect(progress.find((a: { id: string }) => a.id === 'act3').games.map((g: { code: string }) => g.code)).toEqual(['8', '9', '10']);
-    expect(() => h.host({ type: 'show.jumpToGame', gameIndex: 10 })).toThrow(/switched off/);
-    h.jump(9);
-    expect(h.state).toMatchObject({ phase: 'gameIntro', gameIndex: 9 });
-    h.jump(6);
-    expect(h.state).toMatchObject({ phase: 'gameIntro', gameIndex: 6 });
+    expect(progress.find((a: { id: string }) => a.id === 'act2').games.map((g: { code: string }) => g.code)).toEqual(['4', '5', '6', '7', '8']);
+    expect(progress.find((a: { id: string }) => a.id === 'act3').games.map((g: { code: string }) => g.code)).toEqual(['9', '10', '11']);
+    expect(() => h.host({ type: 'show.jumpToGame', gameIndex: FTL })).toThrow(/switched off/);
+    for (const i of [OL, PT, BC]) {
+      h.jump(i);
+      expect(h.state).toMatchObject({ phase: 'gameIntro', gameIndex: i });
+    }
   });
 });

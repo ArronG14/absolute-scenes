@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './test';
+import { lineupIndex } from '../../src/config/show';
 import { hostBtn, hostScore, jumpToGame, openShow, type Player, type Show, finishRound, register, ROSTER, allSeatsReal, sealRehearsalWheel, settle } from './fixtures';
 import { kill9, spawnServer, waitHealthy, cleanData, wport, wdir } from './server';
 
@@ -8,7 +9,7 @@ import { kill9, spawnServer, waitHealthy, cleanData, wport, wdir } from './serve
  * two- and three-way sudden death, host recovery lock, undo, privacy on the
  * wire, reconnect, crash/restart and rehearsal isolation.
  */
-const GAME = 8; // 0-based lineup index of Game 08 (after 6A and 6B)
+const GAME = lineupIndex('blind-bet');
 
 const states = (frames: string[]) => frames.filter((f) => f.includes('"t":"state"'));
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './test';
+import { lineupIndex } from '../../src/config/show';
 import fs from 'node:fs';
 import { hostBtn, hostScore, jumpToGame, openShow, finishRound, settle } from './fixtures';
 
@@ -42,7 +43,7 @@ test('Game 07: four timed turns, instant judging, expiry final question, undo, g
   await expect(host.getByTestId('host-private-bank-status')).toContainText('30 questions loaded');
   await show.shot(host, 'g07-00-host-import');
 
-  await jumpToGame(show, 7, false);
+  await jumpToGame(show, lineupIndex('specialist-round'), false);
   await settle(tv, 1200);
   await show.shot(tv, 'g07-01-intro');
   await host.getByTestId('host-start-game').click();

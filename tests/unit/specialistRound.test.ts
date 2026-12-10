@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { lineupIndex } from '../../src/config/show';
 import { harness, specContent } from './helpers';
 import { wholeShow } from './helpers';
 import { totals } from '../../src/engine/show';
@@ -15,7 +16,7 @@ function setup(opts: { rehearsal?: boolean; privateBank?: SpecQuestion[] | null;
     ['Dee', 'mint'],
   ];
   const ids = names.map(([n, c]) => h.join(n, c).id);
-  h.state = { ...h.state, phase: 'gameIntro', gameIndex: 7 };
+  h.state = { ...h.state, phase: 'gameIntro', gameIndex: lineupIndex('specialist-round') };
   h.host({ type: 'show.startGame' });
   const g = () => h.hostGame();
   const tv = () => h.view({ role: 'tv' }).game;
@@ -305,7 +306,7 @@ describe('Game 07 — turns', () => {
     t.h.host({ type: 'show.revealRound' });
     expect(t.h.state.phase).toBe('roundEnd');
     t.h.host({ type: 'show.endRound' });
-    expect(t.h.state.gameIndex).toBe(8);
+    expect(t.h.state.gameIndex).toBe(lineupIndex('blind-bet'));
   });
 
   it('TV and phones never receive question or answer text', () => {
@@ -360,19 +361,19 @@ describe('Game 07 — private guest bank', () => {
   });
 });
 
-describe('Show lineup: ten games, Perfect Timing in 06B’s slot, 06B kept but off', () => {
-  it('display codes 1–10; 06B disabled (kept last); Back Chat playable; restoring 06B is configuration only', () => {
+describe('Show lineup: eleven games, 06B kept but off', () => {
+  it('display codes 1–11; 06B disabled (kept last); Back Chat playable; restoring 06B is configuration only', () => {
     const h = harness();
     const lineup = h.view({ role: 'host' }).lineup as { id: string; code: string; implemented: boolean; disabled: boolean }[];
     expect(lineup.map((g) => `${g.code}:${g.id}`)).toEqual([
       '1:big-fat-quiz', '2:bullshit-or-britain', '3:out-of-order', '4:shot-in-the-dark', '5:the-connection',
-      '6:name-that-tune', '7:perfect-timing', '8:specialist-round', '9:blind-bet', '10:back-chat', '6B:finish-that-lyric',
+      '6:outlasted', '7:name-that-tune', '8:perfect-timing', '9:specialist-round', '10:blind-bet', '11:back-chat', '6B:finish-that-lyric',
     ]);
     expect(lineup.some((g) => g.id === 'jeopardy')).toBe(false);
-    expect(lineup.filter((g) => g.implemented).map((g) => g.code)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
+    expect(lineup.filter((g) => g.implemented).map((g) => g.code)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11']);
     expect(lineup.find((g) => g.id === 'finish-that-lyric')).toMatchObject({ disabled: true, implemented: false });
     // Restoring 06B is configuration only.
     const on = harness({}, { whole: { ...wholeShow, disabledGames: [] } });
-    expect((on.view({ role: 'host' }).lineup as { implemented: boolean; code: string }[]).filter((g) => g.implemented).map((g) => g.code)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '6B']);
+    expect((on.view({ role: 'host' }).lineup as { implemented: boolean; code: string }[]).filter((g) => g.implemented).map((g) => g.code)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '6B']);
   });
 });

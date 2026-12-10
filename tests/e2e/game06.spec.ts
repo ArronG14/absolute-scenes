@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './test';
+import { lineupIndex } from '../../src/config/show';
 import { hostBtn, hostScore, jumpToGame, openShow, type Player, type Show, finishRound, settle } from './fixtures';
 import { cleanData, kill9, spawnServer, waitHealthy, wport, wdir } from './server';
 
@@ -9,8 +10,8 @@ import { cleanData, kill9, spawnServer, waitHealthy, wport, wdir } from './serve
  * clues, the trapdoor/steal chain, reveal + continuation, privacy on the wire,
  * reconnect and restart.
  */
-const NTT = 5;
-const FTL = 10; // 06B: switched off in the show, kept last in the lineup (Perfect Timing took index 6); the e2e server enables it
+const NTT = lineupIndex('name-that-tune');
+const FTL = lineupIndex('finish-that-lyric'); // 06B: off in the show, kept last; the e2e server enables it
 const LINE1 = 'Placeholder next line number 1 goes here';
 
 type Clip = { src: string; from: number; to: number };

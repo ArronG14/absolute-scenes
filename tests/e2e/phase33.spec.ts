@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './test';
+import { lineupIndex } from '../../src/config/show';
 import fs from 'node:fs';
 import { E2E_PIN } from '../../playwright.config';
 import { SCREEN_DIR, hostAct, openShow, primary, runCeremony, type Show, settle, SHOTS } from './fixtures';
@@ -186,7 +187,7 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
 
   // ---- Missions close before the awards; DECLASSIFIED reveals all twelve, then Night in Numbers.
   await pad.getByTestId('host-overlay-continue').click(); // the verdict holds until the Host clears it
-  await act({ type: 'show.jumpToGame', gameIndex: 11 });
+  await act({ type: 'show.jumpToGame', gameIndex: lineupIndex('finish-that-lyric') + 1 });
   await primary(pad, /Start the awards/);
   for (let i = 0; i < 12; i++) {
     await expect(tv.getByTestId('tv-awards')).toBeVisible();

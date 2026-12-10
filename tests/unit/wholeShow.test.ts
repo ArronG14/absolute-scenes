@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { lineupIndex } from '../../src/config/show';
 import { harness, wholeShow } from './helpers';
 import { totals } from '../../src/engine/show';
 import { computeRound } from '../../src/engine/social';
 import type { ShowState } from '../../src/shared/types';
 
-const FTL = 10; // Game 6B (switched off, kept last): quick to play through in tests
+const FTL = lineupIndex('finish-that-lyric'); // Game 6B (switched off, kept last): quick to play through in tests
 
 function lobby(opts: Parameters<typeof harness>[1] = {}) {
   const h = harness({}, opts);
@@ -171,7 +172,7 @@ describe('Round winners (round points only)', () => {
   });
 
   it('Game 7 guest (Arron) is a round participant and can earn the privilege, but never the ledger', () => {
-    const t = opened(7);
+    const t = opened(lineupIndex('specialist-round'));
     const { h } = t;
     const run = (pid: string, results: string[]) => {
       h.game({ type: 'select', pid });
@@ -421,7 +422,7 @@ describe('RULE BREAK!, the Headmaster and Diplomatic Immunity', () => {
 
 describe('TV takeovers, leaderboard and pause', () => {
   it('leaderboard reveal: host-triggered snapshot of the three contestants only; counted; never on phones', () => {
-    const t = opened(7);
+    const t = opened(lineupIndex('specialist-round'));
     t.h.state.ledger.push({ key: 'k', contestantId: t.b, points: 30, gameId: 'x', reason: '', at: 0 });
     expect(JSON.stringify(t.h.view({ role: 'tv' }))).not.toContain('"rows"');
     t.social({ type: 'overlay', kind: 'leaderboard' });

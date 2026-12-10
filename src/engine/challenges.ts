@@ -41,6 +41,9 @@ export function reachedChallenges(gameId: string, g: any): string[] {
       }
       return out;
     }
+    case 'outlasted':
+      // Every category / 50-50 opened (each round of play is its own challenge; Sudden Death pairs can repeat).
+      return g.round ? one(`r${g.round.n}:${g.round.categoryId}`) : [];
     case 'perfect-timing': {
       // The reaction test (once, however many reruns) and each stopwatch challenge opened.
       const out: string[] = [];

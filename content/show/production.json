@@ -78,6 +78,14 @@
         "Wrong answer? You're frozen until the next clue (10 seconds on the last clue or hints)."
       ]
     },
+    "outlasted": {
+      "tagline": "Don't say what the Host says.",
+      "talkingPoints": [
+        "Same category for everyone — including me. Answer privately on your phone.",
+        "One rule: don't say the same thing as me. Match my answer and you're out.",
+        "Survive a category: +5. Last one standing in a heat: +20 (only +10 after a total wipeout). Four heats; Sudden Death 50/50s earn no survival points."
+      ]
+    },
     "name-that-tune": {
       "tagline": "One second. Name that tune.",
       "talkingPoints": [

@@ -880,6 +880,101 @@ const pt: GameDemo = {
   ],
 };
 
+// ---------------------------------------------------------------- Outlasted (final game, 10 Dec)
+// Dummy categories only ("Name a planet", "Rock or Paper") — never the real bank.
+const OLC = { bg: '#121417', bone: '#efe6d2', orange: '#ff6a13', safe: '#2fbf71', out: '#e23b2e', violet: '#9b5de5' };
+const Plate = ({ x, y, text, colour = OLC.bone, delay = 0, ink = INK }: { x: number; y: number; text: string; colour?: string; delay?: number; ink?: string }) => (
+  <motion.div initial={{ rotateX: 90, opacity: 0 }} animate={{ rotateX: 0, opacity: 1 }} transition={{ ...spring.pop, delay }} className="display" style={{ position: 'absolute', left: x, top: y, width: 330, textAlign: 'center', fontSize: 56, background: colour, color: ink, border: `6px solid ${INK}`, boxShadow: `8px 8px 0 ${INK}`, padding: '4px 0 10px' }}>
+    {text}
+  </motion.div>
+);
+const ol: GameDemo = {
+  motif: '✕',
+  tagline: 'Don’t say what the Host says.',
+  steps: [
+    {
+      caption: <>Everyone gets the <b>same category</b> — <b>including the Host</b>. Type your answer privately and lock it in.</>,
+      Scene: ({ people }) => {
+        const ps = fallbackPeople(people);
+        return (
+          <>
+            <div className="display" style={{ position: 'absolute', left: 0, right: 0, top: 30, textAlign: 'center', fontSize: 96, color: OLC.bone, textShadow: inkOutline(4, INK, 8) }}>NAME A PLANET</div>
+            {ps.map((p, i) => (
+              <MockPhone key={p.name} person={p} x={110 + i * 420} y={180} scale={0.85} delay={0.2 * i}>
+                <div className="display" style={{ position: 'absolute', left: 20, right: 20, top: 60, height: 70, background: CREAM, border: `5px solid ${INK}`, borderRadius: 12, display: 'grid', placeItems: 'center', fontSize: 36 }}>
+                  <Typewriter text={['MARS', 'VENUS', 'SATURN'][i]} delay={0.8 + i * 0.3} cps={8} />
+                </div>
+                <PhoneBtn y={170} h={80} colour={OLC.orange} selectedAt={2 + i * 0.3}>🔒 Lock in</PhoneBtn>
+              </MockPhone>
+            ))}
+            <MiniTv x={1380} y={200} w={420} h={420} bg={OLC.bg} delay={0.6}>
+              <div className="display" style={{ position: 'absolute', left: 0, right: 0, top: 40, textAlign: 'center', fontSize: 40, color: OLC.orange }}>THE HOST</div>
+              <div className="display" style={{ position: 'absolute', left: 30, right: 30, top: 130, textAlign: 'center', fontSize: 64, background: OLC.bone, border: `5px solid ${INK}` }}>🔒 ?</div>
+              <div style={{ position: 'absolute', left: 0, right: 0, top: 260, textAlign: 'center', fontSize: 26, fontWeight: 800, color: OLC.bone }}>answers too — secretly</div>
+            </MiniTv>
+          </>
+        );
+      },
+    },
+    {
+      caption: <>Your answers appear first, then the Host’s. <b>Said the same thing as the Host? You’re out.</b> Different? <b>Safe — +5.</b></>,
+      Scene: ({ people }) => {
+        const ps = fallbackPeople(people);
+        return (
+          <>
+            {ps.map((p, i) => (
+              <div key={p.name}>
+                <Chip text={p.name} colour={p.colour} x={130 + i * 430} y={90} size={50} />
+                <Plate x={110 + i * 430} y={200} text={['MARS', 'VENUS', 'SATURN'][i]} delay={0.3} />
+                <After delay={2.4}>
+                  <div className="display" style={{ position: 'absolute', left: 150 + i * 430, top: 330, fontSize: 70, color: '#fff', background: i === 0 ? OLC.out : OLC.safe, border: `6px solid ${INK}`, padding: '0 20px 8px', transform: 'rotate(-6deg)' }}>{i === 0 ? 'OUT' : 'SAFE +5'}</div>
+                </After>
+              </div>
+            ))}
+            <After delay={1.4}>
+              <div className="display" style={{ position: 'absolute', left: 1440, top: 90, fontSize: 50, color: OLC.orange }}>THE HOST</div>
+              <Plate x={1400} y={200} text="MARS" colour={OLC.orange} />
+            </After>
+          </>
+        );
+      },
+    },
+    {
+      caption: <>Two <b>Easy</b>, two <b>Medium</b>, two <b>Hard</b>, two <b>Brutal</b> — fewer answers every time. Still standing after that? <b>Sudden Death 50/50s</b>.</>,
+      Scene: () => (
+        <>
+          {(['EASY', 'EASY', 'MEDIUM', 'MEDIUM', 'HARD', 'HARD', 'BRUTAL', 'BRUTAL', '50/50'] as const).map((l, i) => (
+            <motion.div key={i} initial={{ y: 200, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ ...spring.soft, delay: 0.15 * i }} className="display" style={{ position: 'absolute', left: 90 + i * 196, bottom: 120, width: 176, height: 120 + i * 50, background: ['#2fbf71', '#2fbf71', '#f5b700', '#f5b700', '#ff6a13', '#ff6a13', '#e23b2e', '#e23b2e', OLC.violet][i], border: `6px solid ${INK}`, color: i >= 6 ? '#fff' : INK, display: 'grid', placeItems: 'end center', paddingBottom: 12, fontSize: 30 }}>{l}</motion.div>
+          ))}
+          <After delay={2}>
+            <div className="display" style={{ position: 'absolute', left: 0, right: 0, top: 40, textAlign: 'center', fontSize: 86, color: OLC.bone, textShadow: inkOutline(4, INK, 8) }}>ROCK <span style={{ color: OLC.violet }}>or</span> PAPER?</div>
+          </After>
+        </>
+      ),
+    },
+    {
+      caption: <>Last one standing wins the heat: <b>+20</b>. Everybody out at once? <b>TOTAL WIPEOUT</b> — you all come back, straight to Sudden Death, and the bonus drops to <b>10</b>. Four heats.</>,
+      Scene: ({ people }) => {
+        const p = fallbackPeople(people)[2];
+        return (
+          <>
+            <motion.div initial={{ x: -700 }} animate={{ x: 0 }} transition={{ ...spring.slam, delay: 0.3 }} style={{ position: 'absolute', left: 140, top: 130, width: 760, height: 440, background: OLC.orange, border: `9px solid ${INK}`, boxShadow: `14px 14px 0 ${INK}`, textAlign: 'center' }}>
+              <div className="display" style={{ fontSize: 90, marginTop: 50, color: INK }}>{p.name.toUpperCase()}</div>
+              <div className="display" style={{ fontSize: 70, color: INK }}>OUTLASTED THEM</div>
+              <div className="display" style={{ fontSize: 130, color: '#fff', textShadow: inkOutline(5, INK, 10) }}>+20</div>
+            </motion.div>
+            <motion.div initial={{ x: 700 }} animate={{ x: 0 }} transition={{ ...spring.slam, delay: 1.3 }} style={{ position: 'absolute', left: 1020, top: 130, width: 760, height: 440, background: OLC.out, border: `9px solid ${INK}`, boxShadow: `14px 14px 0 ${INK}`, textAlign: 'center' }}>
+              <div className="display" style={{ fontSize: 100, marginTop: 60, color: '#fff', textShadow: inkOutline(4, INK, 8) }}>TOTAL WIPEOUT</div>
+              <div className="display" style={{ fontSize: 56, color: '#fff' }}>→ SUDDEN DEATH</div>
+              <div className="display" style={{ fontSize: 90, color: '#fff', textShadow: inkOutline(4, INK, 8) }}>BONUS 10</div>
+            </motion.div>
+          </>
+        );
+      },
+    },
+  ],
+};
+
 export const GAME_DEMOS: Record<string, GameDemo> = {
   'big-fat-quiz': bfq,
   'bullshit-or-britain': bob,
@@ -892,6 +987,7 @@ export const GAME_DEMOS: Record<string, GameDemo> = {
   'blind-bet': bb,
   'back-chat': bc,
   'perfect-timing': pt,
+  outlasted: ol,
 };
 
 export type { DemoProps };

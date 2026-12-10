@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { lineupIndex } from '../../src/config/show';
 import { harness, nttContent } from './helpers';
 import { totals } from '../../src/engine/show';
 import { validateNttContent } from '../../src/engine/games/nameThatTune/content';
 import { availablePoints } from '../../src/engine/games/nameThatTune/engine';
 
-const GAME_INDEX = 5; // 0-based lineup position of Game 06A
+const GAME_INDEX = lineupIndex('name-that-tune');
 
 /** Most tests address tracks in id order (ntt-01 Flower in a Hurricane first); `show` uses the curated order. */
 const idOrder = { ...nttContent, settings: { ...nttContent.settings, order: undefined } };
@@ -330,7 +331,7 @@ describe('Game 06A — progression, undo, privacy', () => {
     h.host({ type: 'show.revealRound' });
     expect(h.state.phase).toBe('roundEnd'); // round-winner celebration first
     h.host({ type: 'show.endRound' });
-    expect(h.state).toMatchObject({ phase: 'transition', gameIndex: 6 }); // Perfect Timing (Finish That Lyric's old slot)
+    expect(h.state).toMatchObject({ phase: 'transition', gameIndex: lineupIndex('perfect-timing') });
   });
 
   it('state survives a JSON round-trip (restart) with a pending guess and its captured value', () => {

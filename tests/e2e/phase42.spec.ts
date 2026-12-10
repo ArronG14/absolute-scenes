@@ -43,8 +43,7 @@ test('Phase 4.2: Practice Mode with real phones, then a genuine claim with optio
   await pad.getByTestId('host-first-rule').click();
   await hostAct(S, 'dismissFront');
   await primary(pad, /Disciplinary Powers/);
-  await primary(pad, /Continue/);
-  await primary(pad, /Wheel of Chaos/);
+  await primary(pad, /Wheel of Chaos/); // straight from the cards explainer (10 Dec)
   await pad.getByTestId('host-wheel-open').click();
   for (const p of players) await p.page.getByTestId('wheel-spin').click();
   await primary(pad, /Seal the wheel/);
@@ -156,7 +155,7 @@ test('Phase 4.2: rehearsal Sim claim and Sim meeting produce the real TV screens
     await pad.getByTestId('host-sim-meeting').click();
     await pad.getByTestId('host-claim-approve').click();
     await expect(tv.getByTestId('ov-mission-revealed')).toBeVisible();
-    await primary(pad, /Continue/);
+    await primary(pad, /Clear TV|Continue/);
     await expect(tv.getByTestId('ov-emergency')).toBeVisible({ timeout: 8000 });
     await settle(tv, 1200);
     await shot(tv, '11-tv-sim-meeting');
@@ -164,7 +163,7 @@ test('Phase 4.2: rehearsal Sim claim and Sim meeting produce the real TV screens
     await expect(tv.getByTestId('ov-emergency-var')).toBeVisible();
     await pad.getByTestId('host-meeting-deny').click();
     await expect(tv.getByTestId('ov-emergency')).toHaveAttribute('data-verdict', 'denied');
-    await primary(pad, /Continue/);
+    await primary(pad, /Clear TV|Continue/);
     await expect(tv.getByTestId('ov-emergency')).toHaveCount(0);
     // Leave rehearsal clean for later tests.
     await pad.getByRole('button', { name: /Scores, devices/ }).click().catch(() => undefined);

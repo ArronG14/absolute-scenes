@@ -171,6 +171,9 @@ describe('Discretionary points (Phase 2 §9.1)', () => {
     expect(JSON.stringify(t.tv().social.overlay)).not.toMatch(/total/i);
     expect(t.pv(t.b).social.moment).toMatchObject({ kind: 'pointsAdjust', amount: 20 });
     expect(t.pv(t.a).social.moment).toBeNull(); // targeted
+    // Host experience amendment (10 Dec): the announcement holds; the game controls wait until the TV is cleared.
+    expect(() => t.h.game({ type: 'start', sid: t.h.hostGame().set.id })).toThrow(/Clear TV/);
+    t.h.clearTv();
     // Play Out of Order with nobody scoring: the +20 must not make Keisha the round winner.
     for (let i = 0; i < 5; i++) {
       t.h.game({ type: 'start', sid: t.h.hostGame().set.id });
@@ -239,8 +242,7 @@ describe('Forfeits and Diplomatic Immunity on the phone (Phase 2 §4.4)', () => 
     expect(() => t.phone(t.a, { type: 'redeemImmunity', kind: 'rule', id: f[0].id })).toThrow(/already used/);
     expect(t.pv(t.a).social).toMatchObject({ immunity: 0, forfeits: [] });
     expect(t.h.state.social!.incidents[0]).toMatchObject({ waived: true, voided: false, forfeit: 'waived' });
-    t.h.advance(5000);
-    t.h.advance(5000); // the IMMUNITY INVOKED moment finishes too
+    t.h.clearTv(5000); // the Host clears RULE BREAK! and then IMMUNITY INVOKED (both held)
     t.social({ type: 'headmaster', loserId: t.d, requestId: 'h1' });
     const hm = t.pv(t.d).social.forfeits[0];
     expect(hm.kind).toBe('headmaster');

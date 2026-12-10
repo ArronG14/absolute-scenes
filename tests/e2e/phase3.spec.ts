@@ -142,6 +142,7 @@ test('Phase 3: wheel, reports and verdicts, bounty, powers and banners @webkit',
   await expect(tv.getByTestId('ov-bounty')).toBeVisible();
   await settle(tv, 2000);
   await shot(tv, '15-tv-wanted-poster');
+  await pad.getByTestId('host-overlay-continue').click(); // the poster holds until the Host clears it (10 Dec)
   await expect(tv.getByTestId('ov-bounty-tutorial')).toBeVisible({ timeout: 12_000 });
   await expect(tv.locator('[data-testid="ov-bounty-tutorial"][data-beat="3"]')).toBeVisible({ timeout: 16_000 });
   await settle(tv, 800);
@@ -168,7 +169,8 @@ test('Phase 3: wheel, reports and verdicts, bounty, powers and banners @webkit',
   await B.page.getByTestId('power-target-alise').click();
   await expect(tv.getByTestId('tv-effect-silence')).toBeVisible({ timeout: 12_000 });
   await expect(tv.getByTestId('tv-effect-partners')).toBeVisible();
-  await expect(tv.getByTestId('ov-power-activated')).toHaveCount(0, { timeout: 12_000 });
+  for (let i = 0; i < 2; i++) await pad.getByTestId('host-overlay-continue').click(); // each power holds until cleared (10 Dec)
+  await expect(tv.getByTestId('ov-power-activated')).toHaveCount(0);
   await settle(tv, 800);
   await shot(tv, '19-tv-banners-over-ready');
   // A bounty claim on Kiki (whom Lisey chained to herself): guilty → reward. One-way Partners: Kiki's own offence

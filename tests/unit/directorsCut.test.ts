@@ -49,7 +49,7 @@ describe('Outstanding forfeits and Buy Your Freedom', () => {
   it('only the host completes a shot; a contestant can’t self-certify; cancel ≠ done; closing the panel changes nothing', () => {
     const t = show();
     t.host({ type: 'ruleBreak', offenderId: t.a, ruleId: t.rule(), requestId: 'r1' });
-    t.h.advance(5000);
+    t.h.clearTv(5000);
     const f = t.pv(t.a).social.forfeits;
     expect(f).toEqual([expect.objectContaining({ kind: 'rule', canBuy: true })]);
     expect(() => t.phone(t.a, { type: 'clearForfeit', kind: 'rule', id: f[0].id })).toThrow();
@@ -58,26 +58,26 @@ describe('Outstanding forfeits and Buy Your Freedom', () => {
     expect(t.h.state.social!.incidents[0]).toMatchObject({ forfeit: 'cancelled', voided: false }); // the offence stays
     expect(t.pv(t.a).social.forfeits).toHaveLength(0);
     t.host({ type: 'ruleBreak', offenderId: t.a, ruleId: t.rule(), requestId: 'r2' });
-    t.h.advance(5000);
+    t.h.clearTv(5000);
     t.host({ type: 'clearForfeit', kind: 'rule', id: t.h.state.social!.incidents[1].id });
     expect(t.h.state.social!.incidents[1].forfeit).toBe('cleared');
     expect(() => t.host({ type: 'clearForfeit', kind: 'rule', id: t.h.state.social!.incidents[1].id })).toThrow(/already resolved/);
   });
 
-  it('Buy Your Freedom: −15 championship only, one obligation, atomic and once; never a detention; a TV toast (not a takeover)', () => {
+  it('Buy Your Freedom: −10 championship only, one obligation, atomic and once; never a detention; a held TV announcement', () => {
     const t = show();
     t.h.state.ledger.push({ key: 'g1', contestantId: t.a, points: 5, gameId: 'big-fat-quiz', reason: '', at: 0 });
     t.host({ type: 'ruleBreak', offenderId: t.a, ruleId: t.rule(), requestId: 'r1' });
-    t.h.advance(5000);
+    t.h.clearTv(5000);
     t.host({ type: 'ruleBreak', offenderId: t.a, ruleId: t.rule(), requestId: 'r2' });
-    t.h.advance(5000);
+    t.h.clearTv(5000);
     t.host({ type: 'headmaster', loserId: t.a, requestId: 'hm' });
-    t.h.advance(5000);
+    t.h.clearTv(5000);
     const [f1, f2, hm] = t.pv(t.a).social.forfeits;
     expect(hm).toMatchObject({ kind: 'headmaster', canBuy: false });
     const ledgerBefore = JSON.stringify(t.h.state.ledger);
     t.phone(t.a, { type: 'buyFreedom', kind: 'rule', id: f1.id });
-    expect(totals(t.h.state)[t.a]).toBe(5 - 15); // negative is fine
+    expect(totals(t.h.state)[t.a]).toBe(5 - 10); // negative is fine
     expect(JSON.stringify(t.h.state.ledger)).toBe(ledgerBefore); // round scores untouched
     expect(t.h.state.social!.incidents.find((i) => i.id === f1.id)).toMatchObject({ forfeit: 'bought', voided: false });
     expect(t.pv(t.a).social.forfeits.map((x: { id: string }) => x.id)).toEqual([f2.id, hm.id]); // the others stay
@@ -89,24 +89,31 @@ describe('Outstanding forfeits and Buy Your Freedom', () => {
     t.give(t.a, 'immunity');
     t.phone(t.a, { type: 'redeemImmunity', kind: 'rule', id: f2.id });
     expect(() => t.phone(t.a, { type: 'buyFreedom', kind: 'rule', id: f2.id })).toThrow(/already resolved/);
-    // The TV: a small toast, never an overlay; no totals.
+    // The TV: a major announcement (host experience amendment, 10 Dec), held until the Host clears it; no totals.
+    t.h.advance(100);
     const tv = t.h.view({ role: 'tv' });
-    expect(tv.social.toasts).toEqual([expect.objectContaining({ kind: 'freedom', data: expect.objectContaining({ amount: -15, name: 'Lisey' }) })]);
-    expect(t.h.state.social!.overlays.some((o) => o.kind === ('freedom' as never))).toBe(false);
-    expect(JSON.stringify(tv.social.toasts)).not.toMatch(/total|score/i);
+    expect(tv.social.overlay).toMatchObject({ kind: 'freedom', data: expect.objectContaining({ amount: -10, name: 'Lisey' }) });
+    expect(JSON.stringify(tv.social.overlay)).not.toMatch(/total|score/i);
+    t.h.advance(120_000);
+    expect(t.h.view({ role: 'tv' }).social.overlay).toMatchObject({ kind: 'freedom' }); // still up after two minutes
+    expect(t.h.view({ role: 'host' }).production.primary).toMatchObject({ testid: 'host-overlay-continue', label: '📺 Clear TV ▶' });
+    const adj = t.h.state.production!.adjustments.length;
+    t.h.clearTv();
+    expect(t.h.view({ role: 'tv' }).social.overlay).toBeNull();
+    expect(t.h.state.production!.adjustments).toHaveLength(adj); // clearing never repeats the deduction
   });
 
   it('freedom on a shared (Partners) or redirected forfeit the contestant holds; never one the Host holds', () => {
     const t = show();
     t.phone(t.a, { type: 'usePower', tokenId: t.give(t.a, 'partners'), targetId: t.b });
-    t.h.advance(6000);
+    t.h.clearTv(6000);
     t.host({ type: 'ruleBreak', offenderId: t.a, ruleId: t.rule(), requestId: 'p1' });
-    t.h.advance(5000);
+    t.h.clearTv(5000);
     const share = t.pv(t.b).social.forfeits.find((x: { kind: string }) => x.kind === 'extra');
     expect(share).toMatchObject({ reason: 'partner', canBuy: true });
     t.phone(t.b, { type: 'buyFreedom', kind: 'extra', id: share.id });
     expect(t.chaos().extras[0].status).toBe('bought');
-    expect(totals(t.h.state)[t.b]).toBe(-15);
+    expect(totals(t.h.state)[t.b]).toBe(-10);
   });
 });
 
@@ -132,13 +139,17 @@ describe('Power announcements interrupt like a real game show', () => {
     expect(run().subs[t.d]).toBeTruthy(); // the locked answer survived
   });
 
-  it('between questions a power plays ~5 s and clears itself (no needless pause)', () => {
+  it('between questions a power plays its entrance and HOLDS until the Host clears the TV (no game freeze)', () => {
     const t = show();
     t.h.state = { ...t.h.state, phase: 'transition' };
     t.phone(t.a, { type: 'usePower', tokenId: t.give(t.a, 'partners'), targetId: t.b });
     t.h.advance(100);
-    expect(t.h.state.social!.overlays[0]).toMatchObject({ kind: 'powerActivated', autoMs: 5200 });
-    t.h.advance(6000);
+    expect(t.h.state.social!.overlays[0]).toMatchObject({ kind: 'powerActivated', autoMs: null });
+    t.h.advance(60_000);
+    expect(t.h.state.social!.overlays).toHaveLength(1);
+    expect(t.h.state.social!.freeze).toBeFalsy();
+    expect(t.h.view({ role: 'host' }).production.primary).toMatchObject({ testid: 'host-overlay-continue', label: '📺 Clear TV ▶' });
+    t.h.clearTv();
     expect(t.h.state.social!.overlays).toHaveLength(0);
   });
 });
@@ -209,9 +220,9 @@ describe('One obligation at a time', () => {
   it('buying freedom (or cancelling) the offender’s forfeit leaves the partner’s shared forfeit outstanding', () => {
     const t = show();
     t.phone(t.a, { type: 'usePower', tokenId: t.give(t.a, 'partners'), targetId: t.b });
-    t.h.advance(6000);
+    t.h.clearTv(6000);
     t.host({ type: 'ruleBreak', offenderId: t.a, ruleId: t.rule(), requestId: 'p1' });
-    t.h.advance(5000);
+    t.h.clearTv(5000);
     const own = t.pv(t.a).social.forfeits[0];
     t.phone(t.a, { type: 'buyFreedom', kind: 'rule', id: own.id });
     expect(t.chaos().extras[0]).toMatchObject({ holderId: t.b, status: 'outstanding' });

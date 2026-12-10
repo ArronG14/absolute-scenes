@@ -351,3 +351,22 @@ export async function sealRehearsalWheel(tv: Page, host: Page) {
   await host.getByTestId('host-wheel-next').click();
   await expect(tv.getByTestId('tv-game-ready')).toBeVisible();
 }
+
+/** Host experience amendment (10 Dec): major announcements hold until the Host presses 📺 Clear TV (or ▶ Resume). */
+export async function clearTv(host: Page) {
+  const b = host.getByTestId('host-overlay-continue');
+  await expect(b).toBeVisible({ timeout: 15_000 });
+  await b.click();
+  await expect(b).toHaveCount(0, { timeout: 5_000 }).catch(() => undefined); // another may follow from the queue
+}
+
+/** Clears whatever the TV is still holding (announcements that queued up), waiting briefly for each. */
+export async function clearAllTv(host: Page, wait = 2500) {
+  const b = host.getByTestId('host-overlay-continue');
+  for (let i = 0; i < 8; i++) {
+    const up = await b.waitFor({ state: 'visible', timeout: wait }).then(() => true).catch(() => false);
+    if (!up) return;
+    await b.click();
+    await host.waitForTimeout(300);
+  }
+}

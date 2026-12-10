@@ -53,15 +53,14 @@ export function personOf(s: ShowState, id: string, cfg: WholeShowConfig): { name
 
 // ---------------------------------------------------------------- overlays
 
-/** Durations (ms) for auto-dismissing overlays once they're on screen. */
-/** Phase 2 §4: short automatic moments (~4 s) return to the exact prior state; the rest hold until the host continues. */
+/**
+ * Durations (ms) for the few overlays that still dismiss themselves (minor, informational).
+ * Host experience amendment (10 Dec): every MAJOR social / administrative / disciplinary announcement — rule
+ * breaks, detentions, verdicts, cards, points awards, power activations (incl. Diplomatic Immunity), bounty
+ * posters, Buy Your Freedom, repeals — plays its entrance and then HOLDS until the Host clears the TV.
+ */
 export const OVERLAY_MS: Partial<Record<OverlayKind, number>> = {
-  ruleBreak: 4200,
-  headmaster: 4200,
-  ruleRepealed: 3600,
   immunityUnlocked: 4300,
-  immunityWaived: 4300,
-  pointsAdjust: 4600,
 };
 
 /** First shield of the night: POWER UNLOCKED (~3.5 s) + three how-to beats, then it closes itself. */
@@ -96,7 +95,16 @@ export function advanceOverlays(soc: SocialState, now: number, safe: boolean, ca
       break;
     }
     // Pause/intermission overlays are only ever created when it is already safe.
-    if (!safe && front.kind !== 'pause' && front.kind !== 'intermission' && !(canInterrupt && PRIORITY_OVERLAYS.has(front.kind))) break;
+    if (!safe && front.kind !== 'pause' && front.kind !== 'intermission' && !(canInterrupt && PRIORITY_OVERLAYS.has(front.kind))) {
+      // Host experience amendment (10 Dec): a call-out that may interrupt the game (rule break, detention, report,
+      // power) never waits behind a moment that is only waiting for a safe point (e.g. Buy Your Freedom); it steps
+      // ahead of it. Nothing is dropped and everything else keeps its order.
+      const i = canInterrupt ? soc.overlays.findIndex((o) => o.shownAt === null && PRIORITY_OVERLAYS.has(o.kind)) : -1;
+      if (i <= 0) break;
+      const [jump] = soc.overlays.splice(i, 1);
+      soc.overlays.unshift(jump);
+      continue;
+    }
     front.shownAt = now;
     front.endsAt = front.autoMs !== null ? now + front.autoMs : null;
     if (front.kind === 'leaderboard') soc.leaderboardReveals += 1;

@@ -199,7 +199,7 @@ const WheelBeat = ({ emoji, title, text }: { emoji: string; title: string; text:
 
 // ================================================================= accusations and verdicts
 
-export function Accusation({ d }: { d: D }) {
+export function Accusation({ d, settled = false }: { d: D; settled?: boolean }) {
   const v = d.verdict as 'guilty' | 'notGuilty' | null;
   const bounty = d.kind === 'bounty';
   useEffect(() => {
@@ -229,7 +229,7 @@ export function Accusation({ d }: { d: D }) {
           <Portrait src={d.reporter.portrait} name={d.reporter.name} colour={d.reporter.colour} size={180} />
           <div style={{ marginTop: -10 }}><NamePlate name={d.reporter.name} colour={d.reporter.colour} size={46} delay={0.2} testid="ov-reporter" /></div>
         </motion.div>
-        <motion.div animate={{ x: [0, 18, 0] }} transition={{ duration: 0.8, repeat: Infinity }} className="display" style={{ fontSize: 120, color: CREAM }}>👉</motion.div>
+        <motion.div animate={settled ? { x: 0 } : { x: [0, 18, 0] }} transition={settled ? { duration: 0.3 } : { duration: 0.8, repeat: Infinity }} className="display" style={{ fontSize: 120, color: CREAM }}>👉</motion.div>
         <motion.div initial={{ scale: 0, rotate: -10 }} animate={{ scale: 1, rotate: -3 }} transition={{ ...spring.pop, delay: 0.2 }} style={{ textAlign: 'center' }}>
           <Portrait src={d.accused.portrait} name={d.accused.name} colour={d.accused.colour} size={250} shape="mugshot" />
           <div style={{ marginTop: -12, position: 'relative' }}><NamePlate name={d.accused.name} colour={d.accused.colour} size={60} delay={0.3} testid="ov-accused" /></div>
@@ -477,7 +477,46 @@ function HostCaughtOut({ d }: { d: D }) {
   );
 }
 
-/** Director's Cut: Buy Your Freedom — a small ~3 s toast at the top of the TV, never a takeover. */
+/**
+ * Host experience amendment (10 Dec): Buy Your Freedom is a major announcement — a gold "paid in full" takeover that
+ * plays its entrance once and then holds, settled, until the Host clears the TV. Never a balance on screen.
+ */
+export function FreedomBought({ d }: { d: D }) {
+  const units = Number(d.units ?? 1);
+  return (
+    <div style={{ ...full, background: '#e8b84a' }} data-testid="ov-freedom">
+      <Sunburst colour="rgba(255,255,255,0.16)" speed={90} />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 70 }}>
+        <Big size={170} colour={CREAM}>Freedom bought!</Big>
+      </div>
+      <div style={{ position: 'absolute', left: 170, right: 170, top: 330, display: 'flex', alignItems: 'center', gap: 80 }}>
+        <motion.div initial={{ scale: 0, rotate: -12 }} animate={{ scale: 1, rotate: -3 }} transition={{ ...spring.pop, delay: 0.2 }} style={{ textAlign: 'center' }}>
+          <Portrait src={d.portrait} name={d.name} colour={d.colour} size={360} />
+          <div style={{ marginTop: -16, position: 'relative' }}><NamePlate name={d.name} colour={d.colour} size={84} delay={0.35} /></div>
+        </motion.div>
+        {/* the receipt: what was paid and what it bought */}
+        <motion.div initial={{ y: 260, opacity: 0, rotate: 6 }} animate={{ y: 0, opacity: 1, rotate: 1.5 }} transition={{ ...spring.soft, delay: 0.55 }} style={{ position: 'relative', flex: 1, background: '#fbfaf3', color: INK, border: `8px solid ${INK}`, boxShadow: `18px 18px 0 ${INK}`, padding: '26px 40px 34px', fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace" }}>
+          <div style={{ fontSize: 28, letterSpacing: 6, textAlign: 'center' }}>★ RECEIPT ★</div>
+          <div style={{ borderTop: `4px dashed ${INK}`, margin: '14px 0' }} />
+          <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: 3 }}>FORFEIT CLEARED</div>
+          <div className="display" style={{ fontFamily: 'var(--font-display)', fontSize: String(d.ruleTitle ?? '').length > 22 ? 64 : 80, lineHeight: 0.95, textTransform: 'uppercase', marginTop: 6 }}>{d.ruleTitle || 'House Rule'}</div>
+          {units > 1 && <div style={{ fontSize: 30, fontWeight: 800, marginTop: 8 }}>ALL {units} SHOTS</div>}
+          <div style={{ borderTop: `4px dashed ${INK}`, margin: '16px 0 12px' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 30, fontWeight: 800 }}>
+            <span>PAID</span>
+            <span className="display" data-testid="ov-freedom-amount" style={{ fontFamily: 'var(--font-display)', fontSize: 110, lineHeight: 1, color: '#a01d14' }}>−{Math.abs(Number(d.amount))}</span>
+          </div>
+          <div style={{ fontSize: 22, opacity: 0.75, textAlign: 'right' }}>championship points · the offence stays on the record</div>
+          <div style={{ position: 'absolute', right: -40, top: -60 }}>
+            <Stamp size={130} colour="#a01d14" rotate={14} delay={1.1} testid="ov-freedom-paid">Paid</Stamp>
+          </div>
+        </motion.div>
+      </div>
+    </div>
+  );
+}
+
+/** Director's Cut: small toasts (failed meeting, card penalty; a saved show's old freedom toast) at the top of the TV. */
 export function FreedomToasts({ view }: { view: TvView }) {
   const toasts = (view.social?.toasts ?? []).filter((t) => Date.now() - t.at < 3200);
   const [, force] = useState(0);
@@ -511,7 +550,7 @@ export function FreedomToasts({ view }: { view: TvView }) {
             ) : (
               <>
                 <span className="display" style={{ fontSize: 24, textTransform: 'uppercase' }}>💸 {d.name} bought their freedom</span>
-                <span className="display" style={{ fontSize: 24, color: '#a01d14' }}>−15</span>
+                <span className="display" style={{ fontSize: 24, color: '#a01d14' }}>{d.amount}</span>
                 <span style={{ fontSize: 17, fontWeight: 800, opacity: 0.8 }}>· {d.ruleTitle}</span>
               </>
             )}

@@ -185,6 +185,7 @@ export interface RoundResult {
 }
 
 export type OverlayKind =
+  | 'freedom'
   | 'ruleBreak'
   | 'headmaster'
   | 'ruleAnnounce'

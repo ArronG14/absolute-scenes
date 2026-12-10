@@ -2,7 +2,7 @@ import { expect, test, type Page } from './test';
 import { lineupIndex } from '../../src/config/show';
 import fs from 'node:fs';
 import { E2E_PIN } from '../../playwright.config';
-import { SCREEN_DIR, hostAct, openShow, primary, startGame01, type Show, settle } from './fixtures';
+import { SCREEN_DIR, clearAllTv, clearTv, hostAct, openShow, primary, startGame01, type Show, settle } from './fixtures';
 
 /**
  * Director's Cut (docs/16-directors-cut.md) — the social layer in a live game, then the final nine awards and
@@ -35,13 +35,16 @@ test('Director’s Cut: powers, forfeits, Buy Your Freedom, Resume, nine awards,
   const act = (a: Record<string, unknown>) => hostAct(S, a);
   await startGame01(S);
 
-  // ---- Partners in Crime (one-way): Lisey → K-Dawg. Between questions: plays ~5 s and clears itself.
+  // ---- Partners in Crime (one-way): Lisey → K-Dawg. Between questions: plays, then holds until Clear TV (10 Dec).
   await act({ type: 'test.givePower', contestantId: 'alise', kind: 'partners' });
   await A.page.getByTestId('powers-button').click();
   await A.page.getByTestId('power-use-partners').first().click();
   await A.page.getByTestId('power-target-keisha').click();
   await expect(tv.getByTestId('ov-power-activated')).toHaveAttribute('data-power', 'partners');
-  await expect(tv.getByTestId('ov-power-activated')).toHaveCount(0, { timeout: 12_000 });
+  await tv.waitForTimeout(6000);
+  await expect(tv.getByTestId('ov-power-activated')).toBeVisible(); // held
+  await clearTv(pad);
+  await expect(tv.getByTestId('ov-power-activated')).toHaveCount(0);
   await expect(tv.getByTestId('tv-partners-direction')).toHaveText('LISEY → K-DAWG');
   await shot(tv, '01-tv-partners-banner');
 
@@ -49,9 +52,11 @@ test('Director’s Cut: powers, forfeits, Buy Your Freedom, Resume, nine awards,
   await act({ type: 'social', action: { type: 'ruleBreak', offenderId: 'alise', ruleId: '$firstRule', requestId: 'dc1' } });
   await expect(A.page.getByTestId('forfeit-badge')).toBeVisible({ timeout: 12_000 });
   await expect(B.page.getByTestId('forfeit-count')).toHaveText('1'); // the shared one
+  await clearTv(pad);
   await act({ type: 'social', action: { type: 'ruleBreak', offenderId: 'keisha', ruleId: '$firstRule', requestId: 'dc2' } });
   await expect(B.page.getByTestId('forfeit-count')).toHaveText('2', { timeout: 12_000 });
   await expect(A.page.getByTestId('forfeit-count')).toHaveText('1'); // K-Dawg's own offence never touches Lisey
+  await clearTv(pad);
 
   // ---- Snitches Get Stitches (Phase 4.2): nothing to punish when the Host caught K-Dawg himself; after Kiki's
   // credited call-out is found guilty, K-Dawg sends that forfeit to Kiki — doubled — and K-Dawg's is cancelled.
@@ -59,7 +64,7 @@ test('Director’s Cut: powers, forfeits, Buy Your Freedom, Resume, nine awards,
   await B.page.getByTestId('forfeit-badge').click();
   await expect(B.page.getByTestId('react-snitches')).toHaveCount(0);
   await B.page.getByTestId('forfeit-badge').click();
-  await expect(tv.getByTestId('tv-overlay')).toHaveCount(0, { timeout: 20_000 }); // earlier call-outs have played out
+  await expect(tv.getByTestId('tv-overlay')).toHaveCount(0); // earlier call-outs were cleared by the Host
   await act({ type: 'social', action: { type: 'verbalReport', offenderId: 'keisha', ruleId: '$firstRule', reporterId: 'keira', requestId: 'dc3' } });
   await expect(tv.getByTestId('ov-accusation')).toBeVisible();
   await pad.getByTestId('host-verdict-guilty').click();
@@ -74,9 +79,11 @@ test('Director’s Cut: powers, forfeits, Buy Your Freedom, Resume, nine awards,
   await shot(tv, '02-tv-snitches-double');
   await expect(B.page.getByTestId('forfeit-count')).toHaveText('2');
   await expect(D.page.getByTestId('forfeit-shots')).toHaveText(/2 shots outstanding/);
-  await expect(tv.getByTestId('ov-power-activated')).toHaveCount(0, { timeout: 12_000 });
+  await clearTv(pad);
+  await expect(tv.getByTestId('ov-power-activated')).toHaveCount(0);
 
-  // ---- During a live question: the compact badge never covers the game; the panel; Buy Your Freedom; the toast.
+  // ---- During a live question: the compact badge never covers the game; the panel; Buy Your Freedom (−10), whose
+  // announcement waits for the end of the question (it never interrupts play) and then holds until Clear TV.
   await pad.getByTestId('host-next').click();
   await pad.getByTestId('host-start-question').click();
   await expect(D.page.getByTestId('buzzer')).toBeVisible();
@@ -87,12 +94,10 @@ test('Director’s Cut: powers, forfeits, Buy Your Freedom, Resume, nine awards,
   await shot(A.page, '04-phone-forfeit-panel');
   await A.page.getByTestId('buy-freedom').first().click();
   await shot(A.page, '05-phone-freedom-confirm');
+  await expect(A.page.getByTestId('freedom-confirm')).toContainText('10 championship points');
   await A.page.getByTestId('freedom-confirm-yes').click();
-  await expect(tv.getByTestId('tv-freedom-toast')).toBeVisible();
-  await settle(tv, 500);
-  await shot(tv, '06-tv-freedom-toast-over-game');
-  await expect(tv.getByTestId('tv-freedom-toast')).toHaveCount(0, { timeout: 6000 }); // ~3 s, never a takeover
-  await expect(A.page.getByTestId('forfeit-card')).toHaveCount(0);
+  await expect(A.page.getByTestId('forfeit-card')).toHaveCount(0); // settled at once
+  await expect(tv.getByTestId('ov-freedom')).toHaveCount(0); // not over a live question
 
   // ---- A power mid-question: the game freezes and the host gets an obvious Resume.
   await pad.getByTestId('host-next').click().catch(() => undefined);
@@ -109,19 +114,24 @@ test('Director’s Cut: powers, forfeits, Buy Your Freedom, Resume, nine awards,
   }
   await expect(tv.getByTestId('tv-effect-silence')).toBeVisible({ timeout: 12_000 });
 
-  // ---- Host: the shots owed (contestants, rule, Done / Cancel — including his own double).
-  await pad.getByTestId('host-fab-chaos').click();
-  await expect(pad.getByTestId('host-shots-owed')).toBeVisible();
+  // ---- Host: the Forfeits section (top of the desk) — Served / Waive per obligation.
+  await expect(pad.getByTestId('host-forfeits')).toBeVisible();
+  await pad.getByTestId('host-ff-toggle-K-Dawg').click();
   await shot(pad, '08-ipad-shots-owed');
   // Resolve K-Dawg's shared Partners forfeit (Lisey already bought hers) → a Bonnie & Clyde event.
   const kdawg = pad.locator('[data-testid="host-owed-K-Dawg"]');
   while ((await kdawg.count()) > 0) await kdawg.first().getByTestId('host-shot-taken').click().then(() => pad.waitForTimeout(250));
   await act({ type: 'social', action: { type: 'headmaster', loserId: 'keira', requestId: 'hm1' } });
-  await pad.waitForTimeout(4600);
+  await clearTv(pad); // each detention holds until the Host clears it (10 Dec)
+  await pad.waitForTimeout(2600); // (a second detention within 2.5 s would be a duplicate)
   await act({ type: 'social', action: { type: 'headmaster', loserId: 'keira', requestId: 'hm2' } });
+  await clearTv(pad);
 
+  // Anything still held on the TV (the freedom announcement after its question, the silence power) is cleared.
+  await clearAllTv(pad);
   // ---- The final awards (eight since The Wooden Spoon was removed; only the qualifying ones play).
   await act({ type: 'show.jumpToGame', gameIndex: lineupIndex('finish-that-lyric') + 1 });
+  await clearAllTv(pad);
   await primary(pad, /Start the awards/);
   const want: Record<string, string> = { 'Most Wanted': 'most-wanted', 'The Worst Student': 'worst-student', 'Bonnie & Clyde': 'bonnie-clyde' };
   const shown: string[] = [];

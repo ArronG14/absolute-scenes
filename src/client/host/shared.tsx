@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { ShowAction } from '../../shared/protocol';
 import type { ShowClient } from '../net/client';
 
@@ -30,3 +30,61 @@ export function ActionBar({ children, error }: { children: ReactNode; error?: st
   );
 }
 
+
+// ---------------------------------------------------------------- host workspace preferences (10 Dec)
+
+const PREF = 'qb.host.pref.';
+const prefListeners = new Map<string, Set<() => void>>();
+
+/**
+ * A host-only layout preference (section open/closed, dock position) remembered on THIS device across game
+ * transitions, navigation and reloads. Pure presentation: it never touches the show state.
+ */
+export function usePref<T extends string | boolean>(key: string, initial: T): [T, (v: T) => void] {
+  const read = (): T => {
+    try {
+      const raw = localStorage.getItem(PREF + key);
+      return raw === null ? initial : (JSON.parse(raw) as T);
+    } catch {
+      return initial;
+    }
+  };
+  const [value, setValue] = useState<T>(read);
+  useEffect(() => {
+    const on = () => setValue(read());
+    const set = prefListeners.get(key) ?? new Set();
+    set.add(on);
+    prefListeners.set(key, set);
+    return () => void set.delete(on);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = (v: T) => {
+    try {
+      localStorage.setItem(PREF + key, JSON.stringify(v));
+    } catch {
+      /* private mode: still works for this page */
+    }
+    setValue(v);
+    prefListeners.get(key)?.forEach((f) => f());
+  };
+  return [value, save];
+}
+
+/**
+ * A collapsible host section. Collapsing only hides it: everything inside keeps working, and `badge` /
+ * `attention` keep anything urgent visible on the header while it is closed.
+ */
+export function Fold({ id, title, defaultOpen, badge, attention = false, forceOpen = false, children, testid }: { id: string; title: ReactNode; defaultOpen: boolean; badge?: ReactNode; attention?: boolean; forceOpen?: boolean; children: ReactNode; testid?: string }) {
+  const [saved, setOpen] = usePref<boolean>(`fold.${id}`, defaultOpen);
+  // A decision only this section can take (e.g. a VAR verdict) opens it, without changing the saved preference.
+  const open = saved || forceOpen;
+  return (
+    <section className={`fold ${open ? 'fold-open' : ''} ${attention ? 'fold-attention' : ''}`} data-testid={testid ?? `host-fold-${id}`} data-open={open ? 'yes' : 'no'}>
+      <button type="button" className="fold-head" aria-expanded={open} data-testid={`host-fold-${id}-toggle`} onClick={() => setOpen(!open)}>
+        <span className="fold-title">{title}</span>
+        {badge !== undefined && badge !== null && badge !== false && <span className="fold-badge">{badge}</span>}
+        <span className="fold-chev" aria-hidden>{open ? '▾' : '▸'}</span>
+      </button>
+      {open && <div className="fold-body">{children}</div>}
+    </section>
+  );
+}

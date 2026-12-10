@@ -112,7 +112,7 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
   await settle(tv, 2500);
   await shot(tv, '12b-tv-memory-evidence');
   await expect(tv.getByTestId('ov-memory')).toHaveAttribute('data-stage', 'evidence'); // holds until Continue
-  await primary(pad, /Continue/);
+  await primary(pad, /Clear TV|Continue/);
   await expect(tv.getByTestId('ov-memory')).toHaveCount(0);
 
   // ---- MISSION COMPLETED? → Approve: the objective is revealed, never the points.
@@ -133,7 +133,7 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
   await expect(tv.getByTestId('ov-mission-revealed')).toContainText(firstObjective!);
   await settle(tv, 1200);
   await shot(tv, '16-tv-mission-approved');
-  await primary(pad, /Continue/);
+  await primary(pad, /Clear TV|Continue/);
 
   // ---- EMERGENCY MEETING: K-Dawg exposes Lisey → mandatory VAR → Confirm → the host picks the mission privately.
   await B.page.getByTestId('shhh-button').click();
@@ -156,7 +156,7 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
   await expect(tv.getByTestId('ov-exposed-objective')).toBeVisible();
   await settle(tv, 1200);
   await shot(tv, '21-tv-exposed');
-  await primary(pad, /Continue/);
+  await primary(pad, /Clear TV|Continue/);
 
   // ---- A failed meeting: Kiki → K-Dawg, denied → Kiki chooses her penalty (never both).
   await D.page.getByTestId('shhh-button').click();
@@ -171,7 +171,7 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
   await shot(D.page, '23-phone-consequence');
   await D.page.getByTestId('consequence-points').click();
   await expect(D.page.getByTestId('consequence-card')).toHaveCount(0);
-  await primary(pad, /Continue/);
+  await primary(pad, /Clear TV|Continue/);
 
   // ---- Contextual VAR on a contestant's report; the same Guilty decides it.
   await B.page.getByTestId('report-button').click();

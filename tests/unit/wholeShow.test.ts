@@ -307,8 +307,10 @@ describe('RULE BREAK!, the Headmaster and Diplomatic Immunity', () => {
     t.h.advance(8_100);
     expect(t.tvSoc().overlay).toMatchObject({ kind: 'ruleBreak', data: { name: 'Keisha', ruleTitle: 'LEFT HAND ONLY' } });
     expect(JSON.stringify(t.tvSoc().overlay)).not.toMatch(/"count"/); // never a running offence count on screen
-    t.h.advance(4_300);
-    expect(t.tvSoc().overlay).toBeNull(); // auto-restores the previous screen
+    t.h.advance(60_000);
+    expect(t.tvSoc().overlay).toMatchObject({ kind: 'ruleBreak' }); // held until the Host clears it (10 Dec)
+    t.h.clearTv();
+    expect(t.tvSoc().overlay).toBeNull(); // then the previous screen, exactly as it was
   });
 
   it('Phase 2.2: a rule break interrupts a running game — clocks freeze while it plays, then carry on unchanged', () => {
@@ -333,8 +335,11 @@ describe('RULE BREAK!, the Headmaster and Diplomatic Immunity', () => {
     expect(() => t.h.game({ type: 'endSubmissions', qid })).toThrow(/One moment/);
     t.h.advance(30_000); // longer than the 25 s left: the timer must NOT expire while frozen
     expect(g().run.status).not.toBe('closed');
-    expect(t.soc().freeze).toBeFalsy(); // the call-out ended after ~4 s
-    expect(g().run.deadline).toBeGreaterThan(deadline + 4000); // shifted by the frozen time
+    expect(t.soc().freeze).toBeTruthy(); // held (10 Dec): frozen until the Host resumes
+    expect(t.h.view({ role: 'host' }).production.primary).toMatchObject({ testid: 'host-overlay-continue', label: '▶ Resume the game' });
+    t.h.clearTv();
+    expect(t.soc().freeze).toBeFalsy();
+    expect(g().run.deadline).toBeGreaterThanOrEqual(deadline + 30_000); // shifted by the whole frozen time
     t.h.player(t.a, { type: 'lock', qid, text: 'Spain' });
   });
 

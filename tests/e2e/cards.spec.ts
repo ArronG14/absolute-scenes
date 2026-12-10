@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './test';
-import { SCREEN_DIR, SHOTS, hostAct, hostBtn, openShow, primary, runCeremony, settle } from './fixtures';
+import { SCREEN_DIR, SHOTS, clearTv, hostAct, hostBtn, openShow, primary, runCeremony, settle } from './fixtures';
 
 /**
  * The Host's Disciplinary Powers: the opening explainer after the House Rules, then a yellow and a red card from
@@ -74,6 +74,7 @@ test('Disciplinary cards: opening explainer, yellow and red takeovers, phone pen
   await kdawg.getByTestId('card-choose-points').click();
   await expect(kdawg.getByTestId('card-chosen')).toContainText('−5 points');
   await expect(tv.getByTestId('tv-card-penalty-toast')).toBeVisible({ timeout: 10_000 });
+  await clearTv(host); // the card holds until the Host clears it (10 Dec)
 
   // ---- A red card: the mixed option → 1 shot owed + −5
   await open();
@@ -90,8 +91,12 @@ test('Disciplinary cards: opening explainer, yellow and red takeovers, phone pen
   await shot(kiki, '08-phone-red-choice');
   await kiki.getByTestId('card-choose-mixed').click();
   await expect(kiki.getByTestId('card-chosen')).toContainText('1 shot and −5 points');
-  await open();
+  await clearTv(host);
+  // The shot is in the ONE Forfeits section at the top of the desk (10 Dec).
+  if (await host.getByTestId('host-chaos-close').isVisible()) await host.getByTestId('host-chaos-close').click();
+  await host.getByTestId('host-ff-toggle-Kiki').click();
   await expect(host.getByTestId('host-owed-Kiki')).toContainText('Red card');
+  await open();
   await expect(host.getByTestId('host-card-row-Kiki')).toHaveAttribute('data-status', 'chosen');
   await shot(host, '09-ipad-after-cards');
   await show.close();

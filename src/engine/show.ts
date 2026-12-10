@@ -152,6 +152,15 @@ function endPractice(s: ShowState, now: number) {
 
 /** Overlays that hold the game: nothing in the round may move while one is on the TV. */
 const HOLDS_GAME = new Set(['memory', 'missionClaim', 'emergency']);
+/**
+ * Host experience amendment (10 Dec): major announcements hold on the TV until the Host clears them. While one is
+ * up, the game underneath can't be moved on from the game controls (nothing may go live hidden under it).
+ */
+export const MAJOR_ANNOUNCEMENTS = new Set(['ruleBreak', 'headmaster', 'accusation', 'powerActivated', 'immunityWaived', 'pointsAdjust', 'bounty', 'freedom', 'card', 'ruleRepealed']);
+const majorHeld = (soc: SocialState) => {
+  const o = shownOverlay(soc);
+  return !!o && MAJOR_ANNOUNCEMENTS.has(o.kind) && o.endsAt === null;
+};
 const gameHeld = (soc: SocialState) => {
   const o = shownOverlay(soc);
   return !!o && HOLDS_GAME.has(o.kind);
@@ -1060,6 +1069,7 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       if (soc.paused) reject('The game is paused — resume first');
       if (soc.freeze) reject('One moment — the TV is calling out a rule break');
       if (gameHeld(soc)) reject('Finish the moment on the TV first');
+      if (majorHeld(soc)) reject('Wait for the TV to clear first (📺 Clear TV)');
       const mod = activeModule(s, env);
       if (!mod) reject('Game not implemented');
       // Perfect Timing: a reveal / test / announcement must never start underneath a takeover on the TV.

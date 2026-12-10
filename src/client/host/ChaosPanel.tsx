@@ -3,9 +3,9 @@ import { colourById } from '../../shared/palette';
 import { HOST_ID, SOUNDBOARD } from '../../shared/social';
 import { POWERS } from '../../shared/chaos';
 import { CARD_OPTIONS, type CardColour } from '../../shared/cards';
-import type { HostView, Incident, RulePrivilege } from '../../shared/types';
+import type { HostView, RulePrivilege } from '../../shared/types';
 import type { ShowClient } from '../net/client';
-import { useAction } from './shared';
+import { Fold, useAction } from './shared';
 
 /**
  * Host Chaos Panel (docs/10-whole-show.md §6, §8, §10): RULE BREAK! in exactly
@@ -124,80 +124,6 @@ export function HeadmasterFlow({ view, client, startOpen = false, onDone }: { vi
   );
 }
 
-function RecentIncidents({ view, client }: { view: HostView; client: ShowClient }) {
-  const s = view.social;
-  const { social, busy } = useSocial(client);
-  const recent: (Incident & { kind: 'rule' } | { kind: 'hm'; id: string; loserId: string; loserName: string; at: number; voided: boolean; waived?: boolean; forfeit?: string })[] = [
-    ...s.incidents.map((i) => ({ ...i, kind: 'rule' as const })),
-    ...s.headmaster.map((h) => ({ ...h, kind: 'hm' as const })),
-  ]
-    .filter((x) => !x.voided)
-    .sort((a, b) => b.at - a.at)
-    .slice(0, 3);
-  if (!recent.length) return null;
-  return (
-    <div className="chaos-recent" data-testid="host-recent">
-      {recent.map((x) =>
-        x.kind === 'rule' ? (
-          <div key={x.id} className="chaos-recent-row" data-testid="host-incident">
-            <span>🚨 <b>{x.offenderName}</b> · {x.ruleTitle}{x.waived ? ' · 🛡 waived' : ''}</span>
-            {!x.waived && x.offenderId !== HOST_ID && (s.immunity[x.offenderId]?.balance ?? 0) > 0 && (
-              <button className="btn btn-small" data-testid="host-use-immunity" disabled={busy} onClick={() => social({ type: 'redeemImmunity', incidentId: x.id })}>🛡 Use immunity ({s.immunity[x.offenderId].balance})</button>
-            )}
-            {!x.waived && (x.forfeit ?? 'outstanding') === 'outstanding' && <button className="btn btn-small btn-ghost" data-testid="host-forfeit-clear" disabled={busy} onClick={() => social({ type: 'clearForfeit', kind: 'rule', id: x.id })}>Shot completed</button>}
-            {!x.waived && <button className="btn btn-small btn-ghost" data-testid="host-incident-undo" disabled={busy} onClick={() => social({ type: 'voidIncident', incidentId: x.id })}>Undo</button>}
-          </div>
-        ) : (
-          <div key={x.id} className="chaos-recent-row">
-            <span>🔔 <b>{x.loserName}</b> · detention{x.waived ? ' · 🛡 waived' : ''}</span>
-            {!x.waived && (s.immunity[x.loserId]?.balance ?? 0) > 0 && <button className="btn btn-small" disabled={busy} onClick={() => social({ type: 'redeemImmunity', lossId: x.id })}>🛡 Use ({s.immunity[x.loserId].balance})</button>}
-            {!x.waived && (x.forfeit ?? 'outstanding') === 'outstanding' && <button className="btn btn-small btn-ghost" disabled={busy} onClick={() => social({ type: 'clearForfeit', kind: 'headmaster', id: x.id })}>Forfeit done</button>}
-            {!x.waived && <button className="btn btn-small btn-ghost" data-testid="host-headmaster-undo" disabled={busy} onClick={() => social({ type: 'voidHeadmaster', lossId: x.id })}>Undo</button>}
-          </div>
-        ),
-      )}
-    </div>
-  );
-}
-
-/** Everyone's outstanding shots; the Host marks each one completed (or cancels it). */
-function ShotsOwed({ view, client }: { view: HostView; client: ShowClient }) {
-  const s = view.social;
-  const { social, busy } = useSocial(client);
-  const [cancelId, setCancelId] = useState<string | null>(null);
-  const nameOf = (id: string) => view.contestants.find((c) => c.id === id)?.name ?? (id === HOST_ID ? s.hostName : id);
-  const owed = [
-    ...s.incidents.filter((i) => !i.voided && !i.waived && (i.forfeit ?? 'outstanding') === 'outstanding').map((i) => ({ who: i.offenderId, name: i.offenderName, kind: 'rule' as const, id: i.id, at: i.at, units: i.units ?? 1 })),
-    ...s.headmaster.filter((h) => !h.voided && !h.waived && (h.forfeit ?? 'outstanding') === 'outstanding').map((h) => ({ who: h.loserId, name: h.loserName, kind: 'headmaster' as const, id: h.id, at: h.at, units: 1 })),
-    ...(s.chaos?.extras ?? []).filter((x) => x.status === 'outstanding').map((x) => ({ who: x.holderId, name: nameOf(x.holderId), kind: 'extra' as const, id: x.id, at: x.at, units: x.units })),
-  ].sort((a, b) => a.at - b.at);
-  if (!owed.length) return null;
-  const rules = new Map(s.incidents.map((i) => [i.id, i.ruleTitle]));
-  const titleOf = (o: (typeof owed)[number]) =>
-    o.kind === 'headmaster' ? 'Headmaster detention' : o.kind === 'rule' ? (rules.get(o.id) ?? 'House Rule') : (s.chaos?.extras ?? []).find((x) => x.id === o.id)?.reason === 'exposure' ? 'Failed emergency meeting' : (s.chaos?.extras ?? []).find((x) => x.id === o.id)?.reason === 'card' ? `${(s.cards ?? []).find((k) => k.id === (s.chaos?.extras ?? []).find((x) => x.id === o.id)?.incidentId)?.colour === 'red' ? '🟥 Red' : '🟨 Yellow'} card` : (rules.get((s.chaos?.extras ?? []).find((x) => x.id === o.id)?.incidentId ?? '') ?? 'Shared forfeit');
-  const [confirmCancel, setConfirmCancel] = [cancelId, setCancelId];
-  return (
-    <section className="chaos-section" data-testid="host-shots-owed">
-      <div className="label">🥃 Shots outstanding · only you mark them completed</div>
-      {owed.map((o) => (
-        <div key={o.id} className="chaos-recent-row owed-row" data-testid={`host-owed-${o.name}`} data-owed={o.id}>
-          <span>
-            <b>{o.who === HOST_ID ? `${s.hostName} (you)` : o.name}</b> · {titleOf(o)}{o.units > 1 ? ` · ×${o.units}` : ''}
-          </span>
-          <span className="row" style={{ gap: 6 }}>
-            <button className="btn btn-small" data-testid="host-shot-taken" disabled={busy} onClick={() => social({ type: 'clearForfeit', kind: o.kind, id: o.id })}>✓ Shot completed</button>
-            {confirmCancel === o.id ? (
-              <button className="btn btn-small" data-testid="host-shot-cancel-confirm" disabled={busy} style={{ background: '#e23b2e', color: '#fff' }} onClick={async () => { await social({ type: 'cancelForfeit', kind: o.kind, id: o.id }); setConfirmCancel(null); }}>Cancel it?</button>
-            ) : (
-              <button className="btn btn-small btn-ghost" data-testid="host-shot-cancel" disabled={busy} title="Issued in error / not wanted — cancelled, NOT counted as done" onClick={() => setConfirmCancel(o.id)}>✕</button>
-            )}
-          </span>
-        </div>
-      ))}
-    </section>
-  );
-}
-
 /** Phase 3: the Host's Bounty — one at a time; reward is championship points. */
 function BountyControl({ view, client }: { view: HostView; client: ShowClient }) {
   const c = view.social.chaos;
@@ -207,7 +133,6 @@ function BountyControl({ view, client }: { view: HostView; client: ShowClient })
   const active = c?.bounty ?? null;
   return (
     <section className="chaos-section" data-testid="host-bounty">
-      <div className="label">🎯 Host’s Bounty</div>
       {active ? (
         <div className="chaos-recent-row">
           <span>Active on <b>{view.contestants.find((x) => x.id === active.targetId)?.name}</b> · {active.reward} pts</span>
@@ -626,7 +551,7 @@ function DisciplinaryCards({ view, client }: { view: HostView; client: ShowClien
 }
 
 /** Discretionary points (Phase 2 §9.1): championship only. Reverse by applying the opposite amount. */
-function PointsAdjust({ view, client }: { view: HostView; client: ShowClient }) {
+export function PointsAdjust({ view, client, onDone }: { view: HostView; client: ShowClient; onDone?: () => void }) {
   const { social, busy, err } = useSocial(client);
   const [who, setWho] = useState<string | null>(null);
   const [amount, setAmount] = useState<number>(5);
@@ -653,12 +578,27 @@ function PointsAdjust({ view, client }: { view: HostView; client: ShowClient }) 
         <input className="field chaos-input" inputMode="numeric" placeholder="±custom" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^0-9-]/g, ''))} style={{ maxWidth: 100 }} data-testid="host-adjust-custom" />
       </div>
       <input className="field chaos-input" placeholder="Reason (default: Because the host said so)" maxLength={80} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="host-adjust-reason" />
-      <button className="btn btn-primary btn-block" data-testid="host-adjust-apply" disabled={busy || !who || !valid} onClick={async () => { await social({ type: 'adjustPoints', contestantId: who, amount: value, reason, requestId: rid() }); setReason(''); setCustom(''); }}>
+      <button className="btn btn-primary btn-block" data-testid="host-adjust-apply" disabled={busy || !who || !valid} onClick={async () => { const ok = await social({ type: 'adjustPoints', contestantId: who, amount: value, reason, requestId: rid() }); setReason(''); setCustom(''); if (ok) onDone?.(); }}>
         Apply {valid ? (value > 0 ? `+${value}` : `−${-value}`) : ''} {who ? `to ${view.contestants.find((c) => c.id === who)?.name}` : ''}
       </button>
       {err && <div className="error-text">{err}</div>}
     </section>
   );
+}
+
+/** A standalone VAR check on the TV waits for Stands / Overturned — those buttons live in the takeovers section. */
+const varPending = (view: HostView) => {
+  const o = view.social.overlays[0];
+  return !!o && o.shownAt != null && o.kind === 'var' && !o.data.decision;
+};
+
+/** What the collapsed TV takeovers header shows: what's on the TV and what is waiting for a safe moment. */
+function takeoverBadge(view: HostView): string | undefined {
+  const s = view.social;
+  const on = s.overlays[0]?.shownAt != null;
+  const queued = s.overlays.filter((o) => o.shownAt == null).length;
+  if (!on && !queued) return undefined;
+  return [on ? 'on TV' : '', queued ? `${queued} waiting` : ''].filter(Boolean).join(' · ');
 }
 
 /** The whole panel (iPad side column, or the phone sheet). */
@@ -667,11 +607,14 @@ export function ChaosPanel({ view, client, compact = false }: { view: HostView; 
     <div className="chaos" data-testid="host-chaos">
       {!compact && <RuleBreakFlow view={view} client={client} />}
       <HeadmasterFlow view={view} client={client} />
-      {/* Director's Cut: confirming a shot must be quick — right under the two big buttons. */}
-      <ShotsOwed view={view} client={client} />
-      <Takeovers view={view} client={client} />
-      <BountyControl view={view} client={client} />
-      <RecentIncidents view={view} client={client} />
+      {/* Host experience amendment (10 Dec): forfeits live in ONE place now — the Forfeits section at the top of the
+          desk (shots owed, their reasons, and the completed history). Less-used admin folds away (remembered). */}
+      <Fold id="takeovers" title="📺 TV takeovers" defaultOpen={false} badge={takeoverBadge(view)} attention={!!takeoverBadge(view)} forceOpen={varPending(view)} testid="host-fold-takeovers">
+        <Takeovers view={view} client={client} />
+      </Fold>
+      <Fold id="bounty" title="🎯 Host’s Bounty" defaultOpen badge={view.social.chaos?.bounty ? `${view.social.chaos.bounty.reward} pts on ${view.contestants.find((c) => c.id === view.social.chaos?.bounty?.targetId)?.name ?? '…'}` : undefined} testid="host-fold-bounty">
+        <BountyControl view={view} client={client} />
+      </Fold>
       <RulesManager view={view} client={client} />
       <DisciplinaryCards view={view} client={client} />
       <PointsAdjust view={view} client={client} />

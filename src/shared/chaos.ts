@@ -68,6 +68,9 @@ export interface PowerInfo {
   durationMs?: number;
 }
 
+/** Buy Your Freedom: championship points paid to settle one House Rule obligation (final amendment, 10 Dec: 10, was 15). */
+export const FREEDOM_COST = 10;
+
 export const EFFECT_MS = 180_000;
 /** Producer, 9 Dec: Partners in Crime runs for five minutes (Silence stays at three). */
 export const PARTNERS_MS = 300_000;
@@ -158,7 +161,7 @@ export interface ExtraForfeit {
   reason: 'partner' | 'snitch' | 'framed' | 'exposure' | 'card';
   units: number;
   /**
-   * cleared = the host confirmed it done; waived = Diplomatic Immunity; bought = Buy Your Freedom (−15);
+   * cleared = the host confirmed it done; waived = Diplomatic Immunity; bought = Buy Your Freedom (−FREEDOM_COST);
    * cancelled = host safety/correction cancel (never counted as done); void = its offence was undone.
    */
   status: 'outstanding' | 'cleared' | 'waived' | 'bought' | 'cancelled';

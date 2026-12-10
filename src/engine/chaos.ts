@@ -14,7 +14,7 @@
  */
 import type { ShowState } from '../shared/types';
 import { HOST_ID, type Incident, type SocialState, type WholeShowConfig } from '../shared/social';
-import { EFFECT_MS, PARTNERS_MS, POWERS, WHEEL_POWERS, emptyChaos, pickWheelPower, type BountyView, type Case, type ChaosEffect, type ChaosState, type EffectView, type PowerKind, type PowerToken, type WheelState } from '../shared/chaos';
+import { EFFECT_MS, FREEDOM_COST, PARTNERS_MS, POWERS, WHEEL_POWERS, emptyChaos, pickWheelPower, type BountyView, type Case, type ChaosEffect, type ChaosState, type EffectView, type PowerKind, type PowerToken, type WheelState } from '../shared/chaos';
 import { reject } from './errors';
 import { enqueue, newId, personOf } from './social';
 import { usePractice } from './missions';
@@ -79,22 +79,22 @@ export function stepEffects(soc: SocialState, now: number): boolean {
 // ---------------------------------------------------------------- power announcements
 
 /**
- * A power going off on the TV. Between questions it plays for ~5 s and clears itself; if it has to interrupt
- * a live game (a running clock), the show engine freezes the game and HOLDS the announcement until the host
- * taps Resume (see stepOverlays). 6A/6B/Back Chat never freeze: it waits for a safe moment there.
+ * A power going off on the TV. It plays its entrance and HOLDS until the Host clears the TV (host experience
+ * amendment, 10 Dec); if it has to interrupt a live game (a running clock), the show engine also freezes the
+ * game until that same press (Resume, see stepOverlays). 6A/6B/Back Chat never freeze: it waits for a safe moment there.
  */
 export function powerAnnouncement(s: ShowState, soc: SocialState, data: Record<string, unknown>, now: number) {
   void s;
   ensureChaos(soc).activations = (soc.chaos!.activations ?? 0) + 1;
-  enqueue(soc, 'powerActivated', { ...data, holdIfInterrupting: true }, now, 5200);
+  enqueue(soc, 'powerActivated', { ...data, holdIfInterrupting: true }, now, null); // held until the Host clears it
 }
 
 // ---------------------------------------------------------------- Buy Your Freedom
 
-export const FREEDOM_COST = 15;
+export { FREEDOM_COST };
 
 /**
- * A contestant pays 15 championship points to resolve ONE outstanding ordinary-rule obligation of theirs
+ * A contestant pays FREEDOM_COST (10) championship points to resolve ONE outstanding ordinary-rule obligation of theirs
  * (their own offence's forfeit, or a shared/redirected one they hold) — the whole obligation, whatever its
  * units. Never a Headmaster detention. The offence stays on the record. Atomic: the deduction and the
  * resolution happen together, exactly once (the obligation must still be outstanding).
@@ -126,8 +126,9 @@ export function buyFreedom(s: ShowState, soc: SocialState, cid: string, action: 
   if (!p || p.adjustments.some((a) => a.id === adjId)) reject('Already bought');
   p.adjustments.push({ id: adjId, contestantId: cid, amount: -FREEDOM_COST, reason: `Bought their freedom (${ruleTitle})`, at: now });
   const who = personOf(s, cid, cfg);
-  // A small non-blocking toast on the TV (never a takeover).
-  soc.toasts = [...(soc.toasts ?? []).filter((t) => now - t.at < 10_000), { id: newId(soc, 'z'), kind: 'freedom', at: now, data: { contestantId: cid, name: who.name, colour: who.colour, portrait: who.portrait, ruleTitle, amount: -FREEDOM_COST, units } }];
+  // Host experience amendment (10 Dec): a major announcement, held on the TV until the Host clears it. It waits for
+  // a safe moment (never interrupts a live question); the deduction + settlement above already happened, once.
+  enqueue(soc, 'freedom', { contestantId: cid, name: who.name, colour: who.colour, portrait: who.portrait, ruleTitle, amount: -FREEDOM_COST, units }, now);
 }
 
 /** Host safety/correction cancel of an obligation (never counted as done). Works for the host's own too. */
@@ -348,7 +349,7 @@ export function placeBounty(s: ShowState, soc: SocialState, action: Record<strin
   c.bounty = b;
   c.bounties.push(b);
   const t = person(s, targetId, cfg);
-  enqueue(soc, 'bounty', { bountyId: b.id, target: t, reward }, now, 7000);
+  enqueue(soc, 'bounty', { bountyId: b.id, target: t, reward }, now, null); // held until the Host clears it
   if (!c.discovered.includes('bounty')) {
     c.discovered.push('bounty');
     enqueue(soc, 'bountyTutorial', { bountyId: b.id, target: t, reward, half: Math.ceil(reward / 2) }, now, null);

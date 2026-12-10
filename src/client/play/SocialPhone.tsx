@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import type { PlayerView } from '../../shared/types';
+import { FREEDOM_COST } from '../../shared/chaos';
 import { colourById } from '../../shared/palette';
 import { useAction } from '../host/shared';
 import type { ShowClient } from '../net/client';
@@ -192,7 +193,7 @@ export function PhoneMoment({ view }: { view: PlayerView }) {
 /**
  * Director's Cut: outstanding forfeits as a small persistent badge ("🥃 FORFEITS: 2") that never covers the
  * game. Tapping it opens a compact panel: each obligation, its rule, and what can resolve it HERE — eligible
- * powers and Buy Your Freedom (−15 championship points, confirmed). Only the host can mark a shot as taken;
+ * powers and Buy Your Freedom (−FREEDOM_COST championship points, confirmed). Only the host can mark a shot as taken;
  * closing the panel resolves nothing.
  */
 export function ForfeitCard({ view, client }: { view: PlayerView; client: ShowClient }) {
@@ -229,9 +230,9 @@ export function ForfeitCard({ view, client }: { view: PlayerView; client: ShowCl
               </div>
               {buying === x.id ? (
                 <div className="forfeit-confirm" data-testid="freedom-confirm">
-                  <div>Pay <b>15 championship points</b> to clear this forfeit{(x.units ?? 1) > 1 ? ` (all ${x.units} shots)` : ''}? Your round score isn’t affected; the offence stays on the record.</div>
+                  <div>Pay <b>{FREEDOM_COST} championship points</b> to clear this forfeit{(x.units ?? 1) > 1 ? ` (all ${x.units} shots)` : ''}? Your round score isn’t affected; the offence stays on the record.</div>
                   <div className="row" style={{ gap: 8 }}>
-                    <button className="btn btn-primary" style={{ flex: 1 }} data-testid="freedom-confirm-yes" disabled={act.busy} onClick={() => void run({ type: 'buyFreedom', kind: x.kind, id: x.id })}>Pay −15</button>
+                    <button className="btn btn-primary" style={{ flex: 1 }} data-testid="freedom-confirm-yes" disabled={act.busy} onClick={() => void run({ type: 'buyFreedom', kind: x.kind, id: x.id })}>Pay −{FREEDOM_COST}</button>
                     <button className="btn" style={{ flex: 1 }} data-testid="freedom-confirm-no" onClick={() => setBuying(null)}>Keep it</button>
                   </div>
                 </div>
@@ -253,7 +254,7 @@ export function ForfeitCard({ view, client }: { view: PlayerView; client: ShowCl
                     <button className="btn btn-small" data-testid="react-framed" disabled={act.busy} style={{ background: '#c2410c', color: '#fff' }} onClick={() => setFraming(x.id)}>🖼 Framed!</button>
                   )}
                   {x.canBuy && (
-                    <button className="btn btn-small" data-testid="buy-freedom" disabled={act.busy} style={{ background: '#e8b84a', color: '#140c26' }} onClick={() => setBuying(x.id)}>💸 Buy Your Freedom −15</button>
+                    <button className="btn btn-small" data-testid="buy-freedom" disabled={act.busy} style={{ background: '#e8b84a', color: '#140c26' }} onClick={() => setBuying(x.id)}>💸 Buy Your Freedom −{FREEDOM_COST}</button>
                   )}
                 </div>
               )}

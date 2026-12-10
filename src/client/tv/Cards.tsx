@@ -10,7 +10,7 @@ import { playCue } from '../audio/showAudio';
 import { Portrait } from '../components/Portrait';
 import { isRecent, spring } from '../design/motion';
 import { useServerNow, type ShowClient } from '../net/client';
-import { Big, CREAM, INK, NamePlate, RED, Stripes, full } from './kit';
+import { Big, CREAM, INK, NamePlate, RED, Stripes, full, useSettled } from './kit';
 
 const CARD_YELLOW = '#ffd23f';
 const CARD_RED = '#e0241b';
@@ -51,6 +51,7 @@ function Options({ colour, size = 40, delay = 0 }: { colour: CardColour; size?: 
 export function CardTakeover({ d, shownAt, serverNow }: { d: Record<string, any>; shownAt: number | null; serverNow: number }) { // eslint-disable-line @typescript-eslint/no-explicit-any
   const red = d.card === 'red';
   const fresh = isRecent(shownAt, serverNow, 4000);
+  const settled = useSettled(shownAt, serverNow, red ? 9500 : 7000); // the card's entrance, then still
   const played = useRef(false);
   useEffect(() => {
     if (played.current || !fresh) return;
@@ -66,12 +67,12 @@ export function CardTakeover({ d, shownAt, serverNow }: { d: Record<string, any>
   return (
     <motion.div data-testid="ov-card" data-card={d.card} style={{ ...full, background: bg }} animate={red && fresh ? { x: [0, -26, 22, -14, 10, 0] } : undefined} transition={{ duration: 0.5, delay: 0.55 }}>
       {/* Stripes top and bottom; red strobes. */}
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 64, borderBottom: `8px solid ${INK}`, overflow: 'hidden' }}><Stripes a={accent} b={INK} animate /></div>
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 64, borderTop: `8px solid ${INK}`, overflow: 'hidden' }}><Stripes a={accent} b={INK} animate /></div>
-      {red && <motion.div animate={{ opacity: [0, 0.5, 0, 0.35, 0] }} transition={{ duration: 1.1, repeat: Infinity, repeatDelay: 0.6 }} style={{ ...full, background: CARD_RED }} />}
-      {/* The card itself, held up high on the left. */}
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 64, borderBottom: `8px solid ${INK}`, overflow: 'hidden' }}><Stripes a={accent} b={INK} animate={!settled} /></div>
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 64, borderTop: `8px solid ${INK}`, overflow: 'hidden' }}><Stripes a={accent} b={INK} animate={!settled} /></div>
+      {red && !settled && <motion.div animate={{ opacity: [0, 0.5, 0, 0.35, 0] }} transition={{ duration: 1.1, repeat: Infinity, repeatDelay: 0.6 }} style={{ ...full, background: CARD_RED }} />}
+      {/* The card itself, held up high on the left (it waves for the entrance, then holds still). */}
       <div style={{ position: 'absolute', left: 120, top: 150 }}>
-        <motion.div animate={{ rotate: [0, red ? 2.5 : 1.5, 0] }} transition={{ duration: red ? 0.5 : 1.2, repeat: Infinity }}>
+        <motion.div animate={settled ? { rotate: 0 } : { rotate: [0, red ? 2.5 : 1.5, 0] }} transition={settled ? { duration: 0.4 } : { duration: red ? 0.5 : 1.2, repeat: Infinity }}>
           <RefCard colour={d.card} w={red ? 400 : 340} tilt={red ? -10 : -7} slam={fresh} testid="ov-card-card" />
         </motion.div>
       </div>

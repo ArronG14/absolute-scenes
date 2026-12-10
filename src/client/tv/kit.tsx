@@ -5,7 +5,7 @@
  * Everything is designed at 1920×1080 inside <Stage>.
  */
 import { motion } from 'motion/react';
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { spring } from '../design/motion';
 import { inkOutline } from '../design/outline';
 import { colourOfId, Portrait } from '../components/Portrait';
@@ -21,6 +21,22 @@ export const MINT = '#36c28a';
 export const GOLD = '#f7cd68';
 export const PURPLE = '#4b1d7a';
 export const NAVY = '#14214a';
+
+/**
+ * Host experience amendment (10 Dec): a held announcement plays its entrance (alarms, flashes, pulses) once, then
+ * SETTLES into a still final frame for as long as the Host keeps it up — nothing keeps looping. Reconnect-safe:
+ * measured from the server's shownAt, so a TV that rejoins a long-held moment shows it settled straight away.
+ */
+export function useSettled(shownAt: number | null | undefined, serverNow: number, ms = 4500): boolean {
+  const left = shownAt == null ? 0 : ms - (serverNow - shownAt);
+  const [settled, setSettled] = useState(left <= 0);
+  useEffect(() => {
+    if (left <= 0) return setSettled(true);
+    const t = setTimeout(() => setSettled(true), left);
+    return () => clearTimeout(t);
+  }, [shownAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  return settled;
+}
 
 export const full: CSSProperties = { position: 'absolute', inset: 0, overflow: 'hidden' };
 

@@ -104,9 +104,10 @@ describe('Disciplinary cards', () => {
     const ledgerBefore = JSON.stringify(t.h.state.ledger);
     const secretBefore = JSON.stringify(t.soc().missions?.ledger ?? []);
     const issue = (colour: 'yellow' | 'red', cid: string) => {
+      t.h.clearTv(); // the previous card holds until the Host clears it (10 Dec)
       t.host({ type: 'issueCard', colour, contestantId: cid });
-      t.h.advance(10_000); // shown and auto-cleared (gameIntro/title: a safe moment)
-      t.h.advance(10_000);
+      t.h.advance(10_000); // shown (a safe moment) — and held on the TV
+      expect(t.h.view({ role: 'tv' }).social.overlay).toMatchObject({ kind: 'card' });
       return t.lastCard().id;
     };
     const cases: [('yellow' | 'red'), string, number, number][] = [
@@ -151,8 +152,8 @@ describe('Disciplinary cards', () => {
     const t = show();
     t.toGame01();
     const issue = (colour: 'yellow' | 'red', cid: string) => {
+      t.h.clearTv();
       t.host({ type: 'issueCard', colour, contestantId: cid, reason: 'Excessive attitude' });
-      t.h.advance(10_000);
       t.h.advance(10_000);
       return t.lastCard().id;
     };

@@ -22,6 +22,7 @@ export const cardsOpen = (s: ShowState) => CARD_PHASES.has(s.phase) && !!s.socia
 /** No reason typed: the Host's decision needs no explanation. */
 const DEFAULT_REASON: Record<CardColour, string> = { yellow: 'No explanation required.', red: 'No explanation required.' };
 /** How long the takeover stays up (red is the bigger moment). */
+/** How long each card's entrance runs (the TV settles after it). The takeover itself HOLDS until the Host clears the TV (10 Dec). */
 export const CARD_MS: Record<CardColour, number> = { yellow: 7000, red: 9500 };
 
 /** On the TV already (or cleared before it played)? The penalty choice opens then. */
@@ -69,7 +70,7 @@ export function stepCards(s: ShowState, soc: SocialState, cfg: WholeShowConfig, 
   const next = (soc.cards ?? []).find((c) => !c.voided && !c.overlayId);
   if (!next || !canPresent(s, safe, now) || recordingNow(s)) return changed;
   const who = personOf(s, next.contestantId, cfg);
-  next.overlayId = enqueue(soc, 'card', { cardId: next.id, card: next.colour, contestantId: next.contestantId, name: who.name, colour: who.colour, portrait: who.portrait, reason: next.reason, options: CARD_OPTIONS[next.colour].map((o) => o.label) }, now, CARD_MS[next.colour]).id;
+  next.overlayId = enqueue(soc, 'card', { cardId: next.id, card: next.colour, contestantId: next.contestantId, name: who.name, colour: who.colour, portrait: who.portrait, reason: next.reason, options: CARD_OPTIONS[next.colour].map((o) => o.label) }, now, null).id;
   return true;
 }
 

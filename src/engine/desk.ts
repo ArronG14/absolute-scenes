@@ -25,6 +25,12 @@ type Btn = { label: string; action: ShowAction; testid: string };
 
 const OVERLAY_NAMES: Record<string, string> = {
   cardsIntro: 'the Host’s Disciplinary Powers',
+  freedom: 'Buy Your Freedom',
+  ruleBreak: 'the rule break',
+  headmaster: 'the detention',
+  immunityWaived: 'Diplomatic Immunity',
+  pointsAdjust: 'the points award',
+  bounty: 'the bounty poster',
   card: 'a disciplinary card',
   powerActivated: 'a power going off',
   accusation: 'the report verdict',
@@ -450,7 +456,7 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
     cueText = 'The TV is holding this moment until you continue.';
     primary = soc.freeze
       ? btn('▶ Resume the game', { type: 'social', action: { type: 'dismissOverlay', overlayId: held.id } }, 'host-overlay-continue')
-      : btn('Continue ▶ (clear the TV)', { type: 'social', action: { type: 'dismissOverlay', overlayId: held.id } }, 'host-overlay-continue');
+      : btn('📺 Clear TV ▶', { type: 'social', action: { type: 'dismissOverlay', overlayId: held.id } }, 'host-overlay-continue');
   }
 
   const games = copy.games[entry?.id ?? ''];

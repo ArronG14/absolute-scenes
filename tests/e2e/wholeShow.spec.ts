@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './test';
 import { lineupIndex } from '../../src/config/show';
-import { finishRound, hostBtn, jumpToGame, openShow, startGame01, type Player, type Show, register, ROSTER, hostAct, allSeatsReal, settle } from './fixtures';
+import { clearTv, finishRound, hostBtn, jumpToGame, openShow, startGame01, type Player, type Show, register, ROSTER, hostAct, allSeatsReal, settle } from './fixtures';
 
 /**
  * Whole-show layer (docs/10-whole-show.md) across five browser sessions:
@@ -71,24 +71,31 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   await expect(tv.getByTestId('ov-offender')).toHaveText('Arron');
   await settle(tv, 700);
   await show.shot(tv, 'ws-03-rule-break');
-  await expect(overlay(tv)).toHaveCount(0, { timeout: 6000 });
+  await tv.waitForTimeout(5000);
+  await expect(overlay(tv)).toHaveAttribute('data-kind', 'ruleBreak'); // held until the Host clears it (10 Dec)
+  await clearTv(host);
+  await expect(overlay(tv)).toHaveCount(0);
   await expect(tv.getByTestId('stage-intro')).toBeVisible(); // the game screen underneath, untouched
   await ruleBreak(host, D.name);
-  await expect(host.getByTestId('host-incident').first()).toContainText(D.name);
-  await host.getByTestId('host-incident-undo').first().click(); // accidental → fast undo
-  await expect(host.getByTestId('host-incident')).toHaveCount(1);
+  await clearTv(host);
+  // The Forfeits section (top of the desk): open the row, undo the accidental call.
+  await host.getByTestId(`host-ff-toggle-${D.name}`).click();
+  await expect(host.getByTestId(`host-owed-${D.name}`)).toContainText('LEFT HAND ONLY');
+  await host.getByTestId(`host-owed-${D.name}`).getByTestId('host-incident-undo').click(); // accidental → fast undo
+  await expect(host.getByTestId(`host-owed-${D.name}`)).toHaveCount(0);
   await expect(host.getByTestId('host-private-stats')).toContainText('🚨 1');
 
   // ---- Headmaster (separate stat).
-  await tv.waitForTimeout(4000);
   await hostBtn(host, 'host-headmaster').click();
   await hostBtn(host, `host-hm-${B.name}`).click();
   await expect(tv.getByTestId('ov-headmaster')).toBeVisible();
   await settle(tv, 800);
   await show.shot(tv, 'ws-04-headmaster');
-  await expect(overlay(tv)).toHaveCount(0, { timeout: 6000 });
+  await clearTv(host);
+  await expect(overlay(tv)).toHaveCount(0);
 
-  // ---- TV takeovers: VAR, Breaking News, House Rules, Shot Time, leaderboard (private until revealed), pause.
+  // ---- TV takeovers (a folded section since 10 Dec): VAR, Breaking News, House Rules, Shot Time, leaderboard, pause.
+  if ((await host.getByTestId('host-fold-takeovers').getAttribute('data-open')) !== 'yes') await host.getByTestId('host-fold-takeovers-toggle').click();
   await hostBtn(host, 'host-var').click();
   await expect(tv.getByTestId('ov-var-reviewing')).toBeVisible();
   await show.shot(tv, 'ws-05-var');
@@ -154,7 +161,7 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   await tv.waitForTimeout(1500);
   await expect(overlay(tv)).toHaveCount(0); // never over the music
   await expect(overlay(tv)).toHaveAttribute('data-kind', 'ruleBreak', { timeout: 12_000 }); // after the cut
-  await expect(overlay(tv)).toHaveCount(0, { timeout: 6000 });
+  await clearTv(host);
   await hostBtn(host, 'host-ftl-correct').click();
   await hostBtn(host, 'host-ftl-next-skip').click();
 
@@ -197,7 +204,8 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   await expect(maker.page.getByTestId('privilege-card')).toHaveAttribute('data-status', 'approved');
   await hostBtn(host, 'host-overlay-continue').click(); // the proclamation holds until the host clears the TV
   await hostBtn(host, 'host-round-continue').click();
-  await expect(tv.getByTestId('next-game-title')).toHaveText('The Specialist Round');
+  // 06B is kept last in the lineup (final order, 10 Dec): after it comes the closing sequence.
+  await expect(host.getByTestId('host-start-awards')).toBeVisible();
   await show.close();
 });
 
@@ -231,7 +239,8 @@ test('phone host: RULE BREAK! still three taps from the header; all-zero round h
   await expect(host.getByTestId('host-chaos-sheet')).toBeVisible();
   await show.shot(host, `ws-21-phone-chaos-${browser.browserType().name()}`);
   await host.getByRole('button', { name: 'Close' }).click();
-  await expect(tv.getByTestId('ov-offender')).toHaveCount(0, { timeout: 10_000 }); // the call-out clears itself
+  await clearTv(host); // the call-out holds until the Host clears it (10 Dec)
+  await expect(tv.getByTestId('ov-offender')).toHaveCount(0);
   await jumpToGame(show, FTL);
   await playFtl(show, []);
   await host.getByTestId('host-finish-game').click();
@@ -292,10 +301,14 @@ test('rehearsal: TEST immunity designation → POWER UNLOCKED → shield on the 
   await host.getByTestId('host-fab-rule-break').click();
   await host.getByTestId(`host-rb-who-${names[0]}`).click();
   await host.getByTestId('host-rb-rule-1').click();
+  await clearTv(host);
+  // Immunity from the Forfeits section (the Host's backup for the phone).
+  if ((await host.getByTestId(`host-ff-${names[0]}`).locator('.ff-detail').count()) === 0) await host.getByTestId(`host-ff-toggle-${names[0]}`).click();
+  await host.getByTestId(`host-ff-detail-${names[0]}`).getByTestId('host-use-immunity').click();
+  await expect(tv.getByTestId('ov-immunity')).toContainText('Immunity invoked', { timeout: 25_000 });
+  await clearTv(host);
   await host.getByTestId('host-fab-chaos').click();
   const sheet = host.getByTestId('host-chaos-sheet');
-  await sheet.getByTestId('host-use-immunity').click();
-  await expect(tv.getByTestId('ov-immunity')).toContainText('Immunity invoked', { timeout: 25_000 });
   await expect(A.page.getByTestId('immunity-badge')).toHaveCount(0);
   await expect(sheet.getByTestId(`stat-immunity-${names[0]}`)).toHaveText('🛡 0/1');
   await expect(sheet.getByTestId('host-private-stats')).toContainText('🚨 1');

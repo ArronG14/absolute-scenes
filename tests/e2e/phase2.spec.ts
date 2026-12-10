@@ -167,7 +167,8 @@ test('Phase 2: the whole production, end to end', async ({ browser }) => {
 
   // ---- A leaderboard (06B is now last in the lineup, so it's the Chaos Panel's extra reveal): one press runs the whole race
   await hostAct(show, { type: 'social', action: { type: 'adjustPoints', contestantId: 'keira', amount: -3, reason: 'Talking during the rules' } });
-  await tv.waitForTimeout(5000);
+  await expect(tv.getByTestId('ov-points')).toBeVisible();
+  await hostAct(show, 'dismissFront'); // the points award holds until the Host clears it (10 Dec)
   await hostAct(show, { type: 'social', action: { type: 'overlay', kind: 'leaderboard' } });
   await expect(tv.getByTestId('ov-leaderboard')).toBeVisible();
   await settle(tv, 1200);
@@ -191,13 +192,13 @@ test('Phase 2: the whole production, end to end', async ({ browser }) => {
   await expect(B.page.getByTestId('phone-moment')).toHaveAttribute('data-mine', 'true');
   await shot(B.page, '23-phone-busted');
   await expect(B.page.getByTestId('forfeit-card')).toBeVisible();
-  await tv.waitForTimeout(3500);
+  await hostAct(show, 'dismissFront'); // held until the Host clears it (10 Dec)
   await moment({ type: 'headmaster', loserId: 'keira', requestId: 'p2-hm' }, '24-tv-detention', 2200);
   await shot(D.page, '24-phone-detention');
-  await tv.waitForTimeout(3000);
+  await hostAct(show, 'dismissFront'); // held until the Host clears it (10 Dec)
   await moment({ type: 'adjustPoints', contestantId: 'alise', amount: 10, reason: 'Best dressed' }, '25-tv-points-up', 1500);
   await shot(A.page, '25-phone-points');
-  await tv.waitForTimeout(4000);
+  await hostAct(show, 'dismissFront'); // held until the Host clears it (10 Dec)
   await moment({ type: 'overlay', kind: 'var' }, '26-tv-var-reviewing', 2000);
   await hostBtn(pad, 'host-var-overturned').click();
   await settle(tv, 1200);

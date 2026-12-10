@@ -117,8 +117,9 @@ test('Phase 4.1: three House Rules, verbal reports with credit, verbal bounty, d
 
   // ---- A verbal bounty claim: the bounty toggle only appears for the bounty's target and a contestant reporter.
   await hostAct(S, { type: 'social', action: { type: 'placeBounty', targetId: 'keisha', reward: 20 } });
-  await pad.waitForTimeout(8000); // the wanted poster plays…
-  await expect(tv.getByTestId('tv-overlay')).toBeVisible(); // …then the first-bounty explainer, which holds
+  await expect(tv.getByTestId('ov-bounty')).toBeVisible(); // the wanted poster plays and holds (10 Dec)…
+  await pad.getByTestId('host-overlay-continue').click();
+  await expect(tv.getByTestId('ov-bounty-tutorial')).toBeVisible(); // …then the first-bounty explainer, which holds
   await pad.getByTestId('host-overlay-continue').click();
   await expect(tv.getByTestId('tv-overlay')).toHaveCount(0);
   await pad.getByTestId('host-fab-rule-break').click();

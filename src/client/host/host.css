@@ -1381,3 +1381,537 @@ html:has(.host) {
   color: var(--cream);
   box-shadow: 3px 3px 0 var(--sunflower);
 }
+
+/* ===================================================================== */
+/* Host experience amendment (10 Dec): the Host Action Dock, the unified */
+/* Forfeits section and collapsible admin sections.                      */
+/* ===================================================================== */
+:root {
+  --rail-w: 0px;
+}
+html[data-dock='bottom-narrow'][data-dock-primary='yes'] {
+  --thumbbar-h: 156px;
+}
+html[data-dock='bottom-narrow'][data-dock-primary='no'] {
+  --thumbbar-h: 76px;
+}
+html[data-dock='left'][data-dock-primary='no'],
+html[data-dock='right'][data-dock-primary='no'] {
+  --thumbbar-h: 0px;
+}
+html[data-dock-primary='no'] .host-primarybar {
+  display: none;
+}
+html[data-dock='left'],
+html[data-dock='right'] {
+  --rail-w: 100px;
+}
+
+/* ---- the admin buttons (same in the bar and the rail) */
+.dock-admin {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.host-thumbbar .thumb-btn {
+  width: 66px;
+  min-height: 66px;
+  font-size: 24px;
+  position: relative;
+}
+@media (min-width: 1000px) {
+  .host-thumbbar .thumb-btn {
+    width: 80px;
+  }
+}
+.thumb-btn span {
+  font-size: 10.5px;
+}
+/* The card buttons carry a little referee's card, so they never read as "Rule break". */
+.thumb-card {
+  background: #2a2622;
+  color: var(--cream);
+}
+.card-glyph {
+  display: block;
+  width: 20px;
+  height: 28px;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  transform: rotate(-10deg);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.5);
+}
+.thumb-yellow .card-glyph {
+  background: #ffd23f;
+}
+.thumb-red .card-glyph {
+  background: #e23b2e;
+}
+.thumb-points {
+  background: var(--correct);
+  color: #fff;
+  font-weight: 900;
+}
+.dock-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 12px;
+  border: 2px solid var(--ink);
+  background: var(--incorrect);
+  color: #fff;
+  font-size: 13px;
+  line-height: 20px;
+  font-style: normal;
+}
+
+/* ---- the contextual primary: always the biggest thing in reach */
+.thumb-right {
+  min-width: 240px;
+}
+.thumb-primary {
+  min-height: 70px;
+  font-size: 23px;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.45);
+}
+/* The TV is holding an announcement: Clear TV / Resume becomes unmistakable. */
+.thumb-primary-tv {
+  background: var(--sunflower);
+  color: var(--ink);
+  border: 4px solid var(--cream);
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+}
+
+/* ---- bottom dock on a phone: admin row on top, the full-width primary below */
+html[data-dock='bottom-narrow'] .host-thumbbar {
+  flex-direction: column;
+  gap: 8px;
+}
+html[data-dock='bottom-narrow'] .dock-admin {
+  justify-content: space-between;
+}
+html[data-dock='bottom-narrow'] .host-thumbbar .thumb-btn {
+  width: auto;
+  min-width: 0;
+  flex: 1 1 0;
+  min-height: 56px;
+  font-size: 21px;
+  overflow: hidden;
+}
+html[data-dock='bottom-narrow'] .thumb-btn span {
+  font-size: 8.5px;
+  letter-spacing: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-dock='bottom-narrow'] .thumb-right:empty {
+  display: none;
+}
+html[data-dock='bottom-narrow'] .thumb-right {
+  min-width: 0;
+  align-items: stretch;
+}
+html[data-dock='bottom-narrow'] .thumb-primary {
+  max-width: none;
+}
+
+/* ---- side rail (left / right) + the primary in its own bar on the far side */
+.host-rail {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  z-index: 61;
+  width: var(--rail-w);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: max(env(safe-area-inset-top), 10px) 8px calc(var(--thumbbar-h) + env(safe-area-inset-bottom) + 8px);
+  background: var(--ink);
+  overflow-y: auto;
+  box-shadow: 0 0 18px rgba(0, 0, 0, 0.25);
+}
+.host-rail .dock-admin {
+  flex-direction: column;
+  gap: 8px;
+}
+.host-rail .thumb-btn {
+  width: 100%;
+  min-height: 70px;
+  font-size: 26px;
+  position: relative;
+}
+html[data-dock='left'] .host-rail {
+  left: 0;
+  padding-left: max(env(safe-area-inset-left), 8px);
+}
+html[data-dock='right'] .host-rail {
+  right: 0;
+  padding-right: max(env(safe-area-inset-right), 8px);
+}
+html[data-dock='left'] .host {
+  padding-left: var(--rail-w);
+}
+html[data-dock='right'] .host {
+  padding-right: var(--rail-w);
+}
+/* The primary bar spans the rest of the bottom; the button sits on the far side from the rail (other thumb). */
+html[data-dock='left'] .host-thumbbar {
+  left: var(--rail-w);
+}
+html[data-dock='right'] .host-thumbbar {
+  right: var(--rail-w);
+}
+html[data-dock='left'] .host-primarybar .thumb-right {
+  align-items: flex-end;
+}
+html[data-dock='right'] .host-primarybar .thumb-right {
+  align-items: flex-start;
+}
+.host-primarybar .thumb-primary {
+  max-width: 620px;
+}
+/* Sheets open beside the rail, on the rail's side. */
+html[data-dock='left'] .host-thumb-sheet {
+  left: var(--rail-w);
+}
+html[data-dock='right'] .host-thumb-sheet {
+  left: auto;
+  right: var(--rail-w);
+  border-left: var(--line) solid var(--ink);
+  border-right: 0;
+  border-radius: 16px 0 0 0;
+}
+html[data-dock='left'] .host-side-sheet {
+  left: var(--rail-w);
+}
+html[data-dock='right'] .host-side-sheet {
+  right: var(--rail-w);
+}
+@media (min-width: 900px) {
+  html[data-dock='right'] .host-side {
+    right: var(--rail-w);
+  }
+}
+
+/* ---- dock position picker (Chaos Panel header) */
+.dock-picker {
+  display: inline-flex;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  overflow: hidden;
+  margin-left: auto;
+}
+.dock-picker button {
+  border: 0;
+  border-right: 2px solid var(--ink);
+  background: var(--cream);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 6px 9px;
+  min-height: 36px;
+}
+.dock-picker button:last-child {
+  border-right: 0;
+}
+.dock-picker button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+/* ---- quick card / points sheets */
+.dock-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.quick-who {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+.quick-person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 118px;
+  padding: 10px 6px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: #ffd23f;
+  color: var(--ink);
+  font: inherit;
+  font-size: 19px;
+  font-weight: 900;
+  box-shadow: 4px 4px 0 var(--ink);
+  touch-action: manipulation;
+}
+.quick-card-red .quick-person {
+  background: #ffd9d4;
+}
+.quick-red-confirm {
+  background: #e23b2e;
+  color: #fff;
+  border: 3px solid var(--ink);
+  min-height: 72px;
+  font-size: 22px;
+}
+
+/* ---- collapsible sections */
+.fold {
+  border: var(--line) solid var(--ink);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.45);
+  overflow: hidden;
+}
+.fold + .fold,
+.chaos .fold {
+  margin-top: 4px;
+}
+.fold-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 900;
+  font-size: 16px;
+  text-align: left;
+  touch-action: manipulation;
+}
+.fold-title {
+  flex: 1;
+}
+.fold-badge {
+  font-size: 13px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 10px;
+  border: 2px solid var(--ink);
+  background: var(--cream);
+}
+.fold-attention .fold-badge {
+  background: var(--sunflower);
+}
+.fold-chev {
+  font-size: 18px;
+}
+.fold-body {
+  padding: 0 10px 10px;
+}
+.fold-body > .chaos-section {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+/* ---- Forfeits (top of the desk) */
+.ff {
+  margin: 10px 12px 0;
+  padding: 8px 10px 10px;
+  border: var(--line) solid var(--ink);
+  border-radius: 14px;
+  background: #fff6dc;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.host-main > .ff {
+  margin: 0;
+}
+.ff-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.ff-title {
+  font-weight: 900;
+  font-size: 17px;
+}
+.ff-total {
+  font-weight: 800;
+  font-size: 15px;
+}
+.ff-total-owed {
+  color: #a01d14;
+}
+.ff-note {
+  margin-left: auto;
+  font-size: 12px;
+  opacity: 0.7;
+}
+.ff-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ff-person {
+  display: contents;
+}
+.ff-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 4px 10px 4px 5px;
+  border: 3px solid var(--ink);
+  border-radius: 28px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  font-size: 16px;
+  touch-action: manipulation;
+}
+.ff-person-clear .ff-chip {
+  opacity: 0.6;
+}
+.ff-person-open .ff-chip {
+  background: var(--ink);
+  color: var(--cream);
+}
+.ff-host-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--cream);
+  border: 2px solid var(--ink);
+  font-size: 18px;
+}
+.ff-count {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  background: #e23b2e;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 900;
+  border: 2px solid var(--ink);
+}
+.ff-person-clear .ff-count {
+  background: var(--cream);
+  color: var(--ink);
+}
+.ff-units {
+  font-size: 13px;
+  font-weight: 800;
+}
+.ff-chev {
+  font-size: 14px;
+}
+/* An open person's details take the full width under the chips. */
+.ff-detail {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 2px dashed var(--ink);
+  border-radius: 10px;
+  background: #fff;
+}
+.ff-empty {
+  font-size: 14px;
+  opacity: 0.7;
+}
+.ff-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 4px;
+  border-bottom: 1px solid rgba(26, 23, 20, 0.15);
+}
+.ff-item:last-child {
+  border-bottom: 0;
+}
+.ff-item-what b {
+  font-size: 16px;
+}
+.ff-pill {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: #e23b2e;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+}
+.ff-origin {
+  font-size: 13px;
+  opacity: 0.8;
+}
+.ff-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ff-served {
+  min-height: 44px;
+  min-width: 108px;
+  font-weight: 900;
+}
+.ff .fold {
+  margin-top: 8px;
+  background: transparent;
+}
+.ff .fold-head {
+  min-height: 40px;
+  font-size: 14px;
+}
+.ff-history {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.ff-hist {
+  display: grid;
+  grid-template-columns: minmax(80px, auto) 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  padding: 3px 0;
+  border-bottom: 1px solid rgba(26, 23, 20, 0.12);
+}
+.ff-hist-who {
+  font-weight: 900;
+}
+.ff-hist-how {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* While the TV holds an announcement, the game's own sticky controls step back behind 📺 Clear TV. */
+html[data-tvhold='yes'] .host-actions .btn {
+  opacity: 0.38;
+  filter: grayscale(0.6);
+}
+html[data-tvhold='yes'] .host-actions::before {
+  content: '📺 Clear the TV first';
+  display: block;
+  text-align: center;
+  font-weight: 900;
+  font-size: 14px;
+  margin-bottom: 4px;
+}

@@ -9,8 +9,11 @@ import { useWakeLock } from '../components/useWakeLock';
 import { CLIENT_GAMES } from '../games/registry';
 import { useShowClient, type ConnStatus, type ShowClient } from '../net/client';
 import './host.css';
-import { useAction } from './shared';
-import { CaseVerdicts, ChaosPanel, HeadmasterFlow, RuleBreakFlow, RuleProposals } from './ChaosPanel';
+import { useAction, usePref } from './shared';
+import { CaseVerdicts, ChaosPanel, HeadmasterFlow, PointsAdjust, RuleBreakFlow, RuleProposals } from './ChaosPanel';
+import { ForfeitsPanel } from './Forfeits';
+import { Portrait } from '../components/Portrait';
+import { CARD_OPTIONS } from '../../shared/cards';
 import { SecretDesk } from './SecretDesk';
 import { createPortal } from 'react-dom';
 import { padCode } from '../components/RulesScreen';
@@ -24,41 +27,73 @@ export function HostApp() {
   return <HostShell view={view} client={client} online={status === 'open'} status={status} />;
 }
 
-const useWide = () => {
-  const q = '(min-width: 900px)';
-  const [wide, setWide] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(q).matches);
+const useMedia = (q: string) => {
+  const [on, setOn] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(q).matches);
   useEffect(() => {
     const m = window.matchMedia?.(q);
     if (!m) return;
-    const on = () => setWide(m.matches);
-    m.addEventListener('change', on);
-    return () => m.removeEventListener('change', on);
-  }, []);
-  return wide;
+    const f = () => setOn(m.matches);
+    f();
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, [q]);
+  return on;
 };
+const useWide = () => useMedia('(min-width: 900px)');
+
+export type DockPos = 'bottom' | 'left' | 'right';
+type Sheet = null | 'rb' | 'hm' | 'yellow' | 'red' | 'points';
 
 /**
- * Host layout for an iPad Mini held in both hands: everything you press lives
- * in the THUMB BAR along the bottom — left thumb: Rule break, Headmaster, Chaos
- * Panel; right thumb: the desk's next step. A game's own controls sit just
- * above it. The Chaos Panel is a drawer (right-hand pane on iPad landscape, a
- * full sheet on narrower screens) opened from the bar, not a permanent column.
+ * Host layout (host experience amendment, 10 Dec). The HOST ACTION DOCK holds the spontaneous admin actions —
+ * Rule break, Headmaster, Yellow card, Red card, Points and the Chaos Panel — at the bottom (default) or as a
+ * rail down the left or right edge (the Host's choice, remembered on this device). The desk's ONE contextual
+ * primary action (Continue, Start, Reveal… or 📺 Clear TV / ▶ Resume while the TV holds an announcement) always
+ * stays the biggest thing in reach: right of the admin buttons at the bottom, or in its own bar on the far
+ * side from a rail. Narrow screens (phones) always fall back to the bottom, in two rows, without forgetting the
+ * saved choice. The Chaos Panel is a drawer (right-hand pane on a wide iPad, a sheet otherwise).
  */
 function HostShell({ view, client, online, status }: { view: HostView; client: ShowClient; online: boolean; status: ConnStatus }) {
   const wide = useWide();
-  const [chaos, setChaos] = useState(false);
-  const [sheet, setSheet] = useState<null | 'rb' | 'hm'>(null);
+  const [chaos, setChaos] = usePref<boolean>('chaos.open', false);
+  const [saved, setDock] = usePref<DockPos>('dock', 'bottom');
+  const sideOk = useMedia('(min-width: 700px) and (min-height: 600px)');
+  const narrow = useMedia('(max-width: 639px)');
+  const dock: DockPos = sideOk ? saved : 'bottom';
+  const [sheet, setSheet] = useState<Sheet>(null);
+  // The layout variables live on <html> so sheets portalled to <body> line up with the dock too.
+  const hasPrimary = !!view.production.primary;
+  useEffect(() => {
+    const el = document.documentElement;
+    el.dataset.dock = dock === 'bottom' && narrow ? 'bottom-narrow' : dock;
+    // No desk primary (a game's own controls lead): the phone bar drops its second row, a side dock its bar.
+    el.dataset.dockPrimary = hasPrimary ? 'yes' : 'no';
+    return () => {
+      delete el.dataset.dock;
+      delete el.dataset.dockPrimary;
+    };
+  }, [dock, narrow, hasPrimary]);
+  // While the TV holds an announcement, Clear TV / Resume is THE primary: the game's own big button steps back
+  // (the server refuses game moves under a held announcement anyway), so there's never two competing primaries.
+  const tvHold = view.production.primary?.testid === 'host-overlay-continue';
+  useEffect(() => {
+    const el = document.documentElement;
+    if (tvHold) el.dataset.tvhold = 'yes';
+    else delete el.dataset.tvhold;
+    return () => void delete el.dataset.tvhold;
+  }, [tvHold]);
   const panel = (
     <aside className={`host-side ${wide ? '' : 'host-side-sheet'}`} data-testid={wide ? 'host-side' : 'host-chaos-sheet'}>
       <div className="chaos-flow-head">
         <b>⚡ Chaos Panel</b>
+        <DockPicker value={saved} onChange={setDock} available={sideOk} />
         <button className="btn btn-small" data-testid="host-chaos-close" onClick={() => setChaos(false)}>Close</button>
       </div>
       <ChaosPanel view={view} client={client} />
     </aside>
   );
   return (
-    <div className={`host ${chaos && wide ? 'host-chaos-open' : ''}`}>
+    <div className={`host ${chaos && wide ? 'host-chaos-open' : ''}`} data-dock={dock}>
       <ConnectionBanner status={status} compact />
       <HostHeader view={view} online={online} />
       {view.mode === 'rehearsal' && <RehearsalBanner view={view} client={client} />}
@@ -70,42 +105,128 @@ function HostShell({ view, client, online, status }: { view: HostView; client: S
       </div>
       {sheet &&
         createPortal(
-          <div className="host-thumb-sheet" data-testid={sheet === 'rb' ? 'host-rb-sheet' : 'host-hm-sheet'}>
-            {sheet === 'rb' ? <RuleBreakFlowOpen view={view} client={client} onDone={() => setSheet(null)} /> : <HeadmasterFlow view={view} client={client} startOpen onDone={() => setSheet(null)} />}
+          <div className="host-thumb-sheet" data-testid={`host-${sheet === 'rb' ? 'rb' : sheet === 'hm' ? 'hm' : sheet}-sheet`}>
+            {sheet === 'rb' ? (
+              <RuleBreakFlowOpen view={view} client={client} onDone={() => setSheet(null)} />
+            ) : sheet === 'hm' ? (
+              <HeadmasterFlow view={view} client={client} startOpen onDone={() => setSheet(null)} />
+            ) : sheet === 'points' ? (
+              <div className="dock-sheet">
+                <div className="chaos-flow-head"><b>± Points</b><button className="btn btn-small btn-ghost" onClick={() => setSheet(null)}>Cancel</button></div>
+                <PointsAdjust view={view} client={client} onDone={() => setSheet(null)} />
+              </div>
+            ) : (
+              <QuickCard colour={sheet} view={view} client={client} onDone={() => setSheet(null)} />
+            )}
           </div>,
           document.body,
         )}
-      <ThumbBar view={view} client={client} chaos={chaos} onChaos={() => setChaos(!chaos)} sheet={sheet} onSheet={(x) => setSheet(sheet === x ? null : x)} />
+      <HostDock view={view} client={client} dock={dock} chaos={chaos} onChaos={() => setChaos(!chaos)} sheet={sheet} onSheet={(x) => setSheet(sheet === x ? null : x)} />
     </div>
   );
 }
 
-function ThumbBar({ view, client, chaos, onChaos, sheet, onSheet }: { view: HostView; client: ShowClient; chaos: boolean; onChaos: () => void; sheet: null | 'rb' | 'hm'; onSheet: (x: 'rb' | 'hm') => void }) {
+/** Where the dock sits: Left · Bottom · Right (sides need an iPad-sized screen; the choice is kept either way). */
+function DockPicker({ value, onChange, available }: { value: DockPos; onChange: (v: DockPos) => void; available: boolean }) {
+  return (
+    <span className="dock-picker" role="group" aria-label="Dock position" data-testid="host-dock-picker" title={available ? 'Where the action dock sits' : 'Side docks need a wider screen — using the bottom for now'}>
+      {(['left', 'bottom', 'right'] as const).map((p) => (
+        <button key={p} type="button" aria-pressed={value === p} data-testid={`host-dock-${p}`} onClick={() => onChange(p)}>
+          {p === 'left' ? '◧ Left' : p === 'right' ? 'Right ◨' : '▭ Bottom'}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+function HostDock({ view, client, dock, chaos, onChaos, sheet, onSheet }: { view: HostView; client: ShowClient; dock: DockPos; chaos: boolean; onChaos: () => void; sheet: Sheet; onSheet: (x: Exclude<Sheet, null>) => void }) {
   const act = useAction(client);
   const d = view.production;
   const p = d.primary;
+  const s = view.social;
+  const waiting = s.overlays.filter((o) => o.shownAt == null).length;
+  const cardsTitle = s.cardsOpen ? undefined : 'Cards can be shown once Game 01 starts';
+  // The TV is holding an announcement: Clear TV (or Resume) IS the primary — give it the TV treatment.
+  const tvHold = p?.testid === 'host-overlay-continue';
+  const admin = (
+    <div className="dock-admin" data-testid="host-dock-admin">
+      <button className="thumb-btn thumb-rb" data-testid="host-fab-rule-break" aria-pressed={sheet === 'rb'} disabled={!s.rules.length} onClick={() => onSheet('rb')}>🚨<span>Rule break</span></button>
+      <button className="thumb-btn thumb-hm" data-testid="host-fab-headmaster" aria-pressed={sheet === 'hm'} onClick={() => onSheet('hm')}>🔔<span>Headmaster</span></button>
+      <button className="thumb-btn thumb-card thumb-yellow" data-testid="host-fab-yellow" aria-pressed={sheet === 'yellow'} disabled={!s.cardsOpen} title={cardsTitle} onClick={() => onSheet('yellow')}><i className="card-glyph" aria-hidden /><span>Yellow</span></button>
+      <button className="thumb-btn thumb-card thumb-red" data-testid="host-fab-red" aria-pressed={sheet === 'red'} disabled={!s.cardsOpen} title={cardsTitle} onClick={() => onSheet('red')}><i className="card-glyph" aria-hidden /><span>Red</span></button>
+      <button className="thumb-btn thumb-points" data-testid="host-fab-points" aria-pressed={sheet === 'points'} onClick={() => onSheet('points')}>±<span>Points</span></button>
+      <button className="thumb-btn thumb-chaos" data-testid="host-fab-chaos" aria-pressed={chaos} onClick={onChaos}>⚡<span>Chaos</span>{waiting > 0 && <b className="dock-badge" data-testid="host-chaos-badge" title="TV moments waiting for a safe moment">{waiting}</b>}</button>
+    </div>
+  );
+  const primary = (
+    <div className="thumb-right">
+      {p && (
+        <button
+          className={`btn btn-primary desk-primary thumb-primary ${p.testid === 'host-start-my-intro' ? 'desk-primary-hero' : ''} ${tvHold ? 'thumb-primary-tv' : ''}`}
+          data-testid={p.testid}
+          disabled={act.busy}
+          aria-busy={act.busy}
+          onClick={() => act.run(p.action)}
+        >
+          {act.busy && p.testid === 'host-start-my-intro' ? 'Starting… ⏳' : p.label}
+        </button>
+      )}
+      {act.err && <div className="error-text thumb-err" role="alert">{act.err}</div>}
+    </div>
+  );
+  if (dock === 'bottom')
+    return (
+      <nav className="host-thumbbar" data-testid="host-thumbbar" data-dock="bottom">
+        {admin}
+        {primary}
+      </nav>
+    );
   return (
-    <nav className="host-thumbbar" data-testid="host-thumbbar">
-      <div className="thumb-left">
-        <button className="thumb-btn thumb-rb" data-testid="host-fab-rule-break" aria-pressed={sheet === 'rb'} disabled={!view.social.rules.length} onClick={() => onSheet('rb')}>🚨<span>Rule break</span></button>
-        <button className="thumb-btn thumb-hm" data-testid="host-fab-headmaster" aria-pressed={sheet === 'hm'} onClick={() => onSheet('hm')}>🔔<span>Headmaster</span></button>
-        <button className="thumb-btn thumb-chaos" data-testid="host-fab-chaos" aria-pressed={chaos} onClick={onChaos}>⚡<span>Chaos</span></button>
+    <>
+      <nav className="host-rail" data-testid="host-dock-rail" data-dock={dock}>{admin}</nav>
+      <nav className="host-thumbbar host-primarybar" data-testid="host-thumbbar" data-dock={dock}>{primary}</nav>
+    </>
+  );
+}
+
+/**
+ * Yellow card in two taps (Yellow → who); a red card adds one confirmation. The same issueCard action as the
+ * Chaos Panel's full cards section (reason optional there; here the standard "No explanation required.").
+ */
+function QuickCard({ colour, view, client, onDone }: { colour: 'yellow' | 'red'; view: HostView; client: ShowClient; onDone: () => void }) {
+  const act = useAction(client);
+  const [who, setWho] = useState<string | null>(null);
+  const red = colour === 'red';
+  const issue = async (id: string) => {
+    if (await act.run({ type: 'social', action: { type: 'issueCard', colour, contestantId: id, reason: '', requestId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}` } as never })) onDone();
+  };
+  const name = (id: string) => view.contestants.find((c) => c.id === id)?.name ?? '';
+  return (
+    <div className={`dock-sheet quick-card quick-card-${colour}`} data-testid={`host-quick-${colour}`}>
+      <div className="chaos-flow-head">
+        <b>{red ? '🟥 Red card' : '🟨 Yellow card'} — {who ? 'sure?' : 'who?'}</b>
+        <button className="btn btn-small btn-ghost" onClick={onDone}>Cancel</button>
       </div>
-      <div className="thumb-right">
-        {p && (
-          <button
-            className={`btn btn-primary desk-primary thumb-primary ${p.testid === 'host-start-my-intro' ? 'desk-primary-hero' : ''}`}
-            data-testid={p.testid}
-            disabled={act.busy}
-            aria-busy={act.busy}
-            onClick={() => act.run(p.action)}
-          >
-            {act.busy && p.testid === 'host-start-my-intro' ? 'Starting… ⏳' : p.label}
-          </button>
-        )}
-        {act.err && <div className="error-text thumb-err" role="alert">{act.err}</div>}
-      </div>
-    </nav>
+      {!view.social.cardsOpen ? (
+        <div className="note">Cards can be shown once Game 01 starts.</div>
+      ) : !who ? (
+        <div className="quick-who">
+          {view.contestants.map((c) => (
+            <button key={c.id} className="quick-person" data-testid={`host-quick-${colour}-${c.name}`} disabled={act.busy} onClick={() => (red ? setWho(c.id) : void issue(c.id))}>
+              <Portrait src={c.portrait} name={c.name} colour={c.colour} size={64} border={3} shadow={false} />
+              <span>{c.name}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="stack">
+          <p style={{ margin: 0, fontWeight: 700 }}>Show {name(who)} a RED card? Their choice: {CARD_OPTIONS.red.map((o) => o.label).join(' · ')}.</p>
+          <button className="btn btn-xl btn-block quick-red-confirm" data-testid="host-quick-red-confirm" disabled={act.busy} onClick={() => void issue(who)}>🟥 Show {name(who)} the red card</button>
+          <button className="btn btn-small btn-block" onClick={() => setWho(null)}>◀ Someone else</button>
+        </div>
+      )}
+      {act.err && <div className="error-text">{act.err}</div>}
+    </div>
   );
 }
 
@@ -134,6 +255,7 @@ function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
     const mod = entry && CLIENT_GAMES[entry.id];
     return (
       <>
+        <ForfeitsPanel view={view} client={client} />
         <DeskStrip view={view} client={client} compact />
         <CaseVerdicts view={view} client={client} />
         <SecretDesk view={view} client={client} />
@@ -150,6 +272,7 @@ function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
   }
   return (
     <main className="host-main">
+      <ForfeitsPanel view={view} client={client} />
       <DeskStrip view={view} client={client} />
       <CaseVerdicts view={view} client={client} />
       <SecretDesk view={view} client={client} />

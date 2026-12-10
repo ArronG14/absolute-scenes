@@ -19,10 +19,10 @@ import { isRecent, spring } from '../design/motion';
 import { inkOutline } from '../design/outline';
 import { play, type Cue } from '../design/sound';
 import { useServerNow, type ShowClient } from '../net/client';
-import { Accusation, BountyPoster, BountyTutorial, PowerActivated, PowerTutorial } from './Chaos';
+import { Accusation, BountyPoster, BountyTutorial, FreedomBought, PowerActivated, PowerTutorial } from './Chaos';
 import { Emergency, MemoryChallenge, MissionClaim } from './Secret';
 import { CardTakeover, CardsIntro } from './Cards';
-import { Big, CREAM, GOLD, INK, MINT, NAVY, NamePlate, PINK, PURPLE, RED, Stamp, Stripes, Sunburst, YELLOW, full } from './kit';
+import { Big, CREAM, GOLD, INK, MINT, NAVY, NamePlate, PINK, PURPLE, RED, Stamp, Stripes, Sunburst, YELLOW, full, useSettled } from './kit';
 
 export const colourOf = (id: unknown) => colourOfId(String(id ?? ''));
 
@@ -45,6 +45,7 @@ const STINGS: Partial<Record<Overlay['kind'], string>> = {
   bounty: 'drumRoll',
   bountyTutorial: 'gameTitle',
   powerActivated: 'immunityUnlock',
+  freedom: 'stamp',
 };
 
 export function TvSocialLayer({ view, client }: { view: TvView; client: ShowClient }) {
@@ -95,10 +96,12 @@ function useSoundboard(sfx: { seq: number; cue: string; at: number } | null, ser
 function OverlayScreen({ o, view, client }: { o: Overlay; view: TvView; client: ShowClient }) {
   const d = o.data as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   const fresh = isRecent(o.shownAt, view.serverNow, 6000);
+  const settled = useSettled(o.shownAt, view.serverNow);
+  const verdictSettled = useSettled((o.data.verdictAt as number | undefined) ?? null, view.serverNow) && !!o.data.verdict;
   let body: ReactNode = null;
   switch (o.kind) {
     case 'ruleBreak':
-      body = <RuleBreak d={d} />;
+      body = <RuleBreak d={d} settled={settled} />;
       break;
     case 'headmaster':
       body = <Detention d={d} />;
@@ -113,7 +116,7 @@ function OverlayScreen({ o, view, client }: { o: Overlay; view: TvView; client: 
       body = d.first ? <ImmunityFirstDemo d={d} /> : <Immunity d={d} unlock />;
       break;
     case 'immunityWaived':
-      body = <Immunity d={d} unlock={false} />;
+      body = <Immunity d={d} unlock={false} settled={settled} />;
       break;
     case 'shotTime':
       body = <ShotTime />;
@@ -143,12 +146,12 @@ function OverlayScreen({ o, view, client }: { o: Overlay; view: TvView; client: 
       body = <Technical />;
       break;
     case 'pointsAdjust':
-      body = <PointsAdjust d={d} />;
+      body = <PointsAdjust d={d} settled={settled} />;
       break;
     // Phase 3 — the Chaos Expansion
     case 'accusation':
       // Phase 3.3: a contextual VAR check on this report, until the Host's verdict lands on the report card.
-      body = d.varAt && !d.verdict ? <Var decision={null} context={d.kind === 'bounty' ? `Checking the eligibility of ${d.reporter.name}’s bounty claim on ${d.accused.name}` : `Checking a potential House Rule violation: ${d.accused.name} — “${d.ruleTitle}”`} people={[d.reporter, d.accused]} testid="ov-case-var" /> : <Accusation d={d} />;
+      body = d.varAt && !d.verdict ? <Var decision={null} context={d.kind === 'bounty' ? `Checking the eligibility of ${d.reporter.name}’s bounty claim on ${d.accused.name}` : `Checking a potential House Rule violation: ${d.accused.name} — “${d.ruleTitle}”`} people={[d.reporter, d.accused]} testid="ov-case-var" /> : <Accusation d={d} settled={verdictSettled} />;
       break;
     // Phase 3.3
     case 'memory':
@@ -168,6 +171,9 @@ function OverlayScreen({ o, view, client }: { o: Overlay; view: TvView; client: 
       break;
     case 'powerTutorial':
       body = <PowerTutorial d={d} />;
+      break;
+    case 'freedom':
+      body = <FreedomBought d={d} />;
       break;
     case 'powerActivated':
       body = <PowerActivated d={d} />;
@@ -189,16 +195,17 @@ function OverlayScreen({ o, view, client }: { o: Overlay; view: TvView; client: 
 
 // ---------------------------------------------------------------- 4.1 RULE BREAK!
 
-function RuleBreak({ d }: { d: Record<string, any> }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+function RuleBreak({ d, settled }: { d: Record<string, any>; settled: boolean }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  // The alarm (flash, moving hazard tape, spinning sirens, pulsing title) runs for the entrance, then settles still.
   return (
-    <div style={{ ...full, background: RED }}>
-      <motion.div animate={{ opacity: [0, 0.35, 0] }} transition={{ duration: 1, repeat: Infinity }} style={{ ...full, background: 'radial-gradient(circle, #ff8a7a, transparent 70%)' }} />
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 80, borderBottom: `8px solid ${INK}`, overflow: 'hidden' }}><Stripes a={YELLOW} b={INK} animate /></div>
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 80, borderTop: `8px solid ${INK}`, overflow: 'hidden' }}><Stripes a={YELLOW} b={INK} animate /></div>
-      <div style={{ position: 'absolute', left: 30, top: 90 }}><Glossy3D kind="siren" size={360} spin={0.4} /></div>
-      <div style={{ position: 'absolute', right: 30, top: 90 }}><Glossy3D kind="siren" size={360} spin={-0.4} /></div>
+    <div style={{ ...full, background: RED }} data-settled={settled ? 'yes' : 'no'}>
+      {!settled && <motion.div animate={{ opacity: [0, 0.35, 0] }} transition={{ duration: 1, repeat: Infinity }} style={{ ...full, background: 'radial-gradient(circle, #ff8a7a, transparent 70%)' }} />}
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 80, borderBottom: `8px solid ${INK}`, overflow: 'hidden' }}><Stripes a={YELLOW} b={INK} animate={!settled} /></div>
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 80, borderTop: `8px solid ${INK}`, overflow: 'hidden' }}><Stripes a={YELLOW} b={INK} animate={!settled} /></div>
+      <div style={{ position: 'absolute', left: 30, top: 90 }}><Glossy3D key={settled ? 's' : 'a'} kind="siren" size={360} spin={settled ? 0 : 0.4} /></div>
+      <div style={{ position: 'absolute', right: 30, top: 90 }}><Glossy3D key={settled ? 's' : 'a'} kind="siren" size={360} spin={settled ? 0 : -0.4} /></div>
       <div style={{ position: 'absolute', left: 0, right: 0, top: 110 }}>
-        <motion.div animate={{ scale: [1, 1.04, 1] }} transition={{ duration: 1, repeat: Infinity }}>
+        <motion.div animate={settled ? { scale: 1 } : { scale: [1, 1.04, 1] }} transition={settled ? { duration: 0.3 } : { duration: 1, repeat: Infinity }}>
           <Big size={210} testid="ov-rule-break">Rule break!</Big>
         </motion.div>
       </div>
@@ -308,11 +315,11 @@ function Repealed({ title, text }: { title: string; text: string }) {
 
 // ---------------------------------------------------------------- 4.4 Diplomatic Immunity
 
-function Immunity({ d, unlock }: { d: Record<string, any>; unlock: boolean }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+function Immunity({ d, unlock, settled = false }: { d: Record<string, any>; unlock: boolean; settled?: boolean }) { // eslint-disable-line @typescript-eslint/no-explicit-any
   return (
     <div style={{ ...full, background: NAVY }}>
-      <motion.div animate={{ opacity: [0.4, 0.8, 0.4] }} transition={{ duration: 2, repeat: Infinity }} style={{ ...full, background: 'radial-gradient(circle at 28% 50%, rgba(247,205,104,0.4), transparent 45%)' }} />
-      <Particles preset="gold" intensity={1.3} />
+      <motion.div animate={settled ? { opacity: 0.6 } : { opacity: [0.4, 0.8, 0.4] }} transition={settled ? { duration: 0.6 } : { duration: 2, repeat: Infinity }} style={{ ...full, background: 'radial-gradient(circle at 28% 50%, rgba(247,205,104,0.4), transparent 45%)' }} />
+      {!settled && <Particles preset="gold" intensity={1.3} />}
       <div style={{ position: 'absolute', left: 60, top: 140 }}><Glossy3D kind="shield" size={720} spin={1.1} tilt={0} /></div>
       <div style={{ position: 'absolute', left: 820, right: 80, top: 190, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 26 }}>
         <Big size={unlock ? 150 : 130} colour={GOLD} testid="ov-immunity" style={{ textAlign: 'left' }}>{unlock ? 'Power unlocked!' : 'Immunity invoked!'}</Big>
@@ -606,13 +613,13 @@ function Technical() {
 
 // ---------------------------------------------------------------- 9.1 host's discretion
 
-function PointsAdjust({ d }: { d: Record<string, any> }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+function PointsAdjust({ d, settled }: { d: Record<string, any>; settled: boolean }) { // eslint-disable-line @typescript-eslint/no-explicit-any
   const amount = d.amount as number;
   const up = amount >= 0;
   return (
     <div style={{ ...full, background: up ? '#127a4a' : '#8e1020' }} data-testid="ov-points" data-amount={amount}>
       <Sunburst colour={up ? 'rgba(247,205,104,0.18)' : 'rgba(0,0,0,0.18)'} speed={up ? 20 : 60} />
-      {up && <Particles preset="gold" intensity={1.4} />}
+      {up && !settled && <Particles preset="gold" intensity={1.4} />}
       {up && <Particles preset="cannons" colors={['#f7cd68', '#fff1b8', '#36c28a', '#ffffff']} />}
       <div style={{ position: 'absolute', left: 0, right: 0, top: 70 }}>
         <Big size={110} colour={up ? GOLD : '#ffd4d4'}>By order of the host</Big>

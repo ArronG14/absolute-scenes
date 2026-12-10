@@ -129,6 +129,19 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
       const next = tick(state, env());
       if (next) state = next;
     },
+    /**
+     * Host experience amendment (10 Dec): major announcements hold until the Host clears the TV. Advances `ms`, then
+     * clears every held announcement on the TV (and any that follow from the queue), as the Host would.
+     */
+    clearTv(ms = 100) {
+      h.advance(ms);
+      for (let i = 0; i < 20; i++) {
+        const o = state.social?.overlays[0];
+        if (!o || o.shownAt === null || o.endsAt !== null || o.kind === 'pause' || o.kind === 'intermission') break;
+        h.host({ type: 'social', action: { type: 'dismissOverlay', overlayId: o.id } } as never);
+        h.advance(10);
+      }
+    },
     /** Claims the next free roster identity and submits a profile (display name + colour). */
     join(name: string, colour: string, quote = 'Here to win.') {
       const rosterId = SHOW_CONFIG.roster.find((r) => !state.contestants.some((c) => c.id === r.id))?.id ?? 'nobody';

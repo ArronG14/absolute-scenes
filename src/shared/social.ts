@@ -90,6 +90,8 @@ export interface RulePrivilege {
   createdAt: number;
   resolvedAt: number | null;
   ruleId: string | null;
+  /** Perfect Timing: an in-round bonus privilege (key, e.g. 'perfect-timing:ff'), separate from the round winner's. */
+  bonus?: string;
 }
 
 export interface Incident {

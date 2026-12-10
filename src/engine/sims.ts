@@ -256,6 +256,38 @@ export function simActions(s: ShowState, env: EngineEnv): SimAction[] {
         }
         break;
       }
+      case 'perfect-timing': {
+        // Believable, never perfect: reactions 190–420 ms with the odd false start; stopwatches
+        // mostly within ±12% of the target, sometimes well off; Act II targets anywhere 1–30 s.
+        const ff = g.myReact;
+        if (ff && ff.eligible && !ff.result && ff.goAt) {
+          const p = plan(k(`ff${ff.n}`), now, rnd, { min: 0, max: 0, p: 1, right: 0.93 });
+          const reaction = 190 + (p.n % 231);
+          if (!p.right) {
+            // False start: somewhere in the wait, at least two seconds in.
+            if (now >= ff.armedAt + 2000 + (p.n % 2500)) push({ type: 'ffFalse', n: ff.n });
+          } else if (now >= ff.goAt + reaction) push({ type: 'ffTap', n: ff.n, ms: reaction });
+        }
+        const w = g.myWatch;
+        const ch = g.challenge;
+        if (w && ch && ch.n === w.n && !ch.revealedAt && now >= ch.openAt) {
+          const start = plan(k(`c${w.n}:${w.restarts}:start`), now, rnd, { min: 700, max: 3500 });
+          if (w.status === 'idle' && due(start, now)) push({ type: 'sw', n: w.n, status: 'running', ms: 0 });
+          if (w.status === 'running' || w.status === 'paused') {
+            const run = plan(k(`c${w.n}:${w.restarts}:run`), now, rnd, { min: 0, max: 0, right: 0.75 });
+            const spread = run.right ? 0.12 : 0.4;
+            const factor = 1 + ((((run.n * 7919) % 1000) / 1000) * 2 - 1) * spread;
+            const ms = Math.max(120, Math.round(ch.targetMs * factor));
+            if (now - run.firstSeen >= Math.min(ms, 4000)) push({ type: 'swLock', n: w.n, ms });
+          }
+        }
+        if (g.stage === 'choosing' && !g.myTarget) {
+          const p = plan(k('target'), now, rnd, { min: 1500, max: 5000 });
+          const hundredths = 100 + (p.n * 37) % 2901;
+          if (due(p, now)) push({ type: 'target', value: (p.n % 3 === 0 ? Math.round(hundredths / 100) * 100 : hundredths) / 100 });
+        }
+        break;
+      }
       // specialist-round: no phone input (the host judges verbally).
     }
   }

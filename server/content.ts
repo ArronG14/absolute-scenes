@@ -39,6 +39,7 @@ export function loadAllContent(root: string, testTimings: boolean): GameContentB
     nameThatTune: read(root, '06a-name-that-tune.json'),
     finishThatLyric: read(root, '06b-finish-that-lyric.json'),
     backChat: read(root, '09-back-chat.json'),
+    perfectTiming: read(root, '10-perfect-timing.json'),
   };
   if (testTimings) {
     Object.assign(bundle.bigFatQuiz.settings, { revealMsPerWord: 50, typedSeconds: 6, multipleChoiceSeconds: 4, trueFalseSeconds: 4 });
@@ -47,6 +48,8 @@ export function loadAllContent(root: string, testTimings: boolean): GameContentB
     Object.assign(bundle.shotInTheDark.settings, { guessSeconds: 8 });
     Object.assign(bundle.theConnection.settings, { timedFreezeSeconds: 4 });
     Object.assign(bundle.specialistRound.settings, { turnSeconds: 12 });
+    // Perfect Timing: GO still 5–10 s (the agreed minimum is part of what the tests check); short announcements.
+    bundle.perfectTiming.settings.announceMs = { first: 1200, intro: 800, contestant: 1200, host: 1200 };
   }
   return bundle;
 }

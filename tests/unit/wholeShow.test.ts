@@ -4,7 +4,7 @@ import { totals } from '../../src/engine/show';
 import { computeRound } from '../../src/engine/social';
 import type { ShowState } from '../../src/shared/types';
 
-const FTL = 6; // Game 6B: quick to play through in tests
+const FTL = 10; // Game 6B (switched off, kept last): quick to play through in tests
 
 function lobby(opts: Parameters<typeof harness>[1] = {}) {
   const h = harness({}, opts);

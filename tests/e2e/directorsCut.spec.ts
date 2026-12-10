@@ -120,7 +120,7 @@ test('Director’s Cut: powers, forfeits, Buy Your Freedom, Resume, nine awards,
   await act({ type: 'social', action: { type: 'headmaster', loserId: 'keira', requestId: 'hm2' } });
 
   // ---- The final awards (eight since The Wooden Spoon was removed; only the qualifying ones play).
-  await act({ type: 'show.jumpToGame', gameIndex: 10 });
+  await act({ type: 'show.jumpToGame', gameIndex: 11 });
   await primary(pad, /Start the awards/);
   const want: Record<string, string> = { 'Most Wanted': 'most-wanted', 'The Worst Student': 'worst-student', 'Bonnie & Clyde': 'bonnie-clyde' };
   const shown: string[] = [];

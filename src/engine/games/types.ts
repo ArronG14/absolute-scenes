@@ -22,6 +22,12 @@ export interface GameContext {
    * exactly once per key. Undone together with the host action that made it. Used by Back Chat bets.
    */
   adjust(key: string, contestantId: string, amount: number, reason: string): boolean;
+  /**
+   * Perfect Timing: a bonus House Rule privilege earned INSIDE a round (independent of the
+   * round winner's), exactly once per key. Uses the ordinary privilege flow (write, approve,
+   * replace, decline, defer). Never undone by an undo — grant it from a non-undoable action.
+   */
+  grantRule(key: string, contestantId: string, label: string): boolean;
   /** Phase 3.1: the show's random source (seedable in tests). */
   random(): number;
   /** Display name for host-facing labels (e.g. undo descriptions). */
@@ -69,6 +75,10 @@ export interface GameModule<S = unknown> {
    * breaks etc. are recorded at once but shown at the next non-live moment.
    */
   live?: (state: S, now: number) => boolean;
+  /** Host actions that may only run while nothing is shown over the game on the TV (Perfect Timing reveals). */
+  needsClearTv?: (action: { type: string; [k: string]: unknown }) => boolean;
+  /** True while the game is at a point where its bonus House Rule may be written (Perfect Timing). */
+  ruleWindow?: (state: S) => boolean;
   /** Round participants outside the championship (Game 07 guest) with their round score. */
   roundExtras?: (state: S) => { id: string; name: string; colour: string; score: number; guest: true }[];
   /** Music media this game plays (paths under /media), for TV preload and readiness checks. */

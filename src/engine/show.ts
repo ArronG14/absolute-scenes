@@ -41,6 +41,7 @@ import {
   PRIORITY_OVERLAYS,
   socialHostAction,
   socialPlayerAction,
+  grantBonusPrivilege,
   type SocialEnv,
 } from './social';
 import {
@@ -214,6 +215,9 @@ function gameContext(s: ShowState, env: EngineEnv): GameContext {
       return true;
     },
     random: () => (env.random ?? Math.random)(),
+    grantRule(key, contestantId, label) {
+      return grantBonusPrivilege(s, { key, holderId: contestantId, gameIndex: s.gameIndex, gameTitle: `${LINEUP[s.gameIndex]?.title ?? ''} — ${label}` }, env.now);
+    },
   };
 }
 
@@ -238,7 +242,15 @@ function socialEnv(s: ShowState, env: EngineEnv): SocialEnv {
     random: env.random ?? Math.random,
     safe: isSafe(s, env),
     gameTitle: (i) => LINEUP[i]?.title ?? '',
+    ruleWindow: ruleWindowOpen(s, env),
   };
+}
+
+/** Perfect Timing: the running game is at its bonus House Rule moment (a bonus rule may be written mid-game). */
+function ruleWindowOpen(s: ShowState, env: EngineEnv): boolean {
+  if (s.phase !== 'game') return false;
+  const mod = activeModule(s, env);
+  return !!mod?.ruleWindow?.(s.game);
 }
 
 /** Phase change bookkeeping. */
@@ -1047,6 +1059,8 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       if (gameHeld(soc)) reject('Finish the moment on the TV first');
       const mod = activeModule(s, env);
       if (!mod) reject('Game not implemented');
+      // Perfect Timing: a reveal / test / announcement must never start underneath a takeover on the TV.
+      if (mod.needsClearTv?.(action.action) && shownOverlay(soc)) reject('Wait for the TV to clear first');
       ensureMemory(soc).lastGameActionAt = now;
       const before = structuredClone(s.game);
       const ledgerLength = s.ledger.length;
@@ -1133,7 +1147,8 @@ export function playerAction(
  * timestamp in the game state moves forward by the frozen time, so timers,
  * reveals and freezes carry on exactly where they stopped.
  */
-const NO_INTERRUPT_GAMES = new Set(['name-that-tune', 'finish-that-lyric']);
+// Perfect Timing: nothing may interrupt a reaction test or a stopwatch attempt (they wait for the game's next non-live moment).
+const NO_INTERRUPT_GAMES = new Set(['name-that-tune', 'finish-that-lyric', 'perfect-timing']);
 const canInterrupt = (s: ShowState) => s.phase === 'game' && !s.social?.paused && !NO_INTERRUPT_GAMES.has(LINEUP[s.gameIndex]?.id ?? '');
 
 function shiftTimes(x: unknown, from: number, delta: number): unknown {
@@ -1494,8 +1509,10 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
     case 'player': {
       const me = state.contestants.find((c) => c.id === viewer.contestantId);
       if (!me) return buildView(state, { role: 'guest' }, env, extras);
-      // Own House Rule privilege only (the latest one), own immunity count only, no totals.
-      const mine = [...soc.privileges].reverse().find((p) => p.holderKind === 'contestant' && p.holderId === me.id) ?? null;
+      // Own House Rule privilege only (the oldest still to write, else the latest), own immunity count only, no totals.
+      // (Perfect Timing: a deferred Fastest Finger rule and the round winner's rule can both be open.)
+      const own = soc.privileges.filter((p) => p.holderKind === 'contestant' && p.holderId === me.id);
+      const mine = own.find((p) => p.status === 'open' || p.status === 'submitted' || p.status === 'revise') ?? own[own.length - 1] ?? null;
       const holding = round?.stage === 'holding';
       const myScore = holding ? null : (round?.scores.find((x) => x.id === me.id)?.score ?? null);
       const intermission = soc.overlays.find((o) => o.kind === 'intermission' && o.shownAt);
@@ -1529,6 +1546,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
           immunity: immunityBalances(state, env.whole, !!env.rehearsal)[me.id]?.balance ?? 0,
           // A privilege only appears once the host has moved the round on to it (never before the reveal/spin).
           privilege: mine,
+          ruleWindow: ruleWindowOpen(state, env),
           paused: !!soc.paused,
           intermission: intermission ? { reason: (intermission.data.reason as string | null) ?? null } : null,
           round: round

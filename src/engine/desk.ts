@@ -287,7 +287,7 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
         primary = btn(`${nm(r.ruleMaker)} writes a House Rule ▶`, { type: 'show.roundRule' }, 'host-round-rule');
       } else {
         cueText = r.ruleMaker ? cue('roundRule', { name: nm(r.ruleMaker) }) : cue('roundRevealed');
-        const priv = soc.privileges.find((x) => x.gameIndex === s.gameIndex && ['open', 'submitted', 'revise'].includes(x.status));
+        const priv = soc.privileges.find((x) => x.gameIndex === s.gameIndex && !x.bonus && ['open', 'submitted', 'revise'].includes(x.status));
         if (priv?.status === 'submitted') {
           // A rule is waiting: approving it (below, on the desk) is the next step, not skipping on.
           cueText = `${priv.holderName}'s House Rule has arrived — approve & announce, edit, ask for a rewrite or reject it below.`;

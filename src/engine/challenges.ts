@@ -41,6 +41,13 @@ export function reachedChallenges(gameId: string, g: any): string[] {
       }
       return out;
     }
+    case 'perfect-timing': {
+      // The reaction test (once, however many reruns) and each stopwatch challenge opened.
+      const out: string[] = [];
+      if ((g.attempts ?? []).length) out.push(...one('fastest-finger'));
+      for (const c of g.challenges ?? []) out.push(...one(`challenge${c.n}`));
+      return out;
+    }
     case 'back-chat': {
       const out: string[] = [];
       for (const h of g.history ?? []) if (h.correct !== null) out.push(...one(`turn${h.index}`));

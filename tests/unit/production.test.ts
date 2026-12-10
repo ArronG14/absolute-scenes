@@ -300,7 +300,7 @@ describe('Awards from genuine statistics (Phase 2 §7)', () => {
     t.h.openShow();
     t.h.state.ledger.push({ key: 'x1', contestantId: t.a, points: 40, gameId: 'big-fat-quiz', reason: '', at: 1 }, { key: 'x2', contestantId: t.b, points: 40, gameId: 'big-fat-quiz', reason: '', at: 2 });
     t.h.state.social!.headmaster.push({ id: 'h1', loserId: t.d, loserName: 'Kiki', at: 1, gameIndex: 0, voided: false });
-    t.h.state = { ...t.h.state, phase: 'transition', gameIndex: 10 };
+    t.h.state = { ...t.h.state, phase: 'transition', gameIndex: 11 }; // past the last lineup entry (06B, off)
     t.h.host({ type: 'show.startAwards' });
     expect(() => t.h.host({ type: 'show.startFinale' })).toThrow(/Finish the awards/);
     while (true) {

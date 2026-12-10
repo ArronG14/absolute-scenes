@@ -85,6 +85,14 @@ export const GAME_THEMES: Record<string, GameTheme> = {
     accent2: '#f7cd68',
     accent3: '#e23b2e',
   },
+  // Perfect Timing: retro timing board (charcoal, signal orange, LCD yellow)
+  'perfect-timing': {
+    bg: '#15171c',
+    surface: '#f5ecd7',
+    accent: '#ffd23f',
+    accent2: '#ff5a1f',
+    accent3: '#e8352c',
+  },
   // Game 04: carnival target on deep green
   'shot-in-the-dark': {
     bg: '#193b34',

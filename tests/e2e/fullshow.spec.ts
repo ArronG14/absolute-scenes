@@ -4,7 +4,7 @@ import { finishRound, hostAct, hostBtn, openShow, primary, runCeremony, type Sho
 import { spawnServer, waitHealthy, wport, wdir } from './server';
 
 /**
- * Phase 4.1 acceptance A — natural full-show progression on the DEFAULT show (06B off, nine rounds):
+ * Phase 4.1 acceptance A — natural full-show progression on the DEFAULT show (06B off, ten rounds incl. Perfect Timing):
  * registration (tour + briefing + I'M READY) → opening → every round with its Wheel of Chaos spun on the phones →
  * scheduled leaderboards → the awards → DECLASSIFIED → Night in Numbers → finale → credits.
  * Nobody uses an optional feature: no power, no report, no bounty, no mission claim, no emergency meeting —
@@ -67,6 +67,45 @@ async function spinWheel(show: Show) {
 }
 
 /** Between rounds the normal way: scheduled leaderboard, act title, the round's wheel, title → demo → ready. */
+/** Perfect Timing, only the interactions the phones are given: every tap, stopwatch and target. */
+async function perfectTiming(show: Show) {
+  const { host, players } = show;
+  await host.getByTestId('host-pt-ff-arm').click();
+  for (const p of players) await expect(p.page.getByTestId('pt-react')).toHaveAttribute('data-state', 'go', { timeout: 15_000 });
+  for (const p of players) await p.page.getByTestId('pt-react').dispatchEvent('pointerdown');
+  await host.getByTestId('host-pt-ff-reveal').click();
+  // A dead heat is possible in principle: break it (or draw) until one contestant holds the bonus rule.
+  for (let i = 0; i < 4 && !(await host.getByTestId('host-pt-ff-rule').isVisible()); i++) {
+    await host.getByTestId('host-pt-ff-draw').click();
+  }
+  await host.getByTestId('host-pt-ff-rule').click();
+  await host.getByTestId('host-pt-next').click(); // "can write it later"
+  const targets = ['5', '7.5', '2.25'];
+  for (let n = 1; n <= 7; n++) {
+    if (n === 4) {
+      await host.getByTestId('host-pt-next').click(); // LET'S UP THE ODDS
+      await expect(show.tv.getByTestId('pt-tv')).toHaveAttribute('data-stage', 'oddsIntro');
+      await host.getByTestId('host-pt-next').click(); // choose your targets
+      for (const [i, p] of players.entries()) {
+        await expect(p.page.getByTestId('pt-choose')).toBeVisible();
+        for (const k of targets[i]) await p.page.getByTestId(`pt-key-${k === '.' ? 'dot' : k}`).click();
+        await p.page.getByTestId('pt-choose-lock').click();
+      }
+      await host.getByTestId('host-pt-target-lock').click();
+    }
+    if (n > 1) await host.getByTestId('host-pt-next').click();
+    for (const p of players) await expect(p.page.getByTestId('pt-sw')).toHaveAttribute('data-state', 'idle', { timeout: 15_000 });
+    for (const p of players) {
+      await p.page.getByTestId('pt-sw-start').dispatchEvent('pointerdown');
+      await p.page.waitForTimeout(150);
+      await p.page.getByTestId('pt-sw-stop').dispatchEvent('pointerdown');
+      await p.page.getByTestId('pt-sw-lock').dispatchEvent('pointerdown');
+    }
+    await host.getByTestId('host-pt-reveal').click();
+    await expect(show.tv.locator('[data-testid^="pt-diff-"]').first()).toBeVisible({ timeout: 25_000 });
+  }
+}
+
 async function nextRound(show: Show) {
   const { host, tv } = show;
   const btn = host.locator('.desk-primary');
@@ -238,7 +277,7 @@ test('Phase 4.1 natural full show: nine rounds, every wheel spun, no optional so
   }
   await finishRound(host);
 
-  // ---- Game 6A (06B is off: next is the leaderboard and Act III)
+  // ---- Game 6 Name That Tune (Perfect Timing follows, then the leaderboard and Act III)
   await nextRound(show);
   for (let i = 0; i < 23; i++) { // Name That Tune: 23 tracks (final pass)
     const p = players[i % 3];
@@ -251,7 +290,12 @@ test('Phase 4.1 natural full show: nine rounds, every wheel spun, no optional so
   }
   await finishRound(host);
 
-  // ---- Game 07 (the Host's guest turn included)
+  // ---- Game 7 Perfect Timing: reaction test, seven stopwatches, Act II targets (the bonus House Rule is deferred)
+  await nextRound(show);
+  await perfectTiming(show);
+  await finishRound(host);
+
+  // ---- Game 8 Specialist Round (the Host's guest turn included; the scheduled leaderboard plays on the way in)
   await nextRound(show);
   for (const name of [A.name, B.name, D.name, 'Arron']) {
     await host.getByTestId(`host-spec-pick-${name}`).click();

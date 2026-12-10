@@ -9,7 +9,7 @@ import { finishRound, hostBtn, jumpToGame, openShow, startGame01, type Player, t
  * proposal → approval, the phone Rules button, and payload privacy.
  */
 const IPAD = { width: 1133, height: 744 };
-const FTL = 6;
+const FTL = 10; // 06B: switched off in the show, kept last in the lineup (Perfect Timing took index 6); the e2e server enables it
 
 const overlay = (tv: Page) => tv.getByTestId('tv-overlay');
 

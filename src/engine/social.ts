@@ -33,6 +33,8 @@ export interface SocialEnv {
   random: () => number;
   /** Is the TV safe to interrupt (no live question, clock or music)? */
   safe: boolean;
+  /** Perfect Timing: the running game is at its bonus House Rule moment (a bonus rule may be written mid-game). */
+  ruleWindow?: boolean;
   gameTitle: (index: number) => string;
 }
 
@@ -211,6 +213,31 @@ export function grantPrivilege(s: ShowState, round: RoundResult, now: number) {
   };
   soc.privileges.push(p);
   round.privilegeId = p.id;
+}
+
+/** Perfect Timing: an in-round bonus privilege (e.g. Fastest Finger), exactly once per key. */
+export function grantBonusPrivilege(s: ShowState, input: { key: string; holderId: string; gameIndex: number; gameTitle: string }, now: number): boolean {
+  const soc = ensureSocial(s);
+  if (soc.privileges.some((x) => x.bonus === input.key)) return false;
+  const who = s.contestants.find((c) => c.id === input.holderId);
+  if (!who) return false;
+  soc.privileges.push({
+    id: newId(soc, 'p'),
+    holderId: who.id,
+    holderName: who.name,
+    holderColour: who.colour,
+    holderKind: 'contestant',
+    gameIndex: input.gameIndex,
+    gameTitle: input.gameTitle,
+    status: 'open',
+    proposal: null,
+    note: null,
+    createdAt: now,
+    resolvedAt: null,
+    ruleId: null,
+    bonus: input.key,
+  });
+  return true;
 }
 
 // ---------------------------------------------------------------- rules
@@ -686,7 +713,7 @@ export function socialPlayerAction(s: ShowState, cid: string, action: { type: st
   if (p.holderKind !== 'contestant' || p.holderId !== cid) reject('This is not your House Rule to write');
   switch (action.type) {
     case 'submitRule':
-      if (s.phase === 'game' && !soc.paused) reject('Rules are written between games');
+      if (s.phase === 'game' && !soc.paused && !(p.bonus && env.ruleWindow)) reject('Rules are written between games');
       submit(s, p, action, env);
       return;
     case 'declineRule':

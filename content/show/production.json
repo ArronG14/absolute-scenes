@@ -87,6 +87,14 @@
         "Wrong guess costs nothing — the buzzers reopen."
       ]
     },
+    "perfect-timing": {
+      "tagline": "Trust your own sense of time.",
+      "talkingPoints": [
+        "A target is announced. Start your hidden stopwatch on your phone whenever you're ready — you never see the time.",
+        "It runs until you stop it. Stopped too early? Resume adds more time. No reset, no going back.",
+        "Happy? Lock it in. Closest to the target wins — early or late counts the same."
+      ]
+    },
     "finish-that-lyric": {
       "tagline": "The music stops. You carry on.",
       "talkingPoints": [

@@ -62,6 +62,8 @@ export function chooseBed(view: TvView, now: number): BedChoice | null {
       // Phase 3.1 Back Chat: escalating tension under the casino's 20 seconds (silence for recordings).
       const g = view.game as { turn?: { stage: string; betting?: { closedAt: number | null } | null } } | null;
       if (view.lineup[view.gameIndex]?.id === 'back-chat' && g?.turn?.stage === 'betting' && g.turn.betting?.closedAt === null) return { key: 'bc-casino', name: 'suspenseLoop', gain: 0.55 };
+      // Perfect Timing: a bed only while targets are chosen (never during a reaction test or a stopwatch — no rhythm to count along to).
+      if (view.lineup[view.gameIndex]?.id === 'perfect-timing' && (view.game as { stage?: string } | null)?.stage === 'choosing') return { key: 'pt-choosing', name: 'suspenseLoop', gain: 0.45 };
       return null; // the game's own sounds and music
     }
     case 'roundEnd': {

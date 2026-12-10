@@ -1,0 +1,15 @@
+{
+  "gameTitle": "Perfect Timing",
+  "_note": "Final game addition (10 Dec 2026), docs/games/10-perfect-timing.md. No questions or media: the contestants' own sense of time is the content. Scoring is locked by the producer's spec; announce/open timings are presentation defaults.",
+  "settings": {
+    "reactionPoints": 10,
+    "reactionMinDelayMs": 5000,
+    "reactionMaxDelayMs": 10000,
+    "introTargets": [1, 2, 3],
+    "introPoints": 10,
+    "targetMin": 1,
+    "targetMax": 30,
+    "hostDefaultTarget": 30,
+    "announceMs": { "first": 7000, "intro": 4200, "contestant": 7500, "host": 8500 }
+  }
+}

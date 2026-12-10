@@ -330,7 +330,7 @@ describe('Game 06A — progression, undo, privacy', () => {
     h.host({ type: 'show.revealRound' });
     expect(h.state.phase).toBe('roundEnd'); // round-winner celebration first
     h.host({ type: 'show.endRound' });
-    expect(h.state).toMatchObject({ phase: 'transition', gameIndex: 7 }); // 06B is switched off by default: straight to Game 07
+    expect(h.state).toMatchObject({ phase: 'transition', gameIndex: 6 }); // Perfect Timing (Finish That Lyric's old slot)
   });
 
   it('state survives a JSON round-trip (restart) with a pending guess and its captured value', () => {

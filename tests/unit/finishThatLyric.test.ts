@@ -4,7 +4,7 @@ import { totals } from '../../src/engine/show';
 import { validateFtlContent } from '../../src/engine/games/finishThatLyric/content';
 import { assignContestants, wordCount } from '../../src/engine/games/finishThatLyric/engine';
 
-const GAME_INDEX = 6; // 0-based lineup position of Game 06B
+const GAME_INDEX = 10; // 0-based lineup position of Game 06B (kept last, switched off, since Perfect Timing took its slot)
 
 function setup(names: [string, string][] = [['Alice', 'tomato'], ['Bob', 'cobalt'], ['Dee', 'mint']]) {
   const h = harness();
@@ -192,7 +192,7 @@ describe('Game 06B — progression and recovery', () => {
     h.host({ type: 'show.revealRound' });
     expect(h.state.phase).toBe('roundEnd'); // round-winner celebration first
     h.host({ type: 'show.endRound' });
-    expect(h.state).toMatchObject({ phase: 'transition', gameIndex: 7 });
+    expect(h.state).toMatchObject({ phase: 'transition', gameIndex: 11 }) // 06B is last: then the awards;
   });
 
   it('restart mid-steal keeps eligibility and the accepted stealer', () => {

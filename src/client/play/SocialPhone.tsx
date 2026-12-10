@@ -83,7 +83,8 @@ export function PrivilegeCard({ view, client }: { view: PlayerView; client: Show
   const [replace, setReplace] = useState('');
   if (!p) return null;
   // Phase 4.1: never during a game or the Wheel of Chaos — the form would push the buzzer / spin button off the screen.
-  const canWrite = (p.status === 'open' || p.status === 'revise') && ((view.phase !== 'game' && view.phase !== 'wheel') || view.social.paused);
+  // Perfect Timing: the Fastest Finger bonus rule is written mid-game, at its own moment (server-checked too).
+  const canWrite = (p.status === 'open' || p.status === 'revise') && ((view.phase !== 'game' && view.phase !== 'wheel') || view.social.paused || (!!p.bonus && view.social.ruleWindow));
   const run = (action: Record<string, unknown>) => act.run({ type: 'social', action: { ...action, privilegeId: p.id } as never });
   if (p.status === 'submitted')
     return <div className="privilege-card" data-testid="privilege-card" data-status="submitted">⏳ Your House Rule <b>“{p.proposal?.title}”</b> is with the host…</div>;

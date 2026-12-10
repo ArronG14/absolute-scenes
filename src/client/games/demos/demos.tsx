@@ -781,6 +781,105 @@ const bc: GameDemo = {
   ],
 };
 
+// ---------------------------------------------------------------- Perfect Timing (final game, 10 Dec)
+// Teaches only the stopwatch. The reaction test and Act II ("Let's up the odds") stay a surprise.
+const PTC = { board: '#15171c', face: '#f5ecd7', yellow: '#ffd23f', orange: '#ff5a1f', green: '#2fd27a', red: '#e8352c' };
+const DemoWatch = ({ x, y, size = 300, sec, label, colour }: { x: number; y: number; size?: number; sec: number; label: string; colour: string }) => (
+  <div style={{ position: 'absolute', left: x, top: y, width: size, textAlign: 'center' }}>
+    <svg width={size} height={size} viewBox="0 0 200 200" aria-hidden>
+      <rect x={86} y={0} width={28} height={16} rx={4} fill={PTC.orange} stroke={INK} strokeWidth={4} />
+      <circle cx={100} cy={110} r={86} fill={colourOfId(colour).hex} stroke={INK} strokeWidth={5} />
+      <circle cx={100} cy={110} r={72} fill={PTC.face} stroke={INK} strokeWidth={4} />
+      <motion.line x1={100} y1={110} x2={100} y2={48} stroke={INK} strokeWidth={6} strokeLinecap="round" initial={{ rotate: 0 }} animate={{ rotate: (sec / 4) * 360 }} transition={{ duration: 1.6, ease: 'easeOut', delay: 0.4 }} style={{ originX: '100px', originY: '110px' }} />
+      <circle cx={100} cy={110} r={8} fill={PTC.orange} stroke={INK} strokeWidth={3} />
+    </svg>
+    <div className="display" style={{ fontSize: 56, background: INK, color: PTC.yellow, display: 'inline-block', padding: '0 16px 4px' }}>{label}</div>
+  </div>
+);
+const pt: GameDemo = {
+  motif: '⏱',
+  tagline: 'Trust your own sense of time.',
+  steps: [
+    {
+      caption: <>A <b>target time</b> is announced. Start your <b>hidden stopwatch</b> on your phone whenever you feel ready.</>,
+      Scene: ({ people }) => {
+        const ps = fallbackPeople(people);
+        return (
+          <>
+            <MiniTv x={120} y={60} w={760} h={420} bg={PTC.board}>
+              <div className="display" style={{ position: 'absolute', left: 0, right: 0, top: 40, textAlign: 'center', fontSize: 50, color: PTC.yellow }}>YOUR TARGET</div>
+              <div className="display" style={{ position: 'absolute', left: 0, right: 0, top: 110, textAlign: 'center', fontSize: 170, color: PTC.face, textShadow: inkOutline(5, INK, 10) }}>3 SECS</div>
+            </MiniTv>
+            <MockPhone person={ps[0]} x={1150} y={40} scale={1.05}>
+              <div style={{ position: 'absolute', left: 0, right: 0, top: 26, textAlign: 'center', fontSize: 24, fontWeight: 800 }}>TARGET 3 S</div>
+              <motion.div initial={{ background: PTC.green }} animate={{ background: [PTC.green, PTC.green, PTC.red] }} transition={{ delay: 1.6, duration: 0.2, times: [0, 0.5, 1] }} className="display" style={{ position: 'absolute', left: 36, top: 110, width: 200, height: 200, borderRadius: '50%', border: `8px solid ${INK}`, display: 'grid', placeItems: 'center', fontSize: 46, color: INK }}>
+                <motion.span initial={{ opacity: 1 }} animate={{ opacity: [1, 1, 0] }} transition={{ delay: 1.6, duration: 0.2 }}>START</motion.span>
+              </motion.div>
+            </MockPhone>
+            <Tap x={1290} y={290} delay={1.1} />
+          </>
+        );
+      },
+    },
+    {
+      caption: <>It runs until <b>you</b> stop it. You <b>never see the time</b> — count it in your head, then press <b>Stop</b>.</>,
+      Scene: ({ people }) => {
+        const ps = fallbackPeople(people);
+        return (
+          <>
+            <MockPhone person={ps[1]} x={240} y={40} scale={1.05}>
+              <div style={{ position: 'absolute', left: 0, right: 0, top: 30, textAlign: 'center', fontSize: 22, fontWeight: 800 }}>RUNNING — COUNT IN YOUR HEAD</div>
+              <motion.div className="display" initial={{ scale: 1 }} animate={{ scale: [1, 0.88, 1] }} transition={{ delay: 2.4, duration: 0.3 }} style={{ position: 'absolute', left: 36, top: 120, width: 200, height: 200, borderRadius: '50%', border: `8px solid ${INK}`, background: PTC.red, color: '#fff', display: 'grid', placeItems: 'center', fontSize: 52 }}>STOP</motion.div>
+            </MockPhone>
+            <Tap x={380} y={300} delay={1.9} />
+            <After delay={0.6}>
+              <div className="display" style={{ position: 'absolute', left: 860, top: 140, fontSize: 200, color: PTC.face, textShadow: inkOutline(6, INK, 12) }}>?.??</div>
+              <div className="serif" style={{ position: 'absolute', left: 870, top: 400, fontSize: 64, color: PTC.yellow }}>“One elephant, two elephant…”</div>
+            </After>
+          </>
+        );
+      },
+    },
+    {
+      caption: <>Stopped too early? <b>Resume</b> — it <b>adds</b> to the time you already have. There’s <b>no reset</b> and no going back.</>,
+      Scene: () => (
+        <>
+          <div style={{ position: 'absolute', left: 160, top: 170, width: 1600, height: 130, background: PTC.face, border: `8px solid ${INK}`, boxShadow: `12px 12px 0 ${INK}` }}>
+            <motion.div initial={{ width: 0 }} animate={{ width: 860 }} transition={{ duration: 1.2, delay: 0.3 }} style={{ position: 'absolute', left: 0, top: 0, bottom: 0, background: PTC.orange, borderRight: `8px solid ${INK}` }} />
+            <motion.div initial={{ width: 0 }} animate={{ width: 520 }} transition={{ duration: 0.8, delay: 2.4 }} style={{ position: 'absolute', left: 868, top: 0, bottom: 0, background: PTC.yellow, borderRight: `8px solid ${INK}` }} />
+          </div>
+          <After delay={1.5}><div className="display" style={{ position: 'absolute', left: 520, top: 340, fontSize: 64, color: PTC.face }}>STOP · 1.9 s</div></After>
+          <After delay={3.2}><div className="display" style={{ position: 'absolute', left: 1090, top: 340, fontSize: 64, color: PTC.yellow }}>+ RESUME · 1.1 s</div></After>
+          <After delay={4}>
+            <div className="display" style={{ position: 'absolute', left: 0, right: 0, top: 480, textAlign: 'center', fontSize: 120, color: PTC.face, textShadow: inkOutline(5, INK, 10) }}>= 3.0 SECONDS</div>
+            <div className="serif" style={{ position: 'absolute', left: 0, right: 0, top: 640, textAlign: 'center', fontSize: 56, color: PTC.yellow }}>Second-guess yourself at your peril.</div>
+          </After>
+        </>
+      ),
+    },
+    {
+      caption: <>Happy? <b>Lock it in.</b> When everyone has locked, the stopwatches come to life on the TV. <b>Closest wins</b> — early or late counts the same.</>,
+      Scene: ({ people }) => {
+        const ps = fallbackPeople(people);
+        return (
+          <>
+            <DemoWatch x={160} y={110} sec={2.87} label="2.87" colour={ps[0].colour} />
+            <DemoWatch x={810} y={110} sec={3.42} label="3.42" colour={ps[1].colour} />
+            <DemoWatch x={1460} y={110} sec={3.61} label="3.61" colour={ps[2].colour} />
+            <After delay={2}>
+              <Chip text={ps[0].name} colour={ps[0].colour} x={190} y={520} size={48} />
+              <div className="display" style={{ position: 'absolute', left: 190, top: 610, fontSize: 52, color: PTC.green }}>0.13 EARLY ✓</div>
+              <div className="display" style={{ position: 'absolute', left: 840, top: 610, fontSize: 52, color: PTC.face }}>0.42 LATE</div>
+              <div className="display" style={{ position: 'absolute', left: 1490, top: 610, fontSize: 52, color: PTC.face }}>0.61 LATE</div>
+              <PointsPop value={10} x={420} y={60} delay={0.5} size={130} />
+            </After>
+          </>
+        );
+      },
+    },
+  ],
+};
+
 export const GAME_DEMOS: Record<string, GameDemo> = {
   'big-fat-quiz': bfq,
   'bullshit-or-britain': bob,
@@ -792,6 +891,7 @@ export const GAME_DEMOS: Record<string, GameDemo> = {
   'specialist-round': spec,
   'blind-bet': bb,
   'back-chat': bc,
+  'perfect-timing': pt,
 };
 
 export type { DemoProps };

@@ -372,6 +372,8 @@ export interface PlayerSocialView {
   hostPortrait: string | null;
   immunity: number;
   privilege: RulePrivilege | null;
+  /** Perfect Timing: a bonus House Rule may be written now, mid-game. */
+  ruleWindow: boolean;
   paused: boolean;
   intermission: { reason: string | null } | null;
   round: { title: string; holding: boolean; winners: { id: string; name: string; colour: string; score: number }[]; ruleMaker: string | null; allZero: boolean; myScore: number | null } | null;

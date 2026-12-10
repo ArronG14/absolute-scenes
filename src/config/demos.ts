@@ -14,4 +14,5 @@ export const DEMO_STEPS: Record<string, number> = {
   'specialist-round': 3,
   'blind-bet': 3,
   'back-chat': 5,
+  'perfect-timing': 4,
 };

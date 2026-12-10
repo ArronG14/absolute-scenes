@@ -10,7 +10,7 @@ import { cleanData, kill9, spawnServer, waitHealthy, wport, wdir } from './serve
  * reconnect and restart.
  */
 const NTT = 5;
-const FTL = 6;
+const FTL = 10; // 06B: switched off in the show, kept last in the lineup (Perfect Timing took index 6); the e2e server enables it
 const LINE1 = 'Placeholder next line number 1 goes here';
 
 type Clip = { src: string; from: number; to: number };
@@ -325,7 +325,7 @@ test('Game 06B Finish That Lyric: cue + automatic cut, trapdoor, steal, final ch
   expect(await hostScore(host, B.name)).toBe(20);
   expect(await hostScore(host, D.name)).toBe(10);
   await finishRound(host);
-  await expect(tv.getByTestId('next-game-title')).toHaveText('The Specialist Round');
+  await expect(tv.getByTestId('tv-transition-awards')).toBeVisible(); // 06B is kept last in the lineup (Perfect Timing took its slot)
   await show.close();
 });
 

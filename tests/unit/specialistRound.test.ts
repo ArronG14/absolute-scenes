@@ -360,19 +360,19 @@ describe('Game 07 — private guest bank', () => {
   });
 });
 
-describe('Show lineup: 06A/06B, 06B off by default, Game 09 Back Chat (Phase 3.1)', () => {
-  it('Game 06 is two separate games with display codes; Game 07+ keep their codes; 06B disabled, Back Chat playable', () => {
+describe('Show lineup: ten games, Perfect Timing in 06B’s slot, 06B kept but off', () => {
+  it('display codes 1–10; 06B disabled (kept last); Back Chat playable; restoring 06B is configuration only', () => {
     const h = harness();
     const lineup = h.view({ role: 'host' }).lineup as { id: string; code: string; implemented: boolean; disabled: boolean }[];
     expect(lineup.map((g) => `${g.code}:${g.id}`)).toEqual([
       '1:big-fat-quiz', '2:bullshit-or-britain', '3:out-of-order', '4:shot-in-the-dark', '5:the-connection',
-      '6A:name-that-tune', '6B:finish-that-lyric', '7:specialist-round', '8:blind-bet', '9:back-chat',
+      '6:name-that-tune', '7:perfect-timing', '8:specialist-round', '9:blind-bet', '10:back-chat', '6B:finish-that-lyric',
     ]);
     expect(lineup.some((g) => g.id === 'jeopardy')).toBe(false);
-    expect(lineup.filter((g) => g.implemented).map((g) => g.code)).toEqual(['1', '2', '3', '4', '5', '6A', '7', '8', '9']);
+    expect(lineup.filter((g) => g.implemented).map((g) => g.code)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
     expect(lineup.find((g) => g.id === 'finish-that-lyric')).toMatchObject({ disabled: true, implemented: false });
     // Restoring 06B is configuration only.
     const on = harness({}, { whole: { ...wholeShow, disabledGames: [] } });
-    expect((on.view({ role: 'host' }).lineup as { implemented: boolean; code: string }[]).filter((g) => g.implemented).map((g) => g.code)).toEqual(['1', '2', '3', '4', '5', '6A', '6B', '7', '8', '9']);
+    expect((on.view({ role: 'host' }).lineup as { implemented: boolean; code: string }[]).filter((g) => g.implemented).map((g) => g.code)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '6B']);
   });
 });

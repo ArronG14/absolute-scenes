@@ -45,25 +45,30 @@ export const SHOW_CONFIG = {
     { id: 'out-of-order', title: 'Out of Order', code: '3' },
     { id: 'shot-in-the-dark', title: 'A Shot in the Dark', code: '4' },
     { id: 'the-connection', title: 'The Connection', code: '5' },
-    // Jeopardy is cancelled and replaced by two separate music games (06A, 06B).
-    { id: 'name-that-tune', title: 'Name That Tune', code: '6A' },
+    { id: 'name-that-tune', title: 'Name That Tune', code: '6' },
+    // Perfect Timing (10 Dec 2026, docs/games/10-perfect-timing.md) takes Finish That Lyric's slot. Positions are
+    // array indexes and are saved in show state, so Specialist / Blind Bet / Back Chat keep indexes 7 / 8 / 9.
+    { id: 'perfect-timing', title: 'Perfect Timing', code: '7' },
+    { id: 'specialist-round', title: 'The Specialist Round', code: '8' },
+    { id: 'blind-bet', title: 'The Blind Bet', code: '9' },
+    // Back Chat (Phase 3.1, docs/15-phase-3-1.md).
+    { id: 'back-chat', title: 'Back Chat', code: '10' },
+    // Finish That Lyric (06B) is preserved but switched off (whole-show.json → disabledGames). It sits last so no
+    // other game's saved index moves; if it were ever re-enabled it would play after Back Chat.
     { id: 'finish-that-lyric', title: 'Finish That Lyric', code: '6B' },
-    { id: 'specialist-round', title: 'The Specialist Round', code: '7' },
-    { id: 'blind-bet', title: 'The Blind Bet', code: '8' },
-    // Game 09 — Back Chat (Phase 3.1, docs/15-phase-3-1.md).
-    { id: 'back-chat', title: 'Back Chat', code: '9' },
   ] satisfies LineupEntry[],
   /** Phase 2 §3: three on-screen acts. Subtitles are creative copy (delegated). */
   acts: [
     { id: 'act1', numeral: 'I', title: 'Act One', subtitle: 'Questionable Beginnings', games: ['big-fat-quiz', 'bullshit-or-britain', 'out-of-order'] },
-    { id: 'act2', numeral: 'II', title: 'Act Two', subtitle: 'Things Get Personal', games: ['shot-in-the-dark', 'the-connection', 'name-that-tune', 'finish-that-lyric'] },
-    { id: 'act3', numeral: 'III', title: 'Act Three', subtitle: 'No Way Back', games: ['specialist-round', 'blind-bet', 'back-chat'] },
+    { id: 'act2', numeral: 'II', title: 'Act Two', subtitle: 'Things Get Personal', games: ['shot-in-the-dark', 'the-connection', 'name-that-tune', 'perfect-timing'] },
+    { id: 'act3', numeral: 'III', title: 'Act Three', subtitle: 'No Way Back', games: ['specialist-round', 'blind-bet', 'back-chat', 'finish-that-lyric'] },
   ] satisfies ActConfig[],
   /**
    * Phase 2 §6: exactly two scheduled overall leaderboard reveals, after these games' round-end workflow.
-   * A disabled game hands its leaderboard to the previous enabled game (06B off → after 06A).
+   * A disabled game hands its leaderboard to the previous enabled game.
+   * The second one follows Perfect Timing, before the Specialist Round.
    */
-  leaderboardAfter: ['out-of-order', 'finish-that-lyric'],
+  leaderboardAfter: ['out-of-order', 'perfect-timing'],
 } as const;
 
 export const actOf = (gameId: string) => SHOW_CONFIG.acts.find((a) => (a.games as readonly string[]).includes(gameId)) ?? null;

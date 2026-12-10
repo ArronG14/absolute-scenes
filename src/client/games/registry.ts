@@ -31,6 +31,9 @@ import { BbPlay } from './blindBet/BbPlay';
 import { BcIntro, BcTv } from './backChat/BcTv';
 import { BcHost } from './backChat/BcHost';
 import { BcPlay } from './backChat/BcPlay';
+import { PtIntro, PtTv } from './perfectTiming/PtTv';
+import { PtHost } from './perfectTiming/PtHost';
+import { PtPlay } from './perfectTiming/PtPlay';
 
 /**
  * Client-side game modules: each implemented game supplies its own TV, host
@@ -58,4 +61,5 @@ export const CLIENT_GAMES: Record<string, ClientGameModule> = {
   'finish-that-lyric': { Tv: FtlTv, Host: FtlHost, Play: FtlPlay, Intro: FtlIntro, rulesScreen: true },
   'blind-bet': { Tv: BbTv, Host: BbHost, Play: BbPlay, Intro: BbIntro, rulesScreen: true },
   'back-chat': { Tv: BcTv, Host: BcHost, Play: BcPlay, Intro: BcIntro, rulesScreen: true },
+  'perfect-timing': { Tv: PtTv, Host: PtHost, Play: PtPlay, Intro: PtIntro, rulesScreen: true },
 };

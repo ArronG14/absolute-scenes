@@ -16,6 +16,8 @@ import type { NttContent } from '../../src/engine/games/nameThatTune/content';
 import ftlJson from '../../content/games/06b-finish-that-lyric.json';
 import type { FtlContent } from '../../src/engine/games/finishThatLyric/content';
 import bcJson from '../../content/games/09-back-chat.json';
+import ptJson from '../../content/games/10-perfect-timing.json';
+import type { PtContent } from '../../src/engine/games/perfectTiming/content';
 import type { BcContent } from '../../src/engine/games/backChat/content';
 import wholeJson from '../../content/show/whole-show.json';
 import type { WholeShowConfig } from '../../src/shared/social';
@@ -44,6 +46,7 @@ export const connContent = connJson as ConnContent;
 export const specContent = specJson as SpecContent;
 export const bbContent = bbJson as BbContent;
 export const nttContent = nttJson as NttContent;
+export const ptContent = ptJson as PtContent;
 export const ftlContent = ftlJson as FtlContent;
 export const bcContent = bcJson as unknown as BcContent;
 /** Test-only family names (the real ones live in data/private, never in the repository). */
@@ -70,6 +73,7 @@ export interface HarnessOptions {
   noOnboarding?: boolean;
   /** Game 06A bank override (e.g. without the curated order, so tests can address tracks by id order). */
   ntt?: NttContent;
+  pt?: PtContent;
 }
 
 export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: HarnessOptions = {}) {
@@ -85,6 +89,7 @@ export function harness(overrides: Partial<BfqContent['settings']> = {}, opts: H
     nameThatTune: opts.ntt ?? nttContent,
     finishThatLyric: ftlContent,
     backChat: bcContent,
+    perfectTiming: opts.pt ?? ptContent,
   }, { getPrivateGuestBank: opts.privateGuestBank, getBackChatFamily: () => (opts.family === undefined ? TEST_FAMILY : opts.family) });
   let n = 0;
   let now = opts.startNow ?? 1_000_000;

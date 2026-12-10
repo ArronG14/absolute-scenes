@@ -81,7 +81,7 @@ export async function openShow(
   await expect(qr).toBeVisible();
   const joinUrl = (await qr.getAttribute('data-qr-value'))!;
   expect(joinUrl).not.toContain('localhost');
-  expect(joinUrl).toMatch(/^https?:\/\/\d+\.\d+\.\d+\.\d+:\d+\/play\?s=[A-Z0-9]{5}$/); // https when the laptop offers it (Phase 3.1 microphones)
+  expect(joinUrl).toMatch(/^https?:\/\/\d+\.\d+\.\d+\.\d+:\d+\/play\?s=[A-Z0-9]{5}$/); // https only while Back Chat is enabled (microphones); plain http otherwise
   const sessionCode = await host.getByTestId('host-session-code').textContent();
   expect(joinUrl.endsWith(`s=${sessionCode}`)).toBe(true);
   // Contestants open the QR's path on this machine (LAN reachability is covered separately).

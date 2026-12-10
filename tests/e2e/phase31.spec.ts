@@ -6,8 +6,9 @@ import { SCREEN_DIR, jumpToGame, openShow, type Show, settle, SHOTS } from './fi
 import { spawnServer, waitHealthy, wport, wdir } from './server';
 
 /**
- * Phase 3.1 (docs/15-phase-3-1.md) against the DEFAULT show: 06B switched
- * off, HTTPS on, Back Chat with a private family file. Recordings: real
+ * Phase 3.1 (docs/15-phase-3-1.md) with Back Chat RE-ENABLED by configuration
+ * (it is off in the default show since 10 Dec — see finalOrder.spec): 06B
+ * switched off, HTTPS on, Back Chat with a private family file. Recordings: real
  * speech fixtures. WebKit and Chromium both run a real AAC/MP4 recording
  * (what iPhones produce) through the phone's own decode → WAV → upload path
  * (window.__qbTestTake stands in for the microphone, which automation can't
@@ -106,7 +107,7 @@ async function guesserIndex(show: Show) {
   throw new Error('No guesser found');
 }
 
-test('Phase 3.1 default show: rehearsal navigation without 06B; HTTPS + certificate; lineup on the TV', async ({ browser, browserName }) => {
+test('Phase 3.1 (Back Chat on): rehearsal navigation without 06B; HTTPS + certificate; lineup on the TV', async ({ browser, browserName }) => {
   const res = await fetch(`${BASE}/api/health`).then((r) => r.json());
   expect(res.httpsPort).toBe(PORT + 443);
   expect((await fetch(`${BASE}/ca`)).headers.get('content-type')).toContain('x509');

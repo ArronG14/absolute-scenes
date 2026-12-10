@@ -361,8 +361,8 @@ describe('Game 07 — private guest bank', () => {
   });
 });
 
-describe('Show lineup: eleven games, 06B kept but off', () => {
-  it('display codes 1–11; 06B disabled (kept last); Back Chat playable; restoring 06B is configuration only', () => {
+describe('Show lineup: ten enabled games, Back Chat and 06B kept but off', () => {
+  it('display codes 1–10 enabled; Back Chat (11) and 06B disabled but kept; restoring them is configuration only', () => {
     const h = harness();
     const lineup = h.view({ role: 'host' }).lineup as { id: string; code: string; implemented: boolean; disabled: boolean }[];
     expect(lineup.map((g) => `${g.code}:${g.id}`)).toEqual([
@@ -370,9 +370,10 @@ describe('Show lineup: eleven games, 06B kept but off', () => {
       '6:outlasted', '7:name-that-tune', '8:perfect-timing', '9:specialist-round', '10:blind-bet', '11:back-chat', '6B:finish-that-lyric',
     ]);
     expect(lineup.some((g) => g.id === 'jeopardy')).toBe(false);
-    expect(lineup.filter((g) => g.implemented).map((g) => g.code)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11']);
+    expect(lineup.filter((g) => g.implemented).map((g) => g.code)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
     expect(lineup.find((g) => g.id === 'finish-that-lyric')).toMatchObject({ disabled: true, implemented: false });
-    // Restoring 06B is configuration only.
+    expect(lineup.find((g) => g.id === 'back-chat')).toMatchObject({ disabled: true, implemented: false });
+    // Restoring Back Chat and 06B is configuration only.
     const on = harness({}, { whole: { ...wholeShow, disabledGames: [] } });
     expect((on.view({ role: 'host' }).lineup as { implemented: boolean; code: string }[]).filter((g) => g.implemented).map((g) => g.code)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '6B']);
   });

@@ -762,6 +762,8 @@ After this phase, we move into final content completion, physical rehearsal and 
 
 Status keys: `[x]` verified by automated tests (Chromium + WebKit on this laptop) — **not on the physical devices**; `[~]` partly; `[?]` needs the producer / real devices.
 
+> **10 Dec 2026 — Back Chat is switched off for this production** (`docs/21-final-amendment.md`): `disabledGames` now lists `back-chat` too. Everything below is kept for re-enabling it. While it is off the join QR is plain http and **no certificate is needed** on any device; the HTTPS server and `/ca` still run.
+
 ## Microphone setup on the real devices (do this once, before the rehearsal)
 
 iPhones and iPads only allow the microphone on secure (https) pages. The show server now also serves the app over HTTPS on port **3443** with its own certificate authority ("BFQOTY 26 Show Laptop", created in `data/tls/` on first start).

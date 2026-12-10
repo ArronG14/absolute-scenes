@@ -32,3 +32,12 @@ export function leaderboardGames(whole: WholeShowConfig | undefined): string[] {
 
 /** Act cards list only the games actually in this show. */
 export const actGames = (whole: WholeShowConfig | undefined, games: readonly string[]) => games.filter((g) => !disabledGames(whole).includes(g));
+
+/**
+ * Production amendment (10 Dec 2026): games that need a secure page on the phones (Back Chat's microphone).
+ * Only while one of them is enabled does the join QR point at the HTTPS port; otherwise phones and the
+ * iPad join over plain http on the local network and no certificate is needed. The HTTPS server itself
+ * keeps running either way (server/index.ts), ready for re-enabling Back Chat.
+ */
+export const SECURE_CONTEXT_GAMES = ['back-chat'];
+export const needsSecureContext = (whole: WholeShowConfig | undefined) => SECURE_CONTEXT_GAMES.some((g) => !disabledGames(whole).includes(g));

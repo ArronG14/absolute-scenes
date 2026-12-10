@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lineupIndex } from '../../src/config/show';
-import { harness } from './helpers';
+import { harness, wholeShow } from './helpers';
 import { join, playerAction } from '../../src/engine/show';
 import { seedSims, simActions } from '../../src/engine/sims';
 
@@ -11,8 +11,8 @@ function lcg(seed = 7) {
   return () => ((x = (x * 1103515245 + 12345) % 2147483648) / 2147483648);
 }
 
-function rehearsal(random = lcg()) {
-  const h = harness({ revealMsPerWord: 50, typedSeconds: 30 }, { rehearsal: true, random });
+function rehearsal(random = lcg(), whole?: typeof wholeShow) {
+  const h = harness({ revealMsPerWord: 50, typedSeconds: 30 }, { rehearsal: true, random, ...(whole ? { whole } : {}) });
   /** One server sim step: seed the lobby, then apply what the simulated phones would send (refusals ignored). */
   const step = () => {
     const s = structuredClone(h.state);
@@ -163,8 +163,9 @@ describe('Quick rehearsal: simulated seats', () => {
     expect(h.hostGame().phase).not.toBe('bidding');
   });
 
-  it('Back Chat: simulated seats pick champions, record (fixtures), bet or skip and get ready — the host only drives', () => {
-    const { h, step, run } = rehearsal();
+  it('Back Chat (re-enabled by configuration): simulated seats pick champions, record (fixtures), bet or skip and get ready — the host only drives', () => {
+    // Back Chat is off in the default show (10 Dec amendment); this keeps its rehearsal path working for re-enabling.
+    const { h, step, run } = rehearsal(lcg(), { ...wholeShow, disabledGames: ['finish-that-lyric'] });
     step();
     h.jump(lineupIndex('back-chat'));
     h.host({ type: 'show.startGame' });

@@ -46,7 +46,7 @@ test('Game 06A Name That Tune: rules, half-second tier, clip tiers, buzz/wrong/r
   await jumpToGame(show, NTT, false);
   await expect(tv.getByTestId('rules-screen')).toBeVisible();
   await expect(tv.getByTestId('game-intro-title')).toContainText('Name That');
-  await expect(tv.getByText('Game 06A · How to play')).toBeVisible();
+  await expect(tv.getByText('Game 07 · How to play')).toBeVisible(); // display code 7 since the final order
   await expect(host.getByTestId('host-cue')).toContainText('start the game');
   await settle(tv, 3000);
   await show.shot(tv, 'g06a-01-rules');
@@ -196,7 +196,16 @@ test('Game 06A Name That Tune: rules, half-second tier, clip tiers, buzz/wrong/r
   expect(await hostScore(host, A.name)).toBe(20 * 5 + 4);
   expect(await hostScore(host, D.name)).toBe(3);
   await finishRound(host);
-  await expect(tv.getByTestId('next-game-title')).toHaveText('Finish That Lyric');
+  // Final order (10 Dec, amended): Name That Tune closes Act II → the second scheduled leaderboard → the Act III
+  // card, opening with Game 08 Perfect Timing.
+  await expect(hostBtn(host, 'host-leaderboard-due')).toBeVisible();
+  await hostBtn(host, 'host-leaderboard-skip').click();
+  await expect(host.locator('.desk-primary')).toHaveText(/Act Three: No Way Back/);
+  await host.locator('.desk-primary').click();
+  await expect(tv.getByTestId('tv-act-title')).toHaveAttribute('data-act', 'III');
+  await expect(tv.getByTestId('tv-act-title')).toContainText(/GAME 08\s*Perfect Timing/i);
+  await settle(tv, 4000);
+  await show.shot(tv, 'g06a-13-act-three');
   await show.close();
 });
 

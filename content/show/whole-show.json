@@ -4,7 +4,8 @@
   "maxRules": 3,
   "bountyMax": 200,
   "disabledGames": [
-    "finish-that-lyric"
+    "finish-that-lyric",
+    "back-chat"
   ],
   "firstRule": {
     "title": "LEFT HAND ONLY",

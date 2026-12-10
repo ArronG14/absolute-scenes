@@ -23,7 +23,8 @@ import { Big, Bulbs, COBALT, CREAM, GOLD, Halftone, INK, NamePlate, PINK, RED, S
 export function joinUrl(view: { lanAddresses: string[]; sessionId: string; httpsPort?: number | null }): string {
   const isLocal = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname);
   const host = isLocal ? (view.lanAddresses[0] ?? location.hostname) : location.hostname;
-  // Phase 3.1: phones join over HTTPS when the laptop offers it (Back Chat needs their microphones).
+  // Phase 3.1: phones join over HTTPS only while an enabled game needs it (Back Chat microphones); the server
+  // sends httpsPort only then (lineup.ts → needsSecureContext). Otherwise the QR stays on plain http.
   if (view.httpsPort) return `https://${host}:${view.httpsPort}/play?s=${view.sessionId}`;
   const port = location.port ? `:${location.port}` : '';
   return `${location.protocol}//${host}${port}/play?s=${view.sessionId}`;

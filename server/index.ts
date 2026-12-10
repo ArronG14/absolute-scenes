@@ -42,6 +42,7 @@ import { MAX_UPLOAD_BYTES, clearClips, clipPath, deleteClip, ensureSimFixtures, 
 import { ensureTls } from './tls';
 import { canHear, type BcClipKind, type BcState } from '../src/engine/games/backChat/engine';
 import { SHOW_CONFIG } from '../src/config/show';
+import { needsSecureContext } from '../src/engine/lineup';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 3000);
@@ -75,6 +76,9 @@ const HTTPS_PORT = Number(process.env.QB_HTTPS_PORT ?? PORT + 443);
 const HTTPS_ON = process.env.QB_HTTPS !== '0';
 const MEDIA_REFS = Object.entries(modules).flatMap(([gameId, m]) => (m.media?.() ?? []).map((r) => ({ gameId, ...r })));
 const WHOLE = loadWholeShow(ROOT, TEST_TIMINGS);
+// Production amendment (10 Dec 2026): with Back Chat off nothing enabled needs a secure page on the phones,
+// so the join QR stays on plain http (no certificates). The HTTPS server still runs for re-enabling it.
+const SECURE_JOIN = needsSecureContext(WHOLE);
 const COPY = loadProductionCopy(ROOT);
 const IMMUNITY_WARNINGS = immunityWarnings(content, WHOLE);
 // Phase 3.3: the twelve production missions must be intact before the show can allocate them.
@@ -203,7 +207,7 @@ function sendState(c: Conn, e = env()) {
     connected: connectedContestants(),
     devices: devices(),
     lanAddresses: lanAddresses(),
-    httpsPort: tlsReady ? HTTPS_PORT : null,
+    httpsPort: tlsReady && SECURE_JOIN ? HTTPS_PORT : null,
   };
   send(c, { t: 'state', view: buildView(state, viewerFor(c), e, extras) });
 }
@@ -714,8 +718,12 @@ if (secureServer) {
   secureServer.listen(HTTPS_PORT, '0.0.0.0', () => {
     tlsReady = true;
     const lan = lanAddresses();
-    console.log('🔒 HTTPS (needed for Back Chat microphones on iPhones/iPad):');
-    for (const ip of lan) console.log(`   Phones & iPad: https://${ip}:${HTTPS_PORT}/   (trust once: http://${ip}:${PORT}/ca)`);
+    if (SECURE_JOIN) {
+      console.log('🔒 HTTPS (needed for Back Chat microphones on iPhones/iPad):');
+      for (const ip of lan) console.log(`   Phones & iPad: https://${ip}:${HTTPS_PORT}/   (trust once: http://${ip}:${PORT}/ca)`);
+    } else {
+      console.log(`🔒 HTTPS available on port ${HTTPS_PORT} but not needed: Back Chat is off, so phones and the iPad join over http (no certificate).`);
+    }
     console.log('');
     broadcast();
   });

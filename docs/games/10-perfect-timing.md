@@ -928,7 +928,7 @@ Legend: `[x]` verified by automated tests · `[~]` implemented, awaiting physica
 - Engine: `src/engine/games/perfectTiming/` (`engine.ts`, `content.ts`); shared helpers `src/shared/perfectTiming.ts` (target parsing, points, display precision, reveal timelines — the server uses the same durations to keep reveals "live").
 - Content/settings: `content/games/10-perfect-timing.json` (no questions, no media).
 - Clients: `src/client/games/perfectTiming/` (`PtTv.tsx` incl. the rules ready card, `PtHost.tsx`, `PtPlay.tsx`, `pt.css`); demo `pt` in `src/client/games/demos/demos.tsx` (4 steps — stopwatch only; the reaction test and Act II stay a surprise).
-- Lineup (final order, 10 Dec, with Outlasted): index **7**, display **Game 8**, after Name That Tune, closing Act II. Finish That Lyric is kept last and switched off. The second scheduled leaderboard follows Perfect Timing (`leaderboardAfter`). See `docs/games/11-outlasted.md` for the full order.
+- Lineup (final amendment, 10 Dec — `docs/21-final-amendment.md`): index **7**, display **Game 8**, **opening Act III** (after Name That Tune and the second leaderboard). No scheduled leaderboard follows Perfect Timing any more (supersedes the brief's "Move the second overall championship leaderboard to immediately after Perfect Timing"). Its internal LET'S UP THE ODDS escalation is unchanged.
 - Tests: `tests/unit/perfectTiming.test.ts` (21), `tests/e2e/perfectTiming.spec.ts` (Chromium + WebKit, screenshots `test-screens/pt-*`).
 
 ### Gameplay

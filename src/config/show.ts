@@ -45,31 +45,32 @@ export const SHOW_CONFIG = {
     { id: 'out-of-order', title: 'Out of Order', code: '3' },
     { id: 'shot-in-the-dark', title: 'A Shot in the Dark', code: '4' },
     { id: 'the-connection', title: 'The Connection', code: '5' },
-    // Final running order (10 Dec 2026): Outlasted (docs/games/11-outlasted.md) after The Connection, then Name That
-    // Tune and Perfect Timing (docs/games/10-perfect-timing.md) close Act II. Positions are array indexes saved in
-    // show state — use lineupIndex(id) rather than a number anywhere outside this list.
+    // Final running order (10 Dec 2026, amended): Outlasted (docs/games/11-outlasted.md) after The Connection, Name
+    // That Tune closes Act II, Perfect Timing (docs/games/10-perfect-timing.md) opens Act III. Positions are array
+    // indexes saved in show state — use lineupIndex(id) rather than a number anywhere outside this list.
     { id: 'outlasted', title: 'Outlasted', code: '6' },
     { id: 'name-that-tune', title: 'Name That Tune', code: '7' },
     { id: 'perfect-timing', title: 'Perfect Timing', code: '8' },
     { id: 'specialist-round', title: 'The Specialist Round', code: '9' },
     { id: 'blind-bet', title: 'The Blind Bet', code: '10' },
-    // Back Chat (Phase 3.1, docs/15-phase-3-1.md).
+    // Back Chat (Phase 3.1, docs/15-phase-3-1.md) is preserved but switched off (whole-show.json → disabledGames;
+    // production amendment 10 Dec 2026). Blind Bet is the last enabled game.
     { id: 'back-chat', title: 'Back Chat', code: '11' },
     // Finish That Lyric (06B) is preserved but switched off (whole-show.json → disabledGames), kept last.
     { id: 'finish-that-lyric', title: 'Finish That Lyric', code: '6B' },
   ] satisfies LineupEntry[],
-  /** Phase 2 §3: three on-screen acts. Subtitles are creative copy (delegated). */
+  /** Phase 2 §3: three on-screen acts (3–4–3 once Back Chat and 06B are off). Subtitles are creative copy (delegated). */
   acts: [
     { id: 'act1', numeral: 'I', title: 'Act One', subtitle: 'Questionable Beginnings', games: ['big-fat-quiz', 'bullshit-or-britain', 'out-of-order'] },
-    { id: 'act2', numeral: 'II', title: 'Act Two', subtitle: 'Things Get Personal', games: ['shot-in-the-dark', 'the-connection', 'outlasted', 'name-that-tune', 'perfect-timing'] },
-    { id: 'act3', numeral: 'III', title: 'Act Three', subtitle: 'No Way Back', games: ['specialist-round', 'blind-bet', 'back-chat', 'finish-that-lyric'] },
+    { id: 'act2', numeral: 'II', title: 'Act Two', subtitle: 'Things Get Personal', games: ['shot-in-the-dark', 'the-connection', 'outlasted', 'name-that-tune'] },
+    { id: 'act3', numeral: 'III', title: 'Act Three', subtitle: 'No Way Back', games: ['perfect-timing', 'specialist-round', 'blind-bet', 'back-chat', 'finish-that-lyric'] },
   ] satisfies ActConfig[],
   /**
    * Phase 2 §6: exactly two scheduled overall leaderboard reveals, after these games' round-end workflow.
    * A disabled game hands its leaderboard to the previous enabled game.
-   * The second one follows Perfect Timing, before the Specialist Round.
+   * The second one follows Name That Tune, closing Act II (the third standings reveal is the Grand Finale).
    */
-  leaderboardAfter: ['out-of-order', 'perfect-timing'],
+  leaderboardAfter: ['out-of-order', 'name-that-tune'],
 } as const;
 
 /** 0-based lineup position of a game (tests, tools): never hard-code a number. */

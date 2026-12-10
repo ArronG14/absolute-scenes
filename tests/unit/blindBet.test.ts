@@ -301,7 +301,9 @@ describe('Game 08 — main challenge', () => {
     expect(h.state.phase).toBe('roundEnd'); // round-winner celebration first
     h.host({ type: 'show.endRound' });
     expect(h.state.phase).toBe('transition');
-    expect(h.state.gameIndex).toBe(lineupIndex('back-chat'));
+    // Blind Bet is the last enabled game (Back Chat and 06B are off): past the end of the lineup = the awards.
+    expect(h.state.gameIndex).toBe(lineupIndex('finish-that-lyric') + 1);
+    expect(h.view({ role: 'host' }).production.primary.testid).toBe('host-start-awards');
   });
 });
 

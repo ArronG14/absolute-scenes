@@ -86,14 +86,14 @@ describe('Outlasted — content and matching', () => {
 });
 
 describe('Outlasted — lineup', () => {
-  it('eleven enabled games; Outlasted after The Connection; Act II ends with Perfect Timing; leaderboards after 3 and 8', () => {
+  it('ten enabled games; Outlasted after The Connection; Act II ends with Name That Tune; leaderboards after 3 and 7', () => {
     const h = harness();
     const lineup = h.view({ role: 'host' }).lineup as { id: string; code: string; implemented: boolean }[];
     expect(lineup.filter((x) => x.implemented).map((x) => `${x.code}:${x.id}`)).toEqual([
       '1:big-fat-quiz', '2:bullshit-or-britain', '3:out-of-order', '4:shot-in-the-dark', '5:the-connection', '6:outlasted',
-      '7:name-that-tune', '8:perfect-timing', '9:specialist-round', '10:blind-bet', '11:back-chat',
+      '7:name-that-tune', '8:perfect-timing', '9:specialist-round', '10:blind-bet',
     ]);
-    expect(leaderboardGames(wholeShow)).toEqual(['out-of-order', 'perfect-timing']);
+    expect(leaderboardGames(wholeShow)).toEqual(['out-of-order', 'name-that-tune']);
   });
 });
 

@@ -58,7 +58,8 @@ Screenshots for visual review land in `test-screens/` (git-ignored).
 - A manual kill/restart rehearsal on the real laptop (automated SIGKILL + restart is covered by `restart.spec.ts`).
 - Physical iPhone Safari (WebKit automation covers the engine, not real touch hardware, iOS keyboards or auto-lock).
 - Real touch drag feel in Game 03 on an actual phone.
-- Back Chat on the real kit: certificate profile + trust on each iPhone/iPad, microphone permission, recording in the room, private playback in headphones, TV reveal level; the 06A excerpts on the TV speakers.
+- Since 10 Dec Back Chat is OFF and the default show runs over plain http with no certificate (`tests/e2e/finalOrder.spec.ts` covers the non-secure LAN path in automated browsers). Real kit: Safari on the iPhones/iPad over http — photo picker, QR, set Auto-Lock to Never (Wake Lock is unavailable on http).
+- (If re-enabled) Back Chat on the real kit: certificate profile + trust on each iPhone/iPad, microphone permission, recording in the room, private playback in headphones, TV reveal level; the 06A excerpts on the TV speakers.
 - Phase 3.3 on the real kit: each phone's tour + briefing on a real iPhone (readability of the dossier), the 🤫 sheet during real rounds, a claim / emergency meeting / VAR from the iPad, whether the planted props are legible from the sofa and the memory-challenge sting levels, DECLASSIFIED on the TV.
 - Phase 3 on the real kit: a report sent from a phone mid-question (freeze + verdict from the iPad), a bounty claim, a power used from the phone inventory, the corner banners over each game's TV layout (they sit top-right; check nothing important is hidden), and the wheel/tutorial stings on the TV speakers.
 

@@ -245,6 +245,7 @@ test('Perfect Timing: reaction bonus, hidden stopwatches, Act II targets, both H
   await settle(tv, 3000);
   await shot(tv, '24-tv-round-winner');
   await hostBtn(host, 'host-round-continue').click();
-  // The second scheduled leaderboard comes straight after Perfect Timing.
-  await expect(host.getByTestId('host-leaderboard-due')).toBeVisible();
+  // Perfect Timing opens Act III: no scheduled leaderboard after it (the second one follows Name That Tune).
+  await expect(host.getByTestId('host-wheel')).toBeVisible();
+  await expect(host.getByTestId('host-leaderboard-due')).toHaveCount(0);
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lineupIndex } from '../../src/config/show';
+import { actOf, lineupIndex } from '../../src/config/show';
 import { harness, ptContent, wholeShow } from './helpers';
 import { playerAction, totals } from '../../src/engine/show';
 import { seedSims, simActions } from '../../src/engine/sims';
@@ -88,13 +88,14 @@ describe('Perfect Timing — helpers and content', () => {
 });
 
 describe('Perfect Timing — lineup', () => {
-  it('Perfect Timing is Game 8 (after Name That Tune, closing Act II); the second leaderboard follows it', () => {
+  it('Perfect Timing is Game 8, opening Act III after Name That Tune; no scheduled leaderboard follows it', () => {
     const h = harness();
     const lineup = h.view({ role: 'host' }).lineup as { id: string; code: string; implemented: boolean; disabled: boolean }[];
     expect(lineup[GAME_INDEX]).toMatchObject({ id: 'perfect-timing', code: '8', implemented: true });
     expect(lineup[GAME_INDEX - 1].id).toBe('name-that-tune');
     expect(lineup.find((x) => x.id === 'finish-that-lyric')).toMatchObject({ disabled: true, implemented: false });
-    expect(leaderboardGames(wholeShow)).toEqual(['out-of-order', 'perfect-timing']);
+    expect(leaderboardGames(wholeShow)).toEqual(['out-of-order', 'name-that-tune']);
+    expect(actOf('perfect-timing')?.id).toBe('act3');
   });
 });
 
@@ -453,7 +454,7 @@ describe('Perfect Timing — round end, both House Rules, safe checkpoints', () 
     // The phone offers the oldest one still to write first.
     expect(t.h.view({ role: 'player', contestantId: t.a }).social.privilege.bonus).toBe('perfect-timing:ff');
     t.h.host({ type: 'show.endRound' });
-    expect(t.h.state.production!.leaderboardDue).toBe('perfect-timing');
+    expect(t.h.state.production!.leaderboardDue).toBeNull(); // the second leaderboard follows Name That Tune
     expect(reachedChallenges('perfect-timing', { attempts: [{}], challenges: [{ n: 1 }, { n: 2 }] })).toEqual(['perfect-timing:fastest-finger', 'perfect-timing:challenge1', 'perfect-timing:challenge2']);
   });
 

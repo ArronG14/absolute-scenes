@@ -18,7 +18,7 @@ export interface WholeShowConfig {
   maxRules: number;
   /**
    * Phase 3.1: lineup ids left out of this show (the game stays in the code, content and tests).
-   * Default: ["finish-that-lyric"] (06B off). Remove it to restore 06B after 06A. Env override for tests:
+   * Default (10 Dec 2026): ["finish-that-lyric", "back-chat"]. Remove an id to restore that game. Env override for tests:
    * QB_DISABLED_GAMES (comma-separated; empty = none).
    */
   disabledGames?: string[];

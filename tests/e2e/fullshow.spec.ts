@@ -4,7 +4,8 @@ import { finishRound, hostAct, hostBtn, openShow, primary, runCeremony, type Sho
 import { spawnServer, waitHealthy, wport, wdir } from './server';
 
 /**
- * Phase 4.1 acceptance A — natural full-show progression on the DEFAULT show (06B off, eleven rounds incl. Outlasted and Perfect Timing):
+ * Phase 4.1 acceptance A — natural full-show progression on the DEFAULT show (whole-show.json → disabledGames: Back Chat
+ * and 06B off; ten rounds, 3–4–3 acts, leaderboards after Out of Order and Name That Tune, Blind Bet last):
  * registration (tour + briefing + I'M READY) → opening → every round with its Wheel of Chaos spun on the phones →
  * scheduled leaderboards → the awards → DECLASSIFIED → Night in Numbers → finale → credits.
  * Nobody uses an optional feature: no power, no report, no bounty, no mission claim, no emergency meeting —
@@ -14,15 +15,13 @@ test.use({ actionTimeout: 15_000 }); // a stuck click fails fast with a clear er
 
 const PORT = wport(3251);
 const DATA = wdir('data/e2e-full');
-const AAC = fs.readFileSync('tests/fixtures/audio/speech-aac.m4a').toString('base64');
 const BASE = `http://localhost:${PORT}`;
 
 let server: ReturnType<typeof spawnServer>;
 test.beforeAll(async () => {
   fs.rmSync(DATA, { recursive: true, force: true });
-  fs.mkdirSync(`${DATA}/private`, { recursive: true });
-  fs.writeFileSync(`${DATA}/private/back-chat-family.json`, JSON.stringify({ names: ['Fam Test Alpha', 'Fam Test Bravo', 'Fam Test Charlie'] }));
-  server = spawnServer(PORT, DATA, 'data/e2e-show-media', { QB_DISABLED_GAMES: 'finish-that-lyric' });
+  const off = (JSON.parse(fs.readFileSync('content/show/whole-show.json', 'utf8')).disabledGames as string[]).join(',');
+  server = spawnServer(PORT, DATA, 'data/e2e-show-media', { QB_DISABLED_GAMES: off });
   await waitHealthy(PORT);
 });
 test.afterAll(() => {
@@ -35,26 +34,6 @@ test.afterAll(() => {
 
 const read = (f: string) => JSON.parse(fs.readFileSync(`content/games/${f}`, 'utf8'));
 const g04 = read('04-a-shot-in-the-dark.json');
-
-async function giveTake(page: Page) {
-  await page.evaluate((b64) => {
-    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-    (globalThis as { __qbTestTake?: Blob }).__qbTestTake = new Blob([bytes], { type: 'audio/mp4' });
-  }, AAC);
-}
-async function record(page: Page) {
-  await page.getByTestId('bc-rec-start').click();
-  await page.waitForTimeout(300);
-  await page.getByTestId('bc-rec-stop').click();
-  await page.getByTestId('bc-rec-submit').click();
-}
-
-/** Back Chat guesser: ONE attempt, sent automatically on stop. */
-async function attempt(page: Page) {
-  await page.getByTestId('bc-rec-start').click();
-  await page.waitForTimeout(300);
-  await page.getByTestId('bc-rec-stop').click();
-}
 
 /** The Wheel of Chaos on the phones (the spin button appears by itself, on screen), then sealed. */
 async function spinWheel(show: Show) {
@@ -133,28 +112,7 @@ async function nextRound(show: Show) {
   await host.getByTestId('host-start-game').click();
 }
 
-/** A guesser picks a contestant champion; both record; the others skip their bets; the Host judges. */
-async function backChatTurn(show: Show, correct: boolean) {
-  const { players, host } = show;
-  let gi = -1;
-  for (let tries = 0; tries < 40 && gi < 0; tries++) {
-    for (let i = 0; i < 3; i++) if (await players[i].page.getByTestId('bc-phone-champion').isVisible().catch(() => false)) gi = i;
-    if (gi < 0) await show.tv.waitForTimeout(250);
-  }
-  expect(gi).toBeGreaterThanOrEqual(0);
-  const G = players[gi];
-  const others = players.filter((_, i) => i !== gi);
-  await G.page.getByTestId(`bc-champion-${['alise', 'keisha', 'keira'][players.indexOf(others[0])]}`).click();
-  await host.getByTestId('host-bc-seat-ready').click();
-  await record(others[0].page);
-  await attempt(G.page);
-  for (const o of others) await o.page.getByTestId('bc-skip-bet').click();
-  await host.getByTestId('host-bc-play-reveal').click();
-  await host.getByTestId(correct ? 'host-bc-correct' : 'host-bc-incorrect').click();
-  await host.getByTestId('host-bc-next').click();
-}
-
-test('Phase 4.1 natural full show: nine rounds, every wheel spun, no optional social play, awards → DECLASSIFIED → finale → credits @webkit', async ({ browser, browserName }) => {
+test('Phase 4.1 natural full show: ten rounds, every wheel spun, no optional social play, awards → DECLASSIFIED → finale → credits @webkit', async ({ browser, browserName }) => {
   test.setTimeout(1_200_000);
   const show = await openShow(browser, [
     { name: 'Lisey', colour: 'bubblegum' },
@@ -165,7 +123,6 @@ test('Phase 4.1 natural full show: nine rounds, every wheel spun, no optional so
   const [A, B, D] = players;
   const shot = (p: Page, n: string) => show.shot(p, `full-${browserName}-${n}`);
   await host.setViewportSize({ width: 1133, height: 744 });
-  for (const p of players) await giveTake(p.page);
 
   // ---- Opening, with the first wheel (seven demos, then the phones spin by themselves).
   await primary(host, /Start the show/);
@@ -293,7 +250,7 @@ test('Phase 4.1 natural full show: nine rounds, every wheel spun, no optional so
   }
   await finishRound(host);
 
-  // ---- Game 7 Name That Tune (Perfect Timing follows, then the leaderboard and Act III)
+  // ---- Game 7 Name That Tune (closes Act II; the second leaderboard and the Act III card follow)
   await nextRound(show);
   for (let i = 0; i < 23; i++) { // Name That Tune: 23 tracks (final pass)
     const p = players[i % 3];
@@ -306,12 +263,12 @@ test('Phase 4.1 natural full show: nine rounds, every wheel spun, no optional so
   }
   await finishRound(host);
 
-  // ---- Game 8 Perfect Timing: reaction test, seven stopwatches, Act II targets (the bonus House Rule is deferred)
+  // ---- Game 8 Perfect Timing opens Act III (leaderboard + act title on the way in): reaction test, stopwatches, targets
   await nextRound(show);
   await perfectTiming(show);
   await finishRound(host);
 
-  // ---- Game 9 Specialist Round (the Host's guest turn included; the scheduled leaderboard plays on the way in)
+  // ---- Game 9 Specialist Round (the Host's guest turn included; no scheduled leaderboard after Perfect Timing)
   await nextRound(show);
   for (const name of [A.name, B.name, D.name, 'Arron']) {
     await host.getByTestId(`host-spec-pick-${name}`).click();
@@ -325,7 +282,7 @@ test('Phase 4.1 natural full show: nine rounds, every wheel spun, no optional so
   await host.getByTestId('host-spec-leaderboard').click();
   await finishRound(host);
 
-  // ---- Game 08
+  // ---- Game 10 Blind Bet: the last game, straight into the closing sequence
   await nextRound(show);
   for (let i = 0; i < 10; i++) {
     const top = players[i % 3];
@@ -340,15 +297,6 @@ test('Phase 4.1 natural full show: nine rounds, every wheel spun, no optional so
     await host.getByTestId('host-bb-start').click();
     await host.getByTestId('host-bb-pass').click();
     await host.getByTestId('host-bb-next').click();
-  }
-  await finishRound(host);
-
-  // ---- Game 09 Back Chat: all twelve turns (recording, guessing and betting all appear on the phones by themselves).
-  await nextRound(show);
-  await expect(tv.getByTestId('bc-tv')).toBeVisible();
-  for (let turn = 0; turn < 12; turn++) {
-    await expect(host.getByTestId('host-bc-head')).toHaveAttribute('data-turn', String(turn));
-    await backChatTurn(show, turn % 2 === 0);
   }
   await finishRound(host);
 

@@ -4,7 +4,7 @@
  *
  * Final amendment (11 Dec, docs/28-final-production-amendments.md §2): a curated
  * twelve. Ids from the original eight are kept (saved profiles still resolve);
- * Tomato is now a true scarlet so it can't be mistaken for the Host's orange.
+ * Tomato is a true scarlet and Mint an emerald, well clear of the Host's turquoise.
  */
 export interface ContestantColour {
   id: string;
@@ -15,10 +15,10 @@ export interface ContestantColour {
 }
 
 /**
- * The Host's colour: the exact orange Outlasted has always given him (OL.orange, #ff6a13).
- * Reserved — never offered to a contestant (the engine refuses it too).
+ * The Host's colour: electric turquoise from his own logo (producer, 11 Dec — replaces the Outlasted
+ * orange first used). Reserved — never offered to a contestant (the engine refuses it too).
  */
-export const HOST_COLOUR: ContestantColour = { id: 'host', name: 'Host Orange', hex: '#FF6A13', ink: '#0B0C0F' };
+export const HOST_COLOUR: ContestantColour = { id: 'host', name: 'Electric Turquoise', hex: '#00DCC0', ink: '#0B0C0F' };
 
 /** What a contestant can pick at registration (in display order: a spectrum). */
 export const CONTESTANT_COLOURS: readonly ContestantColour[] = [
@@ -27,7 +27,8 @@ export const CONTESTANT_COLOURS: readonly ContestantColour[] = [
   { id: 'bubblegum', name: 'Bubblegum', hex: '#FF8FC0', ink: '#1A1714' },
   { id: 'sunflower', name: 'Sunflower', hex: '#F5B700', ink: '#1A1714' },
   { id: 'lime', name: 'Electric Lime', hex: '#A6D60F', ink: '#1A1714' },
-  { id: 'mint', name: 'Mint', hex: '#36C28A', ink: '#1A1714' },
+  // Mint is now a true emerald so it can't be mistaken for the Host's turquoise (id kept for saved profiles).
+  { id: 'mint', name: 'Emerald', hex: '#2DB84C', ink: '#1A1714' },
   { id: 'teal', name: 'Deep Teal', hex: '#0B7A7A', ink: '#FFFFFF' },
   { id: 'sky', name: 'Sky', hex: '#3DB4F2', ink: '#1A1714' },
   { id: 'cobalt', name: 'Cobalt', hex: '#2F4FD8', ink: '#FFFFFF' },

@@ -4,13 +4,13 @@ The producer's last authorised batch after the full 1 h 47 m rehearsal. **Featur
 
 ## §1 Host profile — automatic
 - Built from config (`whole-show.json`): actual name `hostFullName` (Arron Gill), display name `hostName` (**now "The Host"**), `profiles.host` theme (Calculated Chaos) and representing (Jamaica). The only input is his photo.
-- Colour: `HOST_COLOUR` (`src/shared/palette.ts`, id `host`) = **#FF6A13**, the exact `OL.orange` Outlasted always used for him; `OL.orange` now reads from it (one source). Reserved: never offered at registration and refused by the engine.
+- Colour: `HOST_COLOUR` (`src/shared/palette.ts`, id `host`) = **#00DCC0, electric turquoise** — the producer's correction (11 Dec, from his own logo), replacing the Outlasted orange (#FF6A13) first used. Outlasted keeps its own orange accent; only the Host's entries use his colour. Reserved: never offered at registration and refused by the engine.
 - Photo: the lobby desk's **"Your profile" card** (`HostProfileCard`, `src/client/host/Desk.tsx`) reuses the contestant photo pipeline (`preparePhoto` → `POST /api/portrait` with the host token → `show.hostPhoto`). Stored in show state (`ShowState.hostPortrait`, survives restarts and a rehearsal reset); allowed at any time. `hostPortraitOf()` (`src/engine/production.ts`) = his photo, else the optional owner-media portrait — used by overlays, awards, the intro card, Outlasted, Perfect Timing and the phones.
 - He gains no seat, standings, ledger entries or contestant awards (tested). The Specialist guest content now shows "The Host" in his colour.
 - His intro card keeps its original ink treatment (cinematic intros are frozen); it shows his photo once uploaded.
 
 ## §2 Contestant colours
-- Twelve curated colours (Scarlet, Raspberry, Bubblegum, Sunflower, Electric Lime, Mint, Deep Teal, Sky, Cobalt, Ultraviolet, Plum, Lavender), each with an ink of ≥ 4.5:1 contrast (unit-tested). Original ids kept, so saved profiles resolve; Tomato is now a true scarlet (so it can't be confused with the Host's orange). Tangerine is retired from the picker but still renders for older saves. Exclusivity unchanged (server refuses a taken colour).
+- Twelve curated colours (Scarlet, Raspberry, Bubblegum, Sunflower, Electric Lime, Emerald, Deep Teal, Sky, Cobalt, Ultraviolet, Plum, Lavender), each with an ink of ≥ 4.5:1 contrast (unit-tested). Original ids kept, so saved profiles resolve; Tomato is a true scarlet; Mint (id kept) is now an emerald #2DB84C, clear of the Host's turquoise; Deep Teal stays — much darker than his turquoise. Tangerine is retired from the picker but still renders for older saves. Exclusivity unchanged (server refuses a taken colour).
 
 ## §3 Game 04 — A Shot in the Dark
 - Values only (content JSON): placement **10 / 5 / 0**; precision ±1 **30**, ≤1% **15**, ≤3% **10**, ≤5% **5**. Max 40 a question, 400 a game. Tier identity is now positional (was keyed by point value).
@@ -24,7 +24,7 @@ The producer's last authorised batch after the full 1 h 47 m rehearsal. **Featur
 - Every contestant **strictly better** than his **valid** result gets **+5** (`beatHostPoints`, ledger key `perfect-timing:bth:<ff|cN>:<id>`, exactly once, undo-safe; up to 40 across eight). Matching doesn't count; ordinary winners and points are unchanged; he never scores.
 - A reveal waits for him. Recovery: reaction → *Close test* (marks him missing); stopwatch → *Skip my attempt* / *Restart mine*. A false start, missing tap or skipped attempt awards **no** Beat the Host bonus.
 - His timing inputs count as *playing* (`GameModule.isPlayAction`): they get a contestant's guards, so a held TV announcement never swallows his tap.
-- TV: his smaller orange benchmark stopwatch sits centrally above the (slightly scaled) row of three; the reveal counts it with theirs, shows his time and difference, "Beaten by N" / "Unbeaten!", and slams an orange **BEAT THE HOST +5** stamp on each qualifier. Reaction reveal: a dashed orange benchmark line through every lane plus his own benchmark lane. Demo step 5 explains it.
+- TV: his smaller turquoise benchmark stopwatch sits centrally above the (slightly scaled) row of three; the reveal counts it with theirs, shows his time and difference, "Beaten by N" / "Unbeaten!", and slams a turquoise **BEAT THE HOST +5** stamp on each qualifier. Reaction reveal: a dashed turquoise benchmark line through every lane plus his own benchmark lane. Demo step 5 explains it.
 
 ## §6 Game 10 — The Blind Bet
 - **Double stakes** (`stakeMultiplier: 2`): bidder ±2 × bid (sudden death too). The bid is still the number to name; nothing else changed.

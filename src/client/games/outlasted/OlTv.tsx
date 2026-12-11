@@ -16,8 +16,7 @@ import { useServerNow, type ShowClient } from '../../net/client';
  * stamp. The reveal is one short beat: contestants' answers together, the Host's 1.6 s later, then
  * SAFE/OUT. No answers are shown before the reveal (the TV only knows who has locked).
  */
-export const OL = { bg: '#121417', panel: '#1d2127', bone: '#efe6d2', orange: HOST_COLOUR.hex, // the Host's colour — the one source (final amendment §1)
-   safe: '#2fbf71', out: '#e23b2e', ink: '#0b0c0f', steel: '#8a93a3' } as const;
+export const OL = { bg: '#121417', panel: '#1d2127', bone: '#efe6d2', orange: '#ff6a13',  safe: '#2fbf71', out: '#e23b2e', ink: '#0b0c0f', steel: '#8a93a3' } as const;
 export const TIER: Record<string, { label: string; colour: string; ink: string }> = {
   easy: { label: 'Easy', colour: '#2fbf71', ink: OL.ink },
   medium: { label: 'Medium', colour: '#f5b700', ink: OL.ink },

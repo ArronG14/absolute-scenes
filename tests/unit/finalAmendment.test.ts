@@ -15,10 +15,10 @@ const contrast = (a: string, b: string) => {
 };
 
 describe('§1 the Host profile', () => {
-  it('his colour is the exact Outlasted host orange, from one source', () => {
-    expect(HOST_COLOUR.hex.toLowerCase()).toBe('#ff6a13');
-    expect(OL.orange).toBe(HOST_COLOUR.hex);
+  it('his colour is electric turquoise from his logo (#00DCC0); Outlasted keeps its own orange accent', () => {
+    expect(HOST_COLOUR.hex.toLowerCase()).toBe('#00dcc0');
     expect(colourById('host')).toBe(HOST_COLOUR);
+    expect(OL.orange).toBe('#ff6a13');
   });
 
   it('is automatic: name, display name, theme, representing, colour — only the photo is his to add; it persists', () => {

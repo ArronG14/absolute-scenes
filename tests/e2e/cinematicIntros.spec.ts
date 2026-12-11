@@ -13,10 +13,11 @@ const PORT = wport(3271);
 const DATA = wdir('data/e2e-alise');
 const REAL = 'media/show/introduce-alise.mp3';
 const REAL_K = 'media/show/introduce-keisha.mp3';
+const REAL_R = 'media/show/introduce-keira.mp3';
 
-test('Alise’s and Keisha’s cinematic introductions play over the real narrations and end in their reveals @webkit', async ({ browser, browserName }) => {
-  test.skip(!fs.existsSync(REAL) || !fs.existsSync(REAL_K), 'the owner’s narrations are not on this machine');
-  test.setTimeout(360_000);
+test('the three contestants’ cinematic introductions play over the real narrations and end in their reveals @webkit', async ({ browser, browserName }) => {
+  test.skip(![REAL, REAL_K, REAL_R].every((f) => fs.existsSync(f)), 'the owner’s narrations are not on this machine');
+  test.setTimeout(480_000);
   cleanData(DATA);
   const server = spawnServer(PORT, DATA, 'media/show', { QB_TEST_TIMINGS: '0' });
   try {
@@ -76,6 +77,27 @@ test('Alise’s and Keisha’s cinematic introductions play over the real narrat
     await expect(kseq).toHaveCount(0, { timeout: 5_000 });
     await expect(tv.getByTestId('intro-name')).toContainText('Keisha');
     await expect(players[1].page.getByTestId('ceremony-handover')).toBeVisible({ timeout: 20_000 });
+    await players[1].page.getByTestId('ceremony-handover').click();
+
+    // ---- Keira: a daydream over Hounslow, and the aircraft window blind.
+    const rseq = tv.getByTestId('keira-sequence');
+    const rat = async (sec: number) => expect.poll(async () => Number((await rseq.getAttribute('data-t')) ?? 0), { timeout: 70_000, intervals: [100] }).toBeGreaterThanOrEqual(sec);
+    await expect(tv.getByTestId('tv-ceremony')).toHaveAttribute('data-person', 'keira', { timeout: 15_000 });
+    await expect(rseq).toBeVisible({ timeout: 10_000 });
+    await rat(3.0);
+    await shot(tv, 'r01-number-three');
+    await rat(18.8);
+    await shot(tv, 'r02-latin');
+    expect(await rseq.textContent()).not.toMatch(/keira/i); // her name is the payoff
+    await rat(47.8);
+    await shot(tv, 'r03-barely-surviving');
+    await rat(53.6);
+    await expect(tv.getByTestId('intro-card')).toHaveCount(0); // the blind is still down
+    await rat(54.5);
+    await expect(tv.getByTestId('intro-card')).toHaveAttribute('data-theme', 'barely-surviving'); // the blind lifts onto her card
+    await shot(tv, 'r04-window');
+    await expect(rseq).toHaveCount(0, { timeout: 5_000 });
+    await expect(tv.getByTestId('intro-name')).toContainText('Keira');
     await show.close();
   } finally {
     kill9(server);

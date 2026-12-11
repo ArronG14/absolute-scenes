@@ -26,12 +26,14 @@ import type { ShowClient } from '../net/client';
 import { IntroCard } from './IntroCards';
 import { ALISE_DONE, AT as ALISE_AT, AliseSequence } from './intros/AliseIntro';
 import { KEISHA_DONE, AT as KEISHA_AT, KeishaSequence } from './intros/KeishaIntro';
+import { KEIRA_DONE, AT as KEIRA_AT, KeiraSequence } from './intros/KeiraIntro';
 import type { CeremonyPerson } from '../../shared/types';
 
 /** Bespoke cinematic introductions (11 Dec): each needs its real recording; the others keep the classic reveal. */
 const CINEMATICS: Record<string, { Seq: (props: { getPos: () => number; person: CeremonyPerson }) => ReactElement | null; name: number; nameEnd: number; done: number }> = {
   alise: { Seq: AliseSequence, name: ALISE_AT.name, nameEnd: ALISE_AT.nameEnd, done: ALISE_DONE },
   keisha: { Seq: KeishaSequence, name: KEISHA_AT.name, nameEnd: KEISHA_AT.nameEnd, done: KEISHA_DONE },
+  keira: { Seq: KeiraSequence, name: KEIRA_AT.name, nameEnd: KEIRA_AT.nameEnd, done: KEIRA_DONE },
 };
 import { setCeremonyStage } from './ceremonyStage';
 

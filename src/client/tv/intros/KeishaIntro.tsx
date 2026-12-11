@@ -11,6 +11,7 @@
  */
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { CeremonyPerson } from '../../../shared/types';
+import { inkOutline } from '../../design/outline';
 import { backOut, clamp, easeIn, easeInOut, easeOut, full, lerp, p, shake, useFrameTime, win } from './motion';
 
 /** Seconds into the narration (measured). */
@@ -86,7 +87,7 @@ const Bullet = ({ size, children = '2', bg = SUBWAY_RED, style }: { size: number
 
 /** Big condensed headline in the show's display face with an ink outline. */
 const Head = ({ children, size, colour = '#fff', style }: { children: ReactNode; size: number; colour?: string; style?: CSSProperties }) => (
-  <div className="display" style={{ fontSize: size, lineHeight: 0.92, textTransform: 'uppercase', textAlign: 'center', color: colour, textShadow: `0 ${size * 0.04}px 0 #000, 0 0 ${size * 0.25}px rgba(0,0,0,0.45)`, WebkitTextStroke: `${Math.max(2, size * 0.02)}px #000`, ...style }}>{children}</div>
+  <div className="display" style={{ fontSize: size, lineHeight: 0.92, textTransform: 'uppercase', textAlign: 'center', color: colour, textShadow: `${inkOutline(Math.max(3, size * 0.025), '#000', size * 0.04, 16)}, 0 0 ${size * 0.25}px rgba(0,0,0,0.45)`, ...style }}>{children}</div>
 );
 
 const Kick = ({ children, colour = '#fff', size = 34, style }: { children: ReactNode; colour?: string; size?: number; style?: CSSProperties }) => (

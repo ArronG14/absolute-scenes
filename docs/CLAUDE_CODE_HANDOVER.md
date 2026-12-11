@@ -279,7 +279,7 @@ Suspected / fragile:
 - The TV re-renders at 10 fps except the stopwatch reveal (rAF) — re-rendering the whole TV every frame made it lag behind the phones.
 
 ### Pitfalls (Phase 3)
-- Cinematic intros (`docs/24-alise-intro.md`, `docs/25-keisha-intro.md`): `src/client/tv/intros/<Name>Intro.tsx` (+ `motion.ts`), registered in `CINEMATICS` in `tv/Ceremony.tsx`, only with the real recording; timings in each file's `AT`. `cinematicIntros.spec` needs the git-ignored media (skips otherwise).
+- Cinematic intros (`docs/24-alise-intro.md`, `docs/25-keisha-intro.md`, `docs/26-keira-intro.md` — the latter holds Keira's recovered transcript): `src/client/tv/intros/<Name>Intro.tsx` (+ `motion.ts`), registered in `CINEMATICS` in `tv/Ceremony.tsx`, only with the real recording; timings in each file's `AT`. `cinematicIntros.spec` needs the git-ignored media (skips otherwise).
 - Host experience (`docs/23-host-experience.md`): major announcements hold (`OVERLAY_MS` minor-only, `MAJOR_ANNOUNCEMENTS` in `show.ts`); the host Forfeits section is `src/client/host/Forfeits.tsx` + `forfeitBook.ts` (a view, no ledger); the Host Action Dock and `Fold`/`usePref` live in `HostApp.tsx` / `shared.tsx`; e2e helpers `clearTv` / `clearAllTv`.
 - Wheel of Chaos odds: `WHEEL_ODDS` in `src/shared/chaos.ts` (six enabled powers, Executive Order 5 %, Above the Law disabled but kept) — `docs/22-production-acceptance.md`.
 - All Phase 3 state is `social.chaos` (`src/engine/chaos.ts`). Every confirmed rule break must go through `confirmOffence` (Above the Law, Partners) and every void/undo through `voidOffenceConsequences` — never push incidents directly.

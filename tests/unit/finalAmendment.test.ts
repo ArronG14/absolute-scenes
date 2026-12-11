@@ -66,3 +66,11 @@ describe('§2 the contestant palette', () => {
     void playerAction;
   });
 });
+
+describe('§1 the Host’s monogram', () => {
+  it('placeholders use his actual initials (AG), never "TH" from "The Host" — on every screen', () => {
+    const h = harness();
+    expect(h.view({ role: 'host' }).social.hostInitials).toBe('AG');
+    expect(h.view({ role: 'tv' }).social.hostInitials).toBe('AG');
+  });
+});

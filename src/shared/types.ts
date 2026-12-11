@@ -203,6 +203,7 @@ export interface HostView extends BaseView {
 /** Host: the whole social layer plus private stats (never sent to TV/phones). */
 export interface HostSocialView extends SocialState {
   hostName: string;
+  hostInitials: string;
   hostProfile: HostProfileView;
   maxRules: number;
   /** Phase 3: largest bounty reward the host may set. */
@@ -260,6 +261,8 @@ export interface TvSocialView {
   sfx: SocialState['sfx'];
   audio: SocialState['audio'];
   hostName: string;
+  /** The Host's monogram for photo placeholders: his actual name's initials ("AG"), never "The Host"'s. */
+  hostInitials: string;
   /** When the host rolled the opening trailer. */
   trailerAt: number | null;
   /** Phase 3: the active bounty and timed powers (corner banners), and the wheel scene. */
@@ -386,6 +389,7 @@ export interface PlayerSocialView {
   maxRules: number;
   /** Phase 3.1: the host's name and portrait (Back Chat: the host can be your champion). */
   hostName: string;
+  hostInitials: string;
   hostPortrait: string | null;
   immunity: number;
   privilege: RulePrivilege | null;

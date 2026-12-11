@@ -8,6 +8,7 @@
  *   current state are restored without user action.
  * - Estimates the server clock offset so countdowns/reveals line up.
  */
+import { setHostMonogram } from '../components/Portrait';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { ClientMessage, ServerMessage, ShowAction } from '../../shared/protocol';
 import type { AnyView, Role } from '../../shared/types';
@@ -217,6 +218,7 @@ export class ShowClient {
         this.update({ role: msg.role, error: null });
         return;
       case 'state':
+        setHostMonogram((msg.view as { social?: { hostInitials?: string } }).social?.hostInitials);
         this.update({ view: msg.view, role: msg.view.role, status: 'open' });
         return;
       case 'error':

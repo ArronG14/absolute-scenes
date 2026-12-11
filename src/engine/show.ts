@@ -1329,6 +1329,10 @@ const personCard = (whole: WholeShowConfig, id: string): PersonCard | null => {
   return c && typeof c === 'object' ? { representing: c.representing ?? '', theme: c.theme ?? '', icks: Array.isArray(c.icks) ? c.icks : [] } : null;
 };
 
+/** The Host's monogram from his ACTUAL name (Arron Gill → AG) — the display name "The Host" would give "TH". */
+export const hostInitialsOf = (whole: WholeShowConfig) =>
+  (whole.hostFullName ?? whole.hostName).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
+
 /** Final amendment §1: the Host's automatic profile — config supplies everything except the photo. */
 function hostProfileOf(state: ShowState, whole: WholeShowConfig): HostProfileView {
   const card = personCard(whole, 'host');
@@ -1434,6 +1438,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
         social: {
           ...soc,
           hostName: env.whole.hostName,
+          hostInitials: hostInitialsOf(env.whole),
           hostProfile: hostProfileOf(state, env.whole),
           maxRules: env.whole.maxRules,
           bountyMax: bountyMax(env.whole),
@@ -1494,6 +1499,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
           sfx: soc.sfx,
           audio: soc.audio,
           hostName: env.whole.hostName,
+          hostInitials: hostInitialsOf(env.whole),
           trailerAt: soc.trailerAt,
           chaos: {
             bounty: bountyView(state, soc, env.whole),
@@ -1576,6 +1582,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
           rules: soc.rules,
           maxRules: env.whole.maxRules,
           hostName: env.whole.hostName,
+          hostInitials: hostInitialsOf(env.whole),
           hostPortrait: hostPortraitOf(state, env.whole),
           immunity: immunityBalances(state, env.whole, !!env.rehearsal)[me.id]?.balance ?? 0,
           // A privilege only appears once the host has moved the round on to it (never before the reveal/spin).

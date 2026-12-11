@@ -5,9 +5,18 @@
  * (with a height chart behind, for the RULE BREAK! booking photo).
  */
 import { useState, type CSSProperties } from 'react';
-import { colourById } from '../../shared/palette';
+import { HOST_COLOUR, colourById } from '../../shared/palette';
 
 const INK = '#1a1714';
+
+/**
+ * The Host's monogram (his actual name's initials, e.g. "AG"), set from each view the server sends
+ * (`social.hostInitials`). Any portrait in the Host's colour — or named "The Host" — uses it, never "TH".
+ */
+let hostMonogram: string | null = null;
+export function setHostMonogram(m: string | null | undefined) {
+  if (m) hostMonogram = m;
+}
 
 export function colourOfId(id: string | null | undefined) {
   if (!id) return { hex: '#d9cfb8', ink: INK };
@@ -39,7 +48,8 @@ export function Portrait({
   const [broken, setBroken] = useState(false);
   const c = colourOfId(colour);
   const radius = shape === 'circle' ? '50%' : shape === 'square' ? size * 0.12 : 6;
-  const initials = name
+  const isHost = colour === HOST_COLOUR.id || (hostMonogram !== null && /^the host$/i.test(name.trim()));
+  const initials = isHost && hostMonogram ? hostMonogram : name
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)

@@ -16,7 +16,7 @@
  * host also has End applause / Replay / Hand over on the desk.
  */
 import { motion } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { IntroCueSheet, IntroReactionEvent } from '../../shared/production';
 import type { TvCeremonyView, TvView } from '../../shared/types';
 import { playCue, playVoice, stopVoice, voiceClock } from '../audio/showAudio';
@@ -24,6 +24,7 @@ import { Particles } from '../components/Particles';
 import { mediaUrl } from '../media/clips';
 import type { ShowClient } from '../net/client';
 import { IntroCard } from './IntroCards';
+import { ALISE_DONE, AT as ALISE_AT, AliseSequence } from './intros/AliseIntro';
 import { setCeremonyStage } from './ceremonyStage';
 
 /** When the recording is missing entirely: a short native beat so nothing waits 50 s in silence. */
@@ -85,10 +86,16 @@ function useNarrationClock(c: TvCeremonyView | null, client: ShowClient, sheet: 
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [playing, c?.instance]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!c) return -Infinity;
-  if (!playing) return Infinity;
-  const audio = usingAudio.current && fileUrl ? voiceClock(fileUrl) : null;
-  return audio ? audio.position : (client.now() - c.at - c.blackoutMs) / 1000;
+  // One reader for both the 15 fps cue checks and anything that animates every frame (Alise's sequence).
+  const read = useRef<() => number>(() => -Infinity);
+  read.current = () => {
+    if (!c) return -Infinity;
+    if (!playing) return Infinity;
+    const audio = usingAudio.current && fileUrl ? voiceClock(fileUrl) : null;
+    return audio ? audio.position : (client.now() - c.at - c.blackoutMs) / 1000;
+  };
+  const getPos = useCallback(() => read.current(), []);
+  return { pos: read.current(), getPos };
 }
 
 /** Sweeping theatre spotlights on black. `converge` pulls every beam onto the reveal position. */
@@ -148,7 +155,7 @@ export function TvCeremony({ view, client }: { view: TvView; client: ShowClient 
   // No recording at all: a short native beat (or the configured sheet if it's already that short, e.g. tests).
   const sheet: IntroCueSheet = !fileUrl ? (c?.cues && c.cues.duration <= NO_FILE.duration ? c.cues : { ...NO_FILE, applause: c?.cues?.applause ?? NO_FILE.applause }) : (c?.cues ?? DEFAULT_SHEET);
   const host = c?.number === null;
-  const pos = useNarrationClock(c, client, sheet, fileUrl);
+  const { pos, getPos } = useNarrationClock(c, client, sheet, fileUrl);
   const stage: CeremonyStageName = !c || c.step === 'hostReady' ? 'hostReady' : c.step === 'playing' ? stageAt(pos, sheet, host) : 'speech';
 
   // Music follows the stage (AudioDirector reads it); stings fire on live crossings only.
@@ -196,18 +203,24 @@ export function TvCeremony({ view, client }: { view: TvView; client: ShowClient 
 
   if (!c) return <div style={{ position: 'absolute', inset: 0, background: '#000' }} />;
   const revealed = stage === 'reveal' || stage === 'celebrate' || stage === 'speech';
-  const lights = stage === 'spotlights' || (revealed && c.step === 'playing' && pos < sheet.reveal + 1.2);
+  // Producer, 11 Dec: Alise's introduction is a choreographed motion-graphics sequence over her real recording,
+  // ending in a theatre-curtain reveal (the card appears behind the curtains just before they fly open). The cues
+  // reported to the server, the music and the host's controls are unchanged. Without the real file → as before.
+  const cinematic = c.person?.id === 'alise' && !host && c.step === 'playing' && !!fileUrl && sheet.duration >= ALISE_AT.nameEnd && pos < ALISE_DONE;
+  const cardShown = revealed && (!cinematic || pos >= ALISE_AT.name - 0.25);
+  const lights = !cinematic && (stage === 'spotlights' || (revealed && c.step === 'playing' && pos < sheet.reveal + 1.2));
   // Fresh = this TV is watching the reveal happen (animate in); otherwise the held composition appears settled.
   const fresh = c.step === 'playing' && pos - sheet.reveal < 3;
   const celebrate = stage === 'celebrate' || (c.step !== 'playing' && c.liveAt !== null && client.now() - c.liveAt < 2000);
   return (
     <div data-testid="tv-ceremony" data-stage={stage} data-instance={c.instance} data-person={c.person?.id ?? ''} style={{ position: 'absolute', inset: 0, background: '#000', overflow: 'hidden' }}>
-      {!revealed && <div data-testid="ceremony-black" style={{ position: 'absolute', inset: 0, background: '#000' }} />}
-      {revealed && c.person && (
+      {!revealed && !cinematic && <div data-testid="ceremony-black" style={{ position: 'absolute', inset: 0, background: '#000' }} />}
+      {cardShown && c.person && (
         <motion.div key={`card-${c.instance}`} initial={fresh ? { opacity: 0, filter: 'brightness(2.2)' } : false} animate={{ opacity: 1, filter: 'brightness(1)' }} transition={{ duration: 1.1 }} style={{ position: 'absolute', inset: 0 }}>
           <IntroCard p={c.person} fresh={fresh} />
         </motion.div>
       )}
+      {cinematic && c.person && <AliseSequence key={`alise-${c.instance}`} getPos={getPos} person={c.person} />}
       {lights && <SweepingLights count={host ? 7 : 5} converge={host ? pos >= (sheet.converge ?? sheet.reveal) || revealed : revealed} />}
       {revealed && stage === 'celebrate' && (
         <>

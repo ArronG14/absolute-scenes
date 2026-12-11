@@ -60,7 +60,7 @@ const extrude = (depth: number, side: string, outline: number) =>
   [inkOutline(outline, INK, 0, 16), ...Array.from({ length: depth }, (_, i) => `${i + 1}px ${i + 1}px 0 ${side}`), `${depth + 2}px ${depth + 2}px 0 ${INK}`].join(', ');
 
 /** Metallic display type: an extruded solid layer with a gradient face on top. */
-function MetalText({ children, size, face, side, depth = 10, outline = 6, style, testid, align = 'left' }: { children: string; size: number; face: string; side: string; depth?: number; outline?: number; style?: CSSProperties; testid?: string; align?: 'left' | 'center' }) {
+export function MetalText({ children, size, face, side, depth = 10, outline = 6, style, testid, align = 'left' }: { children: string; size: number; face: string; side: string; depth?: number; outline?: number; style?: CSSProperties; testid?: string; align?: 'left' | 'center' }) {
   const common: CSSProperties = { fontSize: size, lineHeight: 0.92, whiteSpace: 'nowrap', textTransform: 'uppercase', letterSpacing: '-0.01em', textAlign: align };
   return (
     <div data-testid={testid} style={{ position: 'relative', ...style }}>
@@ -70,8 +70,8 @@ function MetalText({ children, size, face, side, depth = 10, outline = 6, style,
   );
 }
 
-const GOLD_FACE = 'linear-gradient(180deg, #fff7cf 0%, #ffd86a 30%, #d49a1c 52%, #ffe9a0 64%, #b67a10 100%)';
-const GOLD_BAND = 'linear-gradient(135deg, #6e4a0c 0%, #ffe8a3 18%, #c48f1c 36%, #fff3bf 52%, #a8740f 70%, #ffd978 86%, #6e4a0c 100%)';
+export const GOLD_FACE = 'linear-gradient(180deg, #fff7cf 0%, #ffd86a 30%, #d49a1c 52%, #ffe9a0 64%, #b67a10 100%)';
+export const GOLD_BAND = 'linear-gradient(135deg, #6e4a0c 0%, #ffe8a3 18%, #c48f1c 36%, #fff3bf 52%, #a8740f 70%, #ffd978 86%, #6e4a0c 100%)';
 
 /** A 3D stage: perspective camera with a slow, small settle (never drifts during the speech). */
 function Stage3D({ children, fresh, from = { rotateY: -10, rotateX: 6, z: -400 } }: { children: ReactNode; fresh: boolean; from?: { rotateY: number; rotateX: number; z: number } }) {

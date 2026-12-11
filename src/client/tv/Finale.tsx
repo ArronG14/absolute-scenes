@@ -6,7 +6,7 @@
  *           → bass impact → the owner's finale trailer → back automatically.
  *   Act III The concealed podium; host reveals third; then the champion with
  *           the runner-up confirmed alongside.
- *   Act IV  OVERALL GRAND MOTHERFUCKING WINNER: gold-framed portrait from the
+ *   Act IV  GRAND CHAMPION: gold-framed portrait from the
  *           dark, metallic type, 3D trophy + crown, fireworks, cannons,
  *           volumetric light, a crescendo and excessive applause.
  * Then the final standings and the closing credits.
@@ -325,7 +325,7 @@ function Champion({ view, client }: { view: TvView; client: ShowClient }) {
       {/* camera push-in */}
       <motion.div initial={fresh ? { scale: 1.35 } : false} animate={{ scale: [1.0, 1.04, 1.0] }} transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }} style={full}>
         <motion.div initial={fresh ? { opacity: 0, y: -60, letterSpacing: '0.5em' } : false} animate={{ opacity: 1, y: 0, letterSpacing: '0.04em' }} transition={{ duration: 1.4 }} style={{ position: 'absolute', left: 0, right: 0, top: 26, textAlign: 'center' }}>
-          <div className="display" data-testid="tv-champion-title" style={{ ...goldText(96), textTransform: 'uppercase' }}>Overall grand motherfucking winner</div>
+          <div className="display" data-testid="tv-champion-title" style={{ ...goldText(96), textTransform: 'uppercase' }}>Grand Champion</div>
         </motion.div>
         <div style={{ position: 'absolute', left: 0, right: 0, top: 175, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 60 }}>
           <div style={{ marginRight: -40, zIndex: 2 }}>

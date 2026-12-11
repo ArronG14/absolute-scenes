@@ -40,6 +40,8 @@ test('Host experience: held announcements, the action dock, quick cards, one For
 
   // ---- A rule break from the dock: the TV holds it (alarm settles, no loop) until Clear TV is the big button.
   await host.getByTestId('host-fab-rule-break').click();
+  await expect(host.getByTestId('host-rb-who-Arron')).toHaveCount(0); // never his own name on his screen (11 Dec)
+  await expect(host.getByTestId('host-rb-sheet').locator('.quick-person')).toHaveCount(3); // the card pop-up's row
   await host.getByTestId('host-rb-who-Lisey').click();
   await host.getByTestId('host-rb-rule-1').click();
   await expect(overlay).toHaveAttribute('data-kind', 'ruleBreak');
@@ -68,9 +70,13 @@ test('Host experience: held announcements, the action dock, quick cards, one For
 
   // ---- Yellow card in two taps (dock → who).
   await host.getByTestId('host-fab-yellow').click();
+  // Quick reason: the short label fills the full, editable reason.
+  await host.getByTestId('host-quick-yellow-reason-chatting-shit').click();
+  await expect(host.getByTestId('host-quick-yellow-reason-text')).toHaveValue('Excessive shit-talking');
   await shot(host, '03-ipad-quick-yellow');
   await host.getByTestId('host-quick-yellow-K-Dawg').click();
   await expect(tv.getByTestId('ov-card')).toHaveAttribute('data-card', 'yellow');
+  await expect(tv.getByTestId('ov-card-reason')).toHaveText('Excessive shit-talking');
   await B.page.getByTestId('card-choose-shot').click();
   await tv.waitForTimeout(5500);
   await expect(tv.getByTestId('ov-card')).toBeVisible(); // held
@@ -81,8 +87,12 @@ test('Host experience: held announcements, the action dock, quick cards, one For
   await host.getByTestId('host-fab-red').click();
   await host.getByTestId('host-quick-red-Kiki').click();
   await expect(tv.getByTestId('tv-overlay')).toHaveCount(0); // nothing yet
+  // A custom reason, typed over a quick one.
+  await host.getByTestId('host-quick-red-reason-confirm-moving-mad').click();
+  await host.getByTestId('host-quick-red-reason-confirm-text').fill('Moving absolutely mad on the stairs');
   await host.getByTestId('host-quick-red-confirm').click();
   await expect(tv.getByTestId('ov-card')).toHaveAttribute('data-card', 'red');
+  await expect(tv.getByTestId('ov-card-reason')).toHaveText('Moving absolutely mad on the stairs');
   await D.page.getByTestId('card-choose-shots').click();
   await clearTv.click();
 
@@ -94,6 +104,7 @@ test('Host experience: held announcements, the action dock, quick cards, one For
   await host.getByTestId('host-ff-toggle-Kiki').click();
   await expect(host.getByTestId('host-ff-detail-Kiki').getByTestId('host-owed-Kiki')).toHaveCount(2);
   await expect(host.getByTestId('host-ff-detail-Kiki')).toContainText('Red card');
+  await expect(host.getByTestId('host-ff-detail-Kiki')).toContainText('Moving absolutely mad on the stairs'); // the full reason in the history
   await shot(host, '04-ipad-forfeits-expanded');
 
   // ---- Buy Your Freedom (10): settled automatically, a held announcement, in the history.
@@ -119,10 +130,19 @@ test('Host experience: held announcements, the action dock, quick cards, one For
 
   // ---- Points from the dock (selection + Apply = the existing safeguard); queued announcements in order.
   await host.getByTestId('host-fab-points').click();
-  await host.getByTestId('host-points-sheet').getByTestId('host-adjust-K-Dawg').click();
-  await host.getByTestId('host-points-sheet').getByTestId('host-adjust-5').click();
-  await host.getByTestId('host-points-sheet').getByTestId('host-adjust-apply').click();
+  const pts = host.getByTestId('host-points-sheet');
+  await expect(pts.locator('.quick-person')).toHaveCount(3);
+  await pts.getByTestId('host-adjust-K-Dawg').click();
+  await pts.getByTestId('host-adjust--5').click();
+  await expect(pts.getByTestId('host-adjust-reason-dickhead')).toBeVisible(); // deductions get their own reasons
+  await expect(pts.getByTestId('host-adjust-reason-generosity')).toHaveCount(0);
+  await pts.getByTestId('host-adjust-5').click();
+  await pts.getByTestId('host-adjust-reason-sportsmanship').click();
+  await expect(pts.getByTestId('host-adjust-reason-text')).toHaveValue('Good sportsmanship');
+  await shot(host, '06b-ipad-points-reasons');
+  await pts.getByTestId('host-adjust-apply').click();
   await expect(overlay).toHaveAttribute('data-kind', 'pointsAdjust');
+  await expect(tv.getByTestId('tv-overlay')).toContainText('Good sportsmanship');
   await hostAct(show, { type: 'social', action: { type: 'headmaster', loserId: 'keira', requestId: 'hx-hm' } });
   await tv.waitForTimeout(5000);
   await expect(overlay).toHaveAttribute('data-kind', 'pointsAdjust'); // the detention waits its turn

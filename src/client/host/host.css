@@ -1915,3 +1915,58 @@ html[data-tvhold='yes'] .host-actions::before {
   font-size: 14px;
   margin-bottom: 4px;
 }
+
+/* ---- dock pop-ups share the card pop-up's contestant row (11 Dec) */
+.quick-who-cream .quick-person {
+  background: #fff6dc;
+}
+.quick-who-yellow .quick-person {
+  background: #ffd23f;
+}
+.quick-who-red .quick-person {
+  background: #ffd9d4;
+}
+.quick-person[aria-pressed='true'] {
+  outline: 5px solid var(--ink);
+  outline-offset: -9px;
+  background: var(--sunflower);
+}
+.quick-person:disabled {
+  opacity: 0.5;
+}
+.quick-host-mark {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  background: var(--ink);
+  font-size: 30px;
+}
+.reason-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.reason-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.reason-chip {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  touch-action: manipulation;
+}
+.reason-chip[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--cream);
+}

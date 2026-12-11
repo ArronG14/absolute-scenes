@@ -5,7 +5,7 @@ import { POWERS } from '../../shared/chaos';
 import { CARD_OPTIONS, type CardColour } from '../../shared/cards';
 import type { HostView, RulePrivilege } from '../../shared/types';
 import type { ShowClient } from '../net/client';
-import { Fold, useAction } from './shared';
+import { Fold, PersonRow, ReasonPicker, useAction } from './shared';
 
 /**
  * Host Chaos Panel (docs/10-whole-show.md §6, §8, §10): RULE BREAK! in exactly
@@ -40,7 +40,8 @@ export function RuleBreakFlow({ view, client, onDone, startOpen = false }: { vie
   // Phase 4.1: who caught them (default: the Host himself) and, with a bounty on the offender, claim it or not.
   const [by, setBy] = useState<string>(HOST_ID);
   const [asBounty, setAsBounty] = useState(false);
-  const people = [...view.contestants.map((c) => ({ id: c.id, name: c.name, colour: c.colour })), { id: HOST_ID, name: s.hostName, colour: 'ink' }];
+  // 11 Dec: the Host never sees his own name as an offender on his own screens (as a contestant never sees hers).
+  const people = view.contestants.map((c) => ({ id: c.id, name: c.name, colour: c.colour, portrait: c.portrait }));
   const close = () => {
     setStep('closed');
     setWho(null);
@@ -66,15 +67,7 @@ export function RuleBreakFlow({ view, client, onDone, startOpen = false }: { vie
         <b>{step === 'who' ? 'Who broke a rule?' : `${people.find((p) => p.id === who)?.name} broke…`}</b>
         <button className="btn btn-small btn-ghost" data-testid="host-rule-break-cancel" onClick={close}>Cancel</button>
       </div>
-      {step === 'who' && (
-        <div className="chaos-grid">
-          {people.map((p) => (
-            <button key={p.id} className="chaos-person" data-testid={`host-rb-who-${p.name}`} style={{ background: p.colour === 'ink' ? '#1a1714' : colourById(p.colour).hex, color: p.colour === 'ink' ? '#f5ecd7' : colourById(p.colour).ink }} onClick={() => { setWho(p.id); setStep('rule'); }}>
-              {p.name}
-            </button>
-          ))}
-        </div>
-      )}
+      {step === 'who' && <PersonRow people={people} testid={(p) => `host-rb-who-${p.name}`} onPick={(id) => { setWho(id); setStep('rule'); }} />}
       {step === 'rule' && who !== HOST_ID && (
         <div className="chaos-caught" data-testid="host-rb-caught">
           <span className="label">Caught by</span>
@@ -113,13 +106,7 @@ export function HeadmasterFlow({ view, client, startOpen = false, onDone }: { vi
   return (
     <div className="chaos-flow" data-testid="host-headmaster-flow">
       <div className="chaos-flow-head"><b>Who was last?</b><button className="btn btn-small btn-ghost" onClick={() => setOpen(false)}>Cancel</button></div>
-      <div className="chaos-grid">
-        {view.contestants.map((c) => (
-          <button key={c.id} className="chaos-person" data-testid={`host-hm-${c.name}`} style={{ background: colourById(c.colour).hex, color: colourById(c.colour).ink }} onClick={() => { void social({ type: 'headmaster', loserId: c.id, requestId: rid() }); setOpen(false); }}>
-            {c.name}
-          </button>
-        ))}
-      </div>
+      <PersonRow people={view.contestants} testid={(c) => `host-hm-${c.name}`} onPick={(id) => { void social({ type: 'headmaster', loserId: id, requestId: rid() }); setOpen(false); }} />
     </div>
   );
 }
@@ -467,6 +454,9 @@ function IntermissionReason({ client, current }: { client: ShowClient; current: 
 }
 
 const PRESETS = [1, 5, 10, 20];
+/** Quick reasons for manual points (producer, 11 Dec): short label → the full reason shown on the TV. */
+const AWARD_REASONS: [string, string][] = [['Generosity', 'Host’s generosity'], ['Performance', 'Exceptional performance'], ['Entertainment', 'Outstanding entertainment'], ['Initiative', 'Showing initiative'], ['Sportsmanship', 'Good sportsmanship']];
+const DEDUCT_REASONS: [string, string][] = [['Attitude', 'Excessive attitude'], ['Conduct', 'Unsportsmanlike conduct'], ['Time wasting', 'Wasting the host’s time'], ['Disrespect', 'Disrespecting the host'], ['Dickhead', 'Being a dickhead']];
 
 const CARD_REASONS = ['Questioning the Supreme Authority', 'Excessive attitude', 'Disrespecting the host', 'Unnecessary commentary', 'Bringing the game into disrepute'];
 
@@ -562,13 +552,7 @@ export function PointsAdjust({ view, client, onDone }: { view: HostView; client:
   return (
     <section className="chaos-section" data-testid="host-points">
       <div className="label">Points · host’s discretion (overall championship only)</div>
-      <div className="chaos-grid">
-        {view.contestants.map((c) => (
-          <button key={c.id} className="chaos-person" aria-pressed={who === c.id} data-testid={`host-adjust-${c.name}`} style={{ background: colourById(c.colour).hex, color: colourById(c.colour).ink, outline: who === c.id ? '4px solid #1a1714' : undefined }} onClick={() => setWho(c.id)}>
-            {c.name}
-          </button>
-        ))}
-      </div>
+      <PersonRow people={view.contestants} selected={who} testid={(c) => `host-adjust-${c.name}`} onPick={setWho} />
       <div className="chaos-row" style={{ flexWrap: 'wrap' }}>
         {PRESETS.flatMap((n) => [n, -n]).sort((a, b) => b - a).map((n) => (
           <button key={n} className={`btn btn-small ${n > 0 ? 'btn-correct' : 'btn-incorrect'}`} aria-pressed={!custom && amount === n} data-testid={`host-adjust-${n}`} style={{ outline: !custom && amount === n ? '3px solid #1a1714' : undefined }} onClick={() => { setAmount(n); setCustom(''); }}>
@@ -577,7 +561,8 @@ export function PointsAdjust({ view, client, onDone }: { view: HostView; client:
         ))}
         <input className="field chaos-input" inputMode="numeric" placeholder="±custom" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^0-9-]/g, ''))} style={{ maxWidth: 100 }} data-testid="host-adjust-custom" />
       </div>
-      <input className="field chaos-input" placeholder="Reason (default: Because the host said so)" maxLength={80} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="host-adjust-reason" />
+      {/* 11 Dec: quick reasons that follow the sign — awards or deductions — filling the editable reason. */}
+      <ReasonPicker options={valid && value < 0 ? DEDUCT_REASONS : AWARD_REASONS} value={reason} onChange={setReason} maxLength={80} placeholder="Reason (default: Because the host said so)" testid="host-adjust-reason" />
       <button className="btn btn-primary btn-block" data-testid="host-adjust-apply" disabled={busy || !who || !valid} onClick={async () => { const ok = await social({ type: 'adjustPoints', contestantId: who, amount: value, reason, requestId: rid() }); setReason(''); setCustom(''); if (ok) onDone?.(); }}>
         Apply {valid ? (value > 0 ? `+${value}` : `−${-value}`) : ''} {who ? `to ${view.contestants.find((c) => c.id === who)?.name}` : ''}
       </button>

@@ -9,10 +9,9 @@ import { useWakeLock } from '../components/useWakeLock';
 import { CLIENT_GAMES } from '../games/registry';
 import { useShowClient, type ConnStatus, type ShowClient } from '../net/client';
 import './host.css';
-import { useAction, usePref } from './shared';
+import { PersonRow, ReasonPicker, useAction, usePref } from './shared';
 import { CaseVerdicts, ChaosPanel, HeadmasterFlow, PointsAdjust, RuleBreakFlow, RuleProposals } from './ChaosPanel';
 import { ForfeitsPanel } from './Forfeits';
-import { Portrait } from '../components/Portrait';
 import { CARD_OPTIONS } from '../../shared/cards';
 import { SecretDesk } from './SecretDesk';
 import { createPortal } from 'react-dom';
@@ -189,6 +188,9 @@ function HostDock({ view, client, dock, chaos, onChaos, sheet, onSheet }: { view
   );
 }
 
+/** Quick card reasons (producer, 11 Dec): short label → the full reason shown on the TV and in the history. */
+const CARD_QUICK_REASONS: [string, string][] = [['Attitude', 'Excessive attitude'], ['Dickhead', 'Being a dickhead'], ['Chatting shit', 'Excessive shit-talking'], ['Disrespect', 'Disrespecting the host'], ['Moving mad', 'Moving absolutely mad']];
+
 /**
  * Yellow card in two taps (Yellow → who); a red card adds one confirmation. The same issueCard action as the
  * Chaos Panel's full cards section (reason optional there; here the standard "No explanation required.").
@@ -196,9 +198,10 @@ function HostDock({ view, client, dock, chaos, onChaos, sheet, onSheet }: { view
 function QuickCard({ colour, view, client, onDone }: { colour: 'yellow' | 'red'; view: HostView; client: ShowClient; onDone: () => void }) {
   const act = useAction(client);
   const [who, setWho] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
   const red = colour === 'red';
   const issue = async (id: string) => {
-    if (await act.run({ type: 'social', action: { type: 'issueCard', colour, contestantId: id, reason: '', requestId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}` } as never })) onDone();
+    if (await act.run({ type: 'social', action: { type: 'issueCard', colour, contestantId: id, reason, requestId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}` } as never })) onDone();
   };
   const name = (id: string) => view.contestants.find((c) => c.id === id)?.name ?? '';
   return (
@@ -210,17 +213,15 @@ function QuickCard({ colour, view, client, onDone }: { colour: 'yellow' | 'red';
       {!view.social.cardsOpen ? (
         <div className="note">Cards can be shown once Game 01 starts.</div>
       ) : !who ? (
-        <div className="quick-who">
-          {view.contestants.map((c) => (
-            <button key={c.id} className="quick-person" data-testid={`host-quick-${colour}-${c.name}`} disabled={act.busy} onClick={() => (red ? setWho(c.id) : void issue(c.id))}>
-              <Portrait src={c.portrait} name={c.name} colour={c.colour} size={64} border={3} shadow={false} />
-              <span>{c.name}</span>
-            </button>
-          ))}
-        </div>
+        <>
+          {/* 11 Dec: optional quick reason (editable) — then one tap on who; no reason = "No explanation required." */}
+          <ReasonPicker options={CARD_QUICK_REASONS} value={reason} onChange={setReason} maxLength={90} placeholder="Offence (optional — or type your own)" testid={`host-quick-${colour}-reason`} />
+          <PersonRow people={view.contestants} tone={red ? 'red' : 'yellow'} disabled={act.busy} testid={(c) => `host-quick-${colour}-${c.name}`} onPick={(id) => (red ? setWho(id) : void issue(id))} />
+        </>
       ) : (
         <div className="stack">
           <p style={{ margin: 0, fontWeight: 700 }}>Show {name(who)} a RED card? Their choice: {CARD_OPTIONS.red.map((o) => o.label).join(' · ')}.</p>
+          <ReasonPicker options={CARD_QUICK_REASONS} value={reason} onChange={setReason} maxLength={90} placeholder="Offence (optional — or type your own)" testid="host-quick-red-reason-confirm" />
           <button className="btn btn-xl btn-block quick-red-confirm" data-testid="host-quick-red-confirm" disabled={act.busy} onClick={() => void issue(who)}>🟥 Show {name(who)} the red card</button>
           <button className="btn btn-small btn-block" onClick={() => setWho(null)}>◀ Someone else</button>
         </div>

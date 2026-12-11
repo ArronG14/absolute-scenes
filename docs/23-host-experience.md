@@ -464,3 +464,27 @@ I want to concentrate on entertaining the room, not navigating software.
 - [x] Previous amendments re-verified: wheel odds/pool, intro-card nickname, cards explainer → wheel (unit + browser).
 
 Verification (10 Dec): typecheck clean; 384 unit tests (new `hostExperience.test.ts`); production build; browser, Chromium + WebKit: new `hostExperience.spec` (held rule break with settled alarm, Clear TV prominence and size, reconnect while held, two-tap yellow, red confirmation, forfeit rows/counts/history, freedom −10 takeover, points from the dock, queued announcements in order, preferences after reload, left/right/bottom docks, iPad Mini landscape + portrait, iPhone fallback) plus the updated `cards`, `directorsCut`, `phase3`, `phase33`, `phase41`, `phase42`, `wholeShow`, `game02`, `outlasted`, `phase31`, `phase21`, `finalOrder` specs — all green in both browsers (wholeShow / phase42 also had stale expectations from the earlier running-order and cards-explainer changes, now fixed). `phase2.spec` fails at its finale champion-stage timing check — **also on the previous commit (pre-existing, unrelated)**. Not run: the full-show suite (not yet updated for held announcements). **Physical iPad Mini / iPhone / TV not yet seen.**
+
+## Refinements (11 Dec) — Host Action Dock
+
+Producer's brief (summary of the agreed items; text kept in the conversation record): (1) both card pop-ups offer
+five quick reasons — Attitude → Excessive attitude · Dickhead → Being a dickhead · Chatting shit → Excessive
+shit-talking · Disrespect → Disrespecting the host · Moving mad → Moving absolutely mad — filling an editable field
+(custom text allowed); (2) manual points get quick reasons that follow the sign — awarding: Generosity → Host’s
+generosity · Performance → Exceptional performance · Entertainment → Outstanding entertainment · Initiative → Showing
+initiative · Sportsmanship → Good sportsmanship; deducting: Attitude → Excessive attitude · Conduct → Unsportsmanlike
+conduct · Time wasting → Wasting the host’s time · Disrespect → Disrespecting the host · Dickhead → Being a dickhead —
+custom amounts and reasons kept; (3) Rule break, Headmaster and Points use the card pop-up's side-by-side contestant
+row; (4) the Host's own name is not offered as an offender on his screens ("only removed for me, as Keisha would
+not see her own name and Alise would not see hers"); the Host stays the default reporter and contestants can still
+be credited.
+
+- [x] `PersonRow` / `ReasonPicker` (`src/client/host/shared.tsx`), used by the dock's yellow/red cards (reason chips
+  on the who step and on the red confirmation), Rule break, Headmaster and Points (dock and Chaos Panel alike).
+  Card reasons reach the TV, the card history and the Forfeits section (the obligation's "why"); points reasons
+  reach the TV takeover. No server change: cards and points already took a free-text reason.
+- [x] No Host in the host's rule-break offender list (dock and Chaos Panel). Server reporting, verdict, bounty and
+  statistics mechanics unchanged.
+- Verified: typecheck, unit tests, build; `hostExperience.spec` (chips fill the field, custom reason on a red card,
+  the reason on the TV and in the history, award vs deduct chips, three-across rows, no Host), `cards.spec`,
+  `wholeShow.spec` — Chromium + WebKit.

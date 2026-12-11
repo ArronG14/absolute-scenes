@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ShowAction } from '../../shared/protocol';
 import type { ShowClient } from '../net/client';
+import { Portrait } from '../components/Portrait';
 
 /** Wraps an async action with in-flight state and error toast. Prevents double-taps. */
 export function useAction(client: ShowClient) {
@@ -86,5 +87,42 @@ export function Fold({ id, title, defaultOpen, badge, attention = false, forceOp
       </button>
       {open && <div className="fold-body">{children}</div>}
     </section>
+  );
+}
+
+// ---------------------------------------------------------------- dock pop-up building blocks (11 Dec)
+
+export type PickPerson = { id: string; name: string; colour: string; portrait: string | null };
+
+/**
+ * The contestant row from the card pop-ups — portraits side by side, one tap each — reused by every dock pop-up
+ * (Rule break, Headmaster, Points) so they all look and work the same.
+ */
+export function PersonRow({ people, onPick, selected = null, testid, tone = 'cream', disabled = false }: { people: PickPerson[]; onPick: (id: string) => void; selected?: string | null; testid: (p: PickPerson) => string; tone?: 'cream' | 'yellow' | 'red'; disabled?: boolean }) {
+  return (
+    <div className={`quick-who quick-who-${tone}`}>
+      {people.map((c) => (
+        <button key={c.id} type="button" className="quick-person" aria-pressed={selected === c.id} data-testid={testid(c)} disabled={disabled} onClick={() => onPick(c.id)}>
+          {c.colour === 'ink' ? <span className="quick-host-mark" aria-hidden>🎤</span> : <Portrait src={c.portrait} name={c.name} colour={c.colour} size={64} border={3} shadow={false} />}
+          <span>{c.name}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Quick-select reasons: a short label fills the FULL reason into the editable field below (which can be typed over). */
+export function ReasonPicker({ options, value, onChange, maxLength, placeholder, testid }: { options: [string, string][]; value: string; onChange: (v: string) => void; maxLength: number; placeholder: string; testid: string }) {
+  return (
+    <div className="reason-picker" data-testid={testid}>
+      <div className="reason-chips">
+        {options.map(([label, full]) => (
+          <button key={label} type="button" className="reason-chip" aria-pressed={value === full} data-testid={`${testid}-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`} onClick={() => onChange(value === full ? '' : full)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <input className="field chaos-input" value={value} maxLength={maxLength} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} data-testid={`${testid}-text`} />
+    </div>
   );
 }

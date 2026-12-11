@@ -63,12 +63,16 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   await A.page.getByTestId('rules-close').click();
   await expect(A.page.getByTestId('rules-sheet')).toHaveCount(0);
 
-  // ---- RULE BREAK! in exactly three taps (the host can offend too) → TV alarm → exact restore.
+  // ---- RULE BREAK! in exactly three taps → TV alarm → exact restore. (11 Dec: the Host's own name is never offered
+  // to him as an offender on his screens.)
   await tv.waitForTimeout(7500); // the first-rule proclamation finishes
   await expect(overlay(tv)).toHaveCount(0);
-  await ruleBreak(host, 'Arron');
+  await host.getByTestId('host-side').getByTestId('host-rule-break').click();
+  await expect(host.getByTestId('host-rb-who-Arron')).toHaveCount(0);
+  await host.getByTestId('host-rule-break-cancel').click();
+  await ruleBreak(host, B.name);
   await expect(overlay(tv)).toHaveAttribute('data-kind', 'ruleBreak');
-  await expect(tv.getByTestId('ov-offender')).toHaveText('Arron');
+  await expect(tv.getByTestId('ov-offender')).toHaveText(B.name);
   await settle(tv, 700);
   await show.shot(tv, 'ws-03-rule-break');
   await tv.waitForTimeout(5000);

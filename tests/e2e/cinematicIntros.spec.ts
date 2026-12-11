@@ -12,10 +12,11 @@ import { cleanData, kill9, spawnServer, waitHealthy, wdir, wport } from './serve
 const PORT = wport(3271);
 const DATA = wdir('data/e2e-alise');
 const REAL = 'media/show/introduce-alise.mp3';
+const REAL_K = 'media/show/introduce-keisha.mp3';
 
-test('Alise’s cinematic introduction plays over the real narration and ends in the curtain reveal @webkit', async ({ browser, browserName }) => {
-  test.skip(!fs.existsSync(REAL), 'the owner’s narration is not on this machine');
-  test.setTimeout(240_000);
+test('Alise’s and Keisha’s cinematic introductions play over the real narrations and end in their reveals @webkit', async ({ browser, browserName }) => {
+  test.skip(!fs.existsSync(REAL) || !fs.existsSync(REAL_K), 'the owner’s narrations are not on this machine');
+  test.setTimeout(360_000);
   cleanData(DATA);
   const server = spawnServer(PORT, DATA, 'media/show', { QB_TEST_TIMINGS: '0' });
   try {
@@ -53,6 +54,28 @@ test('Alise’s cinematic introduction plays over the real narration and ends in
     await shot(tv, '07-card');
     // The ceremony carries on exactly as before: applause, then her live moment and the handover from her phone.
     await expect(players[0].page.getByTestId('ceremony-handover')).toBeVisible({ timeout: 20_000 });
+    await players[0].page.getByTestId('ceremony-handover').click();
+
+    // ---- Keisha: New York, an organised mess, and the 2 train.
+    const kseq = tv.getByTestId('keisha-sequence');
+    const kat = async (sec: number) => expect.poll(async () => Number((await kseq.getAttribute('data-t')) ?? 0), { timeout: 60_000, intervals: [100] }).toBeGreaterThanOrEqual(sec);
+    await expect(tv.getByTestId('tv-ceremony')).toHaveAttribute('data-person', 'keisha', { timeout: 15_000 });
+    await expect(kseq).toBeVisible({ timeout: 10_000 });
+    await kat(2.8);
+    await shot(tv, 'k01-number-two');
+    await kat(26.5);
+    await shot(tv, 'k02-national-emergency');
+    expect(await kseq.textContent()).not.toMatch(/keisha/i); // her name is the payoff
+    await kat(42.9);
+    await shot(tv, 'k03-organised-mess');
+    await kat(48.9);
+    await expect(tv.getByTestId('intro-card')).toHaveCount(0); // the train hasn't opened yet
+    await kat(49.9);
+    await expect(tv.getByTestId('intro-card')).toHaveAttribute('data-theme', 'organised-mess'); // the doors open onto her card
+    await shot(tv, 'k04-doors-open');
+    await expect(kseq).toHaveCount(0, { timeout: 5_000 });
+    await expect(tv.getByTestId('intro-name')).toContainText('Keisha');
+    await expect(players[1].page.getByTestId('ceremony-handover')).toBeVisible({ timeout: 20_000 });
     await show.close();
   } finally {
     kill9(server);

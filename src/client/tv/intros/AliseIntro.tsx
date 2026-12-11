@@ -11,11 +11,12 @@
  *
  * Phrase timings (speech-energy alignment of the recording, 11 Dec): see `AT` below.
  */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { CeremonyPerson } from '../../../shared/types';
 import { Glossy3D } from '../../components/Glossy3D';
 import { colourOfId } from '../../components/Portrait';
 import { GOLD_BAND, GOLD_FACE, MetalText } from '../IntroCards';
+import { backOut, clamp, easeIn, easeInOut, easeOut, full, lerp, p, shake, useFrameTime, win } from './motion';
 
 /** Seconds into the narration (measured). */
 export const AT = {
@@ -58,28 +59,6 @@ export const AT = {
 /** The curtains are fully open (and this layer gives way to the card) by here. */
 export const ALISE_DONE = 47.6;
 
-// ---------------------------------------------------------------- timeline helpers
-
-const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-/** 0→1 progress of t through [a, b]. */
-const p = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
-const easeOut = (x: number) => 1 - Math.pow(1 - x, 3);
-const easeIn = (x: number) => x * x * x;
-const easeInOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
-const backOut = (x: number) => {
-  const c = 1.9;
-  return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2);
-};
-/** Fade in over `fin` from `a`, fade out over `fout` ending at `b`. */
-const win = (t: number, a: number, b: number, fin = 0.35, fout = 0.35) => Math.min(p(t, a, a + fin), 1 - p(t, b - fout, b));
-const lerp = (a: number, b: number, x: number) => a + (b - a) * x;
-/** A small decaying shake after an impact at `at` (px). */
-const shake = (t: number, at: number, amp = 10, len = 0.35) => {
-  const k = t - at;
-  if (k < 0 || k > len) return 0;
-  return Math.sin(k * 80) * amp * (1 - k / len);
-};
-
 const INK = '#0b0806';
 const CREAM = '#fff4dc';
 const GOLD = '#e9c46a';
@@ -87,22 +66,6 @@ const DEEP_GOLD = '#b8860b';
 const SERIF = "'DM Serif Display', Georgia, serif";
 const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
 const SANS = "'Helvetica Neue', Helvetica, Arial, sans-serif";
-const full: CSSProperties = { position: 'absolute', inset: 0 };
-
-/** Reads the narration clock every animation frame. */
-function useFrameTime(getPos: () => number) {
-  const [t, setT] = useState(getPos);
-  useEffect(() => {
-    let raf = 0;
-    const loop = () => {
-      setT(getPos());
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, [getPos]);
-  return t;
-}
 
 const Layer = ({ o = 1, style, children }: { o?: number; style?: CSSProperties; children: ReactNode }) =>
   o <= 0.001 ? null : <div style={{ ...full, opacity: o, ...style }}>{children}</div>;

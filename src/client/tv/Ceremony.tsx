@@ -16,7 +16,7 @@
  * host also has End applause / Replay / Hand over on the desk.
  */
 import { motion } from 'motion/react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import type { IntroCueSheet, IntroReactionEvent } from '../../shared/production';
 import type { TvCeremonyView, TvView } from '../../shared/types';
 import { playCue, playVoice, stopVoice, voiceClock } from '../audio/showAudio';
@@ -25,6 +25,14 @@ import { mediaUrl } from '../media/clips';
 import type { ShowClient } from '../net/client';
 import { IntroCard } from './IntroCards';
 import { ALISE_DONE, AT as ALISE_AT, AliseSequence } from './intros/AliseIntro';
+import { KEISHA_DONE, AT as KEISHA_AT, KeishaSequence } from './intros/KeishaIntro';
+import type { CeremonyPerson } from '../../shared/types';
+
+/** Bespoke cinematic introductions (11 Dec): each needs its real recording; the others keep the classic reveal. */
+const CINEMATICS: Record<string, { Seq: (props: { getPos: () => number; person: CeremonyPerson }) => ReactElement | null; name: number; nameEnd: number; done: number }> = {
+  alise: { Seq: AliseSequence, name: ALISE_AT.name, nameEnd: ALISE_AT.nameEnd, done: ALISE_DONE },
+  keisha: { Seq: KeishaSequence, name: KEISHA_AT.name, nameEnd: KEISHA_AT.nameEnd, done: KEISHA_DONE },
+};
 import { setCeremonyStage } from './ceremonyStage';
 
 /** When the recording is missing entirely: a short native beat so nothing waits 50 s in silence. */
@@ -206,8 +214,9 @@ export function TvCeremony({ view, client }: { view: TvView; client: ShowClient 
   // Producer, 11 Dec: Alise's introduction is a choreographed motion-graphics sequence over her real recording,
   // ending in a theatre-curtain reveal (the card appears behind the curtains just before they fly open). The cues
   // reported to the server, the music and the host's controls are unchanged. Without the real file → as before.
-  const cinematic = c.person?.id === 'alise' && !host && c.step === 'playing' && !!fileUrl && sheet.duration >= ALISE_AT.nameEnd && pos < ALISE_DONE;
-  const cardShown = revealed && (!cinematic || pos >= ALISE_AT.name - 0.25);
+  const cine = c.person && !host ? CINEMATICS[c.person.id] : undefined;
+  const cinematic = !!cine && c.step === 'playing' && !!fileUrl && sheet.duration >= cine.nameEnd && pos < cine.done;
+  const cardShown = revealed && (!cinematic || pos >= cine!.name - 0.25);
   const lights = !cinematic && (stage === 'spotlights' || (revealed && c.step === 'playing' && pos < sheet.reveal + 1.2));
   // Fresh = this TV is watching the reveal happen (animate in); otherwise the held composition appears settled.
   const fresh = c.step === 'playing' && pos - sheet.reveal < 3;
@@ -220,7 +229,7 @@ export function TvCeremony({ view, client }: { view: TvView; client: ShowClient 
           <IntroCard p={c.person} fresh={fresh} />
         </motion.div>
       )}
-      {cinematic && c.person && <AliseSequence key={`alise-${c.instance}`} getPos={getPos} person={c.person} />}
+      {cinematic && cine && c.person && <cine.Seq key={`cine-${c.instance}`} getPos={getPos} person={c.person} />}
       {lights && <SweepingLights count={host ? 7 : 5} converge={host ? pos >= (sheet.converge ?? sheet.reveal) || revealed : revealed} />}
       {revealed && stage === 'celebrate' && (
         <>

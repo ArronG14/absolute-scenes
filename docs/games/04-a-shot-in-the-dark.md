@@ -84,6 +84,9 @@ Before live use: verify all factual answers with reliable source links, confirm 
 - [x] Next only after results. No manual grading. Answer never exposed before reveal.
 
 ## §5 Scoring (locked)
+
+> **Final amendment (11 Dec, `docs/28-final-production-amendments.md` §3) — values only, mechanics unchanged:** placement closest **+10**, second **+5**, furthest 0; precision ±1 **+30**, ≤1% **+15**, ≤3% **+10**, ≤5% **+5**. Max **40**/question, **400**/player. The old values below are kept as the original record. The answer reveal now opens with a magnitude-free scramble (no digit count, commas or decimals) before the real reels settle.
+
 - [x] Rank valid guesses by |guess − answer|: closest +3, second +1, furthest 0.
 - [x] Tie rule **approved 7 Dec 2026**: equal errors share placement and skip occupied ranks (1, 1, 3). With only two valid guesses: +3 / +1.
 - [x] Missing guess = 0 and excluded from ranking.

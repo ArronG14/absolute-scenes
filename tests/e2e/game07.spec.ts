@@ -141,7 +141,7 @@ test('Game 07: four timed turns, instant judging, expiry final question, undo, g
   await show.shot(tv, 'g07-07-clean-sweep');
   for (const f of [tvFrames, ...players.map((p) => p.frames)]) expect(f.join('')).not.toContain('Test guest question');
   await openDrawer(host);
-  await expect(host.getByTestId('host-scores')).not.toContainText('Arron');
+  await expect(host.getByTestId('host-scores')).not.toContainText('The Host');
   await host.getByRole('button', { name: /^Hide/ }).click();
   await hostBtn(host, 'host-spec-next').click();
 

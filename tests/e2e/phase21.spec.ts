@@ -139,7 +139,7 @@ test('Phase 2.1: contestant-led opening ceremony, three phones, no host action u
       [
         { name: 'Lisey', colour: 'bubblegum' },
         { name: 'K-Dawg', colour: 'teal' },
-        { name: 'Kiki', colour: 'tangerine' },
+        { name: 'Kiki', colour: 'sky' },
       ],
       { baseURL: `http://localhost:${PORT}`, photos, quotes: [longQuote, 'Second place is just first loser.', 'I have read the rules. Once. Possibly.'] },
     );

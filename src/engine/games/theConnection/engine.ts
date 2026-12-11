@@ -31,7 +31,10 @@ export interface ConnRun {
   /** Hints revealed (0–2); only after all three clues. */
   hints: number;
   buzzerOpen: boolean;
-  /** After an incorrect judgement, buzzers stay closed until the host reopens them (or reveals more). */
+  /**
+   * Legacy: before the final amendment an incorrect judgement waited for the Host's Reopen. Incorrect now
+   * reopens the eligible buzzers itself; this stays only so saved shows (and their Reopen button) still work.
+   */
   awaitingReopen: boolean;
   winner: string | null;
   buzzedAt: number | null;
@@ -252,8 +255,11 @@ export function createTheConnection(content: ConnContent): GameModule<ConnState>
           run.buzzPoints = null;
           run.buzzStage = null;
           run.status = 'live';
-          run.buzzerOpen = false;
-          run.awaitingReopen = true; // host reopens after commentary
+          // Final amendment (11 Dec): the remaining eligible contestants' buzzers reopen at once — no Reopen step.
+          // A clue-frozen contestant can't buzz until the next clue; a timed freeze lapses on its own. When
+          // everyone is clue-frozen, buzzers stay shut and the next clue (or hint) opens them, as before.
+          run.buzzerOpen = Object.entries(run.freezes).some(([, f]) => f?.type !== 'clue' || run.clues >= f.untilClue);
+          run.awaitingReopen = false;
           return { undoLabel: `Marked ${ctx.nameOf(winner)} incorrect` };
         }
         case 'revealAnswer':

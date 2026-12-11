@@ -77,6 +77,11 @@ export interface GameModule<S = unknown> {
   live?: (state: S, now: number) => boolean;
   /** Host actions that may only run while nothing is shown over the game on the TV (Perfect Timing reveals). */
   needsClearTv?: (action: { type: string; [k: string]: unknown }) => boolean;
+  /**
+   * Final amendment §5: a host action that is the Host PLAYING (his own timing input), not running the game.
+   * It gets a contestant's guards (pause / freeze / held moment) — a held announcement never swallows his tap.
+   */
+  isPlayAction?: (action: { type: string; [k: string]: unknown }) => boolean;
   /** True while the game is at a point where its bonus House Rule may be written (Perfect Timing). */
   ruleWindow?: (state: S) => boolean;
   /** Round participants outside the championship (Game 07 guest) with their round score. */

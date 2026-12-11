@@ -1246,3 +1246,22 @@
   display: flex;
   justify-content: center;
 }
+
+/* Blind Bet predictions (final amendment §6): support vs disbelief, unmistakable at a glance. */
+.bb-pred-q { font-size: 34px; text-align: center; text-transform: uppercase; }
+.bb-pred {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%;
+  padding: 14px 12px; border: var(--line) solid var(--ink); border-radius: var(--radius-s);
+  box-shadow: 4px 4px 0 var(--ink); font: inherit; text-align: center; cursor: pointer;
+}
+.bb-pred-back { background: #36c28a; color: #1a1714; }
+.bb-pred-bs { background: #e8352c; color: #fff; }
+.bb-pred-none { background: #e9e1cf; color: #1a1714; }
+.bb-pred[aria-pressed='true'] { outline: 5px solid var(--ink); outline-offset: 3px; transform: rotate(-1.5deg) scale(1.02); }
+.bb-pred[aria-pressed='false'] { opacity: 0.85; }
+.bb-pred-emoji { font-size: 40px; line-height: 1; }
+.bb-pred-title { font-size: 30px; text-transform: uppercase; line-height: 1; }
+.bb-pred-line { font-weight: 800; }
+.bb-pred-odds { display: flex; flex-direction: column; font-size: 15px; font-weight: 700; }
+.bb-pred-odds b { font-size: 18px; }
+.bb-pred-locked { padding: 24px 12px; }

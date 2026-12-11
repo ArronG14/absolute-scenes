@@ -288,7 +288,7 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
         break;
       }
       const tie = r.winners.length > 1;
-      if (tie && !r.drawAt) {
+      if (tie && !r.drawAt && r.ruleMaker) {
         cueText = cue('roundRevealed');
         primary = btn('Spin for the House Rule ▶', { type: 'show.roundDraw' }, 'host-round-draw');
       } else if (r.ruleMaker && r.stage !== 'rule') {

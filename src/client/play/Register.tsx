@@ -80,7 +80,7 @@ function MyDetails({ view }: { view: PlayerView }) {
 }
 
 /** Square-crops, orients and shrinks a photo on the phone (≈720 px JPEG), so uploads are small and EXIF-free. */
-async function preparePhoto(file: File): Promise<Blob> {
+export async function preparePhoto(file: File): Promise<Blob> {
   let bmp: ImageBitmap | HTMLImageElement;
   try {
     bmp = await createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions);

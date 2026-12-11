@@ -114,18 +114,18 @@ describe('Game 07 — performance titles and achievements (cosmetic)', () => {
 });
 
 describe('Game 07 — participants and setup', () => {
-  it('three contestants plus the guest; Alise gets Friends by name; guest colour never clashes', () => {
-    const t = setup({ names: [['Keisha', 'tomato'], ['Alise', 'tangerine'], ['Sam', 'mint']] });
+  it('three contestants plus the guest; Alise gets Friends by name; the guest wears the reserved Host colour', () => {
+    const t = setup({ names: [['Keisha', 'tomato'], ['Alise', 'cobalt'], ['Sam', 'mint']] });
     const ps = t.g().participants;
     expect(ps.map((p: { name: string; subject: string }) => `${p.name}:${p.subject}`)).toEqual([
       'Keisha:Keeping Up with the Kardashians',
       'Alise:Friends',
       'Sam:Victorious',
-      'Arron:Arsenal',
+      'The Host:Arsenal',
     ]);
     const guest = ps.find((p: { guest: boolean }) => p.guest);
     expect(guest.id).toBe(GUEST_ID);
-    expect(guest.colour).not.toBe('tangerine'); // preferred colour taken by a contestant
+    expect(guest.colour).toBe('host'); // final amendment §1: reserved for him, so it can never clash
   });
   it('host can swap subjects before the first turn only', () => {
     const t = setup();
@@ -295,7 +295,7 @@ describe('Game 07 — turns', () => {
     t.h.game({ type: 'showLeaderboard' });
     const lb = t.tv().leaderboard;
     expect(lb.map((r: { name: string; rank: number; guest: boolean }) => [r.name, r.rank, r.guest])).toEqual([
-      ['Arron', 1, true],
+      ['The Host', 1, true],
       ['Alice', 2, false],
       ['Bob', 2, false],
       ['Dee', 4, false],

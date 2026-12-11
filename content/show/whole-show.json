@@ -1,8 +1,9 @@
 {
-  "hostName": "Arron",
+  "hostName": "The Host",
   "hostFullName": "Arron Gill",
   "maxRules": 3,
   "bountyMax": 200,
+  "noHouseRuleAfter": ["blind-bet"],
   "disabledGames": [
     "finish-that-lyric",
     "back-chat"

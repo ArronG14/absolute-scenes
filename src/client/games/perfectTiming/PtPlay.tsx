@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PtPlayerView } from '../../../engine/games/perfectTiming/engine';
+import type { PtBase, PtPlayerView, PtSelf } from '../../../engine/games/perfectTiming/engine';
+
+/** What the shared timing screens need: the game plus the participant's own slice (a phone, or the Host's desk). */
+export type PtSelfView = PtBase & PtSelf;
 import { PT_MIN_RED_MS, decimalsFor, formatTarget, parseTarget, pointsFor, secs } from '../../../shared/perfectTiming';
 import type { PlayerView } from '../../../shared/types';
 import { audioContext } from '../../design/sound';
@@ -66,7 +69,7 @@ const send = (client: ShowClient, action: Record<string, unknown>) => client.act
 /** First time this page showed the red screen for an attempt (a reload restarts the local 5 s minimum). */
 const redSeen = new Map<number, { perf: number; server: number }>();
 
-function Reaction({ g, client, name }: { g: PtPlayerView; client: ShowClient; name: (id: string | null | undefined) => string }) {
+export function Reaction({ g, client, name }: { g: PtSelfView; client: ShowClient; name: (id: string | null | undefined) => string }) {
   const r = g.myReact;
   const a = g.ff.attempt;
   const [green, setGreen] = useState<{ n: number; at: number } | null>(null);
@@ -98,10 +101,16 @@ function Reaction({ g, client, name }: { g: PtPlayerView; client: ShowClient; na
   const result = r.result ?? (local && local.n === n ? { falseStart: local.kind === 'false', ms: null } : null);
   if (a.revealedAt !== null && r.result) {
     const won = a.winners.includes(g.me);
+    const beat = a.beatHost.includes(g.me);
     return (
       <div className="pt-full pt-done" data-testid="pt-react-result">
         <div className="display pt-huge">{r.result.ms !== null ? `${r.result.ms} ms` : r.result.falseStart ? 'False start' : 'No tap'}</div>
-        <div className="display pt-mid">{won ? (a.kind === 'main' ? `Fastest! +${g.ff.points}` : 'You win the tie-breaker!') : a.winners.length ? `${a.winners.map(name).join(' & ')} ${a.winners.length > 1 ? 'tied' : 'was faster'}` : 'Nobody scored'}</div>
+        {g.me === 'host' ? (
+          <div className="display pt-mid">{a.beatHost.length ? `Beaten by ${a.beatHost.map(name).join(' & ')}` : 'Nobody beat you'}</div>
+        ) : (
+          <div className="display pt-mid">{won ? (a.kind === 'main' ? `Fastest! +${g.ff.points}` : 'You win the tie-breaker!') : a.winners.length ? `${a.winners.map(name).join(' & ')} ${a.winners.length > 1 ? 'tied' : 'was faster'}` : 'Nobody scored'}</div>
+        )}
+        {beat && <div className="display pt-mid pt-bth" data-testid="pt-beat-host">You beat the Host! +{g.settings.beatHostPoints}</div>}
       </div>
     );
   }
@@ -156,7 +165,7 @@ interface Local {
 /** Per challenge + restart, so a re-render never loses the running interval. */
 const watches = new Map<string, Local>();
 
-function StopwatchPhone({ g, client, name }: { g: PtPlayerView; client: ShowClient; name: (id: string | null | undefined) => string }) {
+export function StopwatchPhone({ g, client, name }: { g: PtSelfView; client: ShowClient; name: (id: string | null | undefined) => string }) {
   const c = g.challenge!;
   const w = g.myWatch;
   const now = useServerNow(client, 250);
@@ -192,16 +201,23 @@ function StopwatchPhone({ g, client, name }: { g: PtPlayerView; client: ShowClie
   const target = <div className="pt-target" data-testid="pt-phone-target"><span>Target</span> <b>{formatTarget(c.hundredths)} s</b> <span>· {c.points} pts</span></div>;
 
   if (c.revealedAt !== null) {
-    const r = c.results?.find((x) => x.pid === g.me);
-    const all = (c.results ?? []).flatMap((x) => (x.ms === null ? [] : [x.ms, x.diff!]));
+    const isHost = g.me === 'host';
+    const r = isHost ? c.host : c.results?.find((x) => x.pid === g.me);
+    const all = [...(c.results ?? []), ...(c.host ? [c.host] : [])].flatMap((x) => (x.ms === null ? [] : [x.ms, x.diff!]));
     const dp = decimalsFor(all);
     const won = c.winners.includes(g.me);
+    const beat = c.beatHost.includes(g.me);
     return (
       <div className="pt-full pt-done" data-testid="pt-sw-result">
         {target}
         <div className="display pt-huge">{r?.ms != null ? `${secs(r.ms, dp)} s` : '—'}</div>
         {r?.diff != null && <div className="display pt-mid">{r.diff === 0 ? 'Spot on!' : `${secs(r.diff, dp)} s ${r.ms! < c.targetMs ? 'early' : 'late'}`}</div>}
-        <div className="display pt-mid">{won ? `You win ${c.points}!` : c.winners.length ? `${c.winners.map(name).join(' & ')} ${c.winners.length > 1 ? 'tie' : 'wins'}` : 'Nobody scores'}</div>
+        {isHost ? (
+          <div className="display pt-mid">{c.beatHost.length ? `Beaten by ${c.beatHost.map(name).join(' & ')}` : 'Nobody beat you'}</div>
+        ) : (
+          <div className="display pt-mid">{won ? `You win ${c.points}!` : c.winners.length ? `${c.winners.map(name).join(' & ')} ${c.winners.length > 1 ? 'tie' : 'wins'}` : 'Nobody scores'}</div>
+        )}
+        {beat && <div className="display pt-mid pt-bth" data-testid="pt-beat-host">You beat the Host! +{g.settings.beatHostPoints}</div>}
       </div>
     );
   }

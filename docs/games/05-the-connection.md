@@ -132,7 +132,7 @@ All eleven questions are main-round questions, not reserves. Preserve the exact 
 
 ## §2 Incorrect answers and freezing (locked)
 - [x] Wrong after clue 1 → frozen until clue 2; wrong after clue 2 → frozen until clue 3; wrong after clue 3 or either hint → frozen for 10 s (server timestamp).
-- [x] Host manually reopens eligible buzzers after an incorrect judgement (never automatic).
+- [x] ~~Host manually reopens eligible buzzers after an incorrect judgement (never automatic).~~ **Superseded by the final amendment (11 Dec, `docs/28-final-production-amendments.md` §4):** Incorrect freezes the contestant and reopens every remaining eligible buzzer at once — no Reopen step. If everyone is clue-frozen the buzzers stay shut until the next clue/hint (existing progression); timed freezes lapse with the window open. The legacy `reopen` action/button survive only for saved shows (unit + e2e tested).
 - [x] Timed freezes expire independently; a thawed contestant can only buzz while the window is open and nobody holds it.
 - [x] Multiple simultaneous freezes; hints never clear timed freezes; unlimited attempts after clue 3; no deductions.
 - [x] All frozen: host can reveal the next clue or wait for timed freezes.

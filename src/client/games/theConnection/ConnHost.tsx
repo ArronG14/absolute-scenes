@@ -131,7 +131,7 @@ export function ConnHost({ view, client, children, undo }: Props) {
                 </div>
               );
             })}
-            {run.status === 'live' && <div className="host-status">{run.awaitingReopen ? 'Buzzers locked — reopen when ready (or reveal more).' : run.buzzerOpen ? '🔔 Buzzers open' : ''}</div>}
+            {run.status === 'live' && <div className="host-status">{run.awaitingReopen ? 'Buzzers locked — reopen when ready (or reveal more).' : run.buzzerOpen ? (run.attempts.length ? '🔔 Buzzers open (reopened automatically for everyone not frozen)' : '🔔 Buzzers open') : '🧊 Everyone is frozen — reveal the next clue'}</div>}
           </section>
         )}
         {children}

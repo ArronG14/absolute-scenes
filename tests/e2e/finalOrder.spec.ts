@@ -133,6 +133,8 @@ test('Default show over plain http: ten games, no Back Chat/06B, no certificate 
     await p.page.waitForTimeout(120);
     await down(p, 'pt-react');
   }
+  await expect(host.getByTestId('host-pt-play').getByTestId('pt-react')).toHaveAttribute('data-state', 'go', { timeout: 12_000 });
+  await host.getByTestId('host-pt-play').getByTestId('pt-react').dispatchEvent('pointerdown'); // Beat the Host
   await expect(tv.getByText('The results are in')).toBeVisible();
   await hostBtn(host, 'host-pt-ff-reveal').click();
   for (const n of ['Lisey', 'K-Dawg', 'Kiki']) await expect(tv.getByTestId(`pt-react-ms-${n}`)).toContainText('ms', { timeout: 10_000 });

@@ -78,6 +78,7 @@ export type ShowAction =
   | { type: 'show.practice' }
   | { type: 'show.endPractice' }
   | { type: 'show.resetProfile'; contestantId: string }
+  | { type: 'show.hostPhoto'; portrait: string | null }
   | { type: 'show.houseRules' }
   | { type: 'show.announceFirstRule' }
   /** The Host's Disciplinary Powers explainer (after the House Rules, before the first wheel). */

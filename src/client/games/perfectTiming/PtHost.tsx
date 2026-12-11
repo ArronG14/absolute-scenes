@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import type { PtHostView, PtWatchStatus } from '../../../engine/games/perfectTiming/engine';
-import { colourById } from '../../../shared/palette';
+import { HOST_COLOUR, colourById } from '../../../shared/palette';
 import { decimalsFor, formatTarget, parseTarget, pointsFor, secs } from '../../../shared/perfectTiming';
 import type { HostView } from '../../../shared/types';
 import { ActionBar, useAction } from '../../host/shared';
 import { useServerNow, type ShowClient } from '../../net/client';
+import { Reaction, StopwatchPhone } from './PtPlay';
+import './pt.css';
 
 type Props = { view: HostView; client: ShowClient; children?: ReactNode; undo?: ReactNode };
 
@@ -30,7 +32,7 @@ export function PtHost({ view, client, children, undo }: Props) {
   const [adminValue, setAdminValue] = useState('');
   if (!g) return null;
   const game = (action: { type: string; [k: string]: unknown }) => act.run({ type: 'game', action });
-  const who = (pid: string | null | undefined) => (pid === 'host' ? { name: view.social.hostName, hex: '#f7cd68' } : { name: view.contestants.find((c) => c.id === pid)?.name ?? '—', hex: colourById(view.contestants.find((c) => c.id === pid)?.colour).hex });
+  const who = (pid: string | null | undefined) => (pid === 'host' ? { name: view.social.hostName, hex: HOST_COLOUR.hex } : { name: view.contestants.find((c) => c.id === pid)?.name ?? '—', hex: colourById(view.contestants.find((c) => c.id === pid)?.colour).hex });
   const btn = (label: string, action: { type: string; [k: string]: unknown }, testid: string, primary = true) => (
     <button key={testid} className={`btn ${primary ? 'btn-primary btn-block btn-xl' : 'btn-small'}`} data-testid={testid} disabled={act.busy} onClick={() => void game(action)}>
       {label}
@@ -43,9 +45,23 @@ export function PtHost({ view, client, children, undo }: Props) {
       {extra}
     </div>
   );
+  // Final amendment §5 — BEAT THE HOST: the Host's own attempt, on the same screens a phone uses, in a panel of
+  // his colour kept apart from the game controls (the progression buttons stay in the action bar).
+  const a0 = g.stage === 'ff' ? g.ff.attempt : null;
+  const c0 = g.stage === 'sw' ? g.challenge : null;
+  const playing = (a0 && a0.hostPlays && a0.revealedAt === null && !a0.allFalse) || (c0 && c0.hostLocked !== null && c0.revealedAt === null);
+  const myPanel = playing ? (
+    <section className="card stack pt-embed" data-testid="host-pt-play" style={{ border: `5px solid ${HOST_COLOUR.hex}` }}>
+      <div className="label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span style={{ background: HOST_COLOUR.hex, color: HOST_COLOUR.ink, padding: '2px 10px', fontWeight: 900 }}>🎯 BEAT THE HOST</span> Your own attempt — you’re the benchmark, not a contestant
+      </div>
+      {a0 ? <Reaction g={g} client={client} name={(id) => who(id).name} /> : <StopwatchPhone g={g} client={client} name={(id) => who(id).name} />}
+    </section>
+  ) : null;
   const shell = (title: string, body: ReactNode, actions: ReactNode, cue?: ReactNode) => (
     <>
       <main className="host-main">
+        {myPanel}
         <section className="card stack" data-testid="host-pt" data-stage={g.stage}>
           <div className="label">Perfect Timing · {title}</div>
           {cue && <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.35 }} data-testid="host-pt-cue">{cue}</div>}
@@ -78,17 +94,20 @@ export function PtHost({ view, client, children, undo }: Props) {
     const tie = a.kind === 'tiebreak';
     const title = tie ? 'Tie-breaker (House Rule only)' : 'Fastest Finger';
     const status = g.reactStatus ?? {};
-    const chips = a.players.map((p) => chip(p, status[p] === 'in' ? '✓ In' : '… Waiting', status[p] === 'in' ? '#2fd27a' : '#e9e1cf'));
-    if (!a.allIn)
+    const chips = [
+      ...a.players.map((p) => chip(p, status[p] === 'in' ? '✓ In' : '… Waiting', status[p] === 'in' ? '#2fd27a' : '#e9e1cf')),
+      ...(g.hostReact ? [chip('host', g.hostReact === 'in' ? '✓ You’re in' : '… Your tap', g.hostReact === 'in' ? '#2fd27a' : '#e9e1cf')] : []),
+    ];
+    if (!a.allIn || (g.hostReact === 'waiting' && !a.allFalse))
       return shell(
         title,
         <>{chips}</>,
         <>
           {btn('Run it again (everyone)', { type: 'ffArm', kind: a.kind }, 'host-pt-ff-rerun', false)}
           {btn('Close test (no tap = no score)', { type: 'ffClose', n: a.n }, 'host-pt-ff-close', false)}
-          <div className="host-status" style={{ justifyContent: 'center', fontWeight: 800 }}>Quiet please — eyes on phones…</div>
+          <div className="host-status" style={{ justifyContent: 'center', fontWeight: 800 }}>{a.allIn ? 'Tap your own screen above (or close the test)' : 'Quiet please — eyes on phones…'}</div>
         </>,
-        'GO comes by itself on each phone. Nothing to press until everyone is in.',
+        a.hostPlays ? 'GO comes by itself on each phone — and on your own panel above. Tap it when it turns green.' : 'GO comes by itself on each phone. Nothing to press until everyone is in.',
       );
     if (a.revealedAt === null) {
       if (a.allFalse)
@@ -96,7 +115,11 @@ export function PtHost({ view, client, children, undo }: Props) {
       return shell(title, <>{chips}</>, btn(tie ? 'Reveal the tie-breaker ▶' : 'Reveal reaction times ▶', { type: 'ffReveal', n: a.n }, 'host-pt-ff-reveal'), 'Everyone is in. The times are a surprise — reveal them on the TV.');
     }
     const results = a.results!;
-    const rows = a.players.map((p) => chip(p, results[p].ms !== null ? `${results[p].ms} ms` : results[p].falseStart ? 'False start' : 'No tap', a.winners.includes(p) ? '#2fd27a' : '#e9e1cf'));
+    const rx = (r: { ms: number | null; falseStart: boolean }) => (r.ms !== null ? `${r.ms} ms` : r.falseStart ? 'False start' : 'No tap');
+    const rows = [
+      ...a.players.map((p) => chip(p, `${rx(results[p])}${a.beatHost.includes(p) ? ` · beat you +${g.settings.beatHostPoints}` : ''}`, a.winners.includes(p) ? '#2fd27a' : a.beatHost.includes(p) ? '#ffb38a' : '#e9e1cf')),
+      ...(results.host ? [chip('host', `You: ${rx(results.host)}`, HOST_COLOUR.hex)] : []),
+    ];
     let primary: ReactNode;
     let cue: ReactNode;
     const secondary: ReactNode[] = [];
@@ -184,20 +207,32 @@ export function PtHost({ view, client, children, undo }: Props) {
         </span>
       ));
     });
+    const mine = c.hostLocked === null ? null : chip('host', c.hostLocked ? '🔒 You’re locked' : 'Your attempt…', c.hostLocked ? '#2fd27a' : '#e9e1cf', (
+      <span style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
+        <button className="btn btn-small btn-ghost" data-testid="host-pt-restart-mine" disabled={act.busy} onClick={() => void game({ type: 'swRestart', n: c.n, pid: 'host' })}>↺ Restart mine</button>
+        {!c.hostLocked && <button className="btn btn-small btn-ghost" data-testid="host-pt-skip-mine" disabled={act.busy} onClick={() => void game({ type: 'swNoAttempt', n: c.n, pid: 'host' })}>Skip my attempt</button>}
+      </span>
+    ));
+    const ready = c.allLocked && c.hostLocked !== false;
     return shell(
       title,
       <>
         {targetLine}
         {chips}
-        <div style={{ fontSize: 13, opacity: 0.8 }}>↺ Restart / No attempt are for genuine phone problems only (a contestant can’t reset their own stopwatch).</div>
+        {mine}
+        <div style={{ fontSize: 13, opacity: 0.8 }}>↺ Restart / No attempt are for genuine phone problems only (a contestant can’t reset their own stopwatch). Skipping your own attempt means no Beat the Host bonus this time.</div>
       </>,
-      c.allLocked && !g.complete ? btn('Reveal results ▶', { type: 'swReveal', n: c.n }, 'host-pt-reveal') : <div className="host-status" style={{ justifyContent: 'center', fontWeight: 800 }}>{announcing ? 'Target on the TV…' : 'Waiting for everyone to lock in…'}</div>,
+      ready && !g.complete ? btn('Reveal results ▶', { type: 'swReveal', n: c.n }, 'host-pt-reveal') : <div className="host-status" style={{ justifyContent: 'center', fontWeight: 800 }}>{announcing ? 'Target on the TV…' : c.allLocked ? 'Lock your own stopwatch above (or skip it)…' : 'Waiting for everyone to lock in…'}</div>,
       announcing ? (c.n === 1 ? '“Your first target is ONE SECOND. Start your stopwatch whenever you’re ready and stop it when you believe one second has passed. Once you’re happy, lock it in.”' : 'The target is being announced; the stopwatches unlock when it lands.') : c.allLocked ? 'Everyone has locked in. Build it up, then reveal.' : 'No time limit. No measurements are shown to anyone until the reveal.',
     );
   }
   const res = c.results ?? [];
   const dp = decimalsFor([...res.filter((r) => r.ms !== null).map((r) => r.ms!), ...res.filter((r) => r.diff !== null).map((r) => r.diff!)]);
-  const rows = res.map((r) => chip(r.pid, r.ms === null ? 'No attempt' : `${secs(r.ms, dp)} s (${secs(r.diff!, dp)} ${r.ms < c.targetMs ? 'early' : r.ms > c.targetMs ? 'late' : 'spot on'})${c.winners.includes(r.pid) ? ` +${c.points}` : ''}`, c.winners.includes(r.pid) ? '#2fd27a' : '#e9e1cf'));
+  const line = (r: { ms: number | null; diff: number | null }) => (r.ms === null ? 'No attempt' : `${secs(r.ms, dp)} s (${secs(r.diff!, dp)} ${r.ms < c.targetMs ? 'early' : r.ms > c.targetMs ? 'late' : 'spot on'})`);
+  const rows = [
+    ...res.map((r) => chip(r.pid, `${line(r)}${c.winners.includes(r.pid) ? ` +${c.points}` : ''}${c.beatHost.includes(r.pid) ? ` · beat you +${g.settings.beatHostPoints}` : ''}`, c.winners.includes(r.pid) ? '#2fd27a' : c.beatHost.includes(r.pid) ? '#ffb38a' : '#e9e1cf')),
+    ...(c.host ? [chip('host', `You: ${line(c.host)}`, HOST_COLOUR.hex)] : []),
+  ];
   return shell(
     title,
     <>
@@ -221,7 +256,7 @@ function History({ g, who }: { g: PtHostView; who: (pid: string | null | undefin
       {g.ff.awarded && <div>Fastest Finger: {g.ff.winners.map((w) => who(w).name).join(' & ')} +{g.ff.points}</div>}
       {g.history.map((h) => (
         <div key={h.n}>
-          {h.n}. {h.kind === 'intro' ? `${formatTarget(h.hundredths)} s` : `${h.kind === 'host' ? 'Host' : who(h.chooser).name} · ${formatTarget(h.hundredths)} s`} — {h.winners.length ? `${h.winners.map((w) => who(w).name).join(' & ')} +${h.points}` : 'nobody'}
+          {h.n}. {h.kind === 'intro' ? `${formatTarget(h.hundredths)} s` : `${h.kind === 'host' ? 'Host' : who(h.chooser).name} · ${formatTarget(h.hundredths)} s`} — {h.winners.length ? `${h.winners.map((w) => who(w).name).join(' & ')} +${h.points}` : 'nobody'}{h.beatHost.length ? ` · beat you: ${h.beatHost.map((w) => who(w).name).join(' & ')}` : ''}
         </div>
       ))}
     </section>

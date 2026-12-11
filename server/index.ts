@@ -540,8 +540,10 @@ function app(req: http.IncomingMessage, res: http.ServerResponse) {
   if (url.pathname === '/api/portrait' && req.method === 'POST') {
     // Contestant portrait upload (Phase 2 §1.1): local only, validated, never streamed anywhere else.
     const token = String(req.headers['x-qb-token'] ?? '');
-    const owner = token ? state.contestants.find((x) => x.token === token) : undefined;
-    handlePortraitUpload(req, res, { dataDir: DATA_DIR, mode, contestantId: owner?.id ?? null, lobby: state.phase === 'lobby' });
+    const who = roleOfToken(token);
+    // Final amendment §1: the Host uploads his own photo (any time — it's his only profile input).
+    if (who?.role === 'host') handlePortraitUpload(req, res, { dataDir: DATA_DIR, mode, contestantId: 'host', lobby: true });
+    else handlePortraitUpload(req, res, { dataDir: DATA_DIR, mode, contestantId: who?.role === 'player' ? who.contestantId : null, lobby: state.phase === 'lobby' });
     return;
   }
   if (url.pathname.startsWith('/portraits/')) {

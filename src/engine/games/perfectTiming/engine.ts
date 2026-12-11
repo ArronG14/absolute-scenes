@@ -23,6 +23,15 @@
  *  - submitted targets and the order are server-only until each is played.
  * Nothing auto-advances: GO and the stopwatch unlock are absolute timestamps
  * set by the Host's action.
+ *
+ * Final amendment §5 — BEAT THE HOST: the Host plays the main Fastest Finger and all
+ * seven stopwatch challenges on his own screen (pid 'host', the same ffTap / ffFalse /
+ * sw / swLock actions and validation as a phone). He is a benchmark only: he never
+ * enters the contestant ranking, never scores and never wins privileges. Each
+ * contestant with a strictly better result than his VALID result earns beatHostPoints
+ * (`perfect-timing:bth:<challenge>:<id>`). A reveal waits for his result too; his
+ * recovery is the same as a phone's (close the test / no attempt / restart), and a
+ * missing or invalid Host result simply awards no Beat the Host bonus.
  */
 import { reject } from '../../errors';
 import type { GameContext, GameModule } from '../types';
@@ -53,6 +62,10 @@ export interface PtAttempt {
   results: Record<string, PtReactResult>;
   revealedAt: number | null;
   winners: string[];
+  /** Beat the Host: the Host plays this attempt (main attempts in new shows; never a tie-breaker). */
+  hostPlays?: boolean;
+  /** Contestants who beat the Host's valid reaction (awarded at the reveal). */
+  beatHost?: string[];
 }
 
 export type PtWatchStatus = 'idle' | 'running' | 'paused' | 'locked';
@@ -93,6 +106,9 @@ export interface PtChallenge {
   revealedAt: number | null;
   results: PtSwResult[] | null;
   winners: string[];
+  /** Beat the Host: his result (watches.host holds his stopwatch when he plays). */
+  host?: PtSwResult | null;
+  beatHost?: string[];
 }
 
 export interface PtTarget {
@@ -140,9 +156,13 @@ export interface PtPublicAttempt {
   /** Everyone false-started (shown once nobody is waiting any more). */
   allFalse: boolean;
   revealedAt: number | null;
-  /** Only once revealed (or everyone false-started). */
+  /** Only once revealed (or everyone false-started). Includes 'host' when he played. */
   results: Record<string, PtReactResult> | null;
   winners: string[];
+  hostPlays: boolean;
+  /** Has the Host's own attempt been registered (never which kind — TV shows nothing before the reveal). */
+  hostIn: boolean;
+  beatHost: string[];
 }
 
 export interface PtPublicChallenge {
@@ -159,6 +179,11 @@ export interface PtPublicChallenge {
   revealedAt: number | null;
   results: PtSwResult[] | null;
   winners: string[];
+  /** Beat the Host: null = he isn't playing this one (older saves). */
+  hostLocked: boolean | null;
+  /** His result, only once revealed (ms null = no attempt / invalid). */
+  host: PtSwResult | null;
+  beatHost: string[];
 }
 
 export interface PtHistoryEntry {
@@ -168,9 +193,10 @@ export interface PtHistoryEntry {
   hundredths: number;
   points: number;
   winners: string[];
+  beatHost: string[];
 }
 
-interface Base {
+export interface PtBase {
   kind: 'pt';
   gameTitle: string;
   stage: PtStage;
@@ -201,11 +227,23 @@ interface Base {
     /** How many contestant targets are still to be played (never which). */
     remaining: number;
   };
-  settings: { introPoints: number; introTargets: number[]; targetMin: number; targetMax: number };
+  settings: { introPoints: number; introTargets: number[]; targetMin: number; targetMax: number; beatHostPoints: number };
+}
+type Base = PtBase;
+
+/** The participant's own private slice (a phone — or, for Beat the Host, the Host's desk). */
+export interface PtSelf {
+  me: string;
+  /** This participant's reaction attempt: GO time (only while it still needs to tap) and its own result. */
+  myReact: { n: number; goAt: number | null; armedAt: number; result: PtReactResult | null; eligible: boolean } | null;
+  /** This participant's stopwatch (accMs only so a reload can resume; the screen never displays it). */
+  myWatch: { n: number; status: PtWatchStatus; accMs: number | null; restarts: number } | null;
 }
 
-export interface PtHostView extends Base {
+export interface PtHostView extends Base, PtSelf {
   viewer: 'host';
+  /** Beat the Host: the Host's own reaction state (in or not — never a time). */
+  hostReact: 'waiting' | 'in' | null;
   /** Reaction: who is still waiting vs in (never false start vs tap, never a time). */
   reactStatus: Record<string, PtReactStatus> | null;
   /** Stopwatch statuses only — never a measurement. */
@@ -219,20 +257,32 @@ export interface PtHostView extends Base {
 export interface PtTvView extends Base {
   viewer: 'tv';
 }
-export interface PtPlayerView extends Base {
+export interface PtPlayerView extends Base, PtSelf {
   viewer: 'player';
-  me: string;
-  /** This phone's reaction attempt: GO time (only while it still needs to tap) and its own result. */
-  myReact: { n: number; goAt: number | null; armedAt: number; result: PtReactResult | null; eligible: boolean } | null;
-  /** This phone's stopwatch (accMs only so a reload can resume; the phone never displays it). */
-  myWatch: { n: number; status: PtWatchStatus; accMs: number | null; restarts: number } | null;
   myTarget: { hundredths: number } | null;
 }
 export type PtView = PtHostView | PtTvView | PtPlayerView;
 
 // ---------------------------------------------------------------- helpers (pure)
 
+export const PT_HOST = 'host';
 const allIn = (a: PtAttempt) => a.players.every((p) => a.results[p]);
+const hostIn = (a: PtAttempt) => !a.hostPlays || !!a.results[PT_HOST];
+/** Every participant (contestants and, when he plays, the Host) has a result. */
+const everyoneIn = (a: PtAttempt) => allIn(a) && hostIn(a);
+
+/** Beat the Host (reaction): contestants with a valid time strictly faster than his VALID time. */
+export function reactionBeatHost(a: Pick<PtAttempt, 'players' | 'results'>): string[] {
+  const h = a.results[PT_HOST];
+  if (!h || h.ms === null) return [];
+  return a.players.filter((p) => a.results[p]?.ms != null && a.results[p].ms! < h.ms!);
+}
+
+/** Beat the Host (stopwatch): contestants strictly closer to the target than his VALID attempt. */
+export function stopwatchBeatHost(results: PtSwResult[], host: PtSwResult | null | undefined): string[] {
+  if (!host || host.diff === null) return [];
+  return results.filter((r) => r.diff !== null && r.diff < host.diff!).map((r) => r.pid);
+}
 const allFalse = (a: PtAttempt) => allIn(a) && a.players.every((p) => a.results[p].falseStart);
 
 /** Fastest valid reaction(s): equal integer ms tie. */
@@ -257,6 +307,10 @@ export function stopwatchResults(players: string[], c: Pick<PtChallenge, 'target
 }
 
 const allLocked = (players: string[], c: PtChallenge) => players.every((p) => c.watches[p]?.status === 'locked');
+const hostLocked = (c: PtChallenge) => !c.watches[PT_HOST] || c.watches[PT_HOST].status === 'locked';
+
+/** A participant's own timing inputs (a phone, or the Host's desk for Beat the Host). */
+export const PLAY_ACTIONS = new Set(['ffTap', 'ffFalse', 'sw', 'swLock']);
 
 const cleanMs = (raw: unknown): number => {
   if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0 || raw > PT_MAX_MS) reject('Invalid time');
@@ -271,12 +325,13 @@ export function createPerfectTiming(content: PtContent): GameModule<PtState> {
 
   const current = (st: PtState) => st.attempts[st.attempts.length - 1] ?? null;
   const challenge = (st: PtState) => st.challenges[st.challenges.length - 1] ?? null;
-  const swRevealEnd = (c: PtChallenge) => (c.revealedAt ?? 0) + swRevealMs(c.targetMs, (c.results ?? []).filter((r) => r.ms !== null).map((r) => r.ms!));
+  // The TV counts every clock up together — the Host's benchmark included — so the reveal lasts until the last stop.
+  const swRevealEnd = (c: PtChallenge) => (c.revealedAt ?? 0) + swRevealMs(c.targetMs, [...(c.results ?? []), ...(c.host ? [c.host] : [])].filter((r) => r.ms !== null).map((r) => r.ms!));
 
   function arm(st: PtState, kind: 'main' | 'tiebreak', players: string[], ctx: GameContext) {
     const delay = s.reactionMinDelayMs + Math.floor(ctx.random() * (s.reactionMaxDelayMs - s.reactionMinDelayMs + 1));
     st.stage = 'ff';
-    st.attempts.push({ n: ++st.seq, kind, players: [...players], armedAt: ctx.now, goAt: ctx.now + Math.min(delay, s.reactionMaxDelayMs), results: {}, revealedAt: null, winners: [] });
+    st.attempts.push({ n: ++st.seq, kind, players: [...players], armedAt: ctx.now, goAt: ctx.now + Math.min(delay, s.reactionMaxDelayMs), results: {}, revealedAt: null, winners: [], hostPlays: kind === 'main', beatHost: [] });
   }
 
   function targetFor(st: PtState, n: number): Pick<PtChallenge, 'kind' | 'chooser' | 'hundredths'> {
@@ -299,10 +354,13 @@ export function createPerfectTiming(content: PtContent): GameModule<PtState> {
       points: t.kind === 'intro' ? s.introPoints : pointsFor(t.hundredths),
       announcedAt: ctx.now,
       openAt: ctx.now + announce,
-      watches: Object.fromEntries(st.players.map((p) => [p, { status: 'idle', accMs: 0, ms: null, at: ctx.now, lockedAt: null, noAttempt: false, restarts: 0 } satisfies PtWatch])),
+      // Beat the Host: his stopwatch sits alongside the contestants' (never in their ranking).
+      watches: Object.fromEntries([...st.players, PT_HOST].map((p) => [p, { status: 'idle', accMs: 0, ms: null, at: ctx.now, lockedAt: null, noAttempt: false, restarts: 0 } satisfies PtWatch])),
       revealedAt: null,
       results: null,
       winners: [],
+      host: null,
+      beatHost: [],
     });
   }
 
@@ -330,6 +388,58 @@ export function createPerfectTiming(content: PtContent): GameModule<PtState> {
     if (st.stage !== 'ff' || !a) reject('No reaction test is running');
     if (n !== a.n) reject('Stale action: that reaction test has moved on');
     return a;
+  }
+
+  /**
+   * One participant's timing input — a contestant's phone, or the Host's own desk (pid 'host', Beat the Host).
+   * Identical validation for both: false starts, monotonic totals, lock once.
+   */
+  function play(st: PtState, pid: string, action: { type: string; [k: string]: unknown }, ctx: GameContext) {
+    if (st.complete) reject('Perfect Timing is over');
+    const now = ctx.now;
+    const isHost = pid === PT_HOST;
+    switch (action.type) {
+      case 'ffTap':
+      case 'ffFalse': {
+        const a = requireAttempt(st, action.n);
+        if (isHost ? !a.hostPlays : !a.players.includes(pid)) reject(isHost ? 'You sit this one out' : 'This tie-breaker is between the tied players');
+        if (a.results[pid]) return { privateToActor: true, silent: true }; // further taps have no effect
+        // A "valid" tap that reaches the server well before GO can only be a false start.
+        const early = action.type === 'ffFalse' || now < a.goAt - 1000;
+        a.results[pid] = early ? { ms: null, falseStart: true, missing: false, at: now } : { ms: cleanMs(action.ms), falseStart: false, missing: false, at: now };
+        // Until everyone is in, only the Host (as "in") and this phone may learn anything happened.
+        return isHost ? undefined : { privateToActor: !everyoneIn(a) };
+      }
+      case 'sw': {
+        const c = requireChallenge(st, action.n);
+        if (now < c.openAt - 750) reject('The stopwatch is not open yet');
+        if (c.revealedAt !== null) reject('Already revealed');
+        const w = c.watches[pid];
+        if (!w) reject('You sit this one out');
+        if (w.status === 'locked') reject('You have locked in');
+        const status = action.status;
+        if (status !== 'running' && status !== 'paused') reject('Unknown stopwatch state');
+        const ms = cleanMs(action.ms);
+        if (ms < w.accMs) reject('Time can only be added');
+        w.status = status;
+        w.accMs = ms;
+        w.at = now;
+        return isHost ? undefined : { privateToActor: true };
+      }
+      case 'swLock': {
+        const c = requireChallenge(st, action.n);
+        if (c.revealedAt !== null) reject('Already revealed');
+        const w = c.watches[pid];
+        if (!w) reject('You sit this one out');
+        if (w.status === 'locked') return isHost ? undefined : { silent: true, privateToActor: true };
+        if (w.status === 'idle') reject('Start your stopwatch first');
+        const ms = cleanMs(action.ms);
+        if (ms < w.accMs) reject('Time can only be added');
+        c.watches[pid] = { ...w, status: 'locked', accMs: ms, ms, lockedAt: now, at: now };
+        return;
+      }
+    }
+    reject('Unknown action');
   }
 
   const parse = (raw: unknown) => {
@@ -368,18 +478,19 @@ export function createPerfectTiming(content: PtContent): GameModule<PtState> {
     live: (st, now) => {
       const a = current(st);
       if (st.stage === 'ff' && a) {
-        if (!allIn(a)) return true;
+        if (!everyoneIn(a)) return true;
         if (a.revealedAt !== null && now < a.revealedAt + reactRevealMs(a.players.length)) return true;
         return false;
       }
       const c = challenge(st);
       if (st.stage === 'sw' && c) {
-        if (!allLocked(st.players, c)) return true;
+        if (!allLocked(st.players, c) || !hostLocked(c)) return true;
         if (c.revealedAt !== null && now < swRevealEnd(c)) return true;
       }
       return false;
     },
     ruleWindow: (st) => st.stage === 'ffRule',
+    isPlayAction: (action) => PLAY_ACTIONS.has(action.type),
     // GO, the target announcements (the stopwatches unlock on a timer) and every reveal need the TV to themselves.
     needsClearTv: (action) => ['ffArm', 'ffReveal', 'ffSkip', 'swReveal', 'next'].includes(action.type),
     isComplete: (st) => st.complete,
@@ -388,6 +499,11 @@ export function createPerfectTiming(content: PtContent): GameModule<PtState> {
     host(st, action, ctx) {
       if (st.complete && action.type !== 'noop') reject('Perfect Timing is over');
       const now = ctx.now;
+      // Beat the Host: the Host's own taps / stopwatch — exactly a phone's actions and validation, as 'host'.
+      if (PLAY_ACTIONS.has(action.type)) {
+        play(st, PT_HOST, action, ctx);
+        return;
+      }
       switch (action.type) {
         // ---- Fastest Finger
         case 'ffArm': {
@@ -408,19 +524,24 @@ export function createPerfectTiming(content: PtContent): GameModule<PtState> {
         case 'ffClose': {
           // Recovery: an unresponsive phone — close the test; anyone who never tapped scores nothing.
           const a = requireAttempt(st, action.n);
-          if (allIn(a)) reject('Everyone is already in');
+          if (everyoneIn(a)) reject('Everyone is already in');
           if (now < a.goAt) reject('Wait until GO has been given');
           for (const p of a.players) if (!a.results[p]) a.results[p] = { ms: null, falseStart: false, missing: true, at: now };
+          // The Host's own missing tap closes too (no Beat the Host bonus against a missing result).
+          if (a.hostPlays && !a.results[PT_HOST]) a.results[PT_HOST] = { ms: null, falseStart: false, missing: true, at: now };
           return { undoLabel: 'Closed the reaction test' };
         }
         case 'ffReveal': {
           const a = requireAttempt(st, action.n);
           if (!allIn(a)) reject('Not everyone is in yet');
+          if (!hostIn(a)) reject('Tap your own screen first (or close the test)');
           if (a.revealedAt !== null) reject('Already revealed');
           if (allFalse(a)) reject('Everyone false-started — run it again');
           a.revealedAt = now;
           a.winners = reactionWinners(a);
           if (a.kind === 'main') {
+            a.beatHost = a.hostPlays ? reactionBeatHost(a) : [];
+            for (const p of a.beatHost) ctx.award(`${PT_ID}:bth:ff:${p}`, p, s.beatHostPoints, `${title} — Beat the Host (Fastest Finger)`);
             if (a.winners.length) {
               for (const p of a.winners) ctx.award(`${PT_ID}:ff:${p}`, p, s.reactionPoints, `${title} — Fastest Finger (${a.results[p].ms} ms)`);
               st.ffAwarded = true;
@@ -440,7 +561,7 @@ export function createPerfectTiming(content: PtContent): GameModule<PtState> {
           // Recovery: the tie-breaker keeps failing — draw the bonus House Rule between the tied winners.
           const a = current(st);
           if (st.stage !== 'ff' || !st.ffAwarded || st.ffWinners.length < 2 || st.ruleHolder) reject('No tie to draw');
-          if (a && !allIn(a)) reject('Wait for the tie-breaker to finish (or close it)');
+          if (a && !everyoneIn(a)) reject('Wait for the tie-breaker to finish (or close it)');
           st.ruleHolder = st.ffWinners[Math.min(st.ffWinners.length - 1, Math.floor(ctx.random() * st.ffWinners.length))];
           st.ruleHolderBy = 'draw';
           return;
@@ -448,7 +569,7 @@ export function createPerfectTiming(content: PtContent): GameModule<PtState> {
         case 'ffRule': {
           if (st.stage !== 'ff' || !st.ruleHolder) reject('Nobody has won the bonus House Rule yet');
           const a = current(st);
-          if (a && !allIn(a)) reject('A reaction test is still running');
+          if (a && !everyoneIn(a)) reject('A reaction test is still running');
           st.stage = 'ffRule';
           st.ruleAt = now;
           ctx.grantRule(`${PT_ID}:ff`, st.ruleHolder, 'Fastest Finger');
@@ -471,7 +592,7 @@ export function createPerfectTiming(content: PtContent): GameModule<PtState> {
           const w = c.watches[pid];
           if (!w) reject('Unknown contestant');
           c.watches[pid] = { status: 'idle', accMs: 0, ms: null, at: now, lockedAt: null, noAttempt: false, restarts: w.restarts + 1 };
-          return { undoLabel: `Restarted ${ctx.nameOf(pid)}'s stopwatch` };
+          return { undoLabel: pid === PT_HOST ? 'Restarted your own stopwatch' : `Restarted ${ctx.nameOf(pid)}'s stopwatch` };
         }
         case 'swNoAttempt': {
           const c = requireChallenge(st, action.n);
@@ -479,19 +600,24 @@ export function createPerfectTiming(content: PtContent): GameModule<PtState> {
           const pid = String(action.pid);
           const w = c.watches[pid];
           if (!w) reject('Unknown contestant');
-          if (w.status === 'locked') reject(`${ctx.nameOf(pid)} has already locked in`);
+          if (w.status === 'locked') reject(pid === PT_HOST ? 'You have already locked in' : `${ctx.nameOf(pid)} has already locked in`);
           c.watches[pid] = { ...w, status: 'locked', ms: null, noAttempt: true, lockedAt: now, at: now };
-          return { undoLabel: `No attempt: ${ctx.nameOf(pid)}` };
+          return { undoLabel: pid === PT_HOST ? 'Skipped your own attempt' : `No attempt: ${ctx.nameOf(pid)}` };
         }
         case 'swReveal': {
           const c = requireChallenge(st, action.n);
           if (c.revealedAt !== null) reject('Already revealed');
           if (!allLocked(st.players, c)) reject('Not everyone has locked in yet');
+          if (!hostLocked(c)) reject('Lock your own stopwatch first (or skip your attempt)');
           const { results, winners } = stopwatchResults(st.players, c);
           c.results = results;
           c.winners = winners;
           c.revealedAt = now;
+          // Beat the Host: his result never enters the ranking; contestants strictly closer than a VALID attempt earn the bonus.
+          c.host = c.watches[PT_HOST] ? stopwatchResults([PT_HOST], c).results[0] : null;
+          c.beatHost = stopwatchBeatHost(results, c.host);
           for (const p of winners) ctx.award(`${PT_ID}:c${c.n}:${p}`, p, c.points, `${title} — challenge ${c.n} (target ${formatTarget(c.hundredths)} s)`);
+          for (const p of c.beatHost) ctx.award(`${PT_ID}:bth:c${c.n}:${p}`, p, s.beatHostPoints, `${title} — Beat the Host (challenge ${c.n})`);
           if (c.n === 7) st.complete = true;
           return { undoLabel: `Revealed challenge ${c.n}` };
         }
@@ -523,7 +649,7 @@ export function createPerfectTiming(content: PtContent): GameModule<PtState> {
           }
           if (st.stage === 'ff') {
             const a = current(st);
-            if (!a || !allIn(a) || (a.revealedAt === null && !allFalse(a))) reject('Finish the reaction test first');
+            if (!a || !everyoneIn(a) || (a.revealedAt === null && !allFalse(a))) reject('Finish the reaction test first');
             if (st.ruleHolder) reject('Give the bonus House Rule first');
             if (st.ffAwarded && st.ffWinners.length > 1) reject('Break the tie for the House Rule first');
             // Nobody made a valid reaction: move on without a winner.
@@ -561,44 +687,8 @@ export function createPerfectTiming(content: PtContent): GameModule<PtState> {
       if (st.complete) reject('Perfect Timing is over');
       if (!st.players.includes(pid)) reject('You are not playing this round');
       const now = ctx.now;
+      if (PLAY_ACTIONS.has(action.type)) return play(st, pid, action, ctx);
       switch (action.type) {
-        case 'ffTap':
-        case 'ffFalse': {
-          const a = requireAttempt(st, action.n);
-          if (!a.players.includes(pid)) reject('This tie-breaker is between the tied players');
-          if (a.results[pid]) return { privateToActor: true, silent: true }; // further taps have no effect
-          // A "valid" tap that reaches the server well before GO can only be a false start.
-          const early = action.type === 'ffFalse' || now < a.goAt - 1000;
-          a.results[pid] = early ? { ms: null, falseStart: true, missing: false, at: now } : { ms: cleanMs(action.ms), falseStart: false, missing: false, at: now };
-          // Until everyone is in, only the Host (as "in") and this phone may learn anything happened.
-          return { privateToActor: !allIn(a) };
-        }
-        case 'sw': {
-          const c = requireChallenge(st, action.n);
-          if (now < c.openAt - 750) reject('The stopwatch is not open yet');
-          if (c.revealedAt !== null) reject('Already revealed');
-          const w = c.watches[pid];
-          if (w.status === 'locked') reject('You have locked in');
-          const status = action.status;
-          if (status !== 'running' && status !== 'paused') reject('Unknown stopwatch state');
-          const ms = cleanMs(action.ms);
-          if (ms < w.accMs) reject('Time can only be added');
-          w.status = status;
-          w.accMs = ms;
-          w.at = now;
-          return { privateToActor: true };
-        }
-        case 'swLock': {
-          const c = requireChallenge(st, action.n);
-          if (c.revealedAt !== null) reject('Already revealed');
-          const w = c.watches[pid];
-          if (w.status === 'locked') return { silent: true, privateToActor: true };
-          if (w.status === 'idle') reject('Start your stopwatch first');
-          const ms = cleanMs(action.ms);
-          if (ms < w.accMs) reject('Time can only be added');
-          c.watches[pid] = { ...w, status: 'locked', accMs: ms, ms, lockedAt: now, at: now };
-          return;
-        }
         case 'target': {
           if (st.stage !== 'choosing') reject('Targets are not being chosen right now');
           if (st.targets[pid]) reject('Your target is locked');
@@ -616,7 +706,7 @@ export function createPerfectTiming(content: PtContent): GameModule<PtState> {
       const c = challenge(st);
       const revealedOrDone = a ? a.revealedAt !== null || allFalse(a) : false;
       const pubAttempt: PtPublicAttempt | null = a
-        ? { n: a.n, kind: a.kind, players: a.players, armedAt: a.armedAt, allIn: allIn(a), allFalse: allFalse(a), revealedAt: a.revealedAt, results: revealedOrDone ? a.results : null, winners: a.revealedAt !== null ? a.winners : [] }
+        ? { n: a.n, kind: a.kind, players: a.players, armedAt: a.armedAt, allIn: allIn(a), allFalse: allFalse(a), revealedAt: a.revealedAt, results: revealedOrDone ? a.results : null, winners: a.revealedAt !== null ? a.winners : [], hostPlays: !!a.hostPlays, hostIn: !!a.hostPlays && allIn(a) && !!a.results[PT_HOST], beatHost: a.revealedAt !== null ? (a.beatHost ?? []) : [] }
         : null;
       const pubChallenge: PtPublicChallenge | null = c
         ? {
@@ -633,6 +723,9 @@ export function createPerfectTiming(content: PtContent): GameModule<PtState> {
             revealedAt: c.revealedAt,
             results: c.revealedAt !== null ? c.results : null,
             winners: c.revealedAt !== null ? c.winners : [],
+            hostLocked: c.watches[PT_HOST] ? c.watches[PT_HOST].status === 'locked' : null,
+            host: c.revealedAt !== null ? (c.host ?? null) : null,
+            beatHost: c.revealedAt !== null ? (c.beatHost ?? []) : [],
           }
         : null;
       const playedContestant = st.challenges.filter((x) => x.kind === 'contestant').length;
@@ -655,7 +748,7 @@ export function createPerfectTiming(content: PtContent): GameModule<PtState> {
           points: s.reactionPoints,
         },
         challenge: pubChallenge,
-        history: st.challenges.filter((x) => x.revealedAt !== null).map((x) => ({ n: x.n, kind: x.kind, chooser: x.chooser, hundredths: x.hundredths, points: x.points, winners: x.winners })),
+        history: st.challenges.filter((x) => x.revealedAt !== null).map((x) => ({ n: x.n, kind: x.kind, chooser: x.chooser, hundredths: x.hundredths, points: x.points, winners: x.winners, beatHost: x.beatHost ?? [] })),
         odds: {
           at: st.oddsAt,
           choosingAt: st.choosingAt,
@@ -665,14 +758,27 @@ export function createPerfectTiming(content: PtContent): GameModule<PtState> {
           chosenAt: st.chosenAt,
           remaining: st.order ? 3 - playedContestant : 3,
         },
-        settings: { introPoints: s.introPoints, introTargets: s.introTargets, targetMin: s.targetMin, targetMax: s.targetMax },
+        settings: { introPoints: s.introPoints, introTargets: s.introTargets, targetMin: s.targetMin, targetMax: s.targetMax, beatHostPoints: s.beatHostPoints },
+      };
+      /** A participant's private slice: its own GO / result and its own stopwatch (never a displayed time). */
+      const self = (me: string): PtSelf => {
+        const mine = a && st.stage === 'ff' ? a.results[me] ?? null : null;
+        const eligible = !!a && (me === PT_HOST ? !!a.hostPlays : a.players.includes(me));
+        const w = c && st.stage === 'sw' ? c.watches[me] : null;
+        return {
+          me,
+          myReact: a && st.stage === 'ff' ? { n: a.n, goAt: eligible && !mine ? a.goAt : null, armedAt: a.armedAt, result: mine, eligible } : null,
+          myWatch: c && w ? { n: c.n, status: w.status, accMs: w.status === 'locked' ? null : w.accMs, restarts: w.restarts } : null,
+        };
       };
       if (viewer.role === 'host') {
         let nextLabel: string | null = null;
         if (st.stage === 'sw' && c?.revealedAt !== null && c) nextLabel = c.n < 3 ? `Challenge ${c.n + 1}: ${s.introTargets[c.n]} second${s.introTargets[c.n] === 1 ? '' : 's'}` : c.n === 3 ? "Let's up the odds" : c.n < 6 ? 'The next contestant’s choice' : c.n === 6 ? 'The Host’s Special' : null;
         const v: PtHostView = {
           ...base,
+          ...self(PT_HOST),
           viewer: 'host',
+          hostReact: st.stage === 'ff' && a?.hostPlays ? (a.results[PT_HOST] ? 'in' : 'waiting') : null,
           reactStatus: st.stage === 'ff' && a ? Object.fromEntries(a.players.map((p) => [p, a.results[p] ? 'in' : 'waiting'])) : null,
           watchStatus: st.stage === 'sw' && c ? Object.fromEntries(st.players.map((p) => [p, { status: c.watches[p].status, noAttempt: c.watches[p].noAttempt, restarts: c.watches[p].restarts }])) : null,
           hostTarget: st.hostTarget ? { hundredths: st.hostTarget.hundredths } : null,
@@ -683,15 +789,10 @@ export function createPerfectTiming(content: PtContent): GameModule<PtState> {
       }
       if (viewer.role === 'tv') return { ...base, viewer: 'tv' } satisfies PtTvView;
       const me = viewer.contestantId;
-      const mine = a && st.stage === 'ff' ? a.results[me] ?? null : null;
-      const eligible = !!a && a.players.includes(me);
-      const w = c && st.stage === 'sw' ? c.watches[me] : null;
       return {
         ...base,
+        ...self(me),
         viewer: 'player',
-        me,
-        myReact: a && st.stage === 'ff' ? { n: a.n, goAt: eligible && !mine ? a.goAt : null, armedAt: a.armedAt, result: mine, eligible } : null,
-        myWatch: c && w ? { n: c.n, status: w.status, accMs: w.status === 'locked' ? null : w.accMs, restarts: w.restarts } : null,
         myTarget: st.targets[me] ? { hundredths: st.targets[me].hundredths } : null,
       } satisfies PtPlayerView;
     },

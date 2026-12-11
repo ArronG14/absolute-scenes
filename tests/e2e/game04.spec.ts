@@ -53,6 +53,9 @@ test('Game 04: guesses held before the answer, rolling reveal, precision tiers, 
   await expect(host.getByTestId(`host-sub-${D.name}`)).toContainText('auto-submitted');
   await hostBtn(host, 'host-reveal').click();
   await expect(tv.getByTestId('sitd-answer')).toHaveAttribute('data-value', '2618');
+  // Final amendment 3.2: the opening of the reveal is a magnitude-free scramble.
+  await expect(tv.getByTestId('sitd-scramble')).toBeVisible();
+  await expect(tv.getByTestId('sitd-answer')).not.toContainText('2,618');
   const t0 = Date.now();
   const at = (ms: number) => tv.waitForTimeout(Math.max(0, ms - (Date.now() - t0)));
   await at(1500);
@@ -62,20 +65,20 @@ test('Game 04: guesses held before the answer, rolling reveal, precision tiers, 
   await expect(tv.getByTestId(`sitd-card-${A.name}`)).toHaveAttribute('data-tier', 'bullseye');
   await expect(tv.getByTestId(`sitd-card-${B.name}`)).toHaveAttribute('data-tier', 'ridiculous');
   await expect(tv.getByTestId(`sitd-card-${D.name}`)).toHaveAttribute('data-tier', 'nice');
-  await expect(tv.getByTestId(`sitd-total-${A.name}`)).toHaveText('+23');
-  await expect(tv.getByTestId(`sitd-total-${B.name}`)).toHaveText('+11');
-  await expect(tv.getByTestId(`sitd-total-${D.name}`)).toHaveText('+1');
+  await expect(tv.getByTestId(`sitd-total-${A.name}`)).toHaveText('+40');
+  await expect(tv.getByTestId(`sitd-total-${B.name}`)).toHaveText('+20');
+  await expect(tv.getByTestId(`sitd-total-${D.name}`)).toHaveText('+5');
   await expect(tv.getByTestId(`sitd-bullseye-${A.name}`)).toBeVisible({ timeout: 6000 });
   await settle(tv, 900);
   await show.shot(tv, 'g04-06-bullseye');
   tally(0, { [A.name]: 2617, [B.name]: 2600, [D.name]: 2700 });
-  await expect(A.page.getByTestId('player-result')).toHaveAttribute('data-total', '23');
+  await expect(A.page.getByTestId('player-result')).toHaveAttribute('data-total', '40');
   await show.shot(A.page, 'g04-06-phone-result');
   await at(9000);
   await show.shot(tv, 'g04-07-results');
   // Reconnect during results: no replayed points, answer shown immediately.
   await A.page.reload();
-  await expect(A.page.getByTestId('player-result')).toHaveAttribute('data-total', '23');
+  await expect(A.page.getByTestId('player-result')).toHaveAttribute('data-total', '40');
   await tv.reload();
   await expect(tv.getByTestId('sitd-answer')).toBeVisible();
   for (const p of players) expect(await hostScore(host, p.name)).toBe(pts[p.name]);

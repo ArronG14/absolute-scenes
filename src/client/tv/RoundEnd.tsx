@@ -106,7 +106,7 @@ function Celebrate({ r, view, client }: { r: RoundResult; view: TvView; client: 
           })}
         </div>
       )}
-      {winners.length > 1 && r.stage === 'celebrate' && (
+      {winners.length > 1 && r.stage === 'celebrate' && r.ruleMaker && (
         <div className="display" style={{ position: 'absolute', left: 0, right: 0, bottom: 40, textAlign: 'center', fontSize: 60, textTransform: 'uppercase', color: '#fff', textShadow: inkOutline(3, INK, 6) }}>Joint winners! Who makes the law…?</div>
       )}
       {r.stage === 'rule' && r.ruleMaker && <RuleMakerBanner r={r} />}

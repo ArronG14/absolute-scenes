@@ -919,6 +919,9 @@ Make it memorable.
 
 ---
 
+## Final amendment — Beat the Host (11 Dec 2026)
+- [x] The Host plays Fastest Finger (main) and all seven stopwatch challenges from his desk; +5 to every contestant strictly better than his valid result; invalid/missing/skipped → no bonus; ordinary scoring unchanged (unit + chromium e2e). See `docs/28-final-production-amendments.md` §5. Max individual round score is now 200 (160 + 40).
+
 ## Implementation status (living section — 10 Dec 2026)
 
 Legend: `[x]` verified by automated tests · `[~]` implemented, awaiting physical verification · `[?]` open · `[D]` deferred.

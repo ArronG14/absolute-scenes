@@ -5,7 +5,9 @@
  * the cue and the primary action, so the host never needs the running order.
  */
 import { useEffect, useState } from 'react';
-import { colourById } from '../../shared/palette';
+import { HOST_COLOUR, colourById } from '../../shared/palette';
+import { Portrait } from '../components/Portrait';
+import { preparePhoto } from '../play/Register';
 import type { HostView } from '../../shared/types';
 import type { ShowClient } from '../net/client';
 import { useServerNow } from '../net/client';
@@ -108,10 +110,58 @@ export function DeskStatus({ view, client }: { view: HostView; client: ShowClien
 /** Phase 3.3: private registration progress (the TV only shows joining / getting ready / ready). */
 const STAGE: Record<string, string> = { awaiting: 'not joined', profile: '✍️ creating profile', orientation: '📱 phone tour', briefing: '🤫 reading briefing', ready: '✓ READY' };
 
+/**
+ * Final amendment §1: the Host's automatic profile. Name, display name, theme, representing and his
+ * reserved colour come from config; the only thing he supplies is a photo (camera or library).
+ */
+export function HostProfileCard({ view, client }: { view: HostView; client: ShowClient }) {
+  const act = useAction(client);
+  const p = view.social.hostProfile;
+  const [uploading, setUploading] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (!p) return null;
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    setUploading(true);
+    setErr(null);
+    try {
+      const r = await client.uploadPortrait(await preparePhoto(f), view.mode, true);
+      if (r.ok) await act.run({ type: 'show.hostPhoto', portrait: r.path });
+      else setErr(r.reason);
+    } catch (e) {
+      setErr((e as Error).message || 'Could not use that photo');
+    }
+    setUploading(false);
+  };
+  return (
+    <section className="card stack" data-testid="host-profile" style={{ borderColor: HOST_COLOUR.hex, borderWidth: 4 }}>
+      <div className="label">Your profile · set automatically</div>
+      <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+        <Portrait src={p.portrait} name={p.displayName} colour={p.colour} size={96} border={4} testid="host-profile-portrait" />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="display" style={{ fontSize: 30, textTransform: 'uppercase', lineHeight: 1 }} data-testid="host-profile-name">{p.displayName}</div>
+          <div style={{ fontWeight: 700 }}>{p.actualName}</div>
+          <div style={{ fontSize: 14 }}>{p.theme} · Representing {p.representing}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, marginTop: 4 }}>
+            <span style={{ width: 16, height: 16, borderRadius: 4, background: HOST_COLOUR.hex, border: '2px solid var(--ink)' }} /> Your colour (reserved)
+          </div>
+        </div>
+      </div>
+      <label className="btn btn-block" style={{ textAlign: 'center' }} data-testid="host-profile-photo-label">
+        {uploading ? 'Uploading…' : p.portrait ? '📸 Change your photo' : '📸 Add your photo — the only thing you need to do'}
+        <input type="file" accept="image/*" data-testid="host-profile-photo" style={{ display: 'none' }} disabled={uploading} onChange={(e) => void onFile(e.target.files?.[0])} />
+      </label>
+      {(err || act.err) && <div className="error-text" role="alert">{err ?? act.err}</div>}
+    </section>
+  );
+}
+
 export function DeskLobby({ view, client }: { view: HostView; client: ShowClient }) {
   const act = useAction(client);
   const [confirm, setConfirm] = useState<string | null>(null);
   return (
+    <>
+    <HostProfileCard view={view} client={client} />
     <section className="card stack" data-testid="host-seats">
       <div className="label">Registration · join code <b data-testid="host-session-code" style={{ letterSpacing: '0.08em' }}>{view.sessionId}</b></div>
       {view.production.roster.map((r) => (
@@ -137,6 +187,7 @@ export function DeskLobby({ view, client }: { view: HostView; client: ShowClient
       <p style={{ margin: 0, fontSize: 14 }}>Profiles stay secret — even from you — until each contestant’s intro. Nothing starts on its own.</p>
       {act.err && <div className="error-text">{act.err}</div>}
     </section>
+    </>
   );
 }
 

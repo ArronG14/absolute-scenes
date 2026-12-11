@@ -1,6 +1,6 @@
 import { expect, test } from './test';
 import fs from 'node:fs';
-import { hostBtn, hostScore, openShow, startGame01, type Show, finishRound, introduceNext } from './fixtures';
+import { bbPredictAndStart, hostBtn, hostScore, openShow, startGame01, type Show, finishRound, introduceNext } from './fixtures';
 import { scoreShot } from '../../src/engine/games/shotInTheDark/engine';
 
 /**
@@ -167,7 +167,7 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
   // ---- Game 07: each contestant answers 5 correct then passes to the end; guest scores but never counts.
   await introduceNext(show);
   await host.getByTestId('host-start-game').click();
-  for (const name of [A.name, B.name, D.name, 'Arron']) {
+  for (const name of [A.name, B.name, D.name, 'The Host']) {
     await host.getByTestId(`host-spec-pick-${name}`).click();
     await host.getByTestId('host-spec-start').click();
     for (let q = 1; q <= 30; q++) {
@@ -175,7 +175,7 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
       if (q < 30) await expect(host.getByTestId('host-question')).toContainText(`Question ${q + 1} of 30`);
     }
     await expect(tv.getByTestId('spec-results')).toBeVisible();
-    if (name !== 'Arron') pts[name] += 25; // 5 correct × 5; passes → no perfect bonus
+    if (name !== 'The Host') pts[name] += 25; // 5 correct × 5; passes → no perfect bonus
     await host.getByTestId('host-spec-next').click();
   }
   await host.getByTestId('host-spec-leaderboard').click();
@@ -198,9 +198,11 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
     await host.getByTestId('host-bb-raise').click();
     await expect(top.page.getByTestId('bb-phone-bid')).toHaveText('2');
     await top.page.getByTestId('bb-lock').click();
-    await host.getByTestId('host-bb-start').click();
+    const others = players.filter((x) => x !== top);
+    await bbPredictAndStart(host, others, 'back');
     await host.getByTestId(i < 9 ? 'host-bb-pass' : 'host-bb-fail').click();
-    pts[top.name] += i < 9 ? 2 : -2;
+    pts[top.name] += i < 9 ? 4 : -4; // double stakes
+    for (const o of others) pts[o.name] += i < 9 ? 5 : 0; // Backing Your Boy
     await host.getByTestId('host-bb-next').click();
   }
   await expect(tv.getByTestId('bb-recap')).toBeVisible();

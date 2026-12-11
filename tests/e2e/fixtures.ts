@@ -299,6 +299,17 @@ export async function introduceNext(show: Show) {
 }
 
 /** Ends a game: ROUND COMPLETE → Reveal round winner → Continue to the next game. */
+/** Blind Bet (final amendment §6): the two non-bidders lock a prediction on their phones, then the Host starts (reveal → clock). */
+export async function bbPredictAndStart(host: Page, predictors: Player[], pick: 'back' | 'bs' = 'back') {
+  for (const p of predictors) {
+    await p.page.getByTestId(`bb-predict-${pick}`).click();
+    await p.page.getByTestId('bb-predict-lock').click();
+    await expect(p.page.getByTestId('bb-predicted')).toBeVisible();
+  }
+  await host.getByTestId('host-bb-start').click();
+  await expect(host.getByTestId('host-bb-pass')).toBeVisible({ timeout: 10_000 });
+}
+
 export async function finishRound(host: Page) {
   await host.getByTestId('host-finish-game').click();
   await expect(host.getByTestId('host-round')).toBeVisible();

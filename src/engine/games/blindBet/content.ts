@@ -32,6 +32,14 @@ export interface BbContent {
     lockGraceMs: number;
     /** Sanity cap on the +1 control (display limit). */
     maxBid: number;
+    /** Final amendment §6.1: the winning bidder wins or loses bid × this (2). The bid is still the target. */
+    stakeMultiplier: number;
+    /**
+     * Final amendment §6.2–6.3: the other two predict the winning bidder's challenge. Fixed points, independent of
+     * the bid: Backing Your Boy +5 / 0, Calling Bullshit −5 / +10. `revealMs` = the TV reveal played after Start and
+     * BEFORE the challenge clock begins (none of the bidder's time is used).
+     */
+    prediction: { backPass: number; backFail: number; bsPass: number; bsFail: number; revealMs: number };
   };
   hostReminder: string;
   /** Status label for the reference banks (shown to the host). */
@@ -54,6 +62,9 @@ export function validateBbContent(c: BbContent): string[] {
   if (!(s.suddenDeathSeconds > 0)) errors.push('settings.suddenDeathSeconds missing');
   if (!(s.lockGraceMs >= 0)) errors.push('settings.lockGraceMs missing');
   if (!(Number.isInteger(s.maxBid) && s.maxBid > s.startingBid)) errors.push('settings.maxBid must be above the starting bid');
+  if (!(Number.isInteger(s.stakeMultiplier) && s.stakeMultiplier >= 1)) errors.push('settings.stakeMultiplier must be a whole number ≥ 1');
+  const p = s.prediction;
+  if (!p || ![p.backPass, p.backFail, p.bsPass, p.bsFail].every(Number.isInteger) || !(p.revealMs >= 0)) errors.push('settings.prediction missing');
   if (!Array.isArray(c.categories)) return [...errors, '"categories" must be a list'];
   if (c.categories.length !== BB_CATEGORY_COUNT) errors.push(`Need exactly ${BB_CATEGORY_COUNT} categories (found ${c.categories.length})`);
   const ids = new Set<string>();

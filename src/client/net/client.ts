@@ -268,8 +268,9 @@ export class ShowClient {
   }
 
   /** Upload this contestant's (already resized) portrait over HTTP. Returns the stored path. */
-  async uploadPortrait(blob: Blob, mode: 'live' | 'rehearsal'): Promise<{ ok: true; path: string } | { ok: false; reason: string }> {
-    const token = mode === 'rehearsal' ? this.memRehearsalToken : this.memToken;
+  async uploadPortrait(blob: Blob, mode: 'live' | 'rehearsal', asHost = false): Promise<{ ok: true; path: string } | { ok: false; reason: string }> {
+    // The Host's token is the same in both modes; a contestant has one per mode.
+    const token = mode === 'rehearsal' && !asHost ? this.memRehearsalToken : this.memToken;
     try {
       const res = await fetch('/api/portrait', { method: 'POST', headers: { 'x-qb-token': token ?? '', 'content-type': 'image/jpeg' }, body: blob });
       const json = (await res.json()) as { ok: boolean; path?: string; reason?: string };

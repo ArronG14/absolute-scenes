@@ -4,8 +4,8 @@
     "turnSeconds": 120,
     "questionsPerTurn": 30,
     "guest": {
-      "name": "Arron",
-      "preferredColour": "tangerine",
+      "name": "The Host",
+      "preferredColour": "host",
       "bankId": "arsenal",
       "subject": "Arsenal"
     },

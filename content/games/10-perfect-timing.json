@@ -10,6 +10,7 @@
     "targetMin": 1,
     "targetMax": 30,
     "hostDefaultTarget": 30,
+    "beatHostPoints": 5,
     "announceMs": { "first": 7000, "intro": 4200, "contestant": 7500, "host": 8500 }
   }
 }

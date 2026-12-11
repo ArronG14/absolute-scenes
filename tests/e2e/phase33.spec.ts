@@ -22,7 +22,7 @@ test('Phase 3.3: onboarding, memory challenge, secret missions, emergency meetin
     [
       { name: 'Lisey', colour: 'bubblegum' },
       { name: 'K-Dawg', colour: 'teal' },
-      { name: 'Kiki', colour: 'tangerine' },
+      { name: 'Kiki', colour: 'sky' },
     ],
     { onboardingShots: async (page, step) => void (SHOTS && (await page.screenshot({ path: `${SCREEN_DIR}/${shotName(`01-phone-${step}`)}.png` }))) },
   );

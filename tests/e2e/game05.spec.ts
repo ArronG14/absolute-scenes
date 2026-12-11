@@ -61,12 +61,12 @@ test('Game 05: clues, freezes and thaws at every stage, five scoring tiers, undo
   await expectState(first, 'frozen-clue');
   await expect(tv.getByTestId(`frost-${first.name}`)).toContainText('until next clue', { ignoreCase: true });
   const others = players.filter((p) => p !== first);
-  for (const p of others) await expectState(p, 'reopen'); // never reopened automatically
+  // Final amendment: Incorrect reopens the eligible buzzers itself — no Reopen button.
+  for (const p of others) await expectState(p, 'ready');
+  await expect(host.getByTestId('host-reopen')).toHaveCount(0);
   await settle(tv, 1000);
   await show.shot(tv, 'g05-04-frozen-tv');
   await show.shot(first.page, 'g05-04-frozen-phone');
-  await hostBtn(host, 'host-reopen').click();
-  for (const p of others) await expectState(p, 'ready');
   await buzz(first); // frozen contestant cannot buzz
   await expectState(first, 'frozen-clue');
   await buzz(others[0]);
@@ -176,7 +176,7 @@ test('Game 05: clues, freezes and thaws at every stage, five scoring tiers, undo
   await expect(tv.getByTestId('game-complete')).toBeVisible();
   for (const p of players) expect(await hostScore(host, p.name)).toBe(pts[p.name]);
   await finishRound(host);
-  await expect(tv.getByTestId('next-game-title')).toHaveText('Name That Tune');
+  await expect(tv.getByTestId('next-game-title')).toHaveText('Outlasted'); // final running order (10 Dec)
   await expect(tv.getByTestId('transition-placeholder')).toHaveCount(0);
   await show.close();
 });

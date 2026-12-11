@@ -8,6 +8,7 @@
 import { cardCounts } from './cards';
 import { SHOW_CONFIG, actOf } from '../config/show';
 import { HOST_ID, type WholeShowConfig } from '../shared/social';
+import { HOST_COLOUR } from '../shared/palette';
 import { accusationStats } from './chaos';
 import {
   emptyProduction,
@@ -109,11 +110,13 @@ interface Person extends AwardWinner {
 
 function peopleOf(s: ShowState, cfg: WholeShowConfig, withHost: boolean): Person[] {
   const list: Person[] = s.contestants.map((c) => ({ id: c.id, name: c.name, colour: c.colour, portrait: c.portrait }));
-  if (withHost) list.push({ id: HOST_ID, name: cfg.hostName, colour: 'ink', portrait: hostPortraitUrl(cfg), host: true });
+  if (withHost) list.push({ id: HOST_ID, name: cfg.hostName, colour: HOST_COLOUR.id, portrait: hostPortraitOf(s, cfg), host: true });
   return list;
 }
 
 export const hostPortraitUrl = (cfg: WholeShowConfig) => (cfg.media?.hostPortrait ? `/media/${cfg.media.hostPortrait}` : null);
+/** Final amendment §1: the photo the Host uploaded from his desk, else the optional owner-media portrait. */
+export const hostPortraitOf = (s: Pick<ShowState, 'hostPortrait'>, cfg: WholeShowConfig) => s.hostPortrait ?? hostPortraitUrl(cfg);
 
 /** The person(s) with the highest metric (> 0); joint winners when tied. */
 function topBy(people: Person[], metric: (p: Person) => number): { winners: Person[]; value: number } | null {
@@ -212,7 +215,7 @@ export function computeAwards(s: ShowState, cfg: WholeShowConfig): { list: Award
   else {
     const people: Person[] = spec.scores.map((x) => {
       const c = s.contestants.find((y) => y.id === x.id);
-      return { id: x.id, name: c?.name ?? x.name, colour: c?.colour ?? x.colour, portrait: c?.portrait ?? (x.guest ? hostPortraitUrl(cfg) : null), host: x.guest };
+      return { id: x.id, name: c?.name ?? x.name, colour: c?.colour ?? x.colour, portrait: c?.portrait ?? (x.guest ? hostPortraitOf(s, cfg) : null), host: x.guest };
     });
     add('mastermind', 'The Mastermind', 'For knowing an unreasonable amount about something nobody else gives a shit about.', 'brain',
       topBy(people, (p) => spec.scores.find((x) => x.id === p.id)?.score ?? 0), (v) => `${v} points on their specialist subject`, 'Nobody scored in the Specialist Round');

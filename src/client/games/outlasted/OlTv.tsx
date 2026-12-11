@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import type { CSSProperties, ReactNode } from 'react';
 import { OL_REVEAL, type OlPublicRound, type OlTvView } from '../../../engine/games/outlasted/engine';
-import { colourById } from '../../../shared/palette';
+import { HOST_COLOUR, colourById } from '../../../shared/palette';
 import type { TvView } from '../../../shared/types';
 import { Portrait } from '../../components/Portrait';
 import { RulesScreen, useLoop } from '../../components/RulesScreen';
@@ -16,7 +16,8 @@ import { useServerNow, type ShowClient } from '../../net/client';
  * stamp. The reveal is one short beat: contestants' answers together, the Host's 1.6 s later, then
  * SAFE/OUT. No answers are shown before the reveal (the TV only knows who has locked).
  */
-export const OL = { bg: '#121417', panel: '#1d2127', bone: '#efe6d2', orange: '#ff6a13', safe: '#2fbf71', out: '#e23b2e', ink: '#0b0c0f', steel: '#8a93a3' } as const;
+export const OL = { bg: '#121417', panel: '#1d2127', bone: '#efe6d2', orange: HOST_COLOUR.hex, // the Host's colour — the one source (final amendment §1)
+   safe: '#2fbf71', out: '#e23b2e', ink: '#0b0c0f', steel: '#8a93a3' } as const;
 export const TIER: Record<string, { label: string; colour: string; ink: string }> = {
   easy: { label: 'Easy', colour: '#2fbf71', ink: OL.ink },
   medium: { label: 'Medium', colour: '#f5b700', ink: OL.ink },
@@ -30,7 +31,7 @@ export type Who = { id: string; name: string; hex: string; colour: string; portr
 
 export function usePeople(view: TvView) {
   return (id: string | null | undefined): Who => {
-    if (id === 'host') return { id: 'host', name: view.social.hostName, hex: OL.orange, colour: 'tangerine', portrait: view.production?.media?.hostPortrait ?? null };
+    if (id === 'host') return { id: 'host', name: view.social.hostName, hex: HOST_COLOUR.hex, colour: HOST_COLOUR.id, portrait: view.production?.media?.hostPortrait ?? null };
     const c = view.contestants.find((x) => x.id === id);
     return { id: id ?? '', name: c?.name ?? '—', hex: colourById(c?.colour).hex, colour: c?.colour ?? '', portrait: c?.portrait ?? null };
   };

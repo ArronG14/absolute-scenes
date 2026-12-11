@@ -103,7 +103,7 @@ export function PersonRow({ people, onPick, selected = null, testid, tone = 'cre
     <div className={`quick-who quick-who-${tone}`}>
       {people.map((c) => (
         <button key={c.id} type="button" className="quick-person" aria-pressed={selected === c.id} data-testid={testid(c)} disabled={disabled} onClick={() => onPick(c.id)}>
-          {c.colour === 'ink' ? <span className="quick-host-mark" aria-hidden>🎤</span> : <Portrait src={c.portrait} name={c.name} colour={c.colour} size={64} border={3} shadow={false} />}
+          {c.colour === 'ink' || c.id === 'host' ? <span className="quick-host-mark" aria-hidden>🎤</span> : <Portrait src={c.portrait} name={c.name} colour={c.colour} size={64} border={3} shadow={false} />}
           <span>{c.name}</span>
         </button>
       ))}

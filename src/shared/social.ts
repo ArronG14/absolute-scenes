@@ -22,6 +22,8 @@ export interface WholeShowConfig {
    * QB_DISABLED_GAMES (comma-separated; empty = none).
    */
   disabledGames?: string[];
+  /** Final amendment §6.7: games whose round winner is celebrated but earns NO House Rule (the final competitive game). */
+  noHouseRuleAfter?: string[];
   /** Phase 3: largest reward the host may put on a bounty (whole points). Optional; default 200. */
   bountyMax?: number;
   firstRule: { title: string; text: string };

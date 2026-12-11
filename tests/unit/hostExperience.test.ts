@@ -232,7 +232,7 @@ describe('Contestants can report the Host (11 Dec)', () => {
     const before = totals(t.h.state)[t.a];
     t.phone(t.a, { type: 'accuse', accusedId: 'host', ruleId: t.rule() });
     t.h.advance(100);
-    expect(t.tvOverlay()).toMatchObject({ kind: 'accusation', data: expect.objectContaining({ accused: expect.objectContaining({ name: 'Arron' }) }) });
+    expect(t.tvOverlay()).toMatchObject({ kind: 'accusation', data: expect.objectContaining({ accused: expect.objectContaining({ name: 'The Host' }) }) });
     t.host({ type: 'verdict', caseId: t.h.state.social!.chaos!.cases[0].id, guilty: true });
     expect(t.h.state.social!.incidents.at(-1)).toMatchObject({ offenderId: 'host', source: 'accusation', reporterId: t.a, forfeit: 'outstanding' });
     expect(totals(t.h.state)[t.a]).toBe(before + 5);

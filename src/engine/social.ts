@@ -5,6 +5,7 @@
  * and Diplomatic Immunity never change scores, timers or eligibility.
  */
 import type { ShowState } from '../shared/types';
+import { HOST_COLOUR } from '../shared/palette';
 import {
   DEFAULT_MIX,
   HOST_ID,
@@ -46,7 +47,7 @@ export function ensureSocial(s: ShowState): SocialState {
 export const newId = (soc: SocialState, prefix: string) => `${prefix}${++soc.seq}`;
 
 export function personOf(s: ShowState, id: string, cfg: WholeShowConfig): { name: string; colour: string; portrait: string | null } {
-  if (id === HOST_ID) return { name: cfg.hostName, colour: 'ink', portrait: cfg.media?.hostPortrait ? `/media/${cfg.media.hostPortrait}` : null };
+  if (id === HOST_ID) return { name: cfg.hostName, colour: HOST_COLOUR.id, portrait: s.hostPortrait ?? (cfg.media?.hostPortrait ? `/media/${cfg.media.hostPortrait}` : null) };
   const c = s.contestants.find((x) => x.id === id);
   return { name: c?.name ?? 'Someone', colour: c?.colour ?? 'ink', portrait: c?.portrait ?? null };
 }
@@ -179,7 +180,7 @@ export function announceImmunity(s: ShowState, cfg: WholeShowConfig, rehearsal: 
  */
 export function computeRound(
   s: ShowState,
-  input: { gameIndex: number; gameId: string; title: string; extras: RoundScore[] },
+  input: { gameIndex: number; gameId: string; title: string; extras: RoundScore[]; noRule?: boolean },
   env: Pick<SocialEnv, 'now' | 'random'>,
 ): RoundResult {
   const scores: RoundScore[] = [
@@ -195,7 +196,8 @@ export function computeRound(
   const allZero = scores.every((x) => x.score === 0);
   const top = Math.max(...scores.map((x) => x.score));
   const winners = allZero ? [] : scores.filter((x) => x.score === top).map((x) => x.id);
-  const ruleMaker = winners.length ? winners[Math.min(winners.length - 1, Math.floor(env.random() * winners.length))] : null;
+  // Final amendment §6.7: the last competitive game is celebrated, but no House Rule follows it.
+  const ruleMaker = winners.length && !input.noRule ? winners[Math.min(winners.length - 1, Math.floor(env.random() * winners.length))] : null;
   // Phase 2 §4.8: the round opens on a ROUND COMPLETE hold; nothing is revealed until the host presses Reveal.
   return { gameIndex: input.gameIndex, gameId: input.gameId, title: input.title, scores, winners, allZero, ruleMaker, stage: 'holding', drawAt: null, revealAt: null, at: env.now, privilegeId: null };
 }

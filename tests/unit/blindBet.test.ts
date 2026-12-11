@@ -19,7 +19,17 @@ function setup(opts: { rehearsal?: boolean } = {}) {
     for (let i = 0; i < n; i++) h.game({ type: 'raise', index: idx(), from: g().bid });
   };
   const lock = (pid: string, bid: unknown = g().bid, categoryId: unknown = g().hostCategory.id) => h.player(pid, { type: 'lock', categoryId, bid });
-  const startTimer = () => h.game({ type: 'startTimer', index: idx() });
+  // Final amendment §6: the two predictors must be in before Start. These original tests are about the bidder, so
+  // unless a test predicts itself, any missing prediction is settled by the Host as "none" (0 points either way),
+  // and the prediction reveal is allowed to finish (the clock starts after it).
+  const startTimer = (opts: { settle?: boolean } = {}) => {
+    const ch = g().challenge;
+    if (opts.settle !== false && ch && ch.startedAt === null) for (const p of g().predictions?.predictors ?? []) if (!g().predictions.locked[p]) h.game({ type: 'adminPredict', index: idx(), pid: p, pick: null });
+    h.game({ type: 'startTimer', index: idx() });
+    const c2 = g().challenge;
+    if (c2?.startedAt && c2.startedAt > h.now) h.advance(c2.startedAt - h.now);
+  };
+  const predict = (pid: string, pick: 'back' | 'bs') => h.player(pid, { type: 'predict', index: idx(), pick });
   const judge = (result: 'pass' | 'fail') => h.game({ type: 'judge', index: idx(), result });
   const next = () => h.game({ type: 'next', index: idx() });
   const sd = (type: string, extra: Record<string, unknown> = {}) => h.game({ type, index: idx(), turn: g().sd?.turn, ...extra });
@@ -34,7 +44,7 @@ function setup(opts: { rehearsal?: boolean } = {}) {
       lock(id, bid);
     }
   };
-  return { h, a, b, d, g, tv, pv, reveal, raise, lock, startTimer, judge, next, sd, undo, score, bidRound };
+  return { h, a, b, d, g, tv, pv, reveal, raise, lock, startTimer, predict, judge, next, sd, undo, score, bidRound };
 }
 
 describe('Game 08 — content', () => {
@@ -232,7 +242,7 @@ describe('Game 08 — main challenge', () => {
   });
 
   it('timer waits for the host; duration is bid × 3 s; expiry freezes without scoring; host judges after expiry', () => {
-    const { h, b, g, tv, startTimer, judge, score, bidRound } = setup();
+    const { h, a, b, d, g, tv, startTimer, judge, score, bidRound } = setup();
     bidRound([3, 8, 5]);
     h.advance(30_000);
     expect(g().challenge.startedAt).toBeNull(); // never auto-starts
@@ -244,18 +254,18 @@ describe('Game 08 — main challenge', () => {
     expect(g().phase).toBe('challenge');
     expect(h.state.ledger).toHaveLength(0); // no automatic failure or deduction
     judge('pass');
-    expect(tv().result).toMatchObject({ kind: 'pass', winner: b, deltas: [{ pid: b, points: 8 }], afterExpiry: true, remainingMs: 0 });
-    expect(score()[b]).toBe(8);
+    expect(tv().result).toMatchObject({ kind: 'pass', winner: b, deltas: [{ pid: b, points: 16 }, { pid: a, points: 0 }, { pid: d, points: 0 }], afterExpiry: true, remainingMs: 0 });
+    expect(score()[b]).toBe(16); // double stakes: 2 × bid
   });
 
-  it('early Fail deducts the full bid (no partial credit, no second bidder); lower bidders get zero', () => {
+  it('early Fail deducts double the bid (no partial credit, no second bidder); lower bidders get zero', () => {
     const { h, a, b, d, g, startTimer, judge, score, bidRound } = setup();
     bidRound([6, 2, 4]);
     startTimer();
     h.advance(5000);
     judge('fail');
     expect(g().result).toMatchObject({ kind: 'fail', winner: null, afterExpiry: false, remainingMs: 13_000 });
-    expect(score()).toEqual({ [a]: -6, [b]: 0, [d]: 0 }); // negatives are not clamped
+    expect(score()).toEqual({ [a]: -12, [b]: 0, [d]: 0 }); // negatives are not clamped
     expect(h.state.ledger).toHaveLength(1);
     expect(() => judge('pass')).toThrow(/No challenge to judge/);
     expect(() => startTimer()).toThrow(/No challenge/);
@@ -268,13 +278,13 @@ describe('Game 08 — main challenge', () => {
     const deadline = g().challenge.deadline;
     h.advance(3000);
     judge('pass');
-    expect(score()[b]).toBe(4);
+    expect(score()[b]).toBe(8);
     undo();
     expect(score()[b]).toBe(0);
     expect(g().phase).toBe('challenge');
     expect(g().challenge.deadline).toBe(deadline); // the original clock, not a new one
     judge('fail');
-    expect(score()[b]).toBe(-4);
+    expect(score()[b]).toBe(-8);
     expect(h.state.ledger.filter((e) => e.gameId === 'blind-bet')).toHaveLength(1);
   });
 
@@ -294,7 +304,7 @@ describe('Game 08 — main challenge', () => {
     }
     expect(tv().complete).toBe(true);
     expect(tv().recap).toHaveLength(10);
-    expect(totals(h.state)[a]).toBe(0); // +2 ×5, −2 ×5
+    expect(totals(h.state)[a]).toBe(0); // +4 ×5, −4 ×5
     expect(() => next()).toThrow(/over/);
     h.host({ type: 'show.finishGame' });
     h.host({ type: 'show.revealRound' });
@@ -339,7 +349,7 @@ describe('Game 08 — sudden death', () => {
     sd('sdEliminate');
     expect(g().phase).toBe('result');
     expect(g().result).toMatchObject({ kind: 'suddenDeath', winner: b, afterExpiry: true });
-    expect(score()).toEqual({ [a]: -6, [b]: 6, [d]: 0 });
+    expect(score()).toEqual({ [a]: -12, [b]: 12, [d]: 0 });
     expect(h.state.ledger).toHaveLength(2);
   });
 
@@ -350,7 +360,7 @@ describe('Game 08 — sudden death', () => {
     sd('sdStartTurn');
     sd('sdValid'); // a ✓ → b
     sd('sdEliminate'); // b ✗
-    expect(score()[b]).toBe(-3);
+    expect(score()[b]).toBe(-6);
     expect(g().sd).toMatchObject({ alive: [a, d], current: d, deadline: null });
     expect(() => sd('sdEliminate')).toThrow(/No sudden-death turn/);
     sd('sdStartTurn');
@@ -360,14 +370,14 @@ describe('Game 08 — sudden death', () => {
     sd('sdValid'); // a ✓ → d (b skipped)
     expect(g().sd.current).toBe(d);
     sd('sdEliminate'); // d ✗ → a wins
-    expect(g().result).toMatchObject({ winner: a, deltas: [{ pid: a, points: 3 }, { pid: b, points: -3 }, { pid: d, points: -3 }] });
-    expect(score()).toEqual({ [a]: 3, [b]: -3, [d]: -3 });
+    expect(g().result).toMatchObject({ winner: a, deltas: [{ pid: a, points: 6 }, { pid: b, points: -6 }, { pid: d, points: -6 }] });
+    expect(score()).toEqual({ [a]: 6, [b]: -6, [d]: -6 });
     // Undo the final elimination: both awards are removed, D is back in the chair.
     undo();
-    expect(score()).toEqual({ [a]: 0, [b]: -3, [d]: 0 });
+    expect(score()).toEqual({ [a]: 0, [b]: -6, [d]: 0 });
     expect(g().sd).toMatchObject({ alive: [a, d], current: d });
     sd('sdEliminate');
-    expect(score()).toEqual({ [a]: 3, [b]: -3, [d]: -3 });
+    expect(score()).toEqual({ [a]: 6, [b]: -6, [d]: -6 });
     expect(h.state.ledger.filter((e) => e.gameId === 'blind-bet')).toHaveLength(3);
   });
 
@@ -406,5 +416,132 @@ describe('Game 08 — persistence and rehearsal', () => {
     reh.jump(GAME_INDEX);
     expect(reh.state).toMatchObject({ phase: 'gameIntro', gameIndex: GAME_INDEX });
     expect(reh.view({ role: 'tv' }).lineup[GAME_INDEX]).toMatchObject({ id: 'blind-bet', implemented: true });
+  });
+});
+
+describe('Game 08 — final amendment: double stakes and predictions', () => {
+  it('only the two non-bidders predict, privately; Start waits for both; the Host sees "locked" but never the pick', () => {
+    const { h, a, b, d, g, tv, pv, predict, bidRound } = setup();
+    bidRound([3, 8, 5]);
+    expect(tv().predictions).toMatchObject({ predictors: [a, d], locked: { [a]: false, [d]: false }, allLocked: false, picks: null });
+    expect(() => predict(b, 'back')).toThrow(/own challenge/);
+    expect(() => h.game({ type: 'startTimer', index: 0 })).toThrow(/Waiting for both predictions/);
+    h.player(a, { type: 'predict', index: 0, pick: 'bs' });
+    expect(tv().predictions.locked[a]).toBe(true); // the lock is public; the call is not
+    expect(() => predict(a, 'back')).toThrow(/locked/);
+    expect(pv(a).myPrediction).toEqual({ pick: 'bs' });
+    expect(pv(d).myPrediction).toBeNull();
+    for (const v of [g(), tv(), pv(d), pv(b)]) expect(JSON.stringify(v)).not.toContain('"bs"');
+    expect(g().predictions.locked).toEqual({ [a]: true, [d]: false });
+    predict(d, 'back');
+    expect(g().predictions.allLocked).toBe(true);
+    expect(tv().predictions.picks).toBeNull(); // still secret until Start
+    h.game({ type: 'startTimer', index: 0 });
+    expect(tv().predictions.picks).toEqual({ [a]: 'bs', [d]: 'back' });
+    // The reveal plays first: the bidder's clock starts only afterwards, at full length.
+    const ch = g().challenge;
+    expect(ch.startedAt - h.now).toBe(bbContent.settings.prediction.revealMs);
+    expect(ch.deadline - ch.startedAt).toBe(24_000);
+    expect(() => h.game({ type: 'judge', index: 0, result: 'pass' })).toThrow(/clock hasn/);
+    expect(() => predict(a, 'back')).toThrow(/closed/);
+  });
+
+  it.each([
+    ['pass', 'back', 'bs', 16, 5, -5],
+    ['fail', 'back', 'bs', -16, 0, 10],
+    ['pass', 'bs', 'back', 16, -5, 5],
+    ['fail', 'bs', 'back', -16, 10, 0],
+  ] as const)('bidder %s: %s / %s → bidder %i, predictors %i / %i (fixed, independent of the bid)', (result, pa, pd, bidder, ra, rd) => {
+    const { h, a, b, d, tv, predict, startTimer, judge, score, bidRound } = setup();
+    bidRound([3, 8, 5]);
+    predict(a, pa);
+    predict(d, pd);
+    startTimer();
+    judge(result);
+    expect(score()).toEqual({ [a]: ra, [b]: bidder, [d]: rd });
+    expect(tv().result.predictions).toEqual([{ pid: a, pick: pa, points: ra }, { pid: d, pick: pd, points: rd }]);
+    expect(h.state.ledger.filter((e) => e.gameId === 'blind-bet')).toHaveLength(1 + [ra, rd].filter((x) => x !== 0).length);
+    expect(() => judge(result)).toThrow(/No challenge/);
+  });
+
+  it('both may make the same call; undo removes every award; a missing phone is settled by the Host', () => {
+    const { h, a, b, d, g, predict, startTimer, judge, undo, score, bidRound } = setup();
+    bidRound([20, 2, 1]);
+    predict(b, 'bs');
+    expect(() => h.game({ type: 'adminPredict', index: 0, pid: b, pick: 'back' })).toThrow(/already locked/);
+    h.game({ type: 'adminPredict', index: 0, pid: d, pick: 'bs' }); // Dee's phone died: she tells the Host
+    startTimer({ settle: false });
+    judge('fail');
+    expect(score()).toEqual({ [a]: -40, [b]: 10, [d]: 10 });
+    undo();
+    expect(score()).toEqual({ [a]: 0, [b]: 0, [d]: 0 });
+    judge('pass');
+    expect(score()).toEqual({ [a]: 40, [b]: -5, [d]: -5 });
+    expect(g().result.deltas).toEqual([{ pid: a, points: 40 }, { pid: b, points: -5 }, { pid: d, points: -5 }]);
+  });
+
+  it('a tie still goes to sudden death at double stakes, with no predictions', () => {
+    const { g, tv, bidRound } = setup();
+    bidRound([5, 5, 1]);
+    expect(g().phase).toBe('suddenDeath');
+    expect(tv().predictions).toBeNull();
+  });
+
+  it('Blind Bet’s round winner is celebrated but earns no House Rule; the show goes on to the awards', () => {
+    const { h, a, startTimer, judge, next, bidRound } = setup();
+    for (let i = 0; i < bbContent.categories.length; i++) {
+      bidRound([3, 1, 1]);
+      startTimer();
+      judge('pass');
+      next();
+    }
+    h.host({ type: 'show.finishGame' });
+    h.host({ type: 'show.revealRound' });
+    const r = h.state.social!.rounds.at(-1)!;
+    expect(r.winners).toEqual([a]);
+    expect(r.ruleMaker).toBeNull();
+    expect(() => h.host({ type: 'show.roundRule' })).toThrow(/Nobody earned/);
+    expect(h.view({ role: 'host' }).production.primary.testid).toBe('host-round-continue');
+    h.host({ type: 'show.endRound' });
+    expect(h.state.social!.privileges.filter((p) => p.gameTitle === 'The Blind Bet')).toHaveLength(0);
+    expect(h.view({ role: 'host' }).production.primary.testid).toBe('host-start-awards');
+  });
+});
+
+describe('Game 08 — rehearsal sims predict too', () => {
+  it('simulated predictors lock a call by themselves, so Start is never blocked in rehearsal', async () => {
+    const { playerAction } = await import('../../src/engine/show');
+    const { seedSims, simActions } = await import('../../src/engine/sims');
+    let x = 7;
+    const h = harness({}, { rehearsal: true, random: () => ((x = (x * 1103515245 + 12345) % 2147483648) / 2147483648) });
+    const step = () => {
+      const s = structuredClone(h.state);
+      if (seedSims(s, h.env())) h.state = s;
+      for (const a of simActions(h.state, h.env())) {
+        try {
+          h.state = playerAction(h.state, a.contestantId, a.action, h.env(), a.channel).state;
+        } catch {
+          /* refused */
+        }
+      }
+    };
+    step();
+    h.jump(GAME_INDEX);
+    h.host({ type: 'show.startGame' });
+    const g = () => h.hostGame();
+    h.game({ type: 'reveal', index: 0 });
+    for (let i = 0; i < 400 && g().phase === 'bidding'; i++) {
+      h.advance(250);
+      step();
+      if (g().phase === 'bidding' && i % 4 === 3) h.game({ type: 'raise', index: 0, from: g().bid });
+    }
+    if (g().phase !== 'challenge') return; // a tie → sudden death (no predictions); covered elsewhere
+    for (let i = 0; i < 40 && !g().predictions.allLocked; i++) {
+      h.advance(250);
+      step();
+    }
+    expect(g().predictions.allLocked).toBe(true);
+    h.game({ type: 'startTimer', index: 0 });
+    expect(g().predictions.picks).not.toBeNull();
   });
 });

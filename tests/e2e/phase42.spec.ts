@@ -26,7 +26,7 @@ test('Phase 4.2: Practice Mode with real phones, then a genuine claim with optio
   const show: Show = await openShow(browser, [
     { name: 'Lisey', colour: 'bubblegum' },
     { name: 'K-Dawg', colour: 'teal' },
-    { name: 'Kiki', colour: 'tangerine' },
+    { name: 'Kiki', colour: 'sky' },
   ]);
   const { tv, players } = show;
   const [A, B, D] = players;

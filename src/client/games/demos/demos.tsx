@@ -10,6 +10,7 @@ import { spring } from '../../design/motion';
 import { inkOutline } from '../../design/outline';
 import { After, Buzzer, CREAM, INK, Mark, MiniTv, MockPhone, PhoneBtn, PointsPop, Tap, Typewriter, fallbackPeople, type DemoProps, type GameDemo } from './kit';
 import { colourOfId } from '../../components/Portrait';
+import { HOST_COLOUR } from '../../../shared/palette';
 
 const Q = ({ children, size = 44 }: { children: React.ReactNode; size?: number }) => (
   <div className="display" style={{ position: 'absolute', left: 30, right: 30, top: 40, fontSize: size, lineHeight: 1.05, textTransform: 'uppercase', color: INK }}>{children}</div>
@@ -285,7 +286,7 @@ const sitd: GameDemo = {
       },
     },
     {
-      caption: <>The answer rolls in. <b>Closest scores 3</b>, second closest scores 1.</>,
+      caption: <>The answer rolls in. <b>Closest scores 10</b>, second closest scores 5.</>,
       Scene: ({ people }) => {
         const ps = fallbackPeople(people);
         return (
@@ -293,7 +294,7 @@ const sitd: GameDemo = {
             <motion.div initial={{ y: -200 }} animate={{ y: 0 }} transition={{ ...spring.slam, delay: 0.3 }} className="display" style={{ position: 'absolute', left: 0, right: 0, top: 20, textAlign: 'center', fontSize: 170, color: '#f5b900', textShadow: inkOutline(6, INK, 12) }}>
               1,000
             </motion.div>
-            {[[0, '1,200', 3], [1, '350', 1], [2, '9,000', 0]].map(([i, g, pts], k) => (
+            {[[0, '1,200', 10], [1, '350', 5], [2, '9,000', 0]].map(([i, g, pts], k) => (
               <div key={k}>
                 <Chip text={`${ps[i as number].name} · ${g}`} colour={ps[i as number].colour} x={420} y={260 + k * 140} delay={1 + k * 0.3} size={56} />
                 {(pts as number) > 0 && <PointsPop value={pts as number} x={1250} y={240 + k * 140} delay={1.6 + k * 0.3} />}
@@ -304,10 +305,10 @@ const sitd: GameDemo = {
       },
     },
     {
-      caption: <>Precision bonus on top: within 5% <b>+1</b>, 3% <b>+3</b>, 1% <b>+10</b> — bang on <b>+20</b>.</>,
+      caption: <>Precision bonus on top: within 5% <b>+5</b>, 3% <b>+10</b>, 1% <b>+15</b> — bang on <b>+30</b>.</>,
       Scene: () => (
         <>
-          {[['5%', 1], ['3%', 3], ['1%', 10], ['Bang on', 20]].map(([l, v], i) => (
+          {[['5%', 5], ['3%', 10], ['1%', 15], ['Bang on', 30]].map(([l, v], i) => (
             <motion.div key={l as string} initial={{ scale: 0, rotate: -20 }} animate={{ scale: 1, rotate: [-3, 2, -2, 3][i] }} transition={{ ...spring.pop, delay: 0.4 + i * 0.5 }} style={{ position: 'absolute', left: 120 + i * 430, top: 140 + (i % 2) * 60, width: 360, height: 360, borderRadius: '50%', background: ['#f5ecd7', '#f5b900', '#d94c36', '#36c28a'][i], border: `9px solid ${INK}`, boxShadow: `12px 12px 0 ${INK}`, display: 'grid', placeItems: 'center', textAlign: 'center' }}>
               <div className="display" style={{ fontSize: 60, textTransform: 'uppercase', lineHeight: 1 }}>{l}<div style={{ fontSize: 120 }}>+{v}</div></div>
             </motion.div>
@@ -598,20 +599,41 @@ const bb: GameDemo = {
       },
     },
     {
-      caption: <>Make it: <b>win your bid</b>. Miss it: <b>lose your bid</b>. Everyone else scores zero. Tied bids go to <b>sudden death</b>.</>,
+      caption: <><b>Double stakes!</b> Make it: <b>win twice your bid</b>. Miss it: <b>lose twice your bid</b>. Tied bids go to <b>sudden death</b>.</>,
       Scene: ({ people }) => {
         const p = fallbackPeople(people)[1];
         return (
           <>
             <motion.div initial={{ x: -700 }} animate={{ x: 0 }} transition={{ ...spring.slam, delay: 0.3 }} style={{ position: 'absolute', left: 160, top: 120, width: 720, height: 420, background: '#36c28a', border: `9px solid ${INK}`, boxShadow: `14px 14px 0 ${INK}`, textAlign: 'center' }}>
               <div className="display" style={{ fontSize: 110, marginTop: 40, color: '#fff', textShadow: inkOutline(4, INK, 8) }}>NAILED IT</div>
-              <div className="display" style={{ fontSize: 180, color: '#fff', textShadow: inkOutline(6, INK, 12) }}>+6</div>
+              <div className="display" style={{ fontSize: 180, color: '#fff', textShadow: inkOutline(6, INK, 12) }}>+12</div>
             </motion.div>
             <motion.div initial={{ x: 700 }} animate={{ x: 0 }} transition={{ ...spring.slam, delay: 1.2 }} style={{ position: 'absolute', left: 1040, top: 120, width: 720, height: 420, background: '#e23b2e', border: `9px solid ${INK}`, boxShadow: `14px 14px 0 ${INK}`, textAlign: 'center' }}>
               <div className="display" style={{ fontSize: 110, marginTop: 40, color: '#fff', textShadow: inkOutline(4, INK, 8) }}>BUST</div>
-              <div className="display" style={{ fontSize: 180, color: '#fff', textShadow: inkOutline(6, INK, 12) }}>−6</div>
+              <div className="display" style={{ fontSize: 180, color: '#fff', textShadow: inkOutline(6, INK, 12) }}>−12</div>
             </motion.div>
             <Chip text={p.name} colour={p.colour} x={800} y={20} delay={0.1} size={60} />
+          </>
+        );
+      },
+    },
+    {
+      // Final amendment §6.2–6.3.
+      caption: <>Not bidding? You’re still in. Before the clock starts, call it in secret: <b>🤝 Backing Your Boy</b> (+5 if they do it) or <b>🚩 Calling Bullshit</b> (+10 if they fail, −5 if they don’t).</>,
+      Scene: ({ people }) => {
+        const ps = fallbackPeople(people);
+        const cards: [number, string, string, string, string][] = [[0, '🤝', 'Backing Your Boy', '#36c28a', 'Does it: +5 · fails: 0'], [2, '🚩', 'Calling Bullshit', '#e23b2e', 'Does it: −5 · fails: +10']];
+        return (
+          <>
+            <Chip text={`${ps[1].name} · bids 6`} colour={ps[1].colour} x={700} y={20} delay={0.1} size={60} />
+            {cards.map(([pi, emoji, title, bg, odds], i) => (
+              <motion.div key={title} initial={{ rotateY: 90, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }} transition={{ ...spring.pop, delay: 0.8 + i * 1.1 }} style={{ position: 'absolute', left: 200 + i * 820, top: 170, width: 700, height: 430, background: bg, border: `9px solid ${INK}`, boxShadow: `14px 14px 0 ${INK}`, textAlign: 'center', color: '#fff' }}>
+                <div className="display" style={{ fontSize: 60, marginTop: 20, textTransform: 'uppercase', textShadow: inkOutline(3, INK, 6) }}>{ps[pi].name}</div>
+                <div style={{ fontSize: 110, lineHeight: 1.1 }}>{emoji}</div>
+                <div className="display" style={{ fontSize: 76, textTransform: 'uppercase', textShadow: inkOutline(4, INK, 8) }}>{title}</div>
+                <div style={{ fontSize: 36, fontWeight: 800, marginTop: 8 }}>{odds}</div>
+              </motion.div>
+            ))}
           </>
         );
       },
@@ -873,6 +895,31 @@ const pt: GameDemo = {
               <div className="display" style={{ position: 'absolute', left: 1490, top: 610, fontSize: 52, color: PTC.face }}>0.61 LATE</div>
               <PointsPop value={10} x={420} y={60} delay={0.5} size={130} />
             </After>
+          </>
+        );
+      },
+    },
+    {
+      // Final amendment §5 — Beat the Host.
+      caption: <><b>Beat the Host!</b> The Host plays every challenge too. Closest contestant still wins the points — and <b>everyone who beats the Host gets +5</b> on top.</>,
+      Scene: ({ people }) => {
+        const ps = fallbackPeople(people);
+        const rows: [string, string, string, boolean][] = [[ps[0].name, '1.10 s', '0.10', true], [ps[1].name, '0.80 s', '0.20', true], [ps[2].name, '1.40 s', '0.40', false]];
+        return (
+          <>
+            <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.pop} className="display" style={{ position: 'absolute', left: 560, top: 40, width: 800, textAlign: 'center', fontSize: 60, background: INK, color: HOST_COLOUR.hex, border: `7px dashed ${HOST_COLOUR.hex}`, padding: '6px 0 12px', textTransform: 'uppercase' }}>
+              The Host · 1.25 s · 0.25 off
+            </motion.div>
+            {rows.map(([name, t, d, beat], i) => (
+              <After key={name} delay={0.8 + i * 0.5}>
+                <div className="display" style={{ position: 'absolute', left: 260, top: 230 + i * 150, fontSize: 64, color: PTC.face, textShadow: inkOutline(3, INK, 6), textTransform: 'uppercase' }}>{name} · {t} · {d} off</div>
+                {beat && (
+                  <motion.div initial={{ scale: 2.4, opacity: 0, rotate: -16 }} animate={{ scale: 1, opacity: 1, rotate: -6 }} transition={{ ...spring.slam, delay: 1 }} className="display" style={{ position: 'absolute', left: 1250, top: 220 + i * 150, fontSize: 52, background: HOST_COLOUR.hex, color: HOST_COLOUR.ink, border: `6px solid ${INK}`, boxShadow: `8px 8px 0 ${INK}`, padding: '2px 16px 8px', textTransform: 'uppercase' }}>
+                    🎯 Beat the Host +5
+                  </motion.div>
+                )}
+              </After>
+            ))}
           </>
         );
       },

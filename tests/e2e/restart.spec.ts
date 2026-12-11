@@ -62,8 +62,8 @@ test('server killed mid-question and restarted: session, scores, locked guesses 
     await expect(tv.getByTestId(`sitd-card-${D.name}`)).toContainText('NO GUESS');
     expect(await hostScore(host, A.name)).toBe(before);
     await hostBtn(host, 'host-reveal').click();
-    await expect(tv.getByTestId(`sitd-total-${A.name}`)).toHaveText('+23');
-    expect(await hostScore(host, A.name)).toBe(before + 23);
+    await expect(tv.getByTestId(`sitd-total-${A.name}`)).toHaveText('+40');
+    expect(await hostScore(host, A.name)).toBe(before + 40); // final amendment: closest +10, ±1 +30
     await show.close();
   } finally {
     kill9(server);
@@ -94,11 +94,9 @@ test('server killed while a contestant is frozen: freeze, buzz lock and scores s
     await waitHealthy();
     for (const p of [A.page, B.page, tv, host]) await expect(p.getByTestId('reconnecting')).toBeHidden({ timeout: 20_000 });
 
-    // Still frozen until clue 2; others still waiting for the host to reopen.
+    // Still frozen until clue 2; the others' buzzers reopened automatically and stay open.
     await expect(phone(A)).toHaveAttribute('data-state', 'frozen-clue');
     await expect(tv.getByTestId(`frost-${A.name}`)).toBeVisible();
-    await expect(phone(B)).toHaveAttribute('data-state', 'reopen');
-    await hostBtn(host, 'host-reopen').click();
     await expect(phone(B)).toHaveAttribute('data-state', 'ready');
     await expect(phone(A)).toHaveAttribute('data-state', 'frozen-clue');
     await hostBtn(host, 'host-reveal-clue').click();

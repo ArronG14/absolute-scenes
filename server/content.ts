@@ -51,6 +51,7 @@ export function loadAllContent(root: string, testTimings: boolean): GameContentB
     Object.assign(bundle.specialistRound.settings, { turnSeconds: 12 });
     // Perfect Timing: GO still 5–10 s (the agreed minimum is part of what the tests check); short announcements.
     bundle.perfectTiming.settings.announceMs = { first: 1200, intro: 800, contestant: 1200, host: 1200 };
+    bundle.blindBet.settings.prediction = { ...bundle.blindBet.settings.prediction, revealMs: 2500 };
   }
   return bundle;
 }

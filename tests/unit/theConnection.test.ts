@@ -94,22 +94,27 @@ describe('Game 05 — buzzing and scoring', () => {
 });
 
 describe('Game 05 — freezing (locked rules)', () => {
-  it('wrong after clue 1 → frozen until clue 2; host reopens for the others', () => {
+  it('wrong after clue 1 → frozen until clue 2; the others reopen automatically (final amendment)', () => {
     const t = setup();
     t.start();
     t.buzz(t.ids[0]);
     t.judge(false);
     expect(t.run().freezes[t.ids[0]]).toMatchObject({ type: 'clue', untilClue: 2 });
-    expect(t.run()).toMatchObject({ buzzerOpen: false, awaitingReopen: true });
-    expect(() => t.buzz(t.ids[1])).toThrow(/locked/); // not automatic
+    expect(t.run()).toMatchObject({ status: 'live', buzzerOpen: true, awaitingReopen: false });
+    expect(() => t.reopen()).toThrow(/not waiting/); // no Reopen step any more
     t.h.advance(60_000);
     expect(t.frozen(t.ids[0])).toBe(true); // clue freezes don't time out
-    t.reopen();
     expect(() => t.buzz(t.ids[0])).toThrow(/frozen/);
     t.buzz(t.ids[1]);
     t.judge(false);
-    // Two contestants frozen simultaneously.
+    // Two contestants frozen simultaneously; the third reopens at once.
     expect(t.frozen(t.ids[0]) && t.frozen(t.ids[1])).toBe(true);
+    expect(t.run().buzzerOpen).toBe(true);
+    t.buzz(t.ids[2]);
+    t.judge(false);
+    // Nobody eligible: buzzers stay shut until the next clue (existing progression).
+    expect(t.run()).toMatchObject({ buzzerOpen: false, awaitingReopen: false });
+    expect(() => t.buzz(t.ids[2])).toThrow(/frozen/);
     t.clue(); // clue 2 thaws both and opens buzzers
     expect(t.frozen(t.ids[0]) || t.frozen(t.ids[1])).toBe(false);
     expect(t.run().buzzerOpen).toBe(true);
@@ -124,7 +129,6 @@ describe('Game 05 — freezing (locked rules)', () => {
     t.buzz(t.ids[2]);
     t.judge(false);
     expect(t.run().freezes[t.ids[2]]).toMatchObject({ type: 'clue', untilClue: 3 });
-    t.reopen();
     expect(() => t.buzz(t.ids[2])).toThrow(/frozen/);
     t.clue();
     expect(t.frozen(t.ids[2])).toBe(false);
@@ -154,15 +158,13 @@ describe('Game 05 — freezing (locked rules)', () => {
     expect(t.run().buzzPoints).toBe(3);
     t.judge(false); // wrong again at hint 1 → another 10 s
     expect(t.run().freezes[t.ids[0]]).toMatchObject({ type: 'timed' });
-    t.reopen();
     t.buzz(t.ids[1]);
     t.judge(false);
-    t.reopen();
     t.buzz(t.ids[2]);
     t.judge(false);
-    // Everyone frozen: host can wait for expiry (window must be open) or reveal more.
+    // Everyone frozen (timed): the window stays open, so play resumes as each freeze lapses.
     expect(t.ids.every((id) => t.frozen(id))).toBe(true);
-    t.reopen();
+    expect(t.run().buzzerOpen).toBe(true);
     t.h.advance(10_000);
     t.buzz(t.ids[1]);
     t.judge(true);
@@ -171,17 +173,16 @@ describe('Game 05 — freezing (locked rules)', () => {
     expect(t.h.state.ledger.every((e) => e.points > 0)).toBe(true); // no deductions
   });
 
-  it('timed freezes expire independently; a thawed contestant still needs the window open and free', () => {
+  it('timed freezes expire independently; a thawed contestant still needs the buzzer free', () => {
     const t = setup();
     t.start();
     t.clue();
     t.clue();
     t.buzz(t.ids[0]);
     t.judge(false);
+    expect(t.run().buzzerOpen).toBe(true); // reopened automatically for the others
     t.h.advance(11_000);
     expect(t.frozen(t.ids[0])).toBe(false);
-    expect(() => t.buzz(t.ids[0])).toThrow(/locked/); // window still closed
-    t.reopen();
     t.buzz(t.ids[1]);
     expect(() => t.buzz(t.ids[0])).toThrow(/Too late/); // someone else holds it
   });
@@ -222,7 +223,7 @@ describe('Game 05 — undo, privacy, progression', () => {
     t.start();
     t.buzz(t.ids[0]);
     t.judge(false);
-    t.reopen();
+    t.clue();
     expect(t.h.view({ role: 'host' }).undo).toBeNull();
   });
 

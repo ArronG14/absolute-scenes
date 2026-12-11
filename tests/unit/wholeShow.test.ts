@@ -76,7 +76,7 @@ describe('Opening order and the first House Rule', () => {
     expect(h.state.phase).toBe('houseRulesIntro');
     expect(soc().rules).toEqual([]); // not active until announced
     h.host({ type: 'show.announceFirstRule' });
-    expect(soc().rules).toEqual([expect.objectContaining({ title: 'LEFT HAND ONLY', text: wholeShow.firstRule.text, authorName: 'Arron' })]);
+    expect(soc().rules).toEqual([expect.objectContaining({ title: 'LEFT HAND ONLY', text: wholeShow.firstRule.text, authorName: 'The Host' })]);
     expect(tvSoc().overlay).toMatchObject({ kind: 'ruleAnnounce', data: { title: 'LEFT HAND ONLY' } });
     expect(() => h.host({ type: 'show.announceFirstRule' })).toThrow(/already in force/);
     h.host({ type: 'social', action: { type: 'dismissOverlay', overlayId: soc().overlays[0].id } } as never);
@@ -196,7 +196,7 @@ describe('Round winners (round points only)', () => {
     expect(r.winners).toEqual(['guest']);
     expect(r.scores.find((x: { id: string }) => x.id === 'guest')).toMatchObject({ score: 60 + 10 + 10, guest: true });
     expect(Object.keys(totals(h.state))).not.toContain('guest');
-    expect(t.soc().privileges.at(-1)).toMatchObject({ holderKind: 'guest', holderName: 'Arron' });
+    expect(t.soc().privileges.at(-1)).toMatchObject({ holderKind: 'guest', holderName: 'The Host' });
   });
 });
 
@@ -285,7 +285,7 @@ describe('RULE BREAK!, the Headmaster and Diplomatic Immunity', () => {
     const rule = t.soc().rules[0].id;
     const before = JSON.stringify(t.h.state.ledger);
     t.social({ type: 'ruleBreak', offenderId: 'host', ruleId: rule, requestId: 'q1' });
-    expect(t.soc().incidents.at(-1)).toMatchObject({ offenderName: 'Arron', ruleTitle: 'LEFT HAND ONLY', voided: false });
+    expect(t.soc().incidents.at(-1)).toMatchObject({ offenderName: 'The Host', ruleTitle: 'LEFT HAND ONLY', voided: false });
     expect(() => t.social({ type: 'ruleBreak', offenderId: 'host', ruleId: rule, requestId: 'q1' })).toThrow(/Already recorded/);
     expect(() => t.social({ type: 'ruleBreak', offenderId: 'host', ruleId: rule, requestId: 'q2' })).toThrow(/Already recorded/); // within 2.5 s
     t.social({ type: 'ruleBreak', offenderId: t.a, ruleId: rule, requestId: 'q3' });

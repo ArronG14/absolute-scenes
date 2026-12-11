@@ -17,12 +17,12 @@ export interface SitdQuestion {
 export interface SitdSettings {
   /** Agreed: 45 seconds. */
   guessSeconds: number;
-  /** Locked: closest +3, second +1, furthest 0. */
+  /** Final amendment (11 Dec): closest +10, second +5, furthest 0. */
   placementPoints: number[];
-  /** Locked: absolute error ≤ 1 earns exactPoints (+20). */
+  /** Locked: absolute error ≤ 1 earns exactPoints (+30). */
   exactWindow: number;
   exactPoints: number;
-  /** Locked: inclusive percentage tiers, best first (1% → +10, 3% → +3, 5% → +1). */
+  /** Locked: inclusive percentage tiers, best first (1% → +15, 3% → +10, 5% → +5). */
   precisionTiers: { maxPercent: number; points: number }[];
 }
 

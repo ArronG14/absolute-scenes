@@ -22,6 +22,14 @@
  * host and that phone only (see PlayerActionResult.privateToActor).
  *
  * Timers derive from absolute deadlines (no tick). Expiry never scores.
+ *
+ * Final amendment §6 (11 Dec): stakes are DOUBLED (±bid × stakeMultiplier; the bid
+ * is still the number to name). With a single winning bidder, the other two privately
+ * predict BACKING YOUR BOY (+5 / 0) or CALLING BULLSHIT (−5 / +10) before the Host can
+ * press Start; Start plays the prediction reveal on the TV and the challenge clock
+ * begins only after it (an absolute timestamp). Picks stay server-side (each phone
+ * sees its own; the Host and TV only "locked") until that reveal. A tie still goes to
+ * sudden death (doubled stakes, no predictions — there's no single bidder to back).
  */
 import { reject } from '../../errors';
 import type { GameContext, GameModule } from '../types';
@@ -38,12 +46,28 @@ export interface BbLock {
   admin: boolean;
 }
 
+export type BbPick = 'back' | 'bs';
+
+export interface BbPrediction {
+  /** null = the Host settled a missing prediction as "no prediction" (recovery: no points either way). */
+  pick: BbPick | null;
+  at: number;
+  /** Entered by the Host (the contestant told him, or their phone failed). */
+  admin: boolean;
+}
+
 export interface BbChallenge {
   pid: string;
   target: number;
   seconds: number;
+  /** When the challenge clock starts (after the prediction reveal, if there is one). */
   startedAt: number | null;
   deadline: number | null;
+  /** Final amendment §6.2: the other contestants (absent in older saves = no predictions). */
+  predictors?: string[];
+  predictions?: Record<string, BbPrediction>;
+  /** Start pressed: the TV reveals the predictions from here until startedAt. */
+  predRevealAt?: number | null;
 }
 
 export interface BbSuddenDeath {
@@ -71,7 +95,10 @@ export interface BbResult {
   kind: 'pass' | 'fail' | 'suddenDeath';
   at: number;
   winner: string | null;
+  /** Every championship change this category made (bidder first, then predictions). */
   deltas: { pid: string; points: number }[];
+  /** Final amendment §6.3: each prediction and what it earned. */
+  predictions?: { pid: string; pick: BbPick | null; points: number }[];
   /** Challenge: clock left when judged (0 if judged after expiry). */
   remainingMs: number | null;
   afterExpiry: boolean;
@@ -131,6 +158,16 @@ export interface BbPublicSuddenDeath {
   last: BbSuddenDeath['last'];
 }
 
+/** The prediction stage as anyone may see it: who must predict and who has locked — picks only once revealed. */
+export interface BbPublicPredictions {
+  predictors: string[];
+  locked: Record<string, boolean>;
+  allLocked: boolean;
+  revealAt: number | null;
+  /** Null until Start (the reveal). */
+  picks: Record<string, BbPick | null> | null;
+}
+
 interface Base {
   kind: 'bb';
   gameTitle: string;
@@ -151,7 +188,10 @@ interface Base {
   closedAt: number | null;
   topBid: number | null;
   leaders: string[];
-  challenge: (BbChallenge & { text: string }) | null;
+  challenge: (Omit<BbChallenge, 'predictions'> & { text: string }) | null;
+  predictions: BbPublicPredictions | null;
+  /** Stakes and prediction points, for every screen's explanations. */
+  stakes: { multiplier: number; backPass: number; backFail: number; bsPass: number; bsFail: number };
   sd: BbPublicSuddenDeath | null;
   result: BbResult | null;
   recap: BbRecapEntry[];
@@ -176,6 +216,8 @@ export interface BbPlayerView extends Base {
   me: string;
   /** Only this contestant's own lock. */
   myLock: { bid: number } | null;
+  /** Only this contestant's own prediction. */
+  myPrediction: { pick: BbPick | null } | null;
 }
 export type BbView = BbHostView | BbTvView | BbPlayerView;
 
@@ -200,9 +242,19 @@ export function nextAlive(order: string[], alive: string[], from: string): strin
 
 // ---------------------------------------------------------------- module
 
+/** Fixed prediction points (never scaled by the bid). */
+export function predictionPoints(pick: BbPick | null, passed: boolean, p: BbContent['settings']['prediction']): number {
+  if (pick === 'back') return passed ? p.backPass : p.backFail;
+  if (pick === 'bs') return passed ? p.bsPass : p.bsFail;
+  return 0;
+}
+
 export function createBlindBet(content: BbContent): GameModule<BbState> {
   const s = content.settings;
   const cats = content.categories;
+  const mult = s.stakeMultiplier ?? 1;
+  const pred = s.prediction;
+  const predictionsIn = (ch: BbChallenge) => (ch.predictors ?? []).every((p) => ch.predictions?.[p]);
 
   const freshRound = (index: number): BbRound => ({
     index,
@@ -238,7 +290,8 @@ export function createBlindBet(content: BbContent): GameModule<BbState> {
     r.leaders = ctx.contestantIds.filter((id) => r.locks[id].bid === top);
     if (r.leaders.length === 1) {
       r.phase = 'challenge';
-      r.challenge = { pid: r.leaders[0], target: top, seconds: top * s.secondsPerBid, startedAt: null, deadline: null };
+      const predictors = ctx.contestantIds.filter((id) => id !== r.leaders[0]);
+      r.challenge = { pid: r.leaders[0], target: top, seconds: top * s.secondsPerBid, startedAt: null, deadline: null, predictors, predictions: {}, predRevealAt: null };
     } else {
       r.phase = 'suddenDeath';
       const order = defaultOrder(r.leaders, ctx.contestantIds, r.index);
@@ -310,24 +363,50 @@ export function createBlindBet(content: BbContent): GameModule<BbState> {
           lockIn(r, pid, bid, true, ctx);
           return { undoLabel: `Host lock: ${ctx.nameOf(pid)} at ${bid}` };
         }
+        case 'adminPredict': {
+          // Recovery for a disconnected phone: the contestant tells the Host their call, or he settles it as none.
+          if (r.phase !== 'challenge' || !r.challenge) reject('No prediction to make');
+          const ch = r.challenge;
+          if (ch.startedAt !== null) reject('Predictions are closed');
+          const pid = String(action.pid);
+          if (!ch.predictors?.includes(pid)) reject('That contestant is not predicting');
+          if (ch.predictions![pid]) reject(`${ctx.nameOf(pid)} has already locked a prediction`);
+          const pick = action.pick === 'back' || action.pick === 'bs' ? action.pick : action.pick === null ? null : reject('Unknown prediction');
+          ch.predictions![pid] = { pick, at: now, admin: true };
+          return { undoLabel: `Host prediction for ${ctx.nameOf(pid)}: ${pick === 'back' ? 'Backing Your Boy' : pick === 'bs' ? 'Calling Bullshit' : 'none'}` };
+        }
         case 'startTimer': {
           if (r.phase !== 'challenge' || !r.challenge) reject('No challenge to start');
-          if (r.challenge.startedAt !== null) reject('The timer is already running');
-          r.challenge.startedAt = now;
-          r.challenge.deadline = now + r.challenge.seconds * 1000;
+          const ch = r.challenge;
+          if (ch.startedAt !== null) reject('The timer is already running');
+          if (!predictionsIn(ch)) reject('Waiting for both predictions (or settle a missing one on the desk)');
+          // The prediction reveal plays first; the clock starts only once it has finished (none of the bidder's time).
+          const reveal = ch.predictors?.length ? pred.revealMs : 0;
+          ch.predRevealAt = ch.predictors?.length ? now : null;
+          ch.startedAt = now + reveal;
+          ch.deadline = ch.startedAt + ch.seconds * 1000;
           return;
         }
         case 'judge': {
           if (r.phase !== 'challenge' || !r.challenge) reject('No challenge to judge');
           const ch = r.challenge;
           if (ch.startedAt === null || ch.deadline === null) reject('Start the timer first');
+          if (now < ch.startedAt) reject('The clock hasn’t started yet — let the predictions land');
           const result = action.result;
           if (result !== 'pass' && result !== 'fail') reject('Unknown judgement');
-          const points = result === 'pass' ? ch.target : -ch.target;
-          ctx.award(key(r, ch.pid), ch.pid, points, `The Blind Bet — ${c.title} (${result === 'pass' ? 'pass' : 'fail'}, bid ${ch.target})`);
+          const stake = ch.target * mult;
+          const points = result === 'pass' ? stake : -stake;
+          ctx.award(key(r, ch.pid), ch.pid, points, `The Blind Bet — ${c.title} (${result === 'pass' ? 'pass' : 'fail'}, bid ${ch.target} × ${mult})`);
+          // Predictions: fixed points, each awarded exactly once (zero changes nothing, so it isn't written).
+          const predictions = (ch.predictors ?? []).map((pid) => {
+            const pick = ch.predictions?.[pid]?.pick ?? null;
+            const pts = predictionPoints(pick, result === 'pass', pred);
+            if (pts !== 0) ctx.award(`${key(r, pid)}:predict`, pid, pts, `The Blind Bet — ${c.title} (${pick === 'back' ? 'Backing Your Boy' : 'Calling Bullshit'})`);
+            return { pid, pick, points: pts };
+          });
           const afterExpiry = now >= ch.deadline;
-          finish(st, r, { kind: result, at: now, winner: result === 'pass' ? ch.pid : null, deltas: [{ pid: ch.pid, points }], remainingMs: Math.max(0, ch.deadline - now), afterExpiry });
-          return { undoLabel: `${result === 'pass' ? 'Pass' : 'Fail'}: ${ctx.nameOf(ch.pid)} ${points > 0 ? '+' : '−'}${ch.target}` };
+          finish(st, r, { kind: result, at: now, winner: result === 'pass' ? ch.pid : null, deltas: [{ pid: ch.pid, points }, ...predictions.map((x) => ({ pid: x.pid, points: x.points }))], predictions, remainingMs: Math.max(0, ch.deadline - now), afterExpiry });
+          return { undoLabel: `${result === 'pass' ? 'Pass' : 'Fail'}: ${ctx.nameOf(ch.pid)} ${points > 0 ? '+' : '−'}${stake}` };
         }
         case 'sdFirst': {
           if (r.phase !== 'suddenDeath' || !r.sd) reject('Not in sudden death');
@@ -371,7 +450,7 @@ export function createBlindBet(content: BbContent): GameModule<BbState> {
           const afterExpiry = now >= sd.deadline!;
           sd.eliminated.push({ pid, at: now, afterExpiry });
           sd.last = { kind: 'eliminated', pid, at: now, seq: (sd.last?.seq ?? 0) + 1 };
-          ctx.award(key(r, pid), pid, -sd.bid, `The Blind Bet — ${c.title} (sudden death, eliminated, bid ${sd.bid})`);
+          ctx.award(key(r, pid), pid, -sd.bid * mult, `The Blind Bet — ${c.title} (sudden death, eliminated, bid ${sd.bid} × ${mult})`);
           const next = nextAlive(sd.order, sd.alive, pid);
           sd.alive = sd.alive.filter((x) => x !== pid);
           sd.deadline = null;
@@ -379,12 +458,12 @@ export function createBlindBet(content: BbContent): GameModule<BbState> {
           if (sd.alive.length === 1) {
             const winner = sd.alive[0];
             sd.current = null;
-            ctx.award(key(r, winner), winner, sd.bid, `The Blind Bet — ${c.title} (sudden death, winner, bid ${sd.bid})`);
+            ctx.award(key(r, winner), winner, sd.bid * mult, `The Blind Bet — ${c.title} (sudden death, winner, bid ${sd.bid} × ${mult})`);
             finish(st, r, {
               kind: 'suddenDeath',
               at: now,
               winner,
-              deltas: [{ pid: winner, points: sd.bid }, ...sd.eliminated.map((e) => ({ pid: e.pid, points: -sd.bid }))],
+              deltas: [{ pid: winner, points: sd.bid * mult }, ...sd.eliminated.map((e) => ({ pid: e.pid, points: -sd.bid * mult }))],
               remainingMs: null,
               afterExpiry,
             });
@@ -404,8 +483,20 @@ export function createBlindBet(content: BbContent): GameModule<BbState> {
     },
 
     player(st, pid, action, ctx) {
-      if (action.type !== 'lock') reject('Unknown action');
       if (st.complete) reject('The Blind Bet is over');
+      if (action.type === 'predict') {
+        const r = st.round;
+        if (action.index !== r.index) reject('That prediction was for a different category');
+        const ch = r.phase === 'challenge' ? r.challenge : null;
+        if (!ch?.predictors?.includes(pid)) reject(ch?.pid === pid ? 'You can’t predict your own challenge' : 'No prediction to make right now');
+        if (ch.startedAt !== null) reject('Predictions are closed');
+        if (ch.predictions![pid]) reject('Your prediction is locked');
+        if (action.pick !== 'back' && action.pick !== 'bs') reject('Pick Backing Your Boy or Calling Bullshit');
+        ch.predictions![pid] = { pick: action.pick, at: ctx.now, admin: false };
+        // Everyone may learn THAT it's locked (the TV shows it); the pick itself stays in this phone's view until Start.
+        return;
+      }
+      if (action.type !== 'lock') reject('Unknown action');
       const r = st.round;
       if (action.categoryId !== r.categoryId) reject('That bid was for a different category');
       if (r.phase === 'preview') reject('Bidding has not opened yet');
@@ -445,7 +536,17 @@ export function createBlindBet(content: BbContent): GameModule<BbState> {
         closedAt: r.closedAt,
         topBid: closed ? r.topBid : null,
         leaders: closed ? r.leaders : [],
-        challenge: r.challenge ? { ...r.challenge, text: challengeText(c, r.challenge.target) } : null,
+        challenge: r.challenge ? { ...(({ predictions: _p, ...rest }) => rest)(r.challenge), text: challengeText(c, r.challenge.target) } : null,
+        predictions: r.challenge?.predictors?.length
+          ? {
+              predictors: r.challenge.predictors,
+              locked: Object.fromEntries(r.challenge.predictors.map((p) => [p, !!r.challenge!.predictions?.[p]])),
+              allLocked: predictionsIn(r.challenge),
+              revealAt: r.challenge.predRevealAt ?? null,
+              picks: r.challenge.predRevealAt != null ? Object.fromEntries(r.challenge.predictors.map((p) => [p, r.challenge!.predictions?.[p]?.pick ?? null])) : null,
+            }
+          : null,
+        stakes: { multiplier: mult, backPass: pred.backPass, backFail: pred.backFail, bsPass: pred.bsPass, bsFail: pred.bsFail },
         sd: sd
           ? {
               bid: sd.bid,
@@ -479,7 +580,8 @@ export function createBlindBet(content: BbContent): GameModule<BbState> {
       }
       if (viewer.role === 'tv') return { ...base, viewer: 'tv' } satisfies BbTvView;
       const mine = r.locks[viewer.contestantId];
-      return { ...base, viewer: 'player', me: viewer.contestantId, myLock: mine ? { bid: mine.bid } : null } satisfies BbPlayerView;
+      const myPred = r.challenge?.predictions?.[viewer.contestantId];
+      return { ...base, viewer: 'player', me: viewer.contestantId, myLock: mine ? { bid: mine.bid } : null, myPrediction: myPred ? { pick: myPred.pick } : null } satisfies BbPlayerView;
     },
   };
 }

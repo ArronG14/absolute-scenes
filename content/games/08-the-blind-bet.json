@@ -5,7 +5,9 @@
     "secondsPerBid": 3,
     "suddenDeathSeconds": 5,
     "lockGraceMs": 1500,
-    "maxBid": 99
+    "maxBid": 99,
+    "stakeMultiplier": 2,
+    "prediction": { "backPass": 5, "backFail": 0, "bsPass": -5, "bsFail": 10, "revealMs": 7000 }
   },
   "hostReminder": "You are the final judge. Answers must be distinct and valid; accept answers missing from the reference list if you're satisfied.",
   "referenceStatus": "NOT COMPILED — reference banks are outstanding and unverified. Judge at your discretion.",

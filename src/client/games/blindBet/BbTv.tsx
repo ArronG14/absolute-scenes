@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
-import type { BbTvView } from '../../../engine/games/blindBet/engine';
+import type { BbPick, BbTvView } from '../../../engine/games/blindBet/engine';
 import { colourById } from '../../../shared/palette';
 import type { ContestantPublic, TvView } from '../../../shared/types';
 import { RulesScreen, useLoop } from '../../components/RulesScreen';
@@ -110,6 +110,7 @@ function useEventCue(cue: Cue, at: number | null | undefined, serverNow: number,
 
 export function BbTv({ view, client }: Props) {
   const g = view.game as BbTvView;
+  const now = useServerNow(client, 100);
   if (!g) return null;
   if (g.complete) return <Recap g={g} contestants={view.contestants} />;
   switch (g.phase) {
@@ -118,7 +119,10 @@ export function BbTv({ view, client }: Props) {
     case 'bidding':
       return <Bidding g={g} serverNow={view.serverNow} />;
     case 'challenge':
-      return g.challenge?.startedAt ? <Challenge g={g} view={view} client={client} /> : <Reveal g={g} view={view} client={client} />;
+      // Final amendment §6.4: Start → the predictions are revealed; the clock begins once the reveal has finished.
+      if (g.challenge?.startedAt && now >= g.challenge.startedAt) return <Challenge g={g} view={view} client={client} />;
+      if (g.challenge?.startedAt && g.predictions?.revealAt) return <PredictionReveal g={g} view={view} client={client} />;
+      return <Reveal g={g} view={view} client={client} />;
     case 'suddenDeath':
       return <Reveal g={g} view={view} client={client} />;
     case 'result':
@@ -282,11 +286,26 @@ function Ready({ g, contestants }: { g: BbTvView; contestants: ContestantPublic[
         <BigNumber n={ch.seconds} size={330} colour={BET.cream} />
         <div className="display" style={{ fontSize: 60, color: BET.gold, textTransform: 'uppercase', marginTop: 6 }}>seconds on the clock</div>
       </div>
-      <div style={{ position: 'absolute', left: 150, top: 520 }}><Stake n={ch.target} win /></div>
-      <div style={{ position: 'absolute', right: 150, top: 520 }}><Stake n={ch.target} win={false} /></div>
-      <motion.div animate={{ opacity: [0.5, 1, 0.5] }} transition={{ duration: 1.6, repeat: Infinity }} className="serif" style={{ position: 'absolute', left: 0, right: 0, bottom: 64, textAlign: 'center', fontSize: 52 }}>
-        The clock starts on the host’s word…
-      </motion.div>
+      <div style={{ position: 'absolute', left: 150, top: 520 }}><Stake n={ch.target * g.stakes.multiplier} win /></div>
+      <div style={{ position: 'absolute', right: 150, top: 520 }}><Stake n={ch.target * g.stakes.multiplier} win={false} /></div>
+      {g.predictions ? (
+        <div data-testid="bb-pred-status" style={{ position: 'absolute', left: 0, right: 0, bottom: 44, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 30 }}>
+          <span className="serif" style={{ fontSize: 46 }}>Backing your boy… or calling bullshit?</span>
+          {g.predictions.predictors.map((pid) => {
+            const p = whoOf(contestants, pid);
+            const locked = g.predictions!.locked[pid];
+            return (
+              <motion.span key={pid} data-testid={`bb-pred-status-${p.name}`} data-locked={locked} animate={{ scale: locked ? 1 : [1, 1.04, 1] }} transition={locked ? spring.pop : { duration: 1.4, repeat: Infinity }} className="display" style={{ background: p.hex, color: p.ink, border: `5px solid ${INK}`, boxShadow: `6px 6px 0 ${INK}`, padding: '0 18px 6px', fontSize: 44, textTransform: 'uppercase', opacity: locked ? 1 : 0.7 }}>
+                {p.name} {locked ? '🔒' : '…'}
+              </motion.span>
+            );
+          })}
+        </div>
+      ) : (
+        <motion.div animate={{ opacity: [0.5, 1, 0.5] }} transition={{ duration: 1.6, repeat: Infinity }} className="serif" style={{ position: 'absolute', left: 0, right: 0, bottom: 64, textAlign: 'center', fontSize: 52 }}>
+          The clock starts on the host’s word…
+        </motion.div>
+      )}
     </motion.div>
   );
 }
@@ -301,6 +320,83 @@ function ChallengeTop({ g, w }: { g: BbTvView; w: Who }) {
       <span className="display" data-testid="bb-challenge-text" style={{ fontSize: ch.text.length > 40 ? 64 : 80, textTransform: 'uppercase', textAlign: 'center', lineHeight: 0.95, color: BET.cream, textShadow: inkOutline(3, INK, 8) }}>
         {ch.text}
       </span>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- predictions (final amendment §6)
+
+export const PICK_TV: Record<BbPick, { title: string; emoji: string; bg: string; fg: string }> = {
+  back: { title: 'Backing Your Boy', emoji: '🤝', bg: BET.win, fg: '#fff' },
+  bs: { title: 'Calling Bullshit', emoji: '🚩', bg: BET.lose, fg: '#fff' },
+};
+
+/**
+ * Start → this plays BEFORE the clock (startedAt is after it): the bidder finds out, one card at a time, whether
+ * the other two believe in them. Pure function of the reveal timestamp, so a reconnect joins it mid-way.
+ */
+function PredictionReveal({ g, view, client }: { g: BbTvView; view: TvView; client: ShowClient }) {
+  const now = useServerNow(client, 100);
+  const P = g.predictions!;
+  const ch = g.challenge!;
+  const at = P.revealAt!;
+  const t = (now - at) / 1000;
+  const total = (ch.startedAt! - at) / 1000;
+  const w = whoOf(view.contestants, ch.pid);
+  const picks = P.picks ?? {};
+  // Paced to the reveal's length (7 s live): card 1 at 20 %, card 2 at 45 %, the verdict at 70 %.
+  const flipAt = (i: number) => total * (0.2 + i * 0.25);
+  const verdictAt = total * 0.7;
+  const all = P.predictors.map((p) => picks[p]);
+  const verdict = all.every((x) => x === 'back') ? 'They believe in you!' : all.every((x) => x === 'bs') ? 'Nobody believes in you!' : all.some((x) => x === null) ? 'The verdict is in…' : 'A split decision!';
+  useEventCue('drumroll', at, view.serverNow);
+  useEventCue('betFlash', at, view.serverNow, flipAt(0) * 1000);
+  useEventCue('betFlash', P.predictors.length > 1 ? at + 1 : null, view.serverNow, flipAt(1) * 1000);
+  return (
+    <div style={stage} data-testid="bb-pred-reveal">
+      <Sunburst spin opacity={0.35} />
+      <Header g={g} />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 140, textAlign: 'center' }}>
+        <span className="display" style={{ background: w.hex, color: w.ink, border: `7px solid ${INK}`, boxShadow: `12px 12px 0 ${INK}`, padding: '0 34px 10px', fontSize: 90, textTransform: 'uppercase' }}>{w.name}</span>
+        <div className="serif" style={{ fontSize: 60, marginTop: 34 }}>Do they believe you can {ch.text.replace(/^Name/, 'name')}?</div>
+      </div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 400, display: 'flex', justifyContent: 'center', gap: 70 }}>
+        {P.predictors.map((pid, i) => {
+          const p = whoOf(view.contestants, pid);
+          const pick = picks[pid];
+          const shown = t >= flipAt(i);
+          const look = pick ? PICK_TV[pick] : null;
+          return (
+            <div key={pid} style={{ width: 620, height: 470, perspective: 1600 }} data-testid={`bb-pred-card-${p.name}`} data-pick={shown ? (pick ?? 'none') : ''}>
+              <motion.div initial={false} animate={{ rotateY: shown ? 180 : 0 }} transition={{ duration: 0.6, ease: [0.3, 1.4, 0.5, 1] }} style={{ position: 'relative', width: '100%', height: '100%', transformStyle: 'preserve-3d' }}>
+                {/* Back: the predictor, sealed. */}
+                <div style={{ position: 'absolute', inset: 0, backfaceVisibility: 'hidden', background: BET.purpleDeep, border: `8px solid ${INK}`, boxShadow: `16px 16px 0 ${INK}`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 20 }}>
+                  <span className="display" style={{ fontSize: 80, textTransform: 'uppercase', color: p.hex, textShadow: inkOutline(3, INK, 6) }}>{p.name}</span>
+                  <span className="display" style={{ fontSize: 150, color: BET.gold }}>?</span>
+                </div>
+                {/* Front: the call. */}
+                <div style={{ position: 'absolute', inset: 0, backfaceVisibility: 'hidden', transform: 'rotateY(180deg)', background: look?.bg ?? BET.purple, color: look?.fg ?? BET.cream, border: `8px solid ${INK}`, boxShadow: `16px 16px 0 ${INK}`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center' }}>
+                  <span className="display" style={{ fontSize: 56, textTransform: 'uppercase', background: p.hex, color: p.ink, border: `5px solid ${INK}`, padding: '0 18px 6px' }}>{p.name}</span>
+                  <span style={{ fontSize: 110, lineHeight: 1 }}>{look?.emoji ?? '🤐'}</span>
+                  <span className="display" style={{ fontSize: 76, lineHeight: 0.95, textTransform: 'uppercase', textShadow: inkOutline(3, INK, 6) }}>{look?.title ?? 'No call'}</span>
+                  {pick && (
+                    <span style={{ fontSize: 30, fontWeight: 800 }}>
+                      {w.name} succeeds {signed(pick === 'back' ? g.stakes.backPass : g.stakes.bsPass)} · fails {signed(pick === 'back' ? g.stakes.backFail : g.stakes.bsFail)}
+                    </span>
+                  )}
+                </div>
+              </motion.div>
+            </div>
+          );
+        })}
+      </div>
+      <AnimatePresence>
+        {t >= verdictAt && (
+          <motion.div key="verdict" initial={{ scale: 2.4, opacity: 0, rotate: -6 }} animate={{ scale: 1, opacity: 1, rotate: -2 }} transition={spring.slam} className="display" data-testid="bb-pred-verdict" style={{ position: 'absolute', left: 0, right: 0, bottom: 60, textAlign: 'center', fontSize: 90, textTransform: 'uppercase', color: BET.gold, textShadow: inkOutline(5, INK, 10) }}>
+            {verdict} <span style={{ fontSize: 50, color: BET.cream }}>Clock starts in {Math.max(0, Math.ceil(total - t))}…</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -347,8 +443,8 @@ function Challenge({ g, view, client }: { g: BbTvView; view: TvView; client: Sho
           <div style={{ width: `${frac * 100}%`, height: '100%', background: urgent || expired ? BET.lose : w.hex, transition: 'width 120ms linear' }} />
         </div>
       </div>
-      <div style={{ position: 'absolute', left: 120, top: 520 }}><Stake n={ch.target} win size={0.85} /></div>
-      <div style={{ position: 'absolute', right: 120, top: 520 }}><Stake n={ch.target} win={false} size={0.85} /></div>
+      <div style={{ position: 'absolute', left: 120, top: 520 }}><Stake n={ch.target * g.stakes.multiplier} win size={0.85} /></div>
+      <div style={{ position: 'absolute', right: 120, top: 520 }}><Stake n={ch.target * g.stakes.multiplier} win={false} size={0.85} /></div>
       <AnimatePresence>
         {expired && (
           <motion.div
@@ -432,7 +528,7 @@ function SuddenDeath({ g, view, client }: { g: BbTvView; view: TvView; client: S
                   className="display"
                   style={{ display: 'inline-block', marginTop: 10, fontSize: 80, color: '#fff', background: BET.lose, border: `6px solid ${INK}`, boxShadow: `8px 8px 0 ${INK}`, padding: '0 26px 8px', textTransform: 'uppercase' }}
                 >
-                  Out {signed(-sd.bid)}
+                  Out {signed(-sd.bid * g.stakes.multiplier)}
                 </motion.span>
               )}
             </motion.div>
@@ -443,7 +539,7 @@ function SuddenDeath({ g, view, client }: { g: BbTvView; view: TvView; client: S
         {expired ? (
           <span className="display" data-testid="bb-sd-awaiting" style={{ fontSize: 64, background: BET.lose, color: '#fff', border: `6px solid ${INK}`, padding: '2px 30px 10px', textTransform: 'uppercase' }}>Time! Host to judge</span>
         ) : running ? (
-          <span className="display" style={{ fontSize: 54 }}>Last one standing wins <span style={{ color: BET.gold }}>{signed(sd.bid)}</span> · each knocked out <span style={{ color: '#ff8b80' }}>{signed(-sd.bid)}</span></span>
+          <span className="display" style={{ fontSize: 54 }}>Last one standing wins <span style={{ color: BET.gold }}>{signed(sd.bid * g.stakes.multiplier)}</span> · each knocked out <span style={{ color: '#ff8b80' }}>{signed(-sd.bid * g.stakes.multiplier)}</span></span>
         ) : (
           <span className="display" data-testid="bb-sd-next" style={{ fontSize: 60 }}>
             {sd.started ? 'Next up' : 'First up'}: <span style={{ color: BET.gold }}>{nextUp.name}</span>
@@ -464,6 +560,7 @@ function Result({ g, view }: { g: BbTvView; view: TvView }) {
   const pass = r.kind === 'pass';
   const d = r.deltas[0];
   const w = whoOf(view.contestants, d.pid);
+  const preds = r.predictions ?? [];
   return (
     <div style={{ ...stage, background: pass ? BET.win : BET.lose }} data-testid="bb-result" data-kind={r.kind}>
       <Sunburst spin={pass} opacity={0.18} colour="#000" />
@@ -479,8 +576,24 @@ function Result({ g, view }: { g: BbTvView; view: TvView }) {
           </motion.span>
         </div>
         <motion.div initial={fresh ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ delay: 1 }} className="serif" style={{ fontSize: 48, marginTop: 40, color: '#fff' }}>
-          {g.challenge!.text} — {pass ? `done${r.afterExpiry ? '' : ` with ${Math.ceil((r.remainingMs ?? 0) / 1000)}s to spare`}` : 'not this time'}. Everyone else scores zero.
+          {g.challenge!.text} — {pass ? `done${r.afterExpiry ? '' : ` with ${Math.ceil((r.remainingMs ?? 0) / 1000)}s to spare`}` : 'not this time'}.{preds.length ? '' : ' Everyone else scores zero.'}
         </motion.div>
+        {preds.length > 0 && (
+          // Final amendment §6.5: every contestant's adjustment — the two predictions settle on the bidder's fate.
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 40, marginTop: 34 }}>
+            {preds.map((x, i) => {
+              const p = whoOf(view.contestants, x.pid);
+              const right = x.points > 0;
+              return (
+                <motion.div key={x.pid} data-testid={`bb-pred-result-${p.name}`} data-points={x.points} initial={fresh ? { y: 120, opacity: 0 } : false} animate={{ y: 0, opacity: 1 }} transition={{ ...spring.pop, delay: 1.5 + i * 0.35 }} style={{ display: 'flex', alignItems: 'center', gap: 18, background: BET.purple, border: `6px solid ${INK}`, boxShadow: `10px 10px 0 ${INK}`, padding: '8px 24px 12px' }}>
+                  <span className="display" style={{ fontSize: 48, textTransform: 'uppercase', color: p.hex, textShadow: inkOutline(2.5, INK, 4) }}>{p.name}</span>
+                  <span className="display" style={{ fontSize: 30, textTransform: 'uppercase', color: BET.cream }}>{x.pick ? `${PICK_TV[x.pick].emoji} ${PICK_TV[x.pick].title}` : 'No call'}</span>
+                  <BigNumber n={signed(x.points)} size={90} colour={right ? BET.gold : x.points < 0 ? '#ff8b80' : BET.cream} />
+                </motion.div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -585,7 +698,7 @@ function StakesExample() {
   return (
     <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
       <motion.div key={String(win)} initial={{ scale: 2, rotate: -20, opacity: 0 }} animate={{ scale: 1, rotate: -5, opacity: 1 }} transition={spring.slam}>
-        <Stake n={8} win={win} />
+        <Stake n={16} win={win} />
       </motion.div>
     </div>
   );
@@ -598,16 +711,16 @@ export function BbIntro({ number }: { number: string; title: string }) {
       palette={RULES_PALETTE}
       backdrop={<Sunburst spin opacity={0.35} />}
       title={<>The Blind <span className="serif" style={{ textTransform: 'none', color: BET.gold, textShadow: 'none' }}>Bet</span></>}
-      tagline="Ten categories. How many can you really name?"
+      tagline="Double stakes. How many can you really name?"
       steps={[
         { heading: 'Bid in secret', body: <>The bid climbs one at a time. Lock in the number you dare on your phone — nobody sees when you lock.</>, visual: <PhoneExample /> },
         { heading: 'Top bid plays', body: <>Highest bidder names that many answers, aloud, in <b>3 seconds per answer</b>. The host judges.</>, visual: <ClockExample /> },
-        { heading: 'Win or lose it', body: <>Make it: <b>win your bid</b>. Miss it: <b>lose your bid</b>. Everyone else scores zero.</>, visual: <StakesExample /> },
+        { heading: 'Double or nothing', body: <>Make it: <b>win twice your bid</b>. Miss it: <b>lose twice your bid</b>. The other two call it first: <b>🤝 Backing Your Boy</b> (+5 / 0) or <b>🚩 Calling Bullshit</b> (+10 / −5).</>, visual: <StakesExample /> },
       ]}
       footnote={
         <>
           <span className="display" style={{ fontSize: 44, background: BET.lose, color: '#fff', border: `4px solid ${INK}`, padding: '0 14px 4px', textTransform: 'uppercase', flex: 'none' }}>Tied?</span>
-          <span>Sudden death: take turns, <b>5 seconds an answer</b>. Last one standing wins the bid; everyone knocked out loses theirs.</span>
+          <span>Sudden death: take turns, <b>5 seconds an answer</b>. Last one standing wins double the bid; everyone knocked out loses double.</span>
         </>
       }
     />

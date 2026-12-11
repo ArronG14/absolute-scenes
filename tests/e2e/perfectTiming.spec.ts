@@ -31,6 +31,17 @@ test('Perfect Timing: reaction bonus, hidden stopwatches, Act II targets, both H
     await host.setViewportSize({ width: 390, height: 844 });
   };
   const down = (p: Player, id: string) => p.page.getByTestId(id).dispatchEvent('pointerdown');
+  // Final amendment §5 — Beat the Host: the Host plays on his own panel (the same screens as a phone).
+  const mine = () => host.getByTestId('host-pt-play');
+  const hostDown = (id: string) => mine().getByTestId(id).dispatchEvent('pointerdown');
+  const hostRun = async (ms: number) => {
+    await expect(mine().getByTestId('pt-sw')).toHaveAttribute('data-state', 'idle', { timeout: 10_000 });
+    await hostDown('pt-sw-start');
+    await host.waitForTimeout(ms);
+    await hostDown('pt-sw-stop');
+    await hostDown('pt-sw-lock');
+    await expect(mine().getByTestId('pt-sw-locked')).toBeVisible();
+  };
   const stage = () => tv.getByTestId('pt-tv');
 
   // ---- The rules card, then Fastest Finger
@@ -64,12 +75,23 @@ test('Perfect Timing: reaction bonus, hidden stopwatches, Act II targets, both H
   await D.page.waitForTimeout(150);
   await down(D, 'pt-react');
   await expect(A.page.getByTestId('pt-react-in')).toBeVisible();
+  // The Host's own screen went green too; the reveal (and the TV's "results are in") waits for him.
+  await expect(tv.getByText('Eyes on your phones')).toBeVisible();
+  await expect(host.getByTestId('host-pt-ff-reveal')).toHaveCount(0);
+  await expect(mine().getByTestId('pt-react')).toHaveAttribute('data-state', 'go');
+  await shot(host, '05b-host-own-go');
+  await host.waitForTimeout(700); // a slow Host: Lisey and Kiki should both beat him
+  await hostDown('pt-react');
+  await expect(host.getByTestId('host-pt-status-The Host')).toHaveAttribute('data-status', '✓ You’re in');
   await expect(tv.getByText('The results are in')).toBeVisible();
   await hostBtn(host, 'host-pt-ff-reveal').click();
   await expect(tv.getByTestId('pt-react-lane-K-Dawg')).toContainText('FALSE START', { timeout: 10_000 });
   await expect(tv.getByTestId('pt-react-ms-Lisey')).toContainText('ms', { timeout: 10_000 });
   await expect(tv.getByTestId('pt-react-ms-Kiki')).toContainText('ms', { timeout: 10_000 });
   await expect(tv.getByText(/fastest finger!/i)).toBeVisible({ timeout: 10_000 });
+  await expect(tv.getByTestId('pt-react-ms-host')).toContainText('ms');
+  await expect(tv.getByTestId('pt-bth-Lisey')).toBeVisible({ timeout: 4000 });
+  await expect(tv.getByTestId('pt-bth-K-Dawg')).toHaveCount(0); // a false start never beats anyone
   await settle(tv, 1500);
   await shot(tv, '06-tv-reaction-results');
   await ipadShot('01-reaction-results');
@@ -117,6 +139,11 @@ test('Perfect Timing: reaction bonus, hidden stopwatches, Act II targets, both H
     await down(p, 'pt-sw-stop');
     await down(p, 'pt-sw-lock');
   }
+  await expect(tv.getByTestId('pt-host-clock')).toBeVisible();
+  await expect(tv.getByTestId('pt-tv-status')).not.toContainText('All locked in'); // the Host hasn't locked yet
+  await shot(host, '12b-host-own-stopwatch');
+  await hostRun(1300);
+  await expect(tv.getByTestId('pt-clock-host')).toContainText('Locked');
   await expect(tv.getByTestId('pt-tv-status')).toContainText('All locked in');
   await shot(tv, '13-tv-all-locked');
   await ipadShot('02-all-locked');
@@ -124,7 +151,7 @@ test('Perfect Timing: reaction bonus, hidden stopwatches, Act II targets, both H
   await hostBtn(host, 'host-pt-reveal').click();
   await settle(tv, 3800);
   await shot(tv, '14-tv-reveal-counting');
-  for (const n of ['Lisey', 'K-Dawg', 'Kiki']) await expect(tv.getByTestId(`pt-diff-${n}`)).toBeVisible({ timeout: 12_000 });
+  for (const n of ['Lisey', 'K-Dawg', 'Kiki', 'host']) await expect(tv.getByTestId(`pt-diff-${n}`)).toBeVisible({ timeout: 12_000 });
   await expect(tv.locator('[data-testid^="pt-points-"]').first()).toBeVisible({ timeout: 6000 });
   await settle(tv, 1500);
   await shot(tv, '15-tv-reveal-winner');
@@ -163,6 +190,9 @@ test('Perfect Timing: reaction bonus, hidden stopwatches, Act II targets, both H
       await down(p, 'pt-sw-stop');
       await down(p, 'pt-sw-lock');
     }
+    // Challenge 2: the Host skips (recovery path: no benchmark → no bonus). Challenge 3: he plays.
+    if (n === 2) await hostBtn(host, 'host-pt-skip-mine').click();
+    else await hostRun(900);
     await hostBtn(host, 'host-pt-reveal').click();
     await expect(tv.locator('[data-testid^="pt-diff-"]').first()).toBeVisible({ timeout: 15_000 });
     await settle(tv, 2500);
@@ -231,8 +261,14 @@ test('Perfect Timing: reaction bonus, hidden stopwatches, Act II targets, both H
       await down(p, 'pt-sw-stop');
       await down(p, 'pt-sw-lock');
     }
+    await hostRun(100); // the Host stops even earlier: everyone beats him
     await hostBtn(host, 'host-pt-reveal').click();
     await expect(tv.locator('[data-testid^="pt-diff-"]').first()).toBeVisible({ timeout: 20_000 });
+    if (n === 4) {
+      await expect(tv.getByTestId('pt-bth-Lisey')).toBeVisible({ timeout: 20_000 });
+      await settle(tv, 800);
+      await shot(tv, '22b-tv-beat-the-host');
+    }
   }
   expect(seen.sort()).toEqual(['K-Dawg', 'Kiki', 'Lisey']);
   await settle(tv, 2500);

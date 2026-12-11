@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { ShotResult, SitdTvView } from '../../../engine/games/shotInTheDark/engine';
 import { colourById } from '../../../shared/palette';
 import type { ContestantPublic, TvView } from '../../../shared/types';
@@ -25,7 +25,8 @@ export const fmt = (n: number) => n.toLocaleString('en-GB');
 export { inkOutline };
 
 // Results choreography (seconds from resultsAt)
-const T_REELS = 0.9;
+/** Until T_REVEAL the answer is a magnitude-free scramble (no digit count, commas or decimals). */
+const T_REVEAL = 1.9;
 const T_SETTLE = 2.6;
 const T_DETAILS = 2.9;
 const T_TIERS = 3.6;
@@ -173,7 +174,7 @@ function AnswerPanel({ g, elapsed }: { g: SitdTvView; elapsed: number }) {
       </div>
       {revealed ? (
         <div data-testid="sitd-answer" data-value={g.answer} style={{ display: 'flex', alignItems: 'baseline', gap: 18 }}>
-          <RollingNumber value={g.answer!} size={140} delay={stepDelay(T_REELS, elapsed)} instant={elapsed === Infinity || elapsed > T_SETTLE + 1} />
+          <AnswerReveal value={g.answer!} elapsed={elapsed} />
           <span className="serif" style={{ fontSize: 46, color: CARNIVAL.cream }}>{g.question?.unit}</span>
         </div>
       ) : (
@@ -185,8 +186,67 @@ function AnswerPanel({ g, elapsed }: { g: SitdTvView; elapsed: number }) {
   );
 }
 
+/**
+ * The answer reveal. Final amendment 3.2: until T_REVEAL the panel shows a scramble
+ * whose length, separators and decimals change every frame, so nothing about the
+ * answer's magnitude leaks; only then do the real reels appear and settle (fast).
+ */
+function AnswerReveal({ value, elapsed }: { value: number; elapsed: number }) {
+  const remaining = elapsed === Infinity ? 0 : Math.max(0, T_REVEAL - elapsed);
+  const [revealed, setRevealed] = useState(remaining === 0);
+  useEffect(() => {
+    if (revealed) return;
+    const t = setTimeout(() => setRevealed(true), remaining * 1000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (!revealed) return <Scrambler size={140} />;
+  return <RollingNumber value={value} size={140} delay={0} fast instant={elapsed === Infinity || elapsed > T_SETTLE + 1} />;
+}
+
+/** A random-length, random-format number, re-rolled ~16 times a second (presentation only). */
+function scrambleText(): string {
+  const r = Math.random();
+  const len = 1 + Math.floor(Math.random() * 7);
+  let digits = '';
+  for (let i = 0; i < len; i++) digits += String(i === 0 && len > 1 ? 1 + Math.floor(Math.random() * 9) : Math.floor(Math.random() * 10));
+  let out = r < 0.5 ? Number(digits).toLocaleString('en-GB') : digits;
+  if (r > 0.75) out += '.' + String(Math.floor(Math.random() * 100)).padStart(1 + Math.floor(Math.random() * 2), '0');
+  return out;
+}
+
+function Scrambler({ size }: { size: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    let raf = 0;
+    let last = 0;
+    const step = (t: number) => {
+      if (t - last > 60 && ref.current) {
+        ref.current.textContent = scrambleText();
+        last = t;
+      }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return (
+    <motion.span
+      ref={ref}
+      data-testid="sitd-scramble"
+      className="display"
+      animate={{ opacity: [0.65, 1, 0.65], scale: [0.97, 1.03, 0.97] }}
+      transition={{ duration: 0.5, repeat: Infinity }}
+      style={{ display: 'inline-block', minWidth: 600, textAlign: 'center', fontSize: size, lineHeight: 1.05, color: CARNIVAL.gold, fontVariantNumeric: 'tabular-nums', filter: 'blur(1.5px)' }}
+      aria-hidden
+    >
+      ?
+    </motion.span>
+  );
+}
+
 /** Slot-machine reels: every digit spins, settling left to right. */
-export function RollingNumber({ value, size, delay, instant }: { value: number; size: number; delay: number; instant: boolean }) {
+export function RollingNumber({ value, size, delay, instant, fast }: { value: number; size: number; delay: number; instant: boolean; fast?: boolean }) {
   const chars = fmt(value).split('');
   let k = 0;
   const h = size * 1.05;
@@ -202,7 +262,7 @@ export function RollingNumber({ value, size, delay, instant }: { value: number; 
               style={{ display: 'flex', flexDirection: 'column' }}
               initial={instant ? { y: -(20 + d) * h } : { y: 0 }}
               animate={{ y: -(20 + d) * h }}
-              transition={instant ? { duration: 0 } : { delay: delay + col * 0.16, duration: 1.3 + col * 0.12, ease: [0.12, 0.8, 0.3, 1] }}
+              transition={instant ? { duration: 0 } : fast ? { delay: delay + col * 0.05, duration: 0.5 + col * 0.03, ease: [0.12, 0.8, 0.3, 1] } : { delay: delay + col * 0.16, duration: 1.3 + col * 0.12, ease: [0.12, 0.8, 0.3, 1] }}
             >
               {Array.from({ length: 30 }, (_, n) => (
                 <span key={n} style={{ height: h, display: 'block' }}>{n % 10}</span>
@@ -290,7 +350,7 @@ function GuessCard({ c, index, guess, unit, result, elapsed, fresh }: { c: Conte
           +{result.total}
         </motion.div>
       )}
-      {tier && <TierRibbon tier={tier} delay={stepDelay(T_TIERS, elapsed)} />}
+      {tier && <TierRibbon tier={tier} points={result?.precision ?? 0} delay={stepDelay(T_TIERS, elapsed)} />}
     </motion.div>
   );
 }
@@ -302,7 +362,7 @@ function Chip({ children, bg, color }: { children: ReactNode; bg: string; color?
 }
 
 /** Escalating precision banners: bigger, louder and wilder as the bonus grows. */
-function TierRibbon({ tier, delay }: { tier: NonNullable<ShotResult['tier']>; delay: number }) {
+function TierRibbon({ tier, points, delay }: { tier: NonNullable<ShotResult['tier']>; points: number; delay: number }) {
   const style: Record<string, { size: number; bg: string; color: string; rot: number }> = {
     nice: { size: 34, bg: CARNIVAL.gold, color: '#1a1714', rot: -3 },
     impressive: { size: 40, bg: CARNIVAL.vermilion, color: '#fff', rot: -5 },
@@ -319,7 +379,7 @@ function TierRibbon({ tier, delay }: { tier: NonNullable<ShotResult['tier']>; de
       className="display"
       style={{ position: 'absolute', zIndex: 2, left: -20, right: -20, bottom: -36, textAlign: 'center', background: s.bg, color: s.color, border: '5px solid #1a1714', boxShadow: '6px 6px 0 #0b1a17', fontSize: s.size, padding: '6px 10px 10px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}
     >
-      {TIER_LABEL[tier]} +{tier === 'bullseye' ? 20 : tier === 'ridiculous' ? 10 : tier === 'impressive' ? 3 : 1}
+      {TIER_LABEL[tier]} +{points}
     </motion.div>
   );
 }

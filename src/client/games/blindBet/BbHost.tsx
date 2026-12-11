@@ -40,7 +40,7 @@ export function BbHost({ view, client, children, undo }: Props) {
   if (g.complete) {
     return shell(
       <section className="card stack" data-testid="host-bb-recap">
-        <h2 className="display" style={{ margin: 0, fontSize: 28 }}>All ten categories played</h2>
+        <h2 className="display" style={{ margin: 0, fontSize: 28 }}>All {g.total} categories played</h2>
         {g.recap.map((e) => (
           <div key={e.index} className="host-status" style={{ flexWrap: 'wrap' }}>
             <span className="name">{e.index + 1}. {e.title}</span>
@@ -99,6 +99,7 @@ export function BbHost({ view, client, children, undo }: Props) {
           {r.deltas.map((d) => (
             <div key={d.pid} className="host-status"><span className="name">{dot(d.pid)} {name(d.pid)}</span><span className="answer">{signed(d.points)}</span></div>
           ))}
+          {r.predictions?.length ? <p style={{ margin: 0, fontSize: 14 }}>Predictions: {r.predictions.map((x) => `${name(x.pid)} ${x.pick === 'back' ? 'backed' : x.pick === 'bs' ? 'called bullshit' : 'no call'} (${signed(x.points)})`).join(' · ')}</p> : null}
           <p style={{ margin: 0, fontSize: 14 }}>Everyone else: 0. Bids: {Object.entries(g.locks).map(([pid, l]) => `${name(pid)} ${l?.bid ?? '—'}`).join(' · ')}</p>
         </section>,
         <button className="btn btn-primary btn-block btn-xl" data-testid="host-bb-next" disabled={act.busy} onClick={() => game({ type: 'next' })}>
@@ -118,7 +119,7 @@ function CategoryHead({ g }: { g: BbHostView }) {
     <div className="bb-head">
       <span className="display">Cat {g.index + 1}/{g.total}</span>
       <span style={{ fontWeight: 750, flex: 1 }}>{g.hostCategory.title}</span>
-      {g.bid !== null && g.phase === 'bidding' && <span className="tag" style={{ color: 'var(--ink)' }}>±{g.bid} · {g.bid * g.secondsPerBid}s</span>}
+      {g.bid !== null && g.phase === 'bidding' && <span className="tag" style={{ color: 'var(--ink)' }}>±{g.bid * g.stakes.multiplier} · {g.bid * g.secondsPerBid}s</span>}
     </div>
   );
 }
@@ -162,17 +163,38 @@ function AllBids({ g, name, dot }: { g: BbHostView; name: SubProps['name']; dot:
 function ChallengeHost({ g, act, client, name, dot, shell, game }: SubProps) {
   const now = useServerNow(client, 200);
   const ch = g.challenge!;
+  const stake = ch.target * g.stakes.multiplier;
+  const P = g.predictions;
   if (ch.startedAt === null) {
+    const ready = !P || P.allLocked;
     return shell(
       <section className="card stack" data-testid="host-bb-ready">
         <div className="label">Highest bid</div>
         <div className="display" style={{ fontSize: 30, lineHeight: 1 }}>{name(ch.pid)} — {ch.target}</div>
-        <div style={{ fontWeight: 750 }}>“{ch.text}” in {ch.seconds} seconds. Pass {signed(ch.target)} · Fail {signed(-ch.target)}.</div>
+        <div style={{ fontWeight: 750 }}>“{ch.text}” in {ch.seconds} seconds. Pass {signed(stake)} · Fail {signed(-stake)} (double stakes).</div>
+        {P && (
+          <div className="stack" style={{ gap: 6 }} data-testid="host-bb-predictions">
+            <div className="label">Predictions — Backing Your Boy or Calling Bullshit (choices stay secret until Start)</div>
+            {P.predictors.map((pid) => <PredictRow key={pid} name={name(pid)} dot={dot(pid)} locked={P.locked[pid]} busy={act.busy} onSettle={(pick) => void game({ type: 'adminPredict', pid, pick })} />)}
+          </div>
+        )}
         <AllBids g={g} name={name} dot={dot} />
       </section>,
-      <button className="btn btn-go btn-block btn-xl" data-testid="host-bb-start" disabled={act.busy} onClick={() => game({ type: 'startTimer' })}>Start timer ({ch.seconds}s) ▶</button>,
+      ready ? (
+        <button className="btn btn-go btn-block btn-xl" data-testid="host-bb-start" disabled={act.busy} onClick={() => game({ type: 'startTimer' })}>{P ? `Reveal predictions → timer (${ch.seconds}s) ▶` : `Start timer (${ch.seconds}s) ▶`}</button>
+      ) : (
+        <div className="host-status" style={{ justifyContent: 'center', fontWeight: 800 }} data-testid="host-bb-waiting-predictions">Waiting for both predictions…</div>
+      ),
     );
   }
+  if (now < ch.startedAt)
+    return shell(
+      <section className="card stack" data-testid="host-bb-pred-reveal">
+        <div className="display" style={{ fontSize: 28 }}>Predictions on the TV…</div>
+        <div style={{ fontWeight: 750 }}>{name(ch.pid)}’s {ch.seconds}s clock starts by itself in {Math.ceil((ch.startedAt - now) / 1000)}s — none of their time is used.</div>
+      </section>,
+      <div className="host-status" style={{ justifyContent: 'center', fontWeight: 800 }}>Let the reveal land…</div>,
+    );
   const left = Math.max(0, (ch.deadline ?? now) - now);
   const expired = left <= 0;
   return shell(
@@ -185,9 +207,30 @@ function ChallengeHost({ g, act, client, name, dot, shell, game }: SubProps) {
       <section className="card" style={{ fontWeight: 750 }}>“{ch.text}”. Keep count yourself — no need to tap each answer.</section>
     </>,
     <div className="bb-judge">
-      <button className="spec-btn spec-btn-correct" data-testid="host-bb-pass" disabled={act.busy} onClick={() => game({ type: 'judge', result: 'pass' })}>✓<span>Pass {signed(ch.target)}</span></button>
-      <button className="spec-btn spec-btn-incorrect" data-testid="host-bb-fail" disabled={act.busy} onClick={() => game({ type: 'judge', result: 'fail' })}>✗<span>Fail {signed(-ch.target)}</span></button>
+      <button className="spec-btn spec-btn-correct" data-testid="host-bb-pass" disabled={act.busy} onClick={() => game({ type: 'judge', result: 'pass' })}>✓<span>Pass {signed(stake)}</span></button>
+      <button className="spec-btn spec-btn-incorrect" data-testid="host-bb-fail" disabled={act.busy} onClick={() => game({ type: 'judge', result: 'fail' })}>✗<span>Fail {signed(-stake)}</span></button>
     </div>,
+  );
+}
+
+/** A predictor's status (never their pick) + recovery for a dead phone: enter the call they tell you, or none. */
+function PredictRow({ name, dot, locked, busy, onSettle }: { name: string; dot: ReactNode; locked: boolean; busy: boolean; onSettle: (pick: 'back' | 'bs' | null) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="host-status" style={{ flexWrap: 'wrap' }} data-testid={`host-bb-pred-${name}`} data-locked={locked}>
+      <span className="name">{dot} {name}</span>
+      <span className="answer">{locked ? '🔒 Locked' : 'deciding…'}</span>
+      {!locked && !open && <button className="btn btn-small btn-ghost" style={{ flexBasis: '100%' }} data-testid={`host-bb-pred-admin-${name}`} onClick={() => setOpen(true)}>Phone trouble…</button>}
+      {!locked && open && (
+        <div style={{ width: '100%', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span style={{ fontSize: 14, fontWeight: 700, flexBasis: '100%' }}>Only if their phone has failed: enter the call they tell you — or no prediction (0 points).</span>
+          <button className="btn btn-small" disabled={busy} onClick={() => { onSettle('back'); setOpen(false); }}>🤝 Backing</button>
+          <button className="btn btn-small" disabled={busy} onClick={() => { onSettle('bs'); setOpen(false); }}>🚩 Bullshit</button>
+          <button className="btn btn-small btn-ghost" disabled={busy} data-testid={`host-bb-pred-none-${name}`} onClick={() => { onSettle(null); setOpen(false); }}>No prediction</button>
+          <button className="btn btn-small btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -200,7 +243,7 @@ function SuddenDeathHost({ g, act, client, name, dot, shell, game }: SubProps) {
   const expired = running && left <= 0;
   const order = (
     <section className="card stack" data-testid="host-bb-sd">
-      <div className="label">Sudden death · tied at {sd.bid} · winner {signed(sd.bid)}, each knocked out {signed(-sd.bid)}</div>
+      <div className="label">Sudden death · tied at {sd.bid} · winner {signed(sd.bid * g.stakes.multiplier)}, each knocked out {signed(-sd.bid * g.stakes.multiplier)}</div>
       {sd.order.map((pid) => {
         const out = !sd.alive.includes(pid);
         return (

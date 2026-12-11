@@ -110,6 +110,19 @@ export interface ShowState {
   production?: ProductionState;
   /** Phase 2.2 quick rehearsal: which roster seats are simulated (rehearsal only; default all three). */
   sim?: { seats: string[] };
+  /** Final amendment §1: the Host's own photo (uploaded from the host desk). Absent in older saves. */
+  hostPortrait?: string | null;
+}
+
+/** Final amendment §1: the Host's automatic profile (everything but the photo comes from config). */
+export interface HostProfileView {
+  actualName: string;
+  displayName: string;
+  theme: string;
+  representing: string;
+  /** Always HOST_COLOUR.id — the Outlasted orange, reserved for him. */
+  colour: string;
+  portrait: string | null;
 }
 
 export interface LineupView {
@@ -190,6 +203,7 @@ export interface HostView extends BaseView {
 /** Host: the whole social layer plus private stats (never sent to TV/phones). */
 export interface HostSocialView extends SocialState {
   hostName: string;
+  hostProfile: HostProfileView;
   maxRules: number;
   /** Phase 3: largest bounty reward the host may set. */
   bountyMax: number;

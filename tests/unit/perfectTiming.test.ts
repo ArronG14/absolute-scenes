@@ -11,10 +11,23 @@ import { reachedChallenges } from '../../src/engine/challenges';
 /** Perfect Timing (docs/games/10-perfect-timing.md). */
 const GAME_INDEX = lineupIndex('perfect-timing');
 
-function setup(opts: { random?: () => number; rehearsal?: boolean } = {}) {
+function setup(opts: { random?: () => number; rehearsal?: boolean; hostPlays?: boolean } = {}) {
   const h = harness({}, { random: opts.random ?? (() => 0), rehearsal: opts.rehearsal });
   const [a, b, d] = h.startAt(GAME_INDEX);
   const g = () => h.hostGame();
+  // Final amendment §5: the Host now plays too (Beat the Host). The original tests are about the contestants'
+  // game, so unless a test plays the Host itself, he sits out each reveal with an INVALID result (false start /
+  // skipped attempt) — which, by the rules, awards no Beat the Host bonus and leaves their totals untouched.
+  const rawGame = h.game.bind(h);
+  const hostPlays = opts.hostPlays ?? false;
+  h.game = (action) => {
+    if (!hostPlays && action.type === 'ffReveal') {
+      const at = g().ff.attempt;
+      if (at?.hostPlays && g().hostReact === 'waiting') rawGame({ type: 'ffFalse', n: at.n });
+    }
+    if (!hostPlays && action.type === 'swReveal' && g().challenge?.hostLocked === false) rawGame({ type: 'swNoAttempt', n: g().challenge.n, pid: 'host' });
+    return rawGame(action);
+  };
   const tv = () => h.view({ role: 'tv' }).game;
   const pv = (id: string) => h.view({ role: 'player', contestantId: id }).game;
   const n = () => g().ff.attempt?.n;
@@ -115,7 +128,9 @@ describe('Perfect Timing — Fastest Finger', () => {
     t.h.game({ type: 'ffArm' });
     expect(t.pv(t.a).myReact.goAt).toBeGreaterThan(t.h.now);
     expect(JSON.stringify(t.tv())).not.toContain('goAt');
-    expect(JSON.stringify(t.g())).not.toContain('goAt');
+    // Beat the Host: the Host's desk gets HIS OWN GO (he plays too) — never anyone else's, never a result.
+    expect(t.g().myReact.goAt).toBe(t.pv(t.a).myReact.goAt);
+    expect(JSON.stringify({ ...t.g(), myReact: null })).not.toContain('goAt');
     // Live: nothing may interrupt.
     expect(t.g().ff.attempt.allIn).toBe(false);
     t.toGo();
@@ -469,6 +484,9 @@ describe('Perfect Timing — round end, both House Rules, safe checkpoints', () 
     t.tap(t.b, 300);
     t.tap(t.d, 400);
     t.h.advance(500);
+    expect(t.h.view({ role: 'tv' }).social.overlay).toBeNull(); // the Host is still to tap: still live
+    t.h.game({ type: 'ffTap', n: t.n(), ms: 450 });
+    t.h.advance(500);
     expect(t.h.view({ role: 'tv' }).social.overlay?.kind).toBe('headmaster'); // all in, not revealed: a safe moment
     t.h.host({ type: 'social', action: { type: 'dismissOverlay', overlayId: t.h.state.social!.overlays[0].id } } as never);
     t.h.game({ type: 'ffReveal', n: t.n() });
@@ -484,6 +502,10 @@ describe('Perfect Timing — round end, both House Rules, safe checkpoints', () 
       if (id !== t.a) t.sw(id, 'running', 0);
       t.lock(id, 1000);
     }
+    t.h.advance(500);
+    expect(t.h.view({ role: 'tv' }).social.overlay).toBeNull(); // the Host's own attempt is still running
+    t.h.game({ type: 'sw', n: 1, status: 'running', ms: 0 });
+    t.h.game({ type: 'swLock', n: 1, ms: 1100 });
     // Everyone locked = a safe moment: the call-out plays now, and the reveal can't start underneath it.
     t.h.advance(500);
     expect(t.h.view({ role: 'tv' }).social.overlay?.kind).toBe('headmaster');
@@ -534,7 +556,10 @@ describe('Perfect Timing — simulated contestants', () => {
         run(11000);
         const att = g().ff.attempt;
         if (att.allFalse) h.game({ type: 'ffArm', kind: att.kind });
-        else if (!att.revealedAt) h.game({ type: 'ffReveal', n: att.n });
+        else if (!att.revealedAt) {
+          if (g().hostReact === 'waiting') h.game({ type: 'ffTap', n: att.n, ms: 330 }); // the Host plays (Beat the Host)
+          h.game({ type: 'ffReveal', n: att.n });
+        }
         else if (g().ff.ruleHolder) h.game({ type: 'ffRule' });
         else if (g().ff.awarded && g().ff.winners.length > 1) h.game({ type: 'ffArm', kind: 'tiebreak' });
         else h.game({ type: 'next' });
@@ -550,6 +575,8 @@ describe('Perfect Timing — simulated contestants', () => {
         if (c.revealedAt) h.game({ type: 'next' });
         else {
           run(Math.max(0, c.openAt - h.now) + Math.min(c.targetMs, 4000) + 8000);
+          h.game({ type: 'sw', n: c.n, status: 'running', ms: 0 });
+          h.game({ type: 'swLock', n: c.n, ms: c.targetMs + 300 });
           h.game({ type: 'swReveal', n: c.n });
         }
       }
@@ -560,5 +587,137 @@ describe('Perfect Timing — simulated contestants', () => {
     expect(results.every((d) => d !== null)).toBe(true);
     expect(results.some((d) => d > 0)).toBe(true); // not perfect
     expect(Object.values(totals(h.state)).reduce((s, v) => s + v, 0)).toBeGreaterThan(0);
+  });
+});
+
+describe('Perfect Timing — Beat the Host (final amendment §5)', () => {
+  const host = (t: ReturnType<typeof setup>) => ({
+    tap: (ms: number) => t.h.game({ type: 'ffTap', n: t.n(), ms }),
+    early: () => t.h.game({ type: 'ffFalse', n: t.n() }),
+    run: (ms: number) => {
+      t.h.game({ type: 'sw', n: t.cn(), status: 'running', ms: 0 });
+      t.h.game({ type: 'sw', n: t.cn(), status: 'paused', ms });
+      t.h.game({ type: 'swLock', n: t.cn(), ms });
+    },
+  });
+  const keys = (t: ReturnType<typeof setup>) => t.h.state.ledger.map((e) => `${e.key}=${e.points}`);
+
+  it('Fastest Finger: every contestant strictly faster than his VALID time gets +5; the ordinary winner is unchanged', () => {
+    const t = setup({ hostPlays: true });
+    const H = host(t);
+    t.h.game({ type: 'ffArm' });
+    t.toGo();
+    t.tap(t.a, 200);
+    t.tap(t.b, 240);
+    t.tap(t.d, 250);
+    expect(() => t.h.game({ type: 'ffReveal', n: t.n() })).toThrow(/your own screen/);
+    expect(t.tv().ff.attempt.hostIn).toBe(false);
+    H.tap(250); // equal to Dee: matching him doesn't count
+    expect(t.g().hostReact).toBe('in');
+    expect(t.g().myReact.result).toMatchObject({ ms: 250 }); // his own (the desk shows "in", never the number)
+    t.h.game({ type: 'ffReveal', n: t.n() });
+    expect(t.tv().ff.attempt.beatHost).toEqual([t.a, t.b]);
+    expect(t.tv().ff.attempt.results.host).toMatchObject({ ms: 250 });
+    expect(t.tv().ff.attempt.winners).toEqual([t.a]); // he never wins or blocks the ordinary points
+    expect(t.g().ff.ruleHolder).toBe(t.a);
+    expect(t.score()).toEqual({ [t.a]: 15, [t.b]: 5, [t.d]: 0 });
+    expect(keys(t)).toContain(`perfect-timing:bth:ff:${t.a}=5`);
+    expect(t.h.state.ledger.some((e) => e.contestantId === 'host')).toBe(false); // the Host never scores
+    expect(() => t.h.game({ type: 'ffReveal', n: t.n() })).toThrow(/Already/);
+  });
+
+  it('a Host false start or missing tap awards NO bonus; contestants still play normally', () => {
+    const t = setup({ hostPlays: true });
+    t.h.game({ type: 'ffArm' });
+    host(t).early(); // before GO
+    t.toGo();
+    t.tap(t.a, 300);
+    t.tap(t.b, 200);
+    t.tap(t.d, 400);
+    t.h.game({ type: 'ffReveal', n: t.n() });
+    expect(t.tv().ff.attempt.results.host).toMatchObject({ falseStart: true });
+    expect(t.score()).toEqual({ [t.a]: 0, [t.b]: 10, [t.d]: 0 });
+
+    const u = setup({ hostPlays: true });
+    u.h.game({ type: 'ffArm' });
+    u.toGo();
+    u.tap(u.a, 300);
+    u.tap(u.b, 200);
+    u.tap(u.d, 400);
+    u.h.game({ type: 'ffClose', n: u.n() }); // recovery: his screen failed — closes him as missing
+    u.h.game({ type: 'ffReveal', n: u.n() });
+    expect(u.tv().ff.attempt.results.host).toMatchObject({ missing: true, ms: null });
+    expect(u.score()).toEqual({ [u.a]: 0, [u.b]: 10, [u.d]: 0 });
+  });
+
+  it('stopwatch example: 1 s target — Host 1.250, A 1.100 (+10 +5), B 0.800 (+5), C 1.400 (0); exactly once; undo-safe', () => {
+    const t = setup({ hostPlays: true });
+    const H = host(t);
+    t.h.game({ type: 'ffArm' });
+    t.toGo();
+    t.tap(t.a, 200);
+    t.tap(t.b, 300);
+    t.tap(t.d, 400);
+    H.early(); // invalid → no Fastest Finger bonus
+    t.h.game({ type: 'ffReveal', n: t.n() });
+    t.h.game({ type: 'ffRule' });
+    t.h.game({ type: 'next' });
+    expect(t.score()).toEqual({ [t.a]: 10, [t.b]: 0, [t.d]: 0 });
+    t.open();
+    [[t.a, 1100], [t.b, 800], [t.d, 1400]].forEach(([id, ms]) => {
+      t.sw(id as string, 'running', 0);
+      t.lock(id as string, ms as number);
+    });
+    expect(t.tv().challenge.hostLocked).toBe(false);
+    expect(() => t.h.game({ type: 'swReveal', n: t.cn() })).toThrow(/your own stopwatch/);
+    H.run(1250);
+    expect(t.tv().challenge.hostLocked).toBe(true);
+    expect(JSON.stringify(t.tv())).not.toContain('1250'); // hidden until the reveal
+    expect(t.g().myWatch.status).toBe('locked');
+    t.h.game({ type: 'swReveal', n: t.cn() });
+    const c = t.tv().challenge;
+    expect(c.winners).toEqual([t.a]);
+    expect(c.host).toMatchObject({ pid: 'host', ms: 1250, diff: 250 });
+    expect(c.beatHost).toEqual([t.a, t.b]);
+    expect(t.score()).toEqual({ [t.a]: 25, [t.b]: 5, [t.d]: 0 });
+    expect(() => t.h.game({ type: 'swReveal', n: t.cn() })).toThrow(/Already/);
+    t.undo();
+    expect(t.score()).toEqual({ [t.a]: 10, [t.b]: 0, [t.d]: 0 });
+    t.h.game({ type: 'swReveal', n: t.cn() });
+    expect(t.score()).toEqual({ [t.a]: 25, [t.b]: 5, [t.d]: 0 });
+    expect(keys(t).filter((k) => k.includes(':bth:'))).toEqual([`perfect-timing:bth:c1:${t.a}=5`, `perfect-timing:bth:c1:${t.b}=5`]);
+  });
+
+  it('matching his difference does not qualify; a skipped Host attempt awards nothing', () => {
+    const t = setup({ hostPlays: true });
+    t.h.game({ type: 'ffArm' });
+    t.toGo();
+    t.tap(t.a, 200);
+    t.tap(t.b, 300);
+    t.tap(t.d, 400);
+    t.h.game({ type: 'ffClose', n: t.n() });
+    t.h.game({ type: 'ffReveal', n: t.n() });
+    t.h.game({ type: 'ffRule' });
+    t.h.game({ type: 'next' });
+    t.open();
+    [[t.a, 900], [t.b, 1100], [t.d, 1300]].forEach(([id, ms]) => {
+      t.sw(id as string, 'running', 0);
+      t.lock(id as string, ms as number);
+    });
+    host(t).run(1100); // diff 100 = A's and B's diff
+    t.h.game({ type: 'swReveal', n: t.cn() });
+    expect(t.tv().challenge.beatHost).toEqual([]);
+    expect(t.tv().challenge.winners).toEqual([t.a, t.b]);
+    t.h.game({ type: 'next' });
+    t.open();
+    [[t.a, 2000], [t.b, 2100], [t.d, 2200]].forEach(([id, ms]) => {
+      t.sw(id as string, 'running', 0);
+      t.lock(id as string, ms as number);
+    });
+    t.h.game({ type: 'swNoAttempt', n: t.cn(), pid: 'host' }); // recovery: he couldn't play
+    t.h.game({ type: 'swReveal', n: t.cn() });
+    expect(t.tv().challenge.host).toMatchObject({ ms: null, diff: null });
+    expect(t.tv().challenge.beatHost).toEqual([]);
+    expect(t.h.state.ledger.filter((e) => e.key.includes(':bth:'))).toHaveLength(0);
   });
 });

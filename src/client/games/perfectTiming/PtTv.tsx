@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { PtPublicAttempt, PtPublicChallenge, PtTvView } from '../../../engine/games/perfectTiming/engine';
-import { colourById } from '../../../shared/palette';
+import { HOST_COLOUR, colourById } from '../../../shared/palette';
 import { REACT_REVEAL, SW_REVEAL, decimalsFor, formatTarget, reactRevealMs, revealWarp, secs, swRevealMs } from '../../../shared/perfectTiming';
 import type { TvView } from '../../../shared/types';
 import { Portrait } from '../../components/Portrait';
@@ -44,7 +44,7 @@ export type Who = { id: string; name: string; hex: string; ink: string; portrait
 
 export function usePeople(view: TvView) {
   return (id: string | null | undefined): Who => {
-    if (id === 'host') return { id: 'host', name: view.social.hostName, hex: PT.gold, ink: INK, portrait: view.production?.media?.hostPortrait ?? null, colour: 'sunflower' };
+    if (id === 'host') return { id: 'host', name: view.social.hostName, hex: HOST_COLOUR.hex, ink: HOST_COLOUR.ink, portrait: view.production?.media?.hostPortrait ?? null, colour: HOST_COLOUR.id };
     const c = view.contestants.find((x) => x.id === id);
     const col = colourById(c?.colour);
     return { id: id ?? '', name: c?.name ?? '—', hex: col.hex, ink: col.ink, portrait: c?.portrait ?? null, colour: c?.colour ?? '' };
@@ -363,8 +363,10 @@ function ReactionReveal({ g, a, person, now }: { g: G; a: PtPublicAttempt; perso
   const t = revealElapsed(a.revealedAt, now, total);
   // Slowest (and invalid) first, the fastest last.
   const order = [...a.players].sort((x, y) => (results[y].ms ?? Infinity) - (results[x].ms ?? Infinity));
-  const valid = a.players.map((p) => results[p].ms).filter((m): m is number => m !== null);
+  const hostR = a.hostPlays ? (results.host ?? null) : null;
+  const valid = [...a.players.map((p) => results[p].ms), hostR?.ms ?? null].filter((m): m is number => m !== null);
   const scale = Math.max(450, ...valid) * 1.15;
+  const hostWho = person('host');
   const laneAt = (i: number) => REACT_REVEAL.preMs + i * REACT_REVEAL.perLaneMs;
   const winAt = laneAt(order.length);
   const showWin = t >= winAt;
@@ -374,9 +376,20 @@ function ReactionReveal({ g, a, person, now }: { g: G; a: PtPublicAttempt; perso
     { at: 0, cue: 'drumroll', id: 'roll' },
     ...order.map((p, i) => ({ at: laneAt(i) + 500, cue: (results[p].ms === null ? 'nope' : 'lock') as Cue, id: `lane-${p}` })),
     { at: winAt, cue: 'fanfare', id: 'win' },
+    ...(a.beatHost.length ? [{ at: winAt + BTH_DELAY, cue: 'stamp' as Cue, id: 'bth' }] : []),
   ]);
+  const bthShown = t >= winAt + BTH_DELAY;
   return (
     <>
+      {hostR && (
+        // Beat the Host: his time is the benchmark — a dashed orange line through every lane, and his own lane below.
+        <motion.div data-testid="pt-react-host" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring.soft, delay: Number.isFinite(t) ? Math.max(0, (REACT_REVEAL.preMs - 700 - t) / 1000) : 0 }} style={{ position: 'absolute', left: 240, right: 240, top: 250 + a.players.length * 190, height: 96, background: INK, border: `5px dashed ${HOST_COLOUR.hex}`, display: 'flex', alignItems: 'center', gap: 18, padding: '0 22px' }}>
+          <Portrait src={hostWho.portrait} name={hostWho.name} colour={HOST_COLOUR.id} size={70} border={4} shadow={false} />
+          <span className="display" style={{ fontSize: 40, textTransform: 'uppercase', color: HOST_COLOUR.hex }}>The Host · benchmark</span>
+          <span style={{ flex: 1 }} />
+          <span className="display" data-testid="pt-react-ms-host" style={{ fontSize: 52, color: HOST_COLOUR.hex, fontVariantNumeric: 'tabular-nums' }}>{hostR.ms !== null ? `${hostR.ms} ms` : hostR.falseStart ? 'FALSE START · no bonus' : 'NO TAP · no bonus'}</span>
+        </motion.div>
+      )}
       <div className="display" style={{ position: 'absolute', left: 0, right: 0, top: 130, textAlign: 'center', fontSize: 76, textTransform: 'uppercase', color: PT.yellow, textShadow: inkOutline(3, INK, 6) }}>
         {a.kind === 'tiebreak' ? 'Tie-breaker · reaction times' : 'Reaction times'}
       </div>
@@ -395,6 +408,7 @@ function ReactionReveal({ g, a, person, now }: { g: G; a: PtPublicAttempt; perso
                 <motion.div initial={{ width: 0 }} animate={{ width: `${(r.ms / scale) * 100}%` }} transition={{ duration: Number.isFinite(t) && t - laneAt(i) < 400 ? 0.5 : 0, ease: 'easeOut' }} style={{ position: 'absolute', left: 0, top: 0, bottom: 0, background: won ? PT.green : who.hex }} />
               )}
               {shown && r.ms === null && <div className="display" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 48, color: PT.red, letterSpacing: '0.08em' }}>{r.falseStart ? 'FALSE START' : 'NO TAP'}</div>}
+              {hostR?.ms != null && <div aria-hidden style={{ position: 'absolute', top: -8, bottom: -8, left: `${(hostR.ms / scale) * 100}%`, borderLeft: `5px dashed ${HOST_COLOUR.hex}`, zIndex: 2 }} />}
             </div>
             <span className="display" data-testid={`pt-react-ms-${who.name}`} style={{ width: 260, textAlign: 'right', fontSize: 64, color: won ? INK : PT.yellow, fontVariantNumeric: 'tabular-nums' }}>
               {shown ? (r.ms !== null ? `${r.ms} ms` : '—') : '···'}
@@ -405,6 +419,7 @@ function ReactionReveal({ g, a, person, now }: { g: G; a: PtPublicAttempt; perso
                 {holder === p && ' · 🏛 House Rule'}
               </motion.div>
             )}
+            {bthShown && a.beatHost.includes(p) && <BeatHostStamp points={g.settings.beatHostPoints} style={{ position: 'absolute', left: 150, top: -34 }} testid={`pt-bth-${who.name}`} />}
           </motion.div>
         );
       })}
@@ -504,10 +519,12 @@ function TargetStrip({ c, person }: { c: PtPublicChallenge; person: (id: string 
 
 function SwOpen({ g, c, person }: { g: G; c: PtPublicChallenge; person: (id: string | null | undefined) => Who }) {
   const span = dialSpan(c.targetMs);
+  const hostPlays = c.hostLocked !== null;
   return (
     <>
       <TargetStrip c={c} person={person} />
-      <Clocks ids={g.players} render={(id) => {
+      {hostPlays && <HostClock who={person('host')} ms={0} span={span} target={c.targetMs} readout="?.??" stamp={c.hostLocked ? <Stamp text="🔒 Locked" colour={PT.ink} size={30} /> : null} />}
+      <Clocks ids={g.players} compact={hostPlays} render={(id) => {
         const who = person(id);
         return (
           <>
@@ -517,15 +534,15 @@ function SwOpen({ g, c, person }: { g: G; c: PtPublicChallenge; person: (id: str
         );
       }} />
       <div className="display" style={{ position: 'absolute', left: 0, right: 0, bottom: 50, textAlign: 'center', fontSize: 46, textTransform: 'uppercase', color: c.allLocked ? PT.yellow : PT.steel }} data-testid="pt-tv-status">
-        {c.allLocked ? 'All locked in · the results are ready' : 'Start whenever you’re ready · lock it in when you’re happy'}
+        {c.allLocked && c.hostLocked !== false ? 'All locked in · the results are ready' : 'Start whenever you’re ready · lock it in when you’re happy'}
       </div>
     </>
   );
 }
 
-function Clocks({ ids, render }: { ids: string[]; render: (id: string, i: number) => ReactNode }) {
+function Clocks({ ids, render, compact }: { ids: string[]; render: (id: string, i: number) => ReactNode; compact?: boolean }) {
   const w = 1920 / ids.length;
-  return (
+  const row = (
     <>
       {ids.map((id, i) => (
         <div key={id} style={{ position: 'absolute', left: w * i + w / 2 - 230, top: 270, width: 460, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 34 }}>
@@ -534,13 +551,44 @@ function Clocks({ ids, render }: { ids: string[]; render: (id: string, i: number
       ))}
     </>
   );
+  // Beat the Host: the same row of three, a touch smaller and lower, so the Host's benchmark clock fits above it.
+  return compact ? <div style={{ position: 'absolute', left: 0, top: 0, width: 1920, height: 1080, transform: 'translateY(178px) scale(0.75)', transformOrigin: '960px 270px' }}>{row}</div> : row;
+}
+
+/** Beat the Host: the Host's own stopwatch — smaller, centred above the row, in his colour and clearly a benchmark. */
+function HostClock({ who, ms, span, target, readout, stamp, below, highlight, dim }: { who: Who; ms: number; span: number; target: number; readout: string; stamp?: ReactNode; below?: ReactNode; highlight?: boolean; dim?: boolean }) {
+  return (
+    <div data-testid="pt-host-clock" style={{ position: 'absolute', left: 960 - 90, top: 246, width: 180 }}>
+      <Stopwatch hex={HOST_COLOUR.hex} ms={ms} span={span} target={target} readout={readout} size={180} stamp={stamp} highlight={highlight} dim={dim} testid="pt-clock-host" />
+      <div style={{ position: 'absolute', right: 200, top: 40, display: 'flex', alignItems: 'center', gap: 14, whiteSpace: 'nowrap' }}>
+        <div style={{ textAlign: 'right' }}>
+          <div className="display" style={{ fontSize: 46, textTransform: 'uppercase', color: HOST_COLOUR.hex, textShadow: inkOutline(2.5, INK, 5), lineHeight: 1 }}>The Host</div>
+          <div className="display" style={{ fontSize: 24, textTransform: 'uppercase', color: PT.face, background: INK, padding: '2px 10px 4px', marginTop: 6, display: 'inline-block' }}>The benchmark · beat him for +5</div>
+        </div>
+        <Portrait src={who.portrait} name={who.name} colour={HOST_COLOUR.id} size={96} border={5} shadow={false} />
+      </div>
+      {below && <div style={{ position: 'absolute', left: 200, top: 60, whiteSpace: 'nowrap' }}>{below}</div>}
+    </div>
+  );
+}
+
+const BTH_DELAY = 900;
+
+/** The BEAT THE HOST bonus stamp: the Host's orange, his "+5", slammed on. */
+function BeatHostStamp({ points, style, testid, delay = 0 }: { points: number; style?: CSSProperties; testid?: string; delay?: number }) {
+  return (
+    <motion.div data-testid={testid} initial={{ scale: 2.6, opacity: 0, rotate: -18 }} animate={{ scale: 1, opacity: 1, rotate: -7 }} transition={{ ...spring.slam, delay }} className="display" style={{ zIndex: 7, fontSize: 40, lineHeight: 1, textTransform: 'uppercase', background: HOST_COLOUR.hex, color: HOST_COLOUR.ink, border: `6px solid ${INK}`, boxShadow: `8px 8px 0 ${INK}`, padding: '6px 16px 10px', whiteSpace: 'nowrap', ...style }}>
+      🎯 Beat the Host <span style={{ fontSize: 52 }}>+{points}</span>
+    </motion.div>
+  );
 }
 
 /** The signature moment: every clock counts up together, stopping at each locked time; the target is the finish line. */
 function SwReveal({ g, c, person, client }: { g: G; c: PtPublicChallenge; person: (id: string | null | undefined) => Who; client: ShowClient }) {
   const now = useServerNow(client);
   const results = c.results ?? [];
-  const stops = results.filter((r) => r.ms !== null).map((r) => r.ms!);
+  const hostR = c.host;
+  const stops = [...results, ...(hostR ? [hostR] : [])].filter((r) => r.ms !== null).map((r) => r.ms!);
   const warp = useMemo(() => revealWarp(c.targetMs, stops), [c.targetMs, stops.join(',')]);
   const total = swRevealMs(c.targetMs, stops);
   const t = revealElapsed(c.revealedAt, now, total);
@@ -552,17 +600,41 @@ function SwReveal({ g, c, person, client }: { g: G; c: PtPublicChallenge; person
   const showDiffs = t >= diffsAt;
   const showWin = t >= winAt;
   const crossed = master >= c.targetMs;
-  const dp = decimalsFor([...stops, ...results.filter((r) => r.diff !== null).map((r) => r.diff!)]);
+  const dp = decimalsFor([...stops, ...[...results, ...(hostR ? [hostR] : [])].filter((r) => r.diff !== null).map((r) => r.diff!)]);
+  const bthShown = t >= winAt + BTH_DELAY;
   const span = dialSpan(warp.end);
   useTimeline(c.revealedAt, t, [
     { at: 0, cue: 'drumroll', id: 'roll' },
     { at: SW_REVEAL.preMs + warp.when(c.targetMs), cue: 'bullseye', id: 'target' },
     ...results.filter((r) => r.ms !== null && Math.abs(r.ms - c.targetMs) > 60).map((r) => ({ at: SW_REVEAL.preMs + warp.when(r.ms!), cue: 'lock' as Cue, id: `stop-${r.pid}` })),
     { at: winAt, cue: (c.winners.length ? 'fanfare' : 'nope') as Cue, id: 'win' },
+    ...(c.beatHost.length ? [{ at: winAt + BTH_DELAY, cue: 'stamp' as Cue, id: 'bth' }] : []),
   ]);
+  const hostMs = hostR?.ms ?? null;
+  const hostShown = hostMs === null ? 0 : Math.min(master, hostMs);
+  const hostStopped = hostMs !== null && master >= hostMs;
   return (
     <>
       <TargetStrip c={c} person={person} />
+      {hostR && (
+        <HostClock
+          who={person('host')}
+          ms={hostShown}
+          span={span}
+          target={c.targetMs}
+          readout={hostMs === null ? '—' : secs(hostShown, hostStopped && showDiffs ? dp : 2)}
+          stamp={hostMs === null ? <Stamp text="No attempt" size={26} /> : null}
+          dim={bthShown && c.beatHost.length > 0}
+          below={
+            showDiffs && (
+              <motion.div data-testid="pt-diff-host" initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.pop} className="display" style={{ fontSize: 40, textTransform: 'uppercase', color: HOST_COLOUR.hex, textShadow: inkOutline(2.5, INK, 5), fontVariantNumeric: 'tabular-nums', lineHeight: 1.05 }}>
+                {hostR.diff === null ? 'No benchmark · no bonus' : hostR.diff === 0 ? 'Spot on!' : `${secs(hostR.diff, dp)} s ${hostMs! < c.targetMs ? 'early' : 'late'}`}
+                {bthShown && hostR.diff !== null && <div style={{ fontSize: 30, color: PT.face }}>{c.beatHost.length ? `Beaten by ${c.beatHost.length}` : 'Unbeaten!'}</div>}
+              </motion.div>
+            )
+          }
+        />
+      )}
       {t < SW_REVEAL.preMs && (
         <Fade style={{ position: 'absolute', left: 0, right: 0, bottom: 50, textAlign: 'center' }}><div className="display" style={{ fontSize: 56, textTransform: 'uppercase', color: PT.yellow }}>All locked in. Let’s see…</div></Fade>
       )}
@@ -571,7 +643,7 @@ function SwReveal({ g, c, person, client }: { g: G; c: PtPublicChallenge; person
           {crossed ? `TARGET ${formatTarget(c.hundredths)} ✓` : secs(master, 2)}
         </div>
       )}
-      <Clocks ids={g.players} render={(id) => {
+      <Clocks ids={g.players} compact={!!hostR} render={(id) => {
         const who = person(id);
         const r = results.find((x) => x.pid === id)!;
         const shownMs = r.ms === null ? 0 : Math.min(master, r.ms);
@@ -594,6 +666,7 @@ function SwReveal({ g, c, person, client }: { g: G; c: PtPublicChallenge; person
                 +{c.points}
               </motion.div>
             )}
+            {bthShown && c.beatHost.includes(id) && <BeatHostStamp points={g.settings.beatHostPoints} style={{ position: 'absolute', top: 250, left: '50%', translate: '-50% 0', fontSize: 46 }} testid={`pt-bth-${who.name}`} />}
           </>
         );
       }} />

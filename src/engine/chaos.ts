@@ -14,6 +14,7 @@
  */
 import type { ShowState } from '../shared/types';
 import { HOST_ID, type Incident, type SocialState, type WholeShowConfig } from '../shared/social';
+import { HOST_COLOUR } from '../shared/palette';
 import { EFFECT_MS, FREEDOM_COST, PARTNERS_MS, POWERS, WHEEL_POWERS, emptyChaos, pickWheelPower, type BountyView, type Case, type ChaosEffect, type ChaosState, type EffectView, type PowerKind, type PowerToken, type WheelState } from '../shared/chaos';
 import { reject } from './errors';
 import { enqueue, newId, personOf } from './social';
@@ -583,7 +584,7 @@ export function playerChaos(s: ShowState, soc: SocialState, me: string, cfg: Who
     accusable: REPORTING_PHASES.has(s.phase)
       ? [
           ...s.contestants.filter((x) => x.id !== me).map((x) => ({ id: x.id, name: x.name, colour: x.colour, rules: reportableRules(soc, x.id).map((r) => ({ id: r.id, title: r.title })) })),
-          { id: HOST_ID, name: cfg.hostName, colour: 'ink', rules: reportableRules(soc, HOST_ID).map((r) => ({ id: r.id, title: r.title })) },
+          { id: HOST_ID, name: cfg.hostName, colour: HOST_COLOUR.id, rules: reportableRules(soc, HOST_ID).map((r) => ({ id: r.id, title: r.title })) },
         ]
       : [],
     canReport: REPORTING_PHASES.has(s.phase),

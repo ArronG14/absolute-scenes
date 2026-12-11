@@ -66,8 +66,8 @@
       "tagline": "Nobody knows. Everybody guesses.",
       "talkingPoints": [
         "A numbers question nobody can possibly know. Type your best guess.",
-        "Closest guess scores 3, second closest 1.",
-        "Precision bonus on top: within 5% +1, within 3% +3, within 1% +10 — bang on +20."
+        "Closest guess scores 10, second closest 5.",
+        "Precision bonus on top: within 5% +5, within 3% +10, within 1% +15 — bang on +30."
       ]
     },
     "the-connection": {
@@ -100,7 +100,8 @@
       "talkingPoints": [
         "A target is announced. Start your hidden stopwatch on your phone whenever you're ready — you never see the time.",
         "It runs until you stop it. Stopped too early? Resume adds more time. No reset, no going back.",
-        "Happy? Lock it in. Closest to the target wins — early or late counts the same."
+        "Happy? Lock it in. Closest to the target wins — early or late counts the same.",
+        "Beat the Host: I'm playing every challenge too. I can't win your points — but every one of you who beats me gets +5 on top."
       ]
     },
     "finish-that-lyric": {
@@ -125,7 +126,8 @@
       "talkingPoints": [
         "A category is revealed. The bid climbs one at a time — lock in your number in secret.",
         "Highest bid names that many answers out loud, 3 seconds each.",
-        "Make it: win your bid. Miss it: lose your bid. Ties go to sudden death."
+        "Double stakes: make it and win twice your bid; miss it and lose twice your bid. Ties go to sudden death.",
+        "The other two call it before the clock starts, in secret: Backing Your Boy (+5 if they do it, nothing if not) or Calling Bullshit (+10 if they fail, −5 if they don't)."
       ]
     },
     "final-gamble": {

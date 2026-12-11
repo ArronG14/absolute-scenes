@@ -8,69 +8,69 @@ const S = sitdContent.settings;
 const p = (answer: number, guess: number) => precisionFor(answer, guess, S).points;
 
 describe('Game 04 — precision bonus (locked, inclusive, exact integer comparisons)', () => {
-  it('exact and ±1 earn +20 before any percentage rule', () => {
-    expect(p(2618, 2618)).toBe(20);
-    expect(p(2618, 2617)).toBe(20);
-    expect(p(2618, 2619)).toBe(20);
-    expect(p(2618, 2616)).toBe(10); // error 2 → 0.076%
-    expect(p(1, 0)).toBe(20); // ±1 even when that is 100%
-    expect(p(1, 2)).toBe(20);
+  it('exact and ±1 earn +30 before any percentage rule', () => {
+    expect(p(2618, 2618)).toBe(30);
+    expect(p(2618, 2617)).toBe(30);
+    expect(p(2618, 2619)).toBe(30);
+    expect(p(2618, 2616)).toBe(15); // error 2 → 0.076%
+    expect(p(1, 0)).toBe(30); // ±1 even when that is 100%
+    expect(p(1, 2)).toBe(30);
     expect(p(1, 3)).toBe(0); // 200%
   });
   it('1% / 3% / 5% boundaries are inclusive; just outside drops a tier', () => {
     const A = 10_000; // 1% = 100, 3% = 300, 5% = 500
-    expect(p(A, A + 100)).toBe(10);
-    expect(p(A, A + 101)).toBe(3);
-    expect(p(A, A - 300)).toBe(3);
-    expect(p(A, A - 301)).toBe(1);
-    expect(p(A, A + 500)).toBe(1);
+    expect(p(A, A + 100)).toBe(15);
+    expect(p(A, A + 101)).toBe(10);
+    expect(p(A, A - 300)).toBe(10);
+    expect(p(A, A - 301)).toBe(5);
+    expect(p(A, A + 500)).toBe(5);
     expect(p(A, A + 501)).toBe(0);
   });
   it('uses exact comparisons, not rounded displayed percentages', () => {
     // 2,618: 1% = 26.18 → error 26 is ≤1%, 27 is not (27/2618 = 1.031%, displays as "1.03%").
-    expect(p(2618, 2618 + 26)).toBe(10);
-    expect(p(2618, 2618 + 27)).toBe(3);
+    expect(p(2618, 2618 + 26)).toBe(15);
+    expect(p(2618, 2618 + 27)).toBe(10);
     // 3% of 2618 = 78.54 → 78 in, 79 out.
-    expect(p(2618, 2618 - 78)).toBe(3);
-    expect(p(2618, 2618 - 79)).toBe(1);
+    expect(p(2618, 2618 - 78)).toBe(10);
+    expect(p(2618, 2618 - 79)).toBe(5);
     // 5% = 130.9 → 130 in, 131 out.
-    expect(p(2618, 2618 + 130)).toBe(1);
+    expect(p(2618, 2618 + 130)).toBe(5);
     expect(p(2618, 2618 + 131)).toBe(0);
   });
   it('handles huge safe integers without floating point error', () => {
     const A = 1_084_170;
     expect(p(A, Number.MAX_SAFE_INTEGER)).toBe(0);
-    expect(p(9_007_199_254_740_000, 9_007_199_254_740_991)).toBe(10);
+    expect(p(9_007_199_254_740_000, 9_007_199_254_740_991)).toBe(15);
   });
 });
 
 describe('Game 04 — placement and totals (locked)', () => {
   it('spec example: answer 2,618', () => {
     const r = scoreShot(2618, { a: 2617, b: 2600, c: 2700 }, S);
-    expect(r.a).toMatchObject({ absError: 1, placement: 3, precision: 20, total: 23, tier: 'bullseye' });
-    expect(r.b).toMatchObject({ absError: 18, placement: 1, precision: 10, total: 11, tier: 'ridiculous' });
-    expect(r.c).toMatchObject({ absError: 82, placement: 0, precision: 1, total: 1, tier: 'nice' });
+    expect(r.a).toMatchObject({ absError: 1, placement: 10, precision: 30, total: 40, tier: 'bullseye' });
+    expect(r.b).toMatchObject({ absError: 18, placement: 5, precision: 15, total: 20, tier: 'ridiculous' });
+    expect(r.c).toMatchObject({ absError: 82, placement: 0, precision: 5, total: 5, tier: 'nice' });
     expect(r.b.pctError!.toFixed(2)).toBe('0.69');
     expect(r.c.pctError!.toFixed(2)).toBe('3.13');
   });
   it('ties share placement and skip occupied ranks', () => {
-    expect(Object.values(scoreShot(100, { a: 90, b: 110, c: 150 }, S)).map((x) => x.placement)).toEqual([3, 3, 0]);
-    expect(Object.values(scoreShot(100, { a: 90, b: 120, c: 80 }, S)).map((x) => x.placement)).toEqual([3, 1, 1]);
-    expect(Object.values(scoreShot(100, { a: 50, b: 50, c: 50 }, S)).map((x) => x.placement)).toEqual([3, 3, 3]);
+    expect(Object.values(scoreShot(100, { a: 90, b: 110, c: 150 }, S)).map((x) => x.placement)).toEqual([10, 10, 0]);
+    expect(Object.values(scoreShot(100, { a: 90, b: 120, c: 80 }, S)).map((x) => x.placement)).toEqual([10, 5, 5]);
+    expect(Object.values(scoreShot(100, { a: 50, b: 50, c: 50 }, S)).map((x) => x.placement)).toEqual([10, 10, 10]);
   });
   it('missing guesses score zero and are excluded from ranking; zero guess is valid', () => {
     const r = scoreShot(100, { a: null, b: 0, c: 400 }, S);
     expect(r.a).toMatchObject({ guess: null, placement: 0, precision: 0, total: 0, rank: null });
-    expect(r.b).toMatchObject({ guess: 0, rank: 1, placement: 3 });
-    expect(r.c).toMatchObject({ rank: 2, placement: 1 });
+    expect(r.b).toMatchObject({ guess: 0, rank: 1, placement: 10 });
+    expect(r.c).toMatchObject({ rank: 2, placement: 5 });
   });
-  it('multiple bullseyes; maximum 23 per question', () => {
-    // Exact beats ±1 on placement, but all three earn the +20 bullseye.
+  it('multiple bullseyes; maximum 40 per question', () => {
+    // Exact beats ±1 on placement, but all three earn the +30 bullseye.
     const r = scoreShot(500, { a: 500, b: 501, c: 499 }, S);
     expect(Object.values(r).map((x) => x.tier)).toEqual(['bullseye', 'bullseye', 'bullseye']);
-    expect(Object.values(r).map((x) => x.total)).toEqual([23, 21, 21]);
+    expect(Object.values(r).map((x) => x.total)).toEqual([40, 35, 35]);
     const tied = scoreShot(500, { a: 501, b: 499, c: 501 }, S);
-    expect(Object.values(tied).map((x) => x.total)).toEqual([23, 23, 23]);
+    expect(Object.values(tied).map((x) => x.total)).toEqual([40, 40, 40]);
   });
 });
 
@@ -138,9 +138,9 @@ describe('Game 04 — lifecycle', () => {
     expect(g().run.status).toBe('guesses'); // never auto-reveals the answer
     h.game({ type: 'revealAnswer', qid: qid() });
     expect(() => h.game({ type: 'revealAnswer', qid: qid() })).toThrow(/already/);
-    expect(totals(h.state)).toEqual({ [ids[0]]: 23, [ids[1]]: 11, [ids[2]]: 1 });
+    expect(totals(h.state)).toEqual({ [ids[0]]: 40, [ids[1]]: 20, [ids[2]]: 5 });
     expect(h.state.ledger.filter((e) => e.contestantId === ids[0]).map((e) => e.key.split(':').pop())).toEqual(['placement', 'precision']);
-    expect(h.view({ role: 'player', contestantId: ids[0] }).game.result).toMatchObject({ total: 23, tier: 'bullseye' });
+    expect(h.view({ role: 'player', contestantId: ids[0] }).game.result).toMatchObject({ total: 40, tier: 'bullseye' });
   });
 
   it('timeout submits the latest valid draft, otherwise no guess; late submissions rejected', () => {
@@ -177,6 +177,6 @@ describe('Game 04 — lifecycle', () => {
       expect(() => h.game({ type: 'next', from: i })).toThrow(/Stale/);
     }
     expect(g().complete).toBe(true);
-    expect(totals(h.state)[ids[0]]).toBe(230);
+    expect(totals(h.state)[ids[0]]).toBe(400);
   });
 });

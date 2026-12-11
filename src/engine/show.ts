@@ -8,7 +8,7 @@
  * keeps the old state, so a rejected action can never half-apply.
  */
 import { SHOW_CONFIG, actOf } from '../config/show';
-import { CONTESTANT_COLOURS } from '../shared/palette';
+import { CONTESTANT_COLOURS, HOST_COLOUR } from '../shared/palette';
 import type { ShowAction } from '../shared/protocol';
 import type {
   AnyView,
@@ -18,6 +18,7 @@ import type {
   Contestant,
   ContestantPublic,
   DeviceInfo,
+  HostProfileView,
   LineupView,
   MediaStatusItem,
   PhoneMoment,
@@ -50,7 +51,7 @@ import {
   computePodium,
   computeRetro,
   ensureProduction,
-  hostPortraitUrl,
+  hostPortraitOf,
   leaderboardHistory,
   leaderboardRows,
   splitTotals,
@@ -283,7 +284,9 @@ function finishIfComplete(s: ShowState, env: EngineEnv): boolean {
   const soc = ensureSocial(s);
   const entry = LINEUP[s.gameIndex];
   const extras = (mod.roundExtras?.(s.game) ?? []).map((x) => ({ ...x, guest: true }));
-  const round = computeRound(s, { gameIndex: s.gameIndex, gameId: entry.id, title: entry.title, extras }, { now: env.now, random: env.random ?? Math.random });
+  // The final competitive game (Blind Bet — whole-show.json → noHouseRuleAfter) earns no House Rule: the competition is over.
+  const noRule = (env.whole.noHouseRuleAfter ?? []).includes(entry.id);
+  const round = computeRound(s, { gameIndex: s.gameIndex, gameId: entry.id, title: entry.title, extras, noRule }, { now: env.now, random: env.random ?? Math.random });
   soc.rounds = [...soc.rounds.filter((r) => r.gameIndex !== s.gameIndex), round];
   setPhase(s, 'roundEnd', env.now);
   s.game = null;
@@ -396,6 +399,7 @@ function profileAction(s: ShowState, cid: string, action: { type: string; [k: st
   if (!name) reject('Enter the name you want on the telly');
   if (s.contestants.some((x) => x.id !== cid && x.profileAt && x.name.toLowerCase() === name.toLowerCase())) reject('Someone else is already using that name');
   const colour = String(action.colour ?? '');
+  if (colour === HOST_COLOUR.id) reject('That colour is reserved for the Host');
   if (!CONTESTANT_COLOURS.some((x) => x.id === colour)) reject('Pick a colour');
   if (s.contestants.some((x) => x.id !== cid && x.colour === colour)) reject('That colour has just been taken — pick another');
   const quote = sanitiseName(String(action.quote ?? ''), SHOW_CONFIG.maxQuoteLength);
@@ -715,6 +719,7 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       if (!r) reject('No round to celebrate');
       if (r.stage === 'holding') reject('Reveal the round first');
       if (r.winners.length < 2) reject('No tie to draw');
+      if (!r.ruleMaker) reject('No House Rule to draw for this round');
       if (r.drawAt) reject('Already drawn');
       r.stage = 'draw';
       r.drawAt = now;
@@ -997,6 +1002,7 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       fresh.sessionId = s.sessionId;
       fresh.contestants = s.contestants.map((c) => ({ ...c }));
       fresh.sim = s.sim;
+      fresh.hostPortrait = s.hostPortrait ?? null; // the Host's photo survives a rehearsal reset
       // Phase 3.3: seats keep their dossiers and onboarding (no re-briefing); every mission goes back to active.
       const old = soc.missions;
       if (old && Object.keys(old.assigned).length) {
@@ -1048,6 +1054,14 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       s.contestants = s.contestants.filter((c) => c.id !== action.contestantId);
       break;
 
+    // Final amendment §1: the Host's photo — his only profile input. Allowed at any time; persists in the state.
+    case 'show.hostPhoto': {
+      const portrait = action.portrait === null || action.portrait === '' ? null : String(action.portrait ?? '');
+      if (portrait && !portraitPattern(env.rehearsal ? 'rehearsal' : 'live', HOST_ID).test(portrait)) reject('That photo did not upload — try again');
+      s.hostPortrait = portrait;
+      break;
+    }
+
     case 'show.resetProfile': {
       // Recovery: lets a contestant redo their profile (lobby only).
       if (s.phase !== 'lobby') reject('Profiles are locked once the show starts');
@@ -1069,9 +1083,9 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
       if (soc.paused) reject('The game is paused — resume first');
       if (soc.freeze) reject('One moment — the TV is calling out a rule break');
       if (gameHeld(soc)) reject('Finish the moment on the TV first');
-      if (majorHeld(soc)) reject('Wait for the TV to clear first (📺 Clear TV)');
       const mod = activeModule(s, env);
       if (!mod) reject('Game not implemented');
+      if (!mod.isPlayAction?.(action.action) && majorHeld(soc)) reject('Wait for the TV to clear first (📺 Clear TV)');
       // Perfect Timing: a reveal / test / announcement must never start underneath a takeover on the TV.
       if (mod.needsClearTv?.(action.action) && shownOverlay(soc)) reject('Wait for the TV to clear first');
       ensureMemory(soc).lastGameActionAt = now;
@@ -1315,6 +1329,12 @@ const personCard = (whole: WholeShowConfig, id: string): PersonCard | null => {
   return c && typeof c === 'object' ? { representing: c.representing ?? '', theme: c.theme ?? '', icks: Array.isArray(c.icks) ? c.icks : [] } : null;
 };
 
+/** Final amendment §1: the Host's automatic profile — config supplies everything except the photo. */
+function hostProfileOf(state: ShowState, whole: WholeShowConfig): HostProfileView {
+  const card = personCard(whole, 'host');
+  return { actualName: whole.hostFullName ?? whole.hostName, displayName: whole.hostName, theme: card?.theme ?? '', representing: card?.representing ?? '', colour: HOST_COLOUR.id, portrait: hostPortraitOf(state, whole) };
+}
+
 /** TV: the active person's card from the start of their introduction (shown only at the reveal cue). */
 function tvCeremony(state: ShowState, env: EngineEnv, extras: ViewExtras): TvCeremonyView | null {
   const c = state.phase === 'contestantIntros' ? state.production?.ceremony : null;
@@ -1327,7 +1347,7 @@ function tvCeremony(state: ShowState, env: EngineEnv, extras: ViewExtras): TvCer
     c.step === 'hostReady'
       ? null
       : isHost
-        ? { id: HOST_ID, name: env.whole.hostFullName ?? env.whole.hostName, colour: 'ink', portrait: hostPortraitUrl(env.whole), quote: '', isHost: true, ...card }
+        ? { id: HOST_ID, name: env.whole.hostFullName ?? env.whole.hostName, colour: 'ink', portrait: hostPortraitOf(state, env.whole), quote: '', isHost: true, ...card }
         : who
           ? { id: who.id, name: who.name, actualName: who.actualName, colour: who.colour, portrait: who.portrait, quote: who.quote, isHost: false, ...card }
           : null;
@@ -1414,6 +1434,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
         social: {
           ...soc,
           hostName: env.whole.hostName,
+          hostProfile: hostProfileOf(state, env.whole),
           maxRules: env.whole.maxRules,
           bountyMax: bountyMax(env.whole),
           immunity: immunityBalances(state, env.whole, !!env.rehearsal),
@@ -1491,7 +1512,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
             hostEntrance: mediaRef(extras, 'hostEntrance'),
             finaleTrailer: mediaRef(extras, 'finaleTrailer'),
             hostEntranceInTrailer: !!env.whole.media?.hostEntranceInTrailer,
-            hostPortrait: hostPortraitUrl(env.whole),
+            hostPortrait: hostPortraitOf(state, env.whole),
           },
           hostName: env.whole.hostName,
           hostFullName: env.whole.hostFullName ?? env.whole.hostName,
@@ -1555,7 +1576,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
           rules: soc.rules,
           maxRules: env.whole.maxRules,
           hostName: env.whole.hostName,
-          hostPortrait: hostPortraitUrl(env.whole),
+          hostPortrait: hostPortraitOf(state, env.whole),
           immunity: immunityBalances(state, env.whole, !!env.rehearsal)[me.id]?.balance ?? 0,
           // A privilege only appears once the host has moved the round on to it (never before the reveal/spin).
           privilege: mine,

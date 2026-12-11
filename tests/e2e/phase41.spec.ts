@@ -32,7 +32,7 @@ test('Phase 4.1: three House Rules, verbal reports with credit, verbal bounty, d
   const show: Show = await openShow(browser, [
     { name: 'Lisey', colour: 'bubblegum' },
     { name: 'K-Dawg', colour: 'teal' },
-    { name: 'Kiki', colour: 'tangerine' },
+    { name: 'Kiki', colour: 'sky' },
   ]);
   const { tv, players } = show;
   const [A, B] = players;

@@ -227,6 +227,11 @@ export function simActions(s: ShowState, env: EngineEnv): SimAction[] {
           const limit = 2 + (p.n % 7);
           if (g.bid >= limit) push({ type: 'lock', categoryId: g.category.id, bid: g.bid });
         }
+        // Final amendment §6.2: a simulated predictor makes its call a few seconds after the top bid lands.
+        if (g.phase === 'challenge' && g.predictions?.predictors?.includes(c.id) && !g.myPrediction && g.challenge?.startedAt === null) {
+          const p = plan(k(`${g.index}:predict`), now, rnd, { min: 2500, max: 6000 });
+          if (due(p, now)) push({ type: 'predict', index: g.index, pick: p.n % 2 ? 'bs' : 'back' });
+        }
         break;
       case 'back-chat': {
         // Phase 3.1: simulated seats complete every mandatory step (no microphone: rehearsal fixtures

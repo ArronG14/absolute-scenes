@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { colourById } from '../../shared/palette';
+import { HOST_COLOUR, colourById } from '../../shared/palette';
 import { HOST_ID, SOUNDBOARD } from '../../shared/social';
 import { POWERS } from '../../shared/chaos';
 import { CARD_OPTIONS, type CardColour } from '../../shared/cards';
@@ -388,7 +388,7 @@ export function RuleProposals({ view, client }: { view: HostView; client: ShowCl
 
 function Stats({ view }: { view: HostView }) {
   const s = view.social;
-  const people = [...view.contestants.map((c) => ({ id: c.id, name: c.name, colour: c.colour })), { id: HOST_ID, name: s.hostName, colour: 'ink' }];
+  const people = [...view.contestants.map((c) => ({ id: c.id, name: c.name, colour: c.colour })), { id: HOST_ID, name: s.hostName, colour: HOST_COLOUR.id }];
   return (
     <section className="chaos-section" data-testid="host-private-stats">
       <div className="label">Private · championship & offences</div>

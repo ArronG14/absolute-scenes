@@ -5,6 +5,7 @@
  * button on the desk still sends the existing server actions (clearForfeit / cancelForfeit / redeemImmunity).
  */
 import { HOST_ID, type SocialState } from '../../shared/social';
+import { HOST_COLOUR } from '../../shared/palette';
 
 export type ObligationKind = 'rule' | 'headmaster' | 'extra';
 export type Resolution = 'outstanding' | 'served' | 'bought' | 'immunity' | 'transferred' | 'cancelled';
@@ -89,7 +90,7 @@ export function forfeitBook(s: SocialState, contestants: { id: string; name: str
     all.push({ id: x.id, kind: 'extra', holderId: x.holderId, title, origin, units: x.units, at: x.at, status: extraStatus(x.status) });
   }
   all.sort((a, b) => a.at - b.at);
-  const people = [...contestants.map((c) => ({ ...c, isHost: false })), { id: HOST_ID, name: hostName, colour: 'ink', portrait: null, isHost: true }];
+  const people = [...contestants.map((c) => ({ ...c, isHost: false })), { id: HOST_ID, name: hostName, colour: HOST_COLOUR.id, portrait: null, isHost: true }];
   return people
     .map((p) => {
       const mine = all.filter((o) => o.holderId === p.id);

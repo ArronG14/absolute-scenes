@@ -16,6 +16,11 @@ export interface PtContent {
     targetMax: number;
     /** Pre-filled on the host panel (the Host can change it before locking). */
     hostDefaultTarget: number;
+    /**
+     * Final amendment §5 (Beat the Host): the Host plays every main challenge as a benchmark; each contestant
+     * strictly better than his VALID result earns this on top (never against a missing/invalid Host result).
+     */
+    beatHostPoints: number;
     /** How long each challenge's target announcement plays before the stopwatches unlock. */
     announceMs: { first: number; intro: number; contestant: number; host: number };
   };
@@ -32,6 +37,7 @@ export function validatePtContent(c: PtContent): string[] {
   if (!(Number.isInteger(s.introPoints) && s.introPoints > 0)) e.push('settings.introPoints must be a positive whole number');
   if (!(s.targetMin > 0 && s.targetMax > s.targetMin)) e.push('settings.targetMin/targetMax invalid');
   if (!(s.hostDefaultTarget >= s.targetMin && s.hostDefaultTarget <= s.targetMax)) e.push('settings.hostDefaultTarget must be within the target range');
+  if (!(Number.isInteger(s.beatHostPoints) && s.beatHostPoints > 0)) e.push('settings.beatHostPoints must be a positive whole number');
   const a = s.announceMs;
   if (!a || [a.first, a.intro, a.contestant, a.host].some((x) => !(x >= 0))) e.push('settings.announceMs missing');
   return e;

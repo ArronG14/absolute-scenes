@@ -40,7 +40,7 @@ test('Host experience: held announcements, the action dock, quick cards, one For
 
   // ---- A rule break from the dock: the TV holds it (alarm settles, no loop) until Clear TV is the big button.
   await host.getByTestId('host-fab-rule-break').click();
-  await expect(host.getByTestId('host-rb-who-Arron')).toHaveCount(0); // never his own name on his screen (11 Dec)
+  await expect(host.getByTestId('host-rb-who-The Host')).toHaveCount(0); // never his own name on his screen (11 Dec)
   await expect(host.getByTestId('host-rb-sheet').locator('.quick-person')).toHaveCount(3); // the card pop-up's row
   await host.getByTestId('host-rb-who-Lisey').click();
   await host.getByTestId('host-rb-rule-1').click();
@@ -168,7 +168,7 @@ test('Host experience: held announcements, the action dock, quick cards, one For
   await expect(host.getByTestId('host-verdicts')).toContainText('you');
   await host.getByTestId('host-verdict-guilty').click();
   await clearTv.click();
-  await expect(host.getByTestId('host-ff-Arron')).toHaveAttribute('data-owed', '1');
+  await expect(host.getByTestId('host-ff-The Host')).toHaveAttribute('data-owed', '1');
 
   // ---- Preferences survive a reload (Kiki's row and the history stay open).
   await host.reload();

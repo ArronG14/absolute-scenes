@@ -124,3 +124,9 @@ Test private lock status across TV/phones and raw payloads, manual increments, s
 - [x] Opens with a title sequence → host-stepped native animated demo (dummy content, approved points) → ready card (`src/client/games/demos/demos.tsx`; see `docs/11-phase-2.md`). After the game's own recap the host presses **ROUND COMPLETE** → results hold → reveal.
 - [x] Genuine statistics recorded via `ctx.track` where applicable (graded answers, passes, accepted buzzes, steals) for the awards and retrospective; undone with the host action that created them.
 - [~] Not yet seen on the physical TV/iPad/phones.
+
+
+## Final amendment — double stakes and predictions (11 Dec 2026)
+- [x] Bidder ±2 × bid (sudden death too); bid still the target.
+- [x] Backing Your Boy (+5 / 0) / Calling Bullshit (−5 / +10) for the two non-bidders; private; Start waits for both; TV reveal before the clock (no challenge time used); exactly once, undo-safe; Host recovery (enter / no prediction). Ties → sudden death with no predictions (implementation decision).
+- [x] No House Rule after Blind Bet (`noHouseRuleAfter`). Unit + chromium e2e. See `docs/28-final-production-amendments.md` §6.

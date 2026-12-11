@@ -49,16 +49,17 @@ export interface SitdState {
   run: SitdRun | null;
 }
 
-const TIER_BY_POINTS: Record<number, PrecisionTier> = { 10: 'ridiculous', 3: 'impressive', 1: 'nice' };
+/** Tier identity is positional (1% / 3% / 5%), never keyed by a point value. */
+const TIER_BY_INDEX: PrecisionTier[] = ['ridiculous', 'impressive', 'nice'];
 
 /** Precision bonus, independent of rank, highest only. Exact integer maths (BigInt), inclusive thresholds. */
 export function precisionFor(answer: number, guess: number, s: SitdSettings): { points: number; tier: PrecisionTier } {
   const err = BigInt(Math.abs(guess - answer));
   if (err <= BigInt(s.exactWindow)) return { points: s.exactPoints, tier: 'bullseye' };
   const a = BigInt(answer);
-  for (const t of s.precisionTiers) {
+  for (const [i, t] of s.precisionTiers.entries()) {
     // err / answer × 100 ≤ maxPercent  ⇔  err × 100 ≤ maxPercent × answer   (maxPercent is an integer)
-    if (err * 100n <= BigInt(t.maxPercent) * a) return { points: t.points, tier: TIER_BY_POINTS[t.points] ?? 'nice' };
+    if (err * 100n <= BigInt(t.maxPercent) * a) return { points: t.points, tier: TIER_BY_INDEX[i] ?? 'nice' };
   }
   return { points: 0, tier: null };
 }

@@ -58,7 +58,7 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   // ---- Phone Rules button: compact sheet, closes back to the same screen.
   await A.page.getByTestId('rules-button').click();
   await expect(A.page.getByTestId('rules-sheet-rule-1')).toContainText('LEFT HAND ONLY');
-  await expect(A.page.getByTestId('rules-sheet-rule-1')).toContainText('Introduced by Arron');
+  await expect(A.page.getByTestId('rules-sheet-rule-1')).toContainText('Introduced by The Host');
   await show.shot(A.page, 'ws-02-phone-rules');
   await A.page.getByTestId('rules-close').click();
   await expect(A.page.getByTestId('rules-sheet')).toHaveCount(0);
@@ -68,7 +68,7 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   await tv.waitForTimeout(7500); // the first-rule proclamation finishes
   await expect(overlay(tv)).toHaveCount(0);
   await host.getByTestId('host-side').getByTestId('host-rule-break').click();
-  await expect(host.getByTestId('host-rb-who-Arron')).toHaveCount(0);
+  await expect(host.getByTestId('host-rb-who-The Host')).toHaveCount(0);
   await host.getByTestId('host-rule-break-cancel').click();
   await ruleBreak(host, B.name);
   await expect(overlay(tv)).toHaveAttribute('data-kind', 'ruleBreak');

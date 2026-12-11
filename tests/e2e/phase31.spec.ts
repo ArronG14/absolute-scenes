@@ -136,7 +136,7 @@ test('Phase 3.1 Back Chat: demo, champion, seat, secret recording, reversal, one
   const show = await openShow(browser, [
     { name: 'Lisey', colour: 'bubblegum' },
     { name: 'K-Dawg', colour: 'teal' },
-    { name: 'Kiki', colour: 'tangerine' },
+    { name: 'Kiki', colour: 'sky' },
   ], { baseURL: BASE });
   const { tv, host, players } = show;
   const shot = (p: Page, n: string) => show.shot(p, `p31-${browserName}-${n}`);

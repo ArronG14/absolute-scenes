@@ -19,7 +19,7 @@ test('Director’s Cut: powers, forfeits, Buy Your Freedom, Resume, nine awards,
   const show: Show = await openShow(browser, [
     { name: 'Lisey', colour: 'bubblegum' },
     { name: 'K-Dawg', colour: 'teal' },
-    { name: 'Kiki', colour: 'tangerine' },
+    { name: 'Kiki', colour: 'sky' },
   ]);
   const { tv, players } = show;
   const [A, B, D] = players;

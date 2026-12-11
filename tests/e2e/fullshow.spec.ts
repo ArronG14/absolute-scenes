@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './test';
 import fs from 'node:fs';
-import { finishRound, hostAct, hostBtn, openShow, primary, runCeremony, type Show, settle } from './fixtures';
+import { bbPredictAndStart, finishRound, hostAct, hostBtn, openShow, primary, runCeremony, type Show, settle } from './fixtures';
 import { spawnServer, waitHealthy, wport, wdir } from './server';
 
 /**
@@ -52,6 +52,10 @@ async function perfectTiming(show: Show) {
   await host.getByTestId('host-pt-ff-arm').click();
   for (const p of players) await expect(p.page.getByTestId('pt-react')).toHaveAttribute('data-state', 'go', { timeout: 15_000 });
   for (const p of players) await p.page.getByTestId('pt-react').dispatchEvent('pointerdown');
+  // Beat the Host (final amendment §5): he taps his own panel too.
+  const mine = host.getByTestId('host-pt-play');
+  await expect(mine.getByTestId('pt-react')).toHaveAttribute('data-state', 'go', { timeout: 15_000 });
+  await mine.getByTestId('pt-react').dispatchEvent('pointerdown');
   await host.getByTestId('host-pt-ff-reveal').click();
   // A dead heat is possible in principle: break it (or draw) until one contestant holds the bonus rule.
   for (let i = 0; i < 4 && !(await host.getByTestId('host-pt-ff-rule').isVisible()); i++) {
@@ -80,6 +84,11 @@ async function perfectTiming(show: Show) {
       await p.page.getByTestId('pt-sw-stop').dispatchEvent('pointerdown');
       await p.page.getByTestId('pt-sw-lock').dispatchEvent('pointerdown');
     }
+    await expect(mine.getByTestId('pt-sw')).toHaveAttribute('data-state', 'idle');
+    await mine.getByTestId('pt-sw-start').dispatchEvent('pointerdown');
+    await host.waitForTimeout(150);
+    await mine.getByTestId('pt-sw-stop').dispatchEvent('pointerdown');
+    await mine.getByTestId('pt-sw-lock').dispatchEvent('pointerdown');
     await host.getByTestId('host-pt-reveal').click();
     await expect(show.tv.locator('[data-testid^="pt-diff-"]').first()).toBeVisible({ timeout: 25_000 });
   }
@@ -117,7 +126,7 @@ test('Phase 4.1 natural full show: ten rounds, every wheel spun, no optional soc
   const show = await openShow(browser, [
     { name: 'Lisey', colour: 'bubblegum' },
     { name: 'K-Dawg', colour: 'teal' },
-    { name: 'Kiki', colour: 'tangerine' },
+    { name: 'Kiki', colour: 'sky' },
   ], { baseURL: BASE });
   const { tv, host, players } = show;
   const [A, B, D] = players;
@@ -269,7 +278,7 @@ test('Phase 4.1 natural full show: ten rounds, every wheel spun, no optional soc
 
   // ---- Game 9 Specialist Round (the Host's guest turn included; no scheduled leaderboard after Perfect Timing)
   await nextRound(show);
-  for (const name of [A.name, B.name, D.name, 'Arron']) {
+  for (const name of [A.name, B.name, D.name, 'The Host']) {
     await host.getByTestId(`host-spec-pick-${name}`).click();
     await host.getByTestId('host-spec-start').click();
     for (let q = 1; q <= 30; q++) {
@@ -293,7 +302,7 @@ test('Phase 4.1 natural full show: ten rounds, every wheel spun, no optional soc
     await host.getByTestId('host-bb-raise').click();
     await expect(top.page.getByTestId('bb-phone-bid')).toHaveText('2');
     await top.page.getByTestId('bb-lock').click();
-    await host.getByTestId('host-bb-start').click();
+    await bbPredictAndStart(host, players.filter((x) => x !== top), i % 2 ? 'bs' : 'back');
     await host.getByTestId('host-bb-pass').click();
     await host.getByTestId('host-bb-next').click();
   }

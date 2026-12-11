@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './test';
 import { lineupIndex } from '../../src/config/show';
-import { clearTv, finishRound, hostBtn, jumpToGame, openShow, startGame01, type Player, type Show, register, ROSTER, hostAct, allSeatsReal, settle } from './fixtures';
+import { clearTv, openForfeits, finishRound, hostBtn, jumpToGame, openShow, startGame01, type Player, type Show, register, ROSTER, hostAct, allSeatsReal, settle } from './fixtures';
 
 /**
  * Whole-show layer (docs/10-whole-show.md) across five browser sessions:
@@ -83,6 +83,7 @@ test('whole show: opening, iPad desk, RULE BREAK!, Headmaster, takeovers, round 
   await ruleBreak(host, D.name);
   await clearTv(host);
   // The Forfeits section (top of the desk): open the row, undo the accidental call.
+  await openForfeits(host);
   await host.getByTestId(`host-ff-toggle-${D.name}`).click();
   await expect(host.getByTestId(`host-owed-${D.name}`)).toContainText('LEFT HAND ONLY');
   await host.getByTestId(`host-owed-${D.name}`).getByTestId('host-incident-undo').click(); // accidental → fast undo
@@ -307,6 +308,7 @@ test('rehearsal: TEST immunity designation → POWER UNLOCKED → shield on the 
   await host.getByTestId('host-rb-rule-1').click();
   await clearTv(host);
   // Immunity from the Forfeits section (the Host's backup for the phone).
+  await openForfeits(host);
   if ((await host.getByTestId(`host-ff-${names[0]}`).locator('.ff-detail').count()) === 0) await host.getByTestId(`host-ff-toggle-${names[0]}`).click();
   await host.getByTestId(`host-ff-detail-${names[0]}`).getByTestId('host-use-immunity').click();
   await expect(tv.getByTestId('ov-immunity')).toContainText('Immunity invoked', { timeout: 25_000 });

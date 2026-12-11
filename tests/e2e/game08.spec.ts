@@ -428,7 +428,7 @@ test('Game 08 in rehearsal: jump straight in, play a bid, and the live show is u
   const names = ['Practice A', 'Practice B', 'Practice D'];
   for (const [i, p] of players.entries()) await register(p.page, ROSTER[i], names[i], ['plum', 'teal', 'sunflower'][i]);
   if (await btn.isVisible()) await btn.click();
-  await host.getByTestId('host-jump-9').click();
+  await host.getByTestId(`host-jump-${GAME + 1}`).click(); // by lineup id, never a hard-coded number
   await host.getByTestId('host-jump-confirm').click();
   await sealRehearsalWheel(tv, host);
   await expect(tv.getByTestId('rules-screen')).toBeVisible();

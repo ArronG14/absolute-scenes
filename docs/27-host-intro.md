@@ -185,3 +185,15 @@ Word timings (seconds):
 Verification (11 Dec): typecheck, unit tests, build; `cinematicIntros.spec` (all four introductions back to back with
 the real recordings and handovers, Chromium + WebKit) and `phase21.spec`; every shot reviewed frame by frame at
 1920×1080. Not yet seen on the real TV with the real sound.
+
+## Performance pass (11 Dec)
+
+Producer: "during my intro, it gets quite laggy due to there being a lot going on". Measured headless (software
+rendering, so absolute numbers are pessimistic) before → after: Jamaica 32 → 60 fps · unrivalled host 21 → 57 ·
+global sensation 38 → 49 · phenomenon 39 → 50 · arena beats ~44 → ~52. Changes, with no visible difference:
+additive spark blending instead of per-spark shadow blur and ~40 % fewer sparks; the flag as 10 strips without
+filters; no live blur/drop-shadow filters (searchlights, lasers, smoke, flag, phone lights); glows (jumbotron, LED
+wall, pyro towers) as opacity-only layers instead of animated giant box-shadows; five searchlight beams; the crowd
+as one memoised layer that bounces as a whole; one shared shard gradient; composited (`will-change`) layers for the
+camera shake and the big gold titles. The shatter itself now runs at 60 fps; the remaining dip at "GILL" comes from
+the Host's card underneath starting its two WebGL models (cheap on the TV's GPU; slow only in software rendering).

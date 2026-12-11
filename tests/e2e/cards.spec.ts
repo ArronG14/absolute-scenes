@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './test';
-import { SCREEN_DIR, SHOTS, clearTv, hostAct, hostBtn, openShow, primary, runCeremony, settle } from './fixtures';
+import { SCREEN_DIR, SHOTS, clearTv, openForfeits, hostAct, hostBtn, openShow, primary, runCeremony, settle } from './fixtures';
 
 /**
  * The Host's Disciplinary Powers: the opening explainer after the House Rules, then a yellow and a red card from
@@ -94,6 +94,7 @@ test('Disciplinary cards: opening explainer, yellow and red takeovers, phone pen
   await clearTv(host);
   // The shot is in the ONE Forfeits section at the top of the desk (10 Dec).
   if (await host.getByTestId('host-chaos-close').isVisible()) await host.getByTestId('host-chaos-close').click();
+  await openForfeits(host);
   await host.getByTestId('host-ff-toggle-Kiki').click();
   await expect(host.getByTestId('host-owed-Kiki')).toContainText('Red card');
   await open();

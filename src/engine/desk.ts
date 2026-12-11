@@ -271,7 +271,8 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
     }
     case 'game':
       nowShowing = `${gName}${soc.paused ? ` · ${soc.paused.kind === 'intermission' ? 'INTERMISSION' : 'PAUSED'}` : ''}`;
-      cueText = gameComplete ? cue('roundHolding') : cue('game');
+      // 11 Dec: no routine "game on" cue mid-game — the cue line only appears when it says something you need.
+      cueText = gameComplete ? cue('roundHolding') : '';
       upNext = 'Round complete → the results';
       // The game's own controls carry the ROUND COMPLETE button (testid host-finish-game).
       if (gameComplete) upNext = 'Press ROUND COMPLETE below → the results';

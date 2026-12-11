@@ -9,7 +9,7 @@
  * transcription, see docs/27-host-intro.md). Same engine as the contestants': a pure function of the narration
  * clock, no extra media, soft blooms (no strobing). His name never appears before the payoff.
  */
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { memo, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { CeremonyPerson } from '../../../shared/types';
 import { Portrait } from '../../components/Portrait';
 import { inkOutline } from '../../design/outline';
@@ -116,19 +116,27 @@ function Pyro({ getPos }: { getPos: () => number }) {
     let lastWall = performance.now();
     let last = getPos();
     let raf = 0;
+    // One shared glass gradient for every shard (in each shard's own rotated space).
+    const shardFill = ctx.createLinearGradient(-60, -60, 60, 60);
+    shardFill.addColorStop(0, '#2a3150');
+    shardFill.addColorStop(0.5, '#0d0f1a');
+    shardFill.addColorStop(1, '#3a4570');
+    // Performance (11 Dec): fewer, brighter sparks; additive blending instead of per-spark shadow blur.
     const firework = (x: number, y: number, n = 90, v = 700, palette = FIRE) => {
-      for (let i = 0; i < n && sp.length < 1600; i++) {
+      n = Math.round(n * 0.6);
+      for (let i = 0; i < n && sp.length < 900; i++) {
         const a = (i / n) * Math.PI * 2 + Math.random() * 0.1;
         const s = v * (0.55 + Math.random() * 0.45);
         sp.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0, max: 1.3 + Math.random() * 0.6, size: 2.5 + Math.random() * 2.5, c: palette[i % palette.length], kind: 'spark', rot: 0, vr: 0 });
       }
     };
     const column = (x: number, n = 70) => {
-      for (let i = 0; i < n && sp.length < 1600; i++) sp.push({ x: x + (Math.random() - 0.5) * 50, y: 1080, vx: (Math.random() - 0.5) * 160, vy: -900 - Math.random() * 900, life: 0, max: 1.2 + Math.random() * 0.5, size: 3 + Math.random() * 4, c: FIRE[i % FIRE.length], kind: 'spark', rot: 0, vr: 0 });
+      n = Math.round(n * 0.55);
+      for (let i = 0; i < n && sp.length < 900; i++) sp.push({ x: x + (Math.random() - 0.5) * 50, y: 1080, vx: (Math.random() - 0.5) * 160, vy: -900 - Math.random() * 900, life: 0, max: 1.2 + Math.random() * 0.5, size: 3 + Math.random() * 4, c: FIRE[i % FIRE.length], kind: 'spark', rot: 0, vr: 0 });
     };
     const confetti = (n: number) => {
       for (const side of [-1, 1])
-        for (let i = 0; i < n && sp.length < 1600; i++) sp.push({ x: 960 + side * 900, y: 1080, vx: -side * (300 + Math.random() * 900), vy: -1100 - Math.random() * 900, life: 0, max: 4.5, size: 10 + Math.random() * 14, c: CONF[i % CONF.length], kind: 'conf', rot: Math.random() * 6, vr: (Math.random() - 0.5) * 16 });
+        for (let i = 0; i < n && sp.length < 900; i++) sp.push({ x: 960 + side * 900, y: 1080, vx: -side * (300 + Math.random() * 900), vy: -1100 - Math.random() * 900, life: 0, max: 4.5, size: 10 + Math.random() * 14, c: CONF[i % CONF.length], kind: 'conf', rot: Math.random() * 6, vr: (Math.random() - 0.5) * 16 });
     };
     const shatter = () => {
       // the LED wall breaks into ~140 shards flying out from the centre
@@ -214,16 +222,15 @@ function Pyro({ getPos }: { getPos: () => number }) {
         const a = clamp(Math.min(s.life / 0.06, (s.max - s.life) / 0.5));
         ctx.globalAlpha = a;
         if (s.kind === 'spark') {
+          ctx.globalCompositeOperation = 'lighter';
           ctx.strokeStyle = s.c;
-          ctx.lineWidth = s.size;
+          ctx.lineWidth = s.size * 1.6;
           ctx.lineCap = 'round';
-          ctx.shadowColor = s.c;
-          ctx.shadowBlur = 10;
           ctx.beginPath();
           ctx.moveTo(s.x, s.y);
-          ctx.lineTo(s.x - s.vx * 0.03, s.y - s.vy * 0.03);
+          ctx.lineTo(s.x - s.vx * 0.035, s.y - s.vy * 0.035);
           ctx.stroke();
-          ctx.shadowBlur = 0;
+          ctx.globalCompositeOperation = 'source-over';
         } else if (s.kind === 'conf') {
           ctx.save();
           ctx.translate(s.x, s.y);
@@ -239,11 +246,7 @@ function Pyro({ getPos }: { getPos: () => number }) {
           ctx.beginPath();
           for (let k = 0; k < s.pts.length; k += 2) (k ? ctx.lineTo : ctx.moveTo).call(ctx, s.pts[k], s.pts[k + 1]);
           ctx.closePath();
-          const g = ctx.createLinearGradient(-60, -60, 60, 60);
-          g.addColorStop(0, '#2a3150');
-          g.addColorStop(0.5, '#0d0f1a');
-          g.addColorStop(1, '#3a4570');
-          ctx.fillStyle = g;
+          ctx.fillStyle = shardFill;
           ctx.fill();
           ctx.strokeStyle = '#ffd86a';
           ctx.lineWidth = 3;
@@ -291,7 +294,7 @@ export function HostSequence({ getPos, person, cast = [] }: { getPos: () => numb
   return (
     <div data-testid="host-sequence" data-t={t.toFixed(1)} style={{ ...full, background: open ? 'transparent' : '#000', overflow: 'hidden', zIndex: 5, pointerEvents: 'none' }}>
       <div style={{ ...full, background: bg }} />
-      <div style={{ ...full, transform: `translate(${sx}px, ${sy}px)` }}>
+      <div style={{ ...full, transform: `translate(${sx}px, ${sy}px)`, willChange: 'transform' }}>
         {t >= -0.5 && t < 10.6 && <ShotPrologue t={t} cast={cast} />}
         {t >= 10.3 && t < 14.5 && <ShotJamaica t={t} />}
         {t >= 14.1 && t < 21.4 && <ShotBlueprint t={t} />}
@@ -369,10 +372,11 @@ function ShotJamaica({ t }: { t: number }) {
       {/* the sun */}
       <div aria-hidden style={{ position: 'absolute', left: 960 - 330, top: lerp(1000, 520, easeOut(p(t, AT.representing, AT.jamaica))), width: 660, height: 660, borderRadius: '50%', background: 'radial-gradient(circle, #fff6cf 0%, #ffd86a 45%, rgba(255,170,40,0) 70%)' }} />
       {/* the flag: unfurls as rippling strips */}
-      <div style={{ position: 'absolute', left: 260, top: 230, width: 1400, height: 700, display: 'flex', clipPath: `inset(0 ${(1 - flag) * 100}% 0 0)`, filter: 'drop-shadow(0 30px 40px rgba(0,0,0,0.5))' }}>
-        {Array.from({ length: 20 }, (_, i) => (
-          <div key={i} style={{ width: 70, height: 700, transform: `translateY(${wave(i)}px)`, filter: `brightness(${1 + Math.sin(t * 3 + i * 0.6) * 0.12})`, position: 'relative', overflow: 'hidden' }}>
-            <svg width={1400} height={700} viewBox="0 0 1400 700" style={{ position: 'absolute', left: -i * 70, top: 0 }} aria-hidden>
+      <div style={{ position: 'absolute', left: 260, top: 230, width: 1400, height: 700, display: 'flex', clipPath: `inset(0 ${(1 - flag) * 100}% 0 0)` }}>
+        {Array.from({ length: 10 }, (_, i) => (
+          <div key={i} style={{ width: 140, height: 700, transform: `translateY(${wave(i * 2)}px)`, position: 'relative', overflow: 'hidden', willChange: 'transform' }}>
+            <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: 1, background: `rgba(${Math.sin(t * 3 + i * 1.2) > 0 ? '255,255,255' : '0,0,0'},${Math.abs(Math.sin(t * 3 + i * 1.2)) * 0.1})` }} />
+            <svg width={1400} height={700} viewBox="0 0 1400 700" style={{ position: 'absolute', left: -i * 140, top: 0 }} aria-hidden>
               <rect width={1400} height={700} fill={JA_GREEN} />
               <path d="M0 0 L 700 350 L 0 700 Z" fill="#000" />
               <path d="M1400 0 L 700 350 L 1400 700 Z" fill="#000" />
@@ -383,7 +387,7 @@ function ShotJamaica({ t }: { t: number }) {
         ))}
       </div>
       {slam > 0 && (
-        <div style={{ position: 'absolute', left: 0, right: 0, top: 370, transform: `scale(${lerp(2.6, 1, slam)})`, opacity: clamp(slam * 1.5) }}>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: 370, transform: `scale(${lerp(2.6, 1, slam)})`, opacity: clamp(slam * 1.5), willChange: 'transform, opacity' }}>
           <Gold size={330}>Jamaica!</Gold>
         </div>
       )}
@@ -640,39 +644,29 @@ function ShotArena({ t }: { t: number }) {
   return (
     <Layer o={o}>
       {/* searchlights fanning over the crowd */}
-      {Array.from({ length: 8 }, (_, i) => {
-        const swing = Math.sin(t * (0.6 + i * 0.07) + i * 1.3) * (22 + intensity * 14);
-        return <div key={i} aria-hidden style={{ position: 'absolute', left: 120 + i * 240 - 70, top: 1080, width: 140, height: 1500, transformOrigin: '50% 0', transform: `rotate(${180 + swing}deg)`, background: `linear-gradient(180deg, rgba(${i % 2 ? '255,236,190' : '190,215,255'},${0.32 * lights}) 0%, transparent 85%)`, filter: 'blur(8px)', mixBlendMode: 'screen' }} />;
+      {Array.from({ length: 5 }, (_, i) => {
+        const swing = Math.sin(t * (0.6 + i * 0.09) + i * 1.3) * (22 + intensity * 14);
+        return <div key={i} aria-hidden style={{ position: 'absolute', left: 200 + i * 380 - 80, top: 1080, width: 160, height: 1250, transformOrigin: '50% 0', transform: `rotate(${180 + swing}deg)`, background: `radial-gradient(ellipse 50% 85% at 50% 0%, rgba(${i % 2 ? '255,236,190' : '190,215,255'},${0.26 * lights}) 0%, transparent 100%)`, willChange: 'transform' }} />;
       })}
       {/* lighting truss */}
       <div aria-hidden style={{ position: 'absolute', left: 60, right: 60, top: lerp(-120, 30, build), height: 40, background: 'repeating-linear-gradient(60deg, #3a3f4d 0 6px, transparent 6px 22px), repeating-linear-gradient(-60deg, #3a3f4d 0 6px, transparent 6px 22px)', borderTop: '6px solid #4a5060', borderBottom: '6px solid #4a5060' }} />
       {Array.from({ length: 12 }, (_, i) => <div key={i} aria-hidden style={{ position: 'absolute', left: 110 + i * 150, top: lerp(-80, 76, build), width: 40, height: 40, borderRadius: '50%', background: (Math.floor(t * 6) + i) % 3 === 0 ? '#fff3bf' : '#5a4a2a', boxShadow: (Math.floor(t * 6) + i) % 3 === 0 ? '0 0 30px 10px rgba(255,214,120,0.7)' : 'none' }} />)}
+      {/* the jumbotron's glow: a soft layer that only changes opacity (cheap), behind the screen */}
+      <div aria-hidden style={{ position: 'absolute', left: 160, top: lerp(1050, 50, build), width: 1600, height: 860, background: 'radial-gradient(ellipse at 50% 45%, rgba(255,200,90,0.55), transparent 62%)', opacity: 0.35 + intensity * 0.65, willChange: 'opacity' }} />
       {/* the jumbotron */}
-      <div style={{ position: 'absolute', left: 260, top: lerp(1200, 150, build), width: 1400, height: 640, transform: `scale(${lerp(1, 1.22, intensity) * (1 + 0.05 * (1 - clamp(fresh)))})`, transformOrigin: '50% 45%', background: '#06070c', border: '14px solid #2a2f3d', borderRadius: 18, boxShadow: `0 0 ${60 + intensity * 120}px rgba(255,200,90,${0.2 + intensity * 0.35}), 0 30px 80px rgba(0,0,0,0.8)`, overflow: 'hidden' }}>
+      <div style={{ position: 'absolute', left: 260, top: lerp(1200, 150, build), width: 1400, height: 640, transform: `scale(${lerp(1, 1.22, intensity) * (1 + 0.05 * (1 - clamp(fresh)))})`, transformOrigin: '50% 45%', background: '#06070c', border: '14px solid #2a2f3d', borderRadius: 18, boxShadow: '0 30px 80px rgba(0,0,0,0.8)', overflow: 'hidden', willChange: 'transform' }}>
         <div aria-hidden style={{ ...full, backgroundImage: 'radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1.5px)', backgroundSize: '6px 6px' }} />
         {cur && (
-          <div key={cur.at} style={{ ...full, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', transform: `scale(${lerp(1.5, 1, fresh)})`, opacity: clamp(fresh * 2) }}>
+          <div key={cur.at} style={{ ...full, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', transform: `scale(${lerp(1.5, 1, fresh)})`, opacity: clamp(fresh * 2), willChange: 'transform, opacity' }}>
             {cur.node}
           </div>
         )}
       </div>
       {/* the crowd: rows of silhouettes, arms up as it builds */}
-      <svg width={1920} height={300} viewBox="0 0 1920 300" style={{ position: 'absolute', left: 0, bottom: 0, transform: `translateY(${(1 - crowd) * 300}px)` }} aria-hidden>
-        {Array.from({ length: 48 }, (_, i) => {
-          const x = i * 40 + (i % 2) * 10;
-          const bob = Math.sin(t * 6 + i) * 6 * (0.4 + intensity);
-          const up = (i * 7) % 5 < 1 + intensity * 4;
-          return (
-            <g key={i} transform={`translate(${x} ${bob})`} fill="#000">
-              <circle cx={20} cy={170} r={18} />
-              <rect x={4} y={190} width={32} height={120} rx={12} />
-              {up && <rect x={-4} y={120} width={10} height={70} rx={5} transform={`rotate(-14 0 190)`} />}
-              {up && <rect x={34} y={120} width={10} height={70} rx={5} transform={`rotate(14 40 190)`} />}
-              {up && i % 6 === 0 && <rect x={40} y={92} width={8} height={30} rx={4} fill="#fff3bf" style={{ filter: 'drop-shadow(0 0 6px #fff3bf)' }} />}
-            </g>
-          );
-        })}
-      </svg>
+      {/* Performance: the crowd is one memoised layer that bounces as a whole (no per-figure redraw every frame). */}
+      <div style={{ position: 'absolute', left: 0, bottom: 0, width: 1920, height: 300, transform: `translateY(${(1 - crowd) * 300 + Math.abs(Math.sin(t * 5)) * -8 * (0.4 + intensity)}px)`, willChange: 'transform' }}>
+        <Crowd level={Math.round(intensity * 5)} />
+      </div>
       {/* the seven wonders' plinths appear for "eighth wonder" — and stay */}
       {t >= AT.wonder - 0.1 && t < AT.supreme && (
         <div style={{ position: 'absolute', left: 0, right: 0, top: 820, display: 'flex', justifyContent: 'center', gap: 26 }}>
@@ -688,6 +682,28 @@ function ShotArena({ t }: { t: number }) {
     </Layer>
   );
 }
+
+/** The crowd: more arms go up as the hype level rises. Re-renders only on a new level; the whole layer bounces. */
+const Crowd = memo(function Crowd({ level }: { level: number }) {
+  const intensity = level / 5;
+  return (
+    <svg width={1920} height={300} viewBox="0 0 1920 300" aria-hidden>
+      {Array.from({ length: 48 }, (_, i) => {
+        const x = i * 40 + (i % 2) * 10;
+        const up = (i * 7) % 5 < 1 + intensity * 4;
+        return (
+          <g key={i} transform={`translate(${x} 0)`} fill="#000">
+            <circle cx={20} cy={170} r={18} />
+            <rect x={4} y={190} width={32} height={120} rx={12} />
+            {up && <rect x={-4} y={120} width={10} height={70} rx={5} transform="rotate(-14 0 190)" />}
+            {up && <rect x={34} y={120} width={10} height={70} rx={5} transform="rotate(14 40 190)" />}
+            {up && i % 6 === 0 && <rect x={40} y={92} width={8} height={30} rx={4} fill="#fff3bf" />}
+          </g>
+        );
+      })}
+    </svg>
+  );
+});
 
 // Jumbotron beats: each escalates the absurdity.
 function TrendSetter({ t }: { t: number }) {
@@ -839,26 +855,32 @@ function ShotFinale({ t }: { t: number }) {
             {Array.from({ length: 14 }, (_, i) => {
               const a = Math.sin(t * 1.4 + i * 0.7) * 0.6;
               const ox = i % 2 ? 0 : 1920;
-              return <line key={i} x1={ox} y1={1080} x2={960 + Math.sin(a + i) * 900} y2={-50} stroke={i % 3 === 0 ? '#3fb950' : i % 3 === 1 ? JA_GOLD : '#ff3b3b'} strokeWidth={4} opacity={0.55 * lasers} style={{ filter: 'drop-shadow(0 0 8px currentColor)' }} />;
+              return <line key={i} x1={ox} y1={1080} x2={960 + Math.sin(a + i) * 900} y2={-50} stroke={i % 3 === 0 ? '#3fb950' : i % 3 === 1 ? JA_GOLD : '#ff3b3b'} strokeWidth={5} opacity={0.6 * lasers} />;
             })}
           </svg>
-          {/* the colossal LED wall */}
-          <div style={{ position: 'absolute', left: 120, top: 80, width: 1680, height: 820, background: '#05060b', border: '16px solid #2a2f3d', borderRadius: 20, overflow: 'hidden', boxShadow: `0 0 ${80 + glow * 200}px rgba(255,200,90,${0.35 + glow * 0.45})` }}>
+          {/* the colossal LED wall (its glow is a separate layer that only changes opacity) */}
+          <div aria-hidden style={{ position: 'absolute', left: -80, top: -120, width: 2080, height: 1220, background: 'radial-gradient(ellipse at 50% 45%, rgba(255,200,90,0.7), transparent 60%)', opacity: 0.4 + glow * 0.6 }} />
+          <div style={{ position: 'absolute', left: 120, top: 80, width: 1680, height: 820, background: '#05060b', border: '16px solid #2a2f3d', borderRadius: 20, overflow: 'hidden' }}>
             <div aria-hidden style={{ ...full, backgroundImage: 'radial-gradient(rgba(255,255,255,0.07) 1px, transparent 1.6px)', backgroundSize: '7px 7px' }} />
             {lines.map(([a, b, node]) => {
               const k = win(t, a - 0.05, b + 0.05, 0.12, 0.12);
-              return k > 0 ? <div key={a} style={{ ...full, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', opacity: k, transform: `scale(${lerp(1.2, 1, backOut(p(t, a, a + 0.3)))})` }}>{node}</div> : null;
+              return k > 0 ? <div key={a} style={{ ...full, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', opacity: k, transform: `scale(${lerp(1.2, 1, backOut(p(t, a, a + 0.3)))})`, willChange: 'transform, opacity' }}>{node}</div> : null;
             })}
             {arron > 0 && (
-              <div style={{ ...full, display: 'grid', placeItems: 'center', transform: `scale(${lerp(2.4, 1, arron)})`, opacity: clamp(arron * 1.5) }}>
+              <div style={{ ...full, display: 'grid', placeItems: 'center', transform: `scale(${lerp(2.4, 1, arron)})`, opacity: clamp(arron * 1.5), willChange: 'transform, opacity' }}>
                 <Gold size={380}>Arron</Gold>
               </div>
             )}
           </div>
           {/* pyro towers */}
-          {[60, 1820].map((x) => <div key={x} aria-hidden style={{ position: 'absolute', left: x - 40, top: 700, width: 80, height: 380, background: 'linear-gradient(180deg, #2a2f3d, #111)', border: '4px solid #000', boxShadow: `0 -${40 + glow * 160}px ${60 + glow * 120}px rgba(255,150,40,${0.3 + glow * 0.6})` }} />)}
+          {[60, 1820].map((x) => (
+            <div key={x}>
+              <div aria-hidden style={{ position: 'absolute', left: x - 200, top: 380, width: 400, height: 500, background: 'radial-gradient(ellipse at 50% 100%, rgba(255,150,40,0.85), transparent 65%)', opacity: 0.3 + glow * 0.7 }} />
+              <div aria-hidden style={{ position: 'absolute', left: x - 40, top: 700, width: 80, height: 380, background: 'linear-gradient(180deg, #2a2f3d, #111)', border: '4px solid #000' }} />
+            </div>
+          ))}
           {/* smoke rolling across the stage */}
-          <div aria-hidden style={{ position: 'absolute', left: -200, right: -200, bottom: -80, height: 360, background: 'radial-gradient(ellipse at 30% 60%, rgba(220,220,235,0.35), transparent 60%), radial-gradient(ellipse at 70% 70%, rgba(220,220,235,0.3), transparent 60%)', transform: `translateX(${Math.sin(t * 0.5) * 120}px)`, filter: 'blur(10px)' }} />
+          <div aria-hidden style={{ position: 'absolute', left: -200, right: -200, bottom: -80, height: 360, background: 'radial-gradient(ellipse at 30% 60%, rgba(220,220,235,0.35), transparent 60%), radial-gradient(ellipse at 70% 70%, rgba(220,220,235,0.3), transparent 60%)', transform: `translateX(${Math.sin(t * 0.5) * 120}px)`, willChange: 'transform' }} />
           {/* the whole arena flashes gold on each line — one soft bloom, never a strobe */}
           <div aria-hidden style={{ ...full, background: `radial-gradient(circle at 50% 45%, rgba(255,240,200,${0.25 * glow}), transparent 70%)` }} />
         </div>
@@ -867,7 +889,7 @@ function ShotFinale({ t }: { t: number }) {
       {shattered && <div aria-hidden style={{ ...full, zIndex: 65, background: `radial-gradient(circle at 50% 50%, rgba(255,252,240,${0.95 * (1 - p(t, AT.gill, AT.gill + 0.5))}), rgba(255,214,120,${0.5 * (1 - p(t, AT.gill, AT.gill + 0.9))}) 40%, transparent 75%)` }} />}
       {/* his name: ARRON on the wall… GILL lands as the wall goes */}
       {shattered && t < HOST_DONE && (
-        <div style={{ position: 'absolute', left: 0, right: 0, top: 360, zIndex: 66, opacity: 1 - p(t, AT.gill + 0.6, HOST_DONE), transform: `scale(${lerp(1.6, 1.15, easeOut(p(t, AT.gill, AT.gill + 0.4)))})` }}>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: 360, zIndex: 66, opacity: 1 - p(t, AT.gill + 0.6, HOST_DONE), transform: `scale(${lerp(1.6, 1.15, easeOut(p(t, AT.gill, AT.gill + 0.4)))})`, willChange: 'transform, opacity' }}>
           <Gold size={300}>Arron Gill!</Gold>
         </div>
       )}

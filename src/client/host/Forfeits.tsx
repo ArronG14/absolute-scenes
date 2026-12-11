@@ -22,17 +22,22 @@ export function ForfeitsPanel({ view, client }: { view: HostView; client: ShowCl
   const shots = people.reduce((n, p) => n + p.units, 0);
   const history = people.flatMap((p) => p.history.map((o) => ({ o, p }))).sort((a, b) => b.o.at - a.o.at);
   const nameOf = (id: string) => (id === HOST_ID ? s.hostName : (view.contestants.find((c) => c.id === id)?.name ?? id));
+  // 11 Dec: the whole section folds away (remembered on this device); collapsed, the header still says what's owed.
+  const [open, setOpen] = usePref<boolean>('ff.section', false);
   // Nothing to owe yet during registration and the opening ceremony.
   if (!owed && !history.length && ['lobby', 'trailer', 'contestantIntros', 'hostEntrance'].includes(view.phase)) return null;
   return (
-    <section className="ff" data-testid="host-forfeits" data-owed={owed} data-shots={shots}>
-      <div className="ff-head">
+    <section className={`ff ${open ? '' : 'ff-collapsed'}`} data-testid="host-forfeits" data-owed={owed} data-shots={shots} data-open={open ? 'yes' : 'no'}>
+      <button type="button" className="ff-head" aria-expanded={open} data-testid="host-forfeits-toggle" onClick={() => setOpen(!open)}>
         <span className="ff-title">🥃 Forfeits</span>
         <span className={`ff-total ${owed ? 'ff-total-owed' : ''}`} data-testid="host-forfeits-total">
           {owed ? `${owed} outstanding${shots !== owed ? ` · ${plural(shots, 'shot')}` : ''}` : 'All clear'}
         </span>
-        <span className="ff-note">only you mark them served</span>
-      </div>
+        {!open && owed > 0 && <span className="ff-who">{people.filter((p) => p.outstanding.length).map((p) => `${p.isHost ? 'you' : p.name} ${p.outstanding.length}`).join(' · ')}</span>}
+        <span className="ff-chev" aria-hidden>{open ? '▾' : '▸'}</span>
+      </button>
+      {open && (
+      <>
       <div className="ff-people">
         {people.map((p) => (
           <PersonRow key={p.id} p={p} view={view} client={client} nameOf={nameOf} />
@@ -46,6 +51,8 @@ export function ForfeitsPanel({ view, client }: { view: HostView; client: ShowCl
             ))}
           </div>
         </Fold>
+      )}
+      </>
       )}
     </section>
   );

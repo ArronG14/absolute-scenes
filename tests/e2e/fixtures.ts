@@ -370,3 +370,11 @@ export async function clearAllTv(host: Page, wait = 2500) {
     await host.waitForTimeout(300);
   }
 }
+
+/** 11 Dec: the Forfeits section (below the game) starts folded — open it if it isn't already. */
+export async function openForfeits(host: Page) {
+  const s = host.getByTestId('host-forfeits');
+  await expect(s).toBeVisible({ timeout: 15_000 });
+  if ((await s.getAttribute('data-open')) !== 'yes') await host.getByTestId('host-forfeits-toggle').click();
+  await expect(s).toHaveAttribute('data-open', 'yes');
+}

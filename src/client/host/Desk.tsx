@@ -22,8 +22,12 @@ const mmss = (ms: number) => {
 export function DeskStrip({ view, client, compact = false }: { view: HostView; client: ShowClient; compact?: boolean }) {
   const d = view.production;
   const act = useAction(client);
+  // 11 Dec: mid-game (compact) the strip shows only what you can act on or need to know — the header already says
+  // which game is on, and "up next" never changes during a game.
+  if (compact && !d.cue && !d.secondary.length && !act.err) return null;
   return (
     <section className={`desk ${compact ? 'desk-compact' : ''}`} data-testid="host-desk">
+      {!compact && (
       <div className="desk-row">
         <div className="desk-now">
           <span className="desk-label">Now showing</span>
@@ -34,6 +38,7 @@ export function DeskStrip({ view, client, compact = false }: { view: HostView; c
           <span data-testid="host-up-next">{d.upNext}</span>
         </div>
       </div>
+      )}
       {d.cue && (
         <div className="desk-cue" data-testid="host-cue">
           <span className="desk-label">Your cue</span> {d.cue}

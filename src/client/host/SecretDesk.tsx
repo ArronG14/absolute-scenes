@@ -91,14 +91,13 @@ export function SecretDesk({ view, client }: { view: HostView; client: ShowClien
         </div>
       ))}
 
-      {!memOn && plan && plan.status === 'armed' && view.phase === 'game' && (
+      {/* 11 Dec: one short line, and only when there is a question to ask (nothing to do otherwise). */}
+      {!memOn && plan && plan.status === 'armed' && view.phase === 'game' && (plan.queued || plan.eligible > 0) && (
         <div className="chaos-recent-row" data-testid="host-memory-armed">
           {plan.queued ? (
-            <span data-testid="host-memory-queued">🧠 <i>Were You Paying Attention?</i> is <b>queued</b> — it goes up at the next safe moment (when nothing is live on the TV).</span>
-          ) : plan.eligible ? (
-            <span>🧠 <i>Were You Paying Attention?</i> — one per round, only when you trigger it ({plan.eligible} possible question{plan.eligible === 1 ? '' : 's'}). Not triggered = skipped.</span>
+            <span data-testid="host-memory-queued">🧠 <i>Were You Paying Attention?</i> · <b>queued</b> for the next safe moment</span>
           ) : (
-            <span data-testid="host-memory-none">🧠 <i>Were You Paying Attention?</i> — no question available this round: {plan.reason}.</span>
+            <span>🧠 <i>Were You Paying Attention?</i> · ready</span>
           )}
           <span className="row" style={{ gap: 6 }}>
             {!plan.queued && <button className="btn btn-small" data-testid="host-memory-launch" disabled={busy || !plan.eligible} onClick={() => social({ type: 'memoryLaunch' })}>Trigger now</button>}

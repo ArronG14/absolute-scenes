@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './test';
-import { SCREEN_DIR, SHOTS, hostAct, openShow, startGame01 } from './fixtures';
+import { SCREEN_DIR, SHOTS, hostAct, openForfeits, openShow, startGame01 } from './fixtures';
 
 /**
  * Host experience amendment (docs/23-host-experience.md): major TV announcements hold until 📺 Clear TV; the
@@ -97,6 +97,13 @@ test('Host experience: held announcements, the action dock, quick cards, one For
   await clearTv.click();
 
   // ---- Forfeits: per person, obligations vs shots.
+  // The section sits BELOW the game controls and starts folded, the summary still on its header (11 Dec).
+  const game = (await host.locator('.host-actions').first().boundingBox())!;
+  const ffBox = (await host.getByTestId('host-forfeits').boundingBox())!;
+  expect(ffBox.y).toBeGreaterThan(game.y - 400); // not at the top of the desk any more
+  await expect(host.getByTestId('host-forfeits')).toHaveAttribute('data-open', 'no');
+  await expect(host.getByTestId('host-forfeits-toggle')).toContainText('Lisey 1');
+  await openForfeits(host);
   await expect(host.getByTestId('host-ff-count-Lisey')).toHaveText('1');
   await expect(host.getByTestId('host-ff-count-K-Dawg')).toHaveText('1');
   await expect(host.getByTestId('host-ff-count-Kiki')).toHaveText('2'); // a red card's 2 shots = two one-shot obligations

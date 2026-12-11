@@ -256,13 +256,14 @@ function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
     const mod = entry && CLIENT_GAMES[entry.id];
     return (
       <>
-        <ForfeitsPanel view={view} client={client} />
         <DeskStrip view={view} client={client} compact />
         <CaseVerdicts view={view} client={client} />
         <SecretDesk view={view} client={client} />
         <RuleProposals view={view} client={client} />
         {mod ? (
           <mod.Host view={view} client={client} undo={<UndoBar view={view} client={client} />}>
+            {/* 11 Dec: the game comes first; forfeits sit just below its controls (collapsible). */}
+            <ForfeitsPanel view={view} client={client} />
             <MoreDrawer view={view} client={client} />
           </mod.Host>
         ) : (
@@ -273,7 +274,6 @@ function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
   }
   return (
     <main className="host-main">
-      <ForfeitsPanel view={view} client={client} />
       <DeskStrip view={view} client={client} />
       <CaseVerdicts view={view} client={client} />
       <SecretDesk view={view} client={client} />
@@ -283,6 +283,7 @@ function HostBody({ view, client }: { view: HostView; client: ShowClient }) {
       {view.phase === 'roundEnd' && <DeskRound view={view} />}
       {view.phase === 'awards' && <DeskAwards view={view} />}
       {(view.phase === 'awards' || view.phase === 'finale' || (view.phase === 'transition' && !entry)) && <DeskStandings view={view} client={client} />}
+      <ForfeitsPanel view={view} client={client} />
       <MoreDrawer view={view} client={client} />
     </main>
   );

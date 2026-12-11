@@ -490,3 +490,19 @@ be credited.
   `wholeShow.spec` — Chromium + WebKit.
 
 - [x] Clarification (11 Dec): "when I was doing a rule break my own name would pop up on my panel — I don't need to see my own name, but the other contestants should still be able to see my name and claim a rule break against me." Contestants' report lists now end with the Host (🎤); a Guilty verdict records his offence (his forfeit appears in his own Forfeits row) and pays the reporter the usual +5, Not guilty the usual −5. Bounties are still contestants only. The host's verdict card names him "you". (`accuse` in `src/engine/chaos.ts`; previously the Host could not be reported.) Verified: unit tests (`hostExperience.test`, updated `phase41.test`), browser `hostExperience`, `phase3`, `phase33`, `phase42` specs in Chromium + WebKit.
+
+## Refinement (11 Dec) — the game first
+
+Producer: "my main screen view should be of the current game — whatever question I'm reading out, the answer, who
+buzzed — those general game things should always be first, so move the forfeits just below and make sure it's
+collapsible; I shouldn't have to scroll to see the game and trigger the Were You Paying Attention game" … "remove the
+unnecessary noise as well — do I really need that on the screen or not".
+
+- [x] The Forfeits section now sits **below the game's controls** (inside each game's host screen, above "Scores,
+  devices & recovery"; between rounds, below the desk content) and the whole section **folds** (remembered on this
+  device, folded by default). Folded, its header still reads e.g. "🥃 Forfeits · 3 outstanding · Lisey 1 · Kiki 2".
+- [x] In-game noise removed: the compact desk strip no longer repeats "Now showing / Up next" (the header already
+  names the game; "up next" never changes mid-game) and the routine "Game on…" cue is gone — the strip appears only
+  when it carries something actionable (a held TV moment, a verdict, round complete, secondary actions).
+- [x] "Were You Paying Attention?" is one short line ("· ready" / "· queued for the next safe moment") with Trigger /
+  Skip, and is hidden when there is no question to ask that round.

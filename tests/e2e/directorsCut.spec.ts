@@ -2,7 +2,7 @@ import { expect, test, type Page } from './test';
 import { lineupIndex } from '../../src/config/show';
 import fs from 'node:fs';
 import { E2E_PIN } from '../../playwright.config';
-import { SCREEN_DIR, clearAllTv, clearTv, hostAct, openShow, primary, startGame01, type Show, settle } from './fixtures';
+import { SCREEN_DIR, clearAllTv, clearTv, openForfeits, hostAct, openShow, primary, startGame01, type Show, settle } from './fixtures';
 
 /**
  * Director's Cut (docs/16-directors-cut.md) — the social layer in a live game, then the final nine awards and
@@ -115,7 +115,7 @@ test('Director’s Cut: powers, forfeits, Buy Your Freedom, Resume, nine awards,
   await expect(tv.getByTestId('tv-effect-silence')).toBeVisible({ timeout: 12_000 });
 
   // ---- Host: the Forfeits section (top of the desk) — Served / Waive per obligation.
-  await expect(pad.getByTestId('host-forfeits')).toBeVisible();
+  await openForfeits(pad);
   await pad.getByTestId('host-ff-toggle-K-Dawg').click();
   await shot(pad, '08-ipad-shots-owed');
   // Resolve K-Dawg's shared Partners forfeit (Lisey already bought hers) → a Bonnie & Clyde event.

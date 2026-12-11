@@ -194,6 +194,7 @@ export function ProfileForm({ view, client }: { view: PlayerView; client: ShowCl
         </div>
         <label className="stack" style={{ display: 'block' }}>
           <span className="label">Opening message to your fellow contestants</span>
+          <span style={{ fontSize: 13, fontWeight: 700 }} data-testid="profile-quote-hint">(Funny and rude messages may be awarded a discretionary bonus)</span>
           <textarea className="field" data-testid="profile-quote" rows={2} maxLength={SHOW_CONFIG.maxQuoteLength} value={quote} onChange={(e) => setQuote(e.target.value)} placeholder="A word to your rivals before battle…" style={{ minHeight: 70 }} />
           <span style={{ fontSize: 13, opacity: 0.75 }}>{quote.length}/{SHOW_CONFIG.maxQuoteLength}</span>
         </label>

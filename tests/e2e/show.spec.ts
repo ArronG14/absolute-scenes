@@ -183,11 +183,11 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
   await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Blind Bet');
 
-  // ---- Game 08: rules screen, then ten categories; contestants take turns as the unique top bidder.
+  // ---- Game 08: rules screen, then thirteen categories; contestants take turns as the unique top bidder.
   await introduceNext(show);
   await expect(tv.getByTestId('rules-screen')).toBeVisible();
   await host.getByTestId('host-start-game').click();
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 13; i++) {
     const top = players[i % 3];
     await host.getByTestId('host-bb-reveal').click();
     for (const p of players.filter((x) => x !== top)) {
@@ -200,9 +200,9 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
     await top.page.getByTestId('bb-lock').click();
     const others = players.filter((x) => x !== top);
     await bbPredictAndStart(host, others, 'back');
-    await host.getByTestId(i < 9 ? 'host-bb-pass' : 'host-bb-fail').click();
-    pts[top.name] += i < 9 ? 4 : -4; // double stakes
-    for (const o of others) pts[o.name] += i < 9 ? 5 : 0; // Backing Your Boy
+    await host.getByTestId(i < 12 ? 'host-bb-pass' : 'host-bb-fail').click();
+    pts[top.name] += i < 12 ? 4 : -4; // double stakes
+    for (const o of others) pts[o.name] += i < 12 ? 5 : 0; // Backing Your Boy
     await host.getByTestId('host-bb-next').click();
   }
   await expect(tv.getByTestId('bb-recap')).toBeVisible();

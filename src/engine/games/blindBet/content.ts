@@ -47,7 +47,8 @@ export interface BbContent {
   categories: BbCategory[];
 }
 
-export const BB_CATEGORY_COUNT = 10;
+/** Final amendment (11 Dec): thirteen categories — Female singers is the last competitive category of the show. */
+export const BB_CATEGORY_COUNT = 13;
 
 export function challengeText(c: BbCategory, n: number): string {
   return n === 1 ? c.challengeOne : c.challenge.replace('{n}', String(n));

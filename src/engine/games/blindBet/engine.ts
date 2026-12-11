@@ -1,7 +1,7 @@
 /**
  * Game 08 — The Blind Bet. Implements docs/games/08-the-blind-bet.md.
  *
- * Ten categories in a fixed order. For each: the host reveals the category,
+ * Thirteen categories in a fixed order (11 Dec). For each: the host reveals the category,
  * raises a shared bid one step at a time, and each contestant privately locks
  * the number on their phone. When everyone has locked, bidding closes on the
  * server (atomically, so a racing +1 is refused) and the highest bidder is

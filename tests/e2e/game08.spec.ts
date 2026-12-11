@@ -93,7 +93,7 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   // ---- Category 1: teaser → reveal everywhere at once.
   await expect(tv.getByTestId('bb-teaser')).toBeVisible();
   await expect(host.getByTestId('host-bb-prompt')).toHaveText('Name countries beginning with S');
-  await expect(A.page.getByTestId('player-waiting')).toContainText('Category 1 of 10');
+  await expect(A.page.getByTestId('player-waiting')).toContainText('Category 1 of 13');
   await expect(tv.locator('body')).not.toContainText('countries');
   await settle(tv, 900);
   await show.shot(tv, 'g08-02-teaser');
@@ -299,8 +299,8 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   score[D.name] += 8;
   await next(show);
 
-  // ---- Categories 5–10, quickly, in the approved order.
-  const prompts = ['Name Drake songs', 'Name UK high-street clothing retailers', 'Name cocktails', 'Name British slang words for money', 'Name British slang words for arse', 'Name former or current Arsenal players'];
+  // ---- Categories 5–13, quickly, in the approved order (13 categories, 11 Dec; Female singers last).
+  const prompts = ['Name former or current Love Island UK contestants', 'Name Drake songs', 'Name countries in Europe', 'Name UK high-street clothing retailers', 'Name cocktails', 'Name British slang words for money', 'Name former or current Arsenal players', 'Name British slang words for arse', 'Name female singers'];
   for (const [i, prompt] of prompts.entries()) {
     await expect(host.getByTestId('host-bb-prompt')).toHaveText(prompt);
     await bidRound(show, [[B, 1], [D, 1], [A, 2]]);

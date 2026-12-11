@@ -35,6 +35,7 @@ The producer's last authorised batch after the full 1 h 47 m rehearsal. **Featur
 - **Decision (not specified by the producer): a tie still goes to the existing sudden death — at double stakes, with no predictions** (there's no single bidder to back).
 - **No House Rule after Blind Bet**: `whole-show.json → noHouseRuleAfter: ["blind-bet"]`. The round winner is still revealed and celebrated; no rule-maker, no spin for a tie, straight on to the closing sequence.
 - Rehearsal sims make predictions.
+- **Content amendment (same day): 13 categories** — fast-food chains (4th), countries in Europe (7th) and female singers (13th, the show's last competitive category) added; Arsenal players now 11th and slang for arse 12th. Same mechanics for all 13; no final multiplier. See `docs/games/08-the-blind-bet.md`.
 
 ## Verification (11 Dec)
 - Unit: 404 tests (all files) green; typecheck clean; production build clean.

@@ -292,7 +292,7 @@ test('Phase 4.1 natural full show: ten rounds, every wheel spun, no optional soc
 
   // ---- Game 10 Blind Bet: the last game, straight into the closing sequence
   await nextRound(show);
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 13; i++) {
     const top = players[i % 3];
     await host.getByTestId('host-bb-reveal').click();
     for (const p of players.filter((x) => x !== top)) {

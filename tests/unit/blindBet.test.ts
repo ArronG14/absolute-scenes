@@ -48,22 +48,28 @@ function setup(opts: { rehearsal?: boolean } = {}) {
 }
 
 describe('Game 08 — content', () => {
-  it('all ten approved categories load in the agreed order with their eligibility boundaries', () => {
+  it('all thirteen approved categories load in the agreed order with their eligibility boundaries (11 Dec)', () => {
     expect(validateBbContent(bbContent)).toEqual([]);
     expect(bbContent.categories.map((c) => c.prompt)).toEqual([
       'Name countries beginning with S',
       'Name London Underground stations',
       'Name chocolate bars sold in the UK',
+      'Name fast-food chains',
       'Name former or current Love Island UK contestants',
       'Name Drake songs',
+      'Name countries in Europe',
       'Name UK high-street clothing retailers',
       'Name cocktails',
       'Name British slang words for money',
-      'Name British slang words for arse',
       'Name former or current Arsenal players',
+      'Name British slang words for arse',
+      'Name female singers',
     ]);
+    expect(bbContent.categories[3].eligibility).toBe('Recognised national or international fast-food chains.');
+    expect(bbContent.categories[6].eligibility).toBe('Recognised sovereign countries wholly or partly within Europe.');
+    expect(bbContent.categories[12].eligibility).toBe('Named female recording artists, including solo artists and individual members of groups.');
     expect(bbContent.categories[1].eligibility).toBe('Actual Underground stations; exclude DLR/Elizabeth-only stations.');
-    expect(bbContent.categories[9].eligibility).toBe("Competitive senior men's first-team appearances.");
+    expect(bbContent.categories[10].eligibility).toBe("Competitive senior men's first-team appearances.");
     expect(bbContent.settings).toMatchObject({ startingBid: 1, secondsPerBid: 3, suddenDeathSeconds: 5 });
     // Reference banks are outstanding and must be labelled as such, never claimed as verified.
     expect(bbContent.referenceStatus).toMatch(/NOT COMPILED/);
@@ -81,7 +87,7 @@ describe('Game 08 — content', () => {
     bad.categories = bad.categories.slice(0, 9);
     bad.categories[0].challenge = 'Name countries';
     const errors = validateBbContent(bad);
-    expect(errors.join('\n')).toMatch(/exactly 10 categories/);
+    expect(errors.join('\n')).toMatch(/exactly 13 categories/);
     expect(errors.join('\n')).toMatch(/must contain \{n\}/);
   });
 
@@ -288,10 +294,10 @@ describe('Game 08 — main challenge', () => {
     expect(h.state.ledger.filter((e) => e.gameId === 'blind-bet')).toHaveLength(1);
   });
 
-  it('host progression: holds on the result until Next; stale indexes refused; ten categories then complete', () => {
+  it('host progression: holds on the result until Next; stale indexes refused; thirteen categories then complete', () => {
     const { h, a, g, tv, next, startTimer, judge, bidRound } = setup();
     expect(() => next()).toThrow(/Judge this category first/);
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 13; i++) {
       expect(g().index).toBe(i);
       expect(g().hostCategory.id).toBe(bbContent.categories[i].id);
       bidRound([2, 1, 1]);
@@ -303,8 +309,9 @@ describe('Game 08 — main challenge', () => {
       next();
     }
     expect(tv().complete).toBe(true);
-    expect(tv().recap).toHaveLength(10);
-    expect(totals(h.state)[a]).toBe(0); // +4 ×5, −4 ×5
+    expect(tv().total).toBe(13);
+    expect(tv().recap).toHaveLength(13);
+    expect(totals(h.state)[a]).toBe(4); // +4 ×7, −4 ×6
     expect(() => next()).toThrow(/over/);
     h.host({ type: 'show.finishGame' });
     h.host({ type: 'show.revealRound' });

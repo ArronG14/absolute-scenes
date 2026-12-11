@@ -7,7 +7,13 @@
     "lockGraceMs": 1500,
     "maxBid": 99,
     "stakeMultiplier": 2,
-    "prediction": { "backPass": 5, "backFail": 0, "bsPass": -5, "bsFail": 10, "revealMs": 7000 }
+    "prediction": {
+      "backPass": 5,
+      "backFail": 0,
+      "bsPass": -5,
+      "bsFail": 10,
+      "revealMs": 7000
+    }
   },
   "hostReminder": "You are the final judge. Answers must be distinct and valid; accept answers missing from the reference list if you're satisfied.",
   "referenceStatus": "NOT COMPILED — reference banks are outstanding and unverified. Judge at your discretion.",
@@ -40,6 +46,15 @@
       "reference": []
     },
     {
+      "id": "fast-food-chains",
+      "title": "Fast-food chains",
+      "prompt": "Name fast-food chains",
+      "challenge": "Name {n} fast-food chains",
+      "challengeOne": "Name 1 fast-food chain",
+      "eligibility": "Recognised national or international fast-food chains.",
+      "reference": []
+    },
+    {
       "id": "love-island",
       "title": "Love Island UK contestants",
       "prompt": "Name former or current Love Island UK contestants",
@@ -55,6 +70,15 @@
       "challenge": "Name {n} Drake songs",
       "challengeOne": "Name 1 Drake song",
       "eligibility": "Officially released tracks credited to Drake, including collaborations and features.",
+      "reference": []
+    },
+    {
+      "id": "countries-europe",
+      "title": "Countries in Europe",
+      "prompt": "Name countries in Europe",
+      "challenge": "Name {n} countries in Europe",
+      "challengeOne": "Name 1 country in Europe",
+      "eligibility": "Recognised sovereign countries wholly or partly within Europe.",
       "reference": []
     },
     {
@@ -85,6 +109,15 @@
       "reference": []
     },
     {
+      "id": "arsenal-players",
+      "title": "Arsenal players",
+      "prompt": "Name former or current Arsenal players",
+      "challenge": "Name {n} former or current Arsenal players",
+      "challengeOne": "Name 1 former or current Arsenal player",
+      "eligibility": "Competitive senior men's first-team appearances.",
+      "reference": []
+    },
+    {
       "id": "slang-arse",
       "title": "British slang words for arse",
       "prompt": "Name British slang words for arse",
@@ -94,12 +127,12 @@
       "reference": []
     },
     {
-      "id": "arsenal-players",
-      "title": "Arsenal players",
-      "prompt": "Name former or current Arsenal players",
-      "challenge": "Name {n} former or current Arsenal players",
-      "challengeOne": "Name 1 former or current Arsenal player",
-      "eligibility": "Competitive senior men's first-team appearances.",
+      "id": "female-singers",
+      "title": "Female singers",
+      "prompt": "Name female singers",
+      "challenge": "Name {n} female singers",
+      "challengeOne": "Name 1 female singer",
+      "eligibility": "Named female recording artists, including solo artists and individual members of groups.",
       "reference": []
     }
   ]

@@ -82,10 +82,11 @@ describe('Verbal reports (the Host logs a call-out with the reporter’s credit)
     expect(t.soc().varLog!.at(-1)).toMatchObject({ verdict: 'guilty' });
   });
 
-  it('the offender can’t be the reporter, and the Host can’t be reported', () => {
+  it('the offender can’t be the reporter; the Host CAN be reported (producer, 11 Dec) but never as a bounty', () => {
     const t = show();
     expect(() => t.host({ type: 'verbalReport', offenderId: t.a, ruleId: t.rule, reporterId: t.a })).toThrow();
-    expect(() => t.host({ type: 'verbalReport', offenderId: 'host', ruleId: t.rule, reporterId: t.b })).toThrow();
+    expect(() => t.host({ type: 'verbalReport', offenderId: 'host', ruleId: t.rule, reporterId: t.b, bounty: true })).toThrow();
+    t.host({ type: 'verbalReport', offenderId: 'host', ruleId: t.rule, reporterId: t.b });
     expect(() => t.host({ type: 'verbalReport', offenderId: t.a, ruleId: t.rule, reporterId: 'host' })).toThrow(/who caught/);
   });
 });

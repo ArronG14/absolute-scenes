@@ -152,6 +152,17 @@ test('Host experience: held announcements, the action dock, quick cards, one For
   await expect(overlay).toHaveCount(0);
   await expect(host.getByTestId('host-ff-count-Kiki')).toHaveText('1'); // the detention is owed (never auto-served)
 
+  // ---- A contestant reports the Host from her phone (he's on their list, never on his own).
+  await A.page.getByTestId('report-button').click();
+  await expect(A.page.getByTestId('report-who-alise')).toHaveCount(0);
+  await A.page.getByTestId('report-who-host').click();
+  await A.page.locator('[data-testid^="report-rule-"]').first().click();
+  await expect(tv.getByTestId('ov-accusation')).toBeVisible();
+  await expect(host.getByTestId('host-verdicts')).toContainText('you');
+  await host.getByTestId('host-verdict-guilty').click();
+  await clearTv.click();
+  await expect(host.getByTestId('host-ff-Arron')).toHaveAttribute('data-owed', '1');
+
   // ---- Preferences survive a reload (Kiki's row and the history stay open).
   await host.reload();
   await expect(host.getByTestId('host-ff-detail-Kiki')).toBeVisible();

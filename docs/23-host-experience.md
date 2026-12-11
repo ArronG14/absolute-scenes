@@ -488,3 +488,5 @@ be credited.
 - Verified: typecheck, unit tests, build; `hostExperience.spec` (chips fill the field, custom reason on a red card,
   the reason on the TV and in the history, award vs deduct chips, three-across rows, no Host), `cards.spec`,
   `wholeShow.spec` — Chromium + WebKit.
+
+- [x] Clarification (11 Dec): "when I was doing a rule break my own name would pop up on my panel — I don't need to see my own name, but the other contestants should still be able to see my name and claim a rule break against me." Contestants' report lists now end with the Host (🎤); a Guilty verdict records his offence (his forfeit appears in his own Forfeits row) and pays the reporter the usual +5, Not guilty the usual −5. Bounties are still contestants only. The host's verdict card names him "you". (`accuse` in `src/engine/chaos.ts`; previously the Host could not be reported.) Verified: unit tests (`hostExperience.test`, updated `phase41.test`), browser `hostExperience`, `phase3`, `phase33`, `phase42` specs in Chromium + WebKit.

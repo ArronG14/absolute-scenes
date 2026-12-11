@@ -221,3 +221,24 @@ describe('One forfeit book (the Forfeits section)', () => {
     expect(t.book().find((x) => x.id === t.a)).toMatchObject({ outstanding: [], history: [expect.objectContaining({ status: 'served', units: 2 })] });
   });
 });
+
+describe('Contestants can report the Host (11 Dec)', () => {
+  it('the Host is on every contestant’s report list (never their own name); Guilty makes his offence and pays the reporter +5; bounties stay on contestants', () => {
+    const t = show();
+    t.h.state = { ...t.h.state, phase: 'transition' };
+    const list = (id: string) => (t.h.view({ role: 'player', contestantId: id }).social.chaos.accusable as { id: string; name: string }[]).map((x) => x.id);
+    expect(list(t.a)).toEqual([t.b, t.d, 'host']);
+    expect(list(t.b)).not.toContain(t.b);
+    const before = totals(t.h.state)[t.a];
+    t.phone(t.a, { type: 'accuse', accusedId: 'host', ruleId: t.rule() });
+    t.h.advance(100);
+    expect(t.tvOverlay()).toMatchObject({ kind: 'accusation', data: expect.objectContaining({ accused: expect.objectContaining({ name: 'Arron' }) }) });
+    t.host({ type: 'verdict', caseId: t.h.state.social!.chaos!.cases[0].id, guilty: true });
+    expect(t.h.state.social!.incidents.at(-1)).toMatchObject({ offenderId: 'host', source: 'accusation', reporterId: t.a, forfeit: 'outstanding' });
+    expect(totals(t.h.state)[t.a]).toBe(before + 5);
+    // The Host's forfeit appears in his Forfeits section.
+    expect(t.book().find((p) => p.id === 'host')).toMatchObject({ isHost: true, units: 1 });
+    // Bounties can't be placed on the Host or claimed on him.
+    expect(() => t.host({ type: 'placeBounty', targetId: 'host', reward: 10 })).toThrow();
+  });
+});

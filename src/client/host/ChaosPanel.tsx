@@ -178,7 +178,7 @@ export function CaseVerdicts({ view, client }: { view: HostView; client: ShowCli
   const cases = (view.social.chaos?.cases ?? []).filter((k) => k.status === 'pending');
   const { social, busy, err } = useSocial(client);
   if (!cases.length) return null;
-  const name = (id: string) => view.contestants.find((x) => x.id === id)?.name ?? id;
+  const name = (id: string) => (id === HOST_ID ? 'you' : (view.contestants.find((x) => x.id === id)?.name ?? id));
   return (
     <section className="card stack desk-verdicts" data-testid="host-verdicts" style={{ margin: '8px 12px 0', border: '4px solid var(--tomato)' }}>
       {cases.map((k) => (

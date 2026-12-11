@@ -12,6 +12,7 @@ import type { EngineEnv } from './show';
 import { CEREMONY_HOST_INDEX } from '../shared/production';
 import { actGames, leaderboardGames } from './lineup';
 import { WHEEL_POWERS } from '../shared/chaos';
+import { HOST_ID } from '../shared/social';
 import { readiness } from './missions';
 const POWER_COUNT = WHEEL_POWERS.length;
 const POWER_WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'][POWER_COUNT] ?? String(POWER_COUNT);
@@ -439,7 +440,7 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
   // Phase 3: a contestant's report waits for the Host's verdict (Guilty / Not guilty on the desk).
   const pendingCase = soc.chaos?.cases.find((k) => k.status === 'pending');
   if (pendingCase && !held) {
-    const nm = (id: string) => s.contestants.find((c) => c.id === id)?.name ?? id;
+    const nm = (id: string) => (id === HOST_ID ? env.whole.hostName : (s.contestants.find((c) => c.id === id)?.name ?? id));
     if (primary) secondary.unshift({ ...primary, testid: `${primary.testid}-after` });
     nowShowing = `🚨 ${nm(pendingCase.reporterId)} reported ${nm(pendingCase.accusedId)} · ${nowShowing}`;
     cueText = `Your verdict: did ${nm(pendingCase.accusedId)} break “${pendingCase.ruleTitle}”? Guilty or Not guilty below.`;

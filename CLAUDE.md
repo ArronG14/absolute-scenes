@@ -131,7 +131,7 @@ Self-hosted Node `ws` server (agreed deviation from Supabase) holds authoritativ
 - The wheel's enabled pool and odds are `WHEEL_ODDS` (`src/shared/chaos.ts`); spins go through `pickWheelPower`, demos and wheel drawings through `WHEEL_POWERS` / `wheelSlices`. Never pick from `POWER_KINDS` (it still lists the disabled Above the Law for saved shows).
 - State in `social.chaos` (`src/engine/chaos.ts`, types `src/shared/chaos.ts`). Confirmed rule breaks only via `confirmOffence`; voids/undo via `voidOffenceConsequences`. Report/bounty points are championship adjustments only.
 - Inventories are private to their owner (`playerChaos`); the TV gets bounty, effects and the wheel without results; tutorials never name the recipient.
-- Headmaster detentions are not reportable and no power touches them. The host can't be reported.
+- Headmaster detentions are not reportable and no power touches them. Contestants CAN report the Host from their phones (11 Dec; he judges it; never a bounty); the Host's own name is never offered to him as an offender on his screens.
 - Every playable round gets a wheel step on the desk (skippable); sims spin automatically and never accuse. `test.givePower` is test-only.
 
 ## Phase 2.2 conventions (quick rehearsal)

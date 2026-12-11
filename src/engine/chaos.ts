@@ -229,7 +229,8 @@ export function accuse(s: ShowState, soc: SocialState, reporterId: string, actio
   if (kind === 'bounty' && !bounty) reject('There is no bounty right now');
   const accusedId = kind === 'bounty' ? bounty!.targetId : String(action.accusedId ?? '');
   if (accusedId === reporterId) reject(kind === 'bounty' ? 'You can’t claim the bounty on yourself' : 'You can’t report yourself');
-  if (!isContestant(s, accusedId)) reject('Pick a contestant');
+  // Producer, 11 Dec: contestants can report the Host too (he gives the verdict on himself). Bounties stay on contestants.
+  if (!isContestant(s, accusedId) && !(accusedId === HOST_ID && kind === 'accusation')) reject('Pick a contestant');
   if (c.cases.some((k) => k.status === 'pending' && k.reporterId === reporterId)) reject(channel === 'verbal' ? `${personOf(s, reporterId, cfg).name} already has a report waiting for your verdict` : 'Your last report is still waiting for the Host’s verdict');
   const rule = reportableRules(soc, accusedId).find((r) => r.id === action.ruleId);
   if (!rule) reject('That rule isn’t active');
@@ -578,7 +579,13 @@ export function playerChaos(s: ShowState, soc: SocialState, me: string, cfg: Who
       .map((t) => ({ id: t.id, kind: t.kind, targetName: name(t.targetId), pending: !!t.targetId || !!t.privilegeId })),
     myCase: mineCase ? { id: mineCase.id, kind: mineCase.kind, accusedName: personOf(s, mineCase.accusedId, cfg).name, ruleTitle: mineCase.ruleTitle, status: mineCase.status, at: mineCase.at } : null,
     // Only once the games are under way (never before the introductions have revealed everyone's display name).
-    accusable: (REPORTING_PHASES.has(s.phase) ? s.contestants : []).filter((x) => x.id !== me).map((x) => ({ id: x.id, name: x.name, colour: x.colour, rules: reportableRules(soc, x.id).map((r) => ({ id: r.id, title: r.title })) })),
+    // 11 Dec: the Host is reportable too (last in the list); a contestant never sees her own name.
+    accusable: REPORTING_PHASES.has(s.phase)
+      ? [
+          ...s.contestants.filter((x) => x.id !== me).map((x) => ({ id: x.id, name: x.name, colour: x.colour, rules: reportableRules(soc, x.id).map((r) => ({ id: r.id, title: r.title })) })),
+          { id: HOST_ID, name: cfg.hostName, colour: 'ink', rules: reportableRules(soc, HOST_ID).map((r) => ({ id: r.id, title: r.title })) },
+        ]
+      : [],
     canReport: REPORTING_PHASES.has(s.phase),
     wheel: w ? { gameIndex: w.gameIndex, stage: w.stage, first: w.first, spun: !!spun, spunAt: spun?.at ?? null, result: spun ? (c.tokens.find((t) => t.id === spun.tokenId)?.kind ?? null) : null } : null,
   };

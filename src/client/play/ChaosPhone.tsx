@@ -77,7 +77,7 @@ function ReportSheet({ view, client, bounty = false, onClose }: { view: PlayerVi
           <div className="label">Who broke a rule?</div>
           <div className="chaos-grid-phone">
             {c.accusable.map((x) => (
-              <button key={x.id} className="chaos-person-phone" data-testid={`report-who-${x.id}`} style={{ background: colourById(x.colour).hex, color: colourById(x.colour).ink }} onClick={() => setWho(x.id)}>{x.name}</button>
+              <button key={x.id} className="chaos-person-phone" data-testid={`report-who-${x.id}`} style={x.colour === 'ink' ? { background: '#1a1714', color: '#f5ecd7' } : { background: colourById(x.colour).hex, color: colourById(x.colour).ink }} onClick={() => setWho(x.id)}>{x.id === 'host' ? `🎤 ${x.name}` : x.name}</button>
             ))}
           </div>
         </>

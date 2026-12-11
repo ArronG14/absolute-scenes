@@ -14,10 +14,11 @@ const DATA = wdir('data/e2e-alise');
 const REAL = 'media/show/introduce-alise.mp3';
 const REAL_K = 'media/show/introduce-keisha.mp3';
 const REAL_R = 'media/show/introduce-keira.mp3';
+const REAL_H = 'media/show/host-entrance.mp3';
 
-test('the three contestants’ cinematic introductions play over the real narrations and end in their reveals @webkit', async ({ browser, browserName }) => {
-  test.skip(![REAL, REAL_K, REAL_R].every((f) => fs.existsSync(f)), 'the owner’s narrations are not on this machine');
-  test.setTimeout(480_000);
+test('all four cinematic introductions play over the real narrations and end in their reveals @webkit', async ({ browser, browserName }) => {
+  test.skip(![REAL, REAL_K, REAL_R, REAL_H].every((f) => fs.existsSync(f)), 'the owner’s narrations are not on this machine');
+  test.setTimeout(720_000);
   cleanData(DATA);
   const server = spawnServer(PORT, DATA, 'media/show', { QB_TEST_TIMINGS: '0' });
   try {
@@ -98,6 +99,34 @@ test('the three contestants’ cinematic introductions play over the real narrat
     await shot(tv, 'r04-window');
     await expect(rseq).toHaveCount(0, { timeout: 5_000 });
     await expect(tv.getByTestId('intro-name')).toContainText('Keira');
+    await expect(players[2].page.getByTestId('ceremony-handover')).toBeVisible({ timeout: 20_000 });
+    await players[2].page.getByTestId('ceremony-handover').click();
+
+    // ---- The Host: the main event. Host-ready, he starts his own entrance, the arena escalates, the wall shatters.
+    await host.getByTestId('host-start-my-intro').click();
+    const hseq = tv.getByTestId('host-sequence');
+    // (a sequence that has already finished counts as past any time)
+    const hat = async (sec: number) => expect.poll(async () => ((await hseq.count()) ? Number((await hseq.getAttribute('data-t', { timeout: 1000 }).catch(() => '999')) ?? 0) : 999), { timeout: 100_000, intervals: [50] }).toBeGreaterThanOrEqual(sec);
+    await expect(tv.getByTestId('tv-ceremony')).toHaveAttribute('data-person', 'host', { timeout: 15_000 });
+    await expect(hseq).toBeVisible({ timeout: 10_000 });
+    await hat(13.4);
+    await shot(tv, 'h01-jamaica');
+    await hat(25.9);
+    await shot(tv, 'h02-olympic');
+    await hat(59.9);
+    await shot(tv, 'h03-king');
+    expect(await hseq.textContent()).not.toMatch(/arron|gill/i); // his name is the payoff
+    await hat(66.4);
+    await shot(tv, 'h04-eighth-wonder');
+    await hat(83.2);
+    await expect(tv.getByTestId('intro-card')).toHaveCount(0); // still behind the wall (checked before the slow screenshot)
+    await shot(tv, 'h05-arron');
+    await hat(84.3);
+    await expect(tv.getByTestId('intro-card')).toHaveAttribute('data-theme', 'calculated-chaos'); // the wall shatters onto his card
+    await shot(tv, 'h06-shatter');
+    await expect(hseq).toHaveCount(0, { timeout: 5_000 });
+    // The stadium applause and the held card, then Continue show — unchanged.
+    await expect(host.locator('.desk-primary')).toHaveText(/Continue show/, { timeout: 30_000 });
     await show.close();
   } finally {
     kill9(server);

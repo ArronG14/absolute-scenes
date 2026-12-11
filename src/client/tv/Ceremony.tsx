@@ -27,13 +27,16 @@ import { IntroCard } from './IntroCards';
 import { ALISE_DONE, AT as ALISE_AT, AliseSequence } from './intros/AliseIntro';
 import { KEISHA_DONE, AT as KEISHA_AT, KeishaSequence } from './intros/KeishaIntro';
 import { KEIRA_DONE, AT as KEIRA_AT, KeiraSequence } from './intros/KeiraIntro';
+import { HOST_DONE, AT as HOST_AT, HostSequence, type CastMember } from './intros/HostIntro';
 import type { CeremonyPerson } from '../../shared/types';
 
 /** Bespoke cinematic introductions (11 Dec): each needs its real recording; the others keep the classic reveal. */
-const CINEMATICS: Record<string, { Seq: (props: { getPos: () => number; person: CeremonyPerson }) => ReactElement | null; name: number; nameEnd: number; done: number }> = {
+const CINEMATICS: Record<string, { Seq: (props: { getPos: () => number; person: CeremonyPerson; cast?: CastMember[] }) => ReactElement | null; name: number; nameEnd: number; done: number }> = {
   alise: { Seq: AliseSequence, name: ALISE_AT.name, nameEnd: ALISE_AT.nameEnd, done: ALISE_DONE },
   keisha: { Seq: KeishaSequence, name: KEISHA_AT.name, nameEnd: KEISHA_AT.nameEnd, done: KEISHA_DONE },
   keira: { Seq: KeiraSequence, name: KEIRA_AT.name, nameEnd: KEIRA_AT.nameEnd, done: KEIRA_DONE },
+  // The Host: his card appears only as the LED wall shatters on "GILL" (his entrance into the room).
+  host: { Seq: HostSequence, name: HOST_AT.gill, nameEnd: HOST_AT.nameEnd, done: HOST_DONE },
 };
 import { setCeremonyStage } from './ceremonyStage';
 
@@ -216,7 +219,7 @@ export function TvCeremony({ view, client }: { view: TvView; client: ShowClient 
   // Producer, 11 Dec: Alise's introduction is a choreographed motion-graphics sequence over her real recording,
   // ending in a theatre-curtain reveal (the card appears behind the curtains just before they fly open). The cues
   // reported to the server, the music and the host's controls are unchanged. Without the real file → as before.
-  const cine = c.person && !host ? CINEMATICS[c.person.id] : undefined;
+  const cine = c.person ? CINEMATICS[host ? 'host' : c.person.id] : undefined;
   const cinematic = !!cine && c.step === 'playing' && !!fileUrl && sheet.duration >= cine.nameEnd && pos < cine.done;
   const cardShown = revealed && (!cinematic || pos >= cine!.name - 0.25);
   const lights = !cinematic && (stage === 'spotlights' || (revealed && c.step === 'playing' && pos < sheet.reveal + 1.2));
@@ -231,7 +234,7 @@ export function TvCeremony({ view, client }: { view: TvView; client: ShowClient 
           <IntroCard p={c.person} fresh={fresh} />
         </motion.div>
       )}
-      {cinematic && cine && c.person && <cine.Seq key={`cine-${c.instance}`} getPos={getPos} person={c.person} />}
+      {cinematic && cine && c.person && <cine.Seq key={`cine-${c.instance}`} getPos={getPos} person={c.person} cast={view.contestants} />}
       {lights && <SweepingLights count={host ? 7 : 5} converge={host ? pos >= (sheet.converge ?? sheet.reveal) || revealed : revealed} />}
       {revealed && stage === 'celebrate' && (
         <>

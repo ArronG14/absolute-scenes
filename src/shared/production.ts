@@ -84,9 +84,12 @@ export interface RetroStat {
   label: string;
   /** Person stats (disciplinary cards): everyone tied on the top count, with their imagery. */
   people?: { id: string; name: string; colour: string; portrait: string | null }[];
+  /** 12 Dec: genuine per-contestant breakdown of the same number (comparison bars). Never points or standings. */
+  split?: { id: string; name: string; colour: string; portrait: string | null; value: number }[];
 }
 
-export type FinaleStep = 'retro' | 'podium' | 'third' | 'champion' | 'standings';
+/** 12 Dec: retro (Night in Numbers, holds) → intro (finale narration, holds) → third → champion → standings. 'podium' = older saves (treated as intro). */
+export type FinaleStep = 'retro' | 'intro' | 'podium' | 'third' | 'champion' | 'standings';
 
 export interface PodiumEntry {
   id: string;
@@ -111,6 +114,8 @@ export interface FinaleState {
   /** Host tie resolution: contestant ids in the chosen order (only reorders exactly-tied scores). */
   tiebreak: string[] | null;
   trailerEndedAt: number | null;
+  /** 12 Dec: the host's next finale control holds until this server time (the narration / animation is playing). */
+  holdUntil?: number | null;
 }
 
 export interface GameIntroState {
@@ -266,6 +271,8 @@ export interface ShowMediaConfig {
   introCues?: Record<string, IntroCueSheet>;
   /** Optional show logo artwork (the app renders its own wordmark when absent). */
   logo?: string | null;
+  /** 12 Dec: the Grand Finale narrations (intro, third place and champion per contestant) + their cue sheets. */
+  finaleNarration?: import('./finale').FinaleNarrationConfig;
 }
 
 export type ShowMediaSlot = 'openingTrailer' | 'hostEntrance' | 'introduce-alise' | 'introduce-keisha' | 'introduce-keira' | 'finaleTrailer' | 'hostPortrait';

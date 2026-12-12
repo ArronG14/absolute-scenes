@@ -265,7 +265,6 @@ export function bonnieAndClyde(s: ShowState): Record<string, { ids: [string, str
 export function computeRetro(s: ShowState, now: number, cfg: WholeShowConfig): RetroStat[] {
   // Director's Cut: these ten, in this order, genuine values only (zero is shown, never substituted) — plus, only if
   // any card of that colour was shown, Walking on Thin Ice (most yellows) and Early Bath (most reds), before the duration.
-  void cfg;
   const p = ensureProduction(s);
   const soc = s.social;
   const ev = (k: StatKind) => p.events.filter((e) => e.kind === k).length;
@@ -293,14 +292,24 @@ export function computeRetro(s: ShowState, now: number, cfg: WholeShowConfig): R
     const people = s.contestants.filter((c) => counts[c.id] === top).map((c) => ({ id: c.id, name: c.name, colour: c.colour, portrait: c.portrait }));
     return [{ id, value: String(top), label: `${title} · ${top === 1 ? `${colour} card` : `${colour} cards`}`, people }];
   };
+  // 12 Dec: genuine per-person breakdowns for the comparison graphics (only where the total is non-zero; never
+  // points, accuracy or anything that hints at the standings). The Host appears only if he genuinely features.
+  const people = [...s.contestants.map((c) => ({ id: c.id, name: c.name, colour: c.colour, portrait: c.portrait })), { id: HOST_ID, name: cfg.hostName, colour: HOST_COLOUR.id, portrait: hostPortraitOf(s, cfg) }];
+  const split = (count: (id: string) => number, host = false): RetroStat['split'] => {
+    const rows = people.filter((x) => x.id !== HOST_ID || host).map((x) => ({ ...x, value: count(x.id) })).filter((x) => x.id !== HOST_ID || x.value > 0);
+    return rows.some((x) => x.value > 0) ? rows : undefined;
+  };
+  const liveIncidents = (soc?.incidents ?? []).filter((i) => !i.voided);
+  const liveDetentions = (soc?.headmaster ?? []).filter((h) => !h.voided);
+  const withSplit = (st: RetroStat, sp: RetroStat['split']): RetroStat => (sp ? { ...st, split: sp } : st);
   return [
     { id: 'rounds', value: String(rounds), label: rounds === 1 ? 'round completed' : 'rounds completed' },
     { id: 'challenges', value: String(challenges), label: 'unique questions and challenges played' },
     { id: 'correct', value: String(ev('correct')), label: 'correct answers' },
-    { id: 'buzzes', value: String(ev('buzz')), label: 'accepted buzzes' },
-    { id: 'offences', value: String(offences), label: offences === 1 ? 'House Rule broken' : 'House Rules broken' },
-    { id: 'detentions', value: String(detentions), label: detentions === 1 ? 'Headmaster detention' : 'Headmaster detentions' },
-    { id: 'accusations', value: String(successful), label: successful === 1 ? 'successful accusation' : 'successful accusations' },
+    withSplit({ id: 'buzzes', value: String(ev('buzz')), label: 'accepted buzzes' }, split((id) => p.events.filter((e) => e.kind === 'buzz' && e.contestantId === id).length)),
+    withSplit({ id: 'offences', value: String(offences), label: offences === 1 ? 'House Rule broken' : 'House Rules broken' }, split((id) => liveIncidents.filter((i) => i.offenderId === id).length, true)),
+    withSplit({ id: 'detentions', value: String(detentions), label: detentions === 1 ? 'Headmaster detention' : 'Headmaster detentions' }, split((id) => liveDetentions.filter((h) => h.loserId === id).length)),
+    withSplit({ id: 'accusations', value: String(successful), label: successful === 1 ? 'successful accusation' : 'successful accusations' }, split((id) => cases.filter((k) => k.status === 'guilty' && k.reporterId === id).length)),
     { id: 'bounties', value: String(bounties), label: bounties === 1 ? 'bounty claimed' : 'bounties claimed' },
     { id: 'powers', value: String(powers), label: powers === 1 ? 'power activated' : 'powers activated' },
     ...cardStat('yellow', 'thinIce', 'Walking on Thin Ice'),

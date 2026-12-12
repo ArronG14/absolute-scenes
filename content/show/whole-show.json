@@ -3,7 +3,9 @@
   "hostFullName": "Arron Gill",
   "maxRules": 3,
   "bountyMax": 200,
-  "noHouseRuleAfter": ["blind-bet"],
+  "noHouseRuleAfter": [
+    "blind-bet"
+  ],
   "disabledGames": [
     "finish-that-lyric",
     "back-chat"
@@ -72,7 +74,212 @@
         "applause": 18
       }
     },
-    "logo": null
+    "logo": null,
+    "finaleNarration": {
+      "intro": "show/finale/bfqoty_finale_intro.mp3",
+      "third": {
+        "alise": "show/finale/bfqoty_3_alise.mp3",
+        "keisha": "show/finale/bfqoty_3_keisha.mp3",
+        "keira": "show/finale/bfqoty_3_keira.mp3"
+      },
+      "winner": {
+        "alise": "show/finale/bfqoty_winner_alise.mp3",
+        "keisha": "show/finale/bfqoty_winner_keisha.mp3",
+        "keira": "show/finale/bfqoty_winner_keira.mp3"
+      },
+      "cues": {
+        "_note": "12 Dec 2026: measured from the supplied recordings (10 ms energy analysis; no transcript available). Seconds from the start of each file. beats = phrase onsets; hush = the short word before the long pause (music drops out); name = ONSET of the spoken name (the visual reveal); nameEnd = end of the name; escalate = where the delivery steps up. Each recording has its own sheet.",
+        "intro": {
+          "duration": 48.43,
+          "beats": [
+            0.1,
+            3.35,
+            5.6,
+            7.83,
+            11.42,
+            15.53,
+            18.88,
+            25.49,
+            29.1,
+            32.21,
+            35.38,
+            39.02,
+            43.23,
+            45.32,
+            47.49
+          ],
+          "triptych": 18.88,
+          "escalate": 39.02
+        },
+        "third": {
+          "alise": {
+            "duration": 40.52,
+            "beats": [
+              0.06,
+              1.2,
+              3.57,
+              6.67,
+              9.17,
+              11.84,
+              16.8,
+              20.13,
+              27.47,
+              30.52,
+              33.29
+            ],
+            "hush": 36.42,
+            "name": 38.69,
+            "nameEnd": 39.85,
+            "escalate": 20.13
+          },
+          "keira": {
+            "duration": 39.47,
+            "beats": [
+              0.08,
+              1.24,
+              3.65,
+              6.86,
+              9.43,
+              12.34,
+              17.28,
+              20.85,
+              28.17,
+              30.91,
+              33.61
+            ],
+            "hush": 36.15,
+            "name": 38.38,
+            "nameEnd": 39.32,
+            "escalate": 20.85
+          },
+          "keisha": {
+            "duration": 41.25,
+            "beats": [
+              0.1,
+              1.2,
+              3.8,
+              7.02,
+              9.57,
+              12.4,
+              17.29,
+              20.68,
+              28.21,
+              31.33,
+              34.01
+            ],
+            "hush": 37.25,
+            "name": 39.95,
+            "nameEnd": 41.04,
+            "escalate": 20.68
+          }
+        },
+        "winner": {
+          "alise": {
+            "duration": 87.8,
+            "beats": [
+              0.18,
+              2.58,
+              5.18,
+              9.5,
+              14.35,
+              16.43,
+              17.43,
+              19.56,
+              22.23,
+              27.54,
+              30.21,
+              32.6,
+              37.27,
+              42.1,
+              44.91,
+              47.8,
+              53.12,
+              54.4,
+              56.17,
+              58.48,
+              60.62,
+              62.8,
+              68.98,
+              71.96,
+              77.73,
+              79.71
+            ],
+            "hush": 82.51,
+            "name": 86.05,
+            "nameEnd": 87.47,
+            "escalate": 56.17
+          },
+          "keira": {
+            "duration": 82.6,
+            "beats": [
+              0.13,
+              2.48,
+              5.0,
+              8.9,
+              13.43,
+              15.35,
+              16.28,
+              18.44,
+              21.03,
+              26.1,
+              28.83,
+              31.01,
+              35.55,
+              40.05,
+              42.51,
+              45.14,
+              50.33,
+              51.57,
+              53.16,
+              55.36,
+              57.43,
+              65.3,
+              68.33,
+              71.25,
+              72.29,
+              74.49,
+              76.32
+            ],
+            "hush": 79.41,
+            "name": 81.19,
+            "nameEnd": 82.37,
+            "escalate": 53.16
+          },
+          "keisha": {
+            "duration": 85.24,
+            "beats": [
+              0.13,
+              2.5,
+              5.27,
+              9.41,
+              14.07,
+              16.11,
+              17.02,
+              19.21,
+              21.83,
+              27.17,
+              29.66,
+              31.92,
+              36.34,
+              40.85,
+              43.17,
+              45.78,
+              51.08,
+              52.35,
+              54.38,
+              56.65,
+              58.64,
+              69.6,
+              75.17
+            ],
+            "hush": 79.53,
+            "name": 83.42,
+            "nameEnd": 84.96,
+            "escalate": 54.38
+          }
+        }
+      }
+    }
   },
   "intermission": {
     "musicSrc": null

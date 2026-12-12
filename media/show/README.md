@@ -11,7 +11,8 @@ These files live **in this folder** (`media/show/`). They are git-ignored (never
 | Keisha narration | `introduce-keisha.mp3` (byte-identical) | `Bfqoty_keisha.mp3` — **51.41 s** | Cues match | 2 s after Alise hands over. |
 | Keira narration | `introduce-keira.mp3` (byte-identical) | `Bfqoty_keira.mp3` — **55.80 s** | ⚠ see below | 2 s after Keisha hands over. |
 | Host entrance | `host-entrance.mp3` (byte-identical) | `Bfqoty_arron.mp3` — **85.63 s** | Cues match | When you tap **🎤 Start my introduction** (after Keira's Continue). |
-| Finale trailer | `finale-trailer.mp4` | **not supplied yet** | — | After the retrospective → CLACK → 2 s silence → bass impact. Missing → a ~7 s native beat, then the podium. |
+| Finale trailer | `finale-trailer.mp4` | **retired 12 Dec** | — | No longer played — the narrated Grand Finale replaced it (`docs/30-grand-finale.md`). |
+| Grand Finale narrations | `finale/bfqoty_finale_intro.mp3`, `finale/bfqoty_3_<alise\|keisha\|keira>.mp3`, `finale/bfqoty_winner_<…>.mp3` | supplied 12 Dec | per-file cue sheets in `whole-show.json → media.finaleNarration.cues` | Intro, third-place and champion announcements. Missing → a short native fallback. |
 | Logo artwork | (optional) `logo` in the config | **not supplied** | — | Not needed: the app draws its own logo (`src/client/components/ShowLogo.tsx`). |
 | Host portrait | (optional) `host.jpg` + `"hostPortrait": "show/host.jpg"` | not supplied | — | Centre of Arron's introduction card; without it a gold "AG" monogram is used. |
 

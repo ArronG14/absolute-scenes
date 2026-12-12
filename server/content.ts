@@ -71,7 +71,14 @@ const SLOT_LABELS: Record<string, string> = {
   'introduce-alise': 'Alise introduction (audio)',
   'introduce-keisha': 'Keisha introduction (audio)',
   'introduce-keira': 'Keira introduction (audio)',
-  finaleTrailer: 'Grand finale trailer (video)',
+  finaleTrailer: 'Grand finale trailer (video — retired 12 Dec, not played)',
+  'finale-intro': 'Grand Finale introduction (narration)',
+  'finale-third-alise': 'Third place: Alise (narration)',
+  'finale-third-keisha': 'Third place: Keisha (narration)',
+  'finale-third-keira': 'Third place: Keira (narration)',
+  'finale-winner-alise': 'Champion: Alise (narration)',
+  'finale-winner-keisha': 'Champion: Keisha (narration)',
+  'finale-winner-keira': 'Champion: Keira (narration)',
   hostPortrait: 'Host portrait (optional image)',
   logo: 'Show logo artwork (optional — the app draws its own logo)',
 };
@@ -84,6 +91,10 @@ export function showMediaStatus(mediaDir: string, whole: WholeShowConfig, showDi
     ['hostEntrance', m.hostEntrance],
     ...Object.entries(m.contestantIntros ?? {}).map(([id, src]) => [`introduce-${id}`, src] as [string, string]),
     ['finaleTrailer', m.finaleTrailer],
+    // 12 Dec: the Grand Finale narrations (intro, third place and champion for each contestant).
+    ['finale-intro', m.finaleNarration?.intro ?? null],
+    ...Object.entries(m.finaleNarration?.third ?? {}).map(([id, src]) => [`finale-third-${id}`, src] as [string, string]),
+    ...Object.entries(m.finaleNarration?.winner ?? {}).map(([id, src]) => [`finale-winner-${id}`, src] as [string, string]),
     ['hostPortrait', m.hostPortrait],
     ['logo', m.logo ?? null],
   ];

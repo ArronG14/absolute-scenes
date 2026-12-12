@@ -66,6 +66,9 @@ import { reachedChallenges } from './challenges';
 import { actGames, disabledGames, leaderboardGames, skipDisabled } from './lineup';
 import { bountyMax, wheelDemo, bountyView, effectViews, ensureChaos, finishWheel, hasUnused, openSpins, playerChaos, startWheel, stepEffects } from './chaos';
 import { seedSims, simSeats } from './sims';
+import type { PodiumEntry, ProductionState } from '../shared/production';
+import type { TvFinaleVoice } from '../shared/types';
+import { FALLBACK_CUES, FINALE_LEAD_MS, NIN, narrationTarget, stepSeconds } from '../shared/finale';
 import { allocateMissions, canPresent, defaultOnboarding, callMeeting, claimMission, closeMissions, declassified, ensureMissions, forceReady, missionStats, MISSIONS, onboardAction, pendingEvents, playerMissions, publicReadiness, readiness, secretTotals, settleSecret, stepMissions } from './missions';
 import { armMemory, memoryEligibility, currentChallenge, ensureMemory, memoryHost, playerMemory, stepChallenge, stepMemory, stepScenes, type MemoryEnv } from './memory';
 
@@ -88,6 +91,8 @@ export interface EngineEnv {
   random?: () => number;
   /** Phase 3.3: memory challenges fire by themselves (default true; browser tests switch it off). */
   memoryAuto?: boolean;
+  /** 12 Dec: which Grand Finale narration files are on the laptop (slot → present). Absent = none (native fallbacks). */
+  finaleAudio?: Record<string, boolean>;
 }
 
 export interface ViewExtras {
@@ -129,6 +134,25 @@ function withMissions(env: EngineEnv): SocialState {
 }
 
 /** Host actions that move the running order on (refused while a secret moment waits for the Host's decision). */
+
+/** 12 Dec: how long the host's next finale control holds (the narration, or its short native fallback, is playing). */
+function finaleHoldUntil(f: { podium: PodiumEntry[] }, step: string, env: EngineEnv, now: number): number | null {
+  const cfg = env.whole.media?.finaleNarration;
+  const has = (slot: string) => !!env.finaleAudio?.[slot];
+  if (step === 'intro') {
+    const cue = cfg?.intro && has('finale-intro') ? cfg.cues.intro : FALLBACK_CUES.intro;
+    return now + FINALE_LEAD_MS + stepSeconds(cue, 'intro') * 1000;
+  }
+  if (step === 'third' || step === 'champion') {
+    const which = step === 'third' ? 'third' : 'winner';
+    const id = narrationTarget(f.podium, which);
+    const cue = id && cfg?.[which][id] && cfg.cues[which][id] && has(`finale-${which}-${id}`) ? cfg.cues[which][id] : FALLBACK_CUES[which];
+    return now + FINALE_LEAD_MS + stepSeconds(cue, which) * 1000;
+  }
+  if (step === 'standings') return now + 6000;
+  return null;
+}
+
 const PROGRESS_ACTIONS = new Set(['show.introduceGame', 'show.introStage', 'show.demoStep', 'show.startGame', 'show.wheel', 'show.wheelOpen', 'show.wheelFinish', 'show.endRound', 'show.revealRound', 'show.roundRule', 'show.startAwards', 'show.endPractice', 'show.practice']);
 
 /**
@@ -834,7 +858,9 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
         settleSecret(s, now);
       }
       const tiebreak = null;
-      p.finale = { step: 'retro', at: now, startedAt: now, retro: computeRetro(s, now, env.whole), podium: computePodium(s, tiebreak), tiebreak, trailerEndedAt: null };
+      const retro = computeRetro(s, now, env.whole);
+      // 12 Dec: Night in Numbers runs by itself, then HOLDS for the host's "Begin the Grand Finale" (no trailer).
+      p.finale = { step: 'retro', at: now, startedAt: now, retro, podium: computePodium(s, tiebreak), tiebreak, trailerEndedAt: null, holdUntil: now + NIN.total(retro.length) };
       setPhase(s, 'finale', now);
       break;
     }
@@ -842,12 +868,44 @@ function hostActionInner(s: ShowState, action: ShowAction, env: EngineEnv): Acti
     case 'show.finaleStep': {
       const f = p.finale;
       if (s.phase !== 'finale' || !f) reject('The finale is not running');
-      const order = ['retro', 'podium', 'third', 'champion', 'standings'] as const;
-      if (order.indexOf(action.step) !== order.indexOf(f.step) + 1) reject('Out of order');
-      if (action.step === 'third') f.podium = computePodium(s, f.tiebreak); // final numbers, frozen from here
-      f.step = action.step;
+      // 12 Dec: retro → intro → third → champion → standings. 'podium' (older saves / old clients) = the intro's slot.
+      const order = ['retro', 'intro', 'third', 'champion', 'standings'] as const;
+      const step = action.step === 'podium' ? 'intro' : action.step;
+      const cur = f.step === 'podium' ? 'intro' : f.step;
+      if (order.indexOf(step) !== order.indexOf(cur) + 1) reject(order.indexOf(step) <= order.indexOf(cur) ? 'Already done' : 'Out of order');
+      // A narration / reveal is still playing: the desk holds; "Skip ahead" (force) is the recovery path.
+      if (!action.force && f.holdUntil && now < f.holdUntil) reject(`Still playing — ${Math.ceil((f.holdUntil - now) / 1000)} s to go (use Skip ahead if something is stuck)`);
+      if (step === 'third') f.podium = computePodium(s, f.tiebreak); // final numbers, frozen from here
+      f.step = step;
       f.at = now;
-      if (action.step === 'podium') f.trailerEndedAt ??= now;
+      f.holdUntil = finaleHoldUntil(f, step, env, now);
+      if (step === 'intro') f.trailerEndedAt ??= now;
+      break;
+    }
+
+    case 'show.rehearseFinale': {
+      // Rehearsal only: give the seated contestants scores that produce exactly this final order, then go to
+      // "all games done" (the awards are next). Real championship arithmetic does the ranking.
+      if (!env.rehearsal && !env.testMode) reject('Finale scenarios are only available in rehearsal mode');
+      const ids = s.contestants.map((c) => c.id);
+      if (!Array.isArray(action.order) || action.order.length !== ids.length || !ids.every((id) => action.order.includes(id))) reject('Seat all three contestants first, then pick the order');
+      setPhase(s, 'transition', now);
+      s.gameIndex = lineupNow.length;
+      s.game = null;
+      clearSecretPresentations(soc);
+      if (s.phase === 'practice' || soc.practice?.endedAt === null) endPractice(s, now);
+      soc.competitiveAt ??= now;
+      soc.freeze = null;
+      soc.paused = null;
+      p.declassified = null;
+      if (soc.missions) soc.missions.closedAt = null;
+      p.introsDone = true;
+      p.leaderboardDue = null;
+      p.awards = null;
+      p.finale = null;
+      s.ledger = [];
+      p.events = [];
+      p.adjustments = action.order.map((id, i) => ({ id: `rehearsal:finale:${id}`, contestantId: id, amount: 300 - i * 37, reason: 'Rehearsal finale scenario', at: now }));
       break;
     }
 
@@ -1319,6 +1377,39 @@ function missionMoment(o: Overlay | null, me: string) {
   return { kind: o.kind, stage: String(d.stage ?? ''), verdict: (d.verdict as string | null) ?? null, title: (d.title as string | undefined) ?? null, objective: (d.objective as string | undefined) ?? null, byName: by.name, accusedName: acc?.name ?? null, mine: by.id === me, againstMe: acc?.id === me };
 }
 
+
+/**
+ * 12 Dec: the Grand Finale narrations the TV may play now. The intro is public; a personalised recording (and
+ * its cue sheet, whose timings differ per person) is sent ONLY from the step that reveals that person, and only
+ * when the place is unambiguous. `preload` lists every configured file (all three of each, so it hints at nobody).
+ */
+function finaleVoiceView(f: NonNullable<ProductionState['finale']>, env: EngineEnv, extras: ViewExtras): TvFinaleVoice {
+  const cfg = env.whole.media?.finaleNarration;
+  const ref = (slot: string) => mediaRef(extras, slot);
+  const step = f.step === 'podium' ? 'intro' : f.step;
+  const pick = (which: 'third' | 'winner', from: string[]) => {
+    if (!from.includes(step)) return null;
+    const id = narrationTarget(f.podium, which);
+    if (!id || !cfg?.[which][id]) return null;
+    return { id, ...ref(`finale-${which}-${id}`), cue: cfg.cues[which][id] ?? null };
+  };
+  const all = cfg ? [cfg.intro ? 'finale-intro' : null, ...Object.keys(cfg.third).map((id) => `finale-third-${id}`), ...Object.keys(cfg.winner).map((id) => `finale-winner-${id}`)].filter((x): x is string => !!x) : [];
+  return {
+    leadMs: FINALE_LEAD_MS,
+    intro: cfg?.intro ? { ...ref('finale-intro'), cue: cfg.cues.intro } : null,
+    third: pick('third', ['third', 'champion', 'standings']),
+    winner: pick('winner', ['champion', 'standings']),
+    preload: all.map(ref).filter((r) => r.exists && r.src).map((r) => r.src!),
+  };
+}
+
+/** 12 Dec: the nominees shown before an award is opened — everyone eligible (the Host only for Most Wanted). */
+function awardNominees(s: ShowState, whole: WholeShowConfig, awardId: string) {
+  const list = s.contestants.map((c) => ({ id: c.id, name: c.name, colour: c.colour, portrait: c.portrait }));
+  if (awardId === 'most-wanted') list.push({ id: HOST_ID, name: whole.hostName, colour: HOST_COLOUR.id, portrait: hostPortraitOf(s, whole) });
+  return list;
+}
+
 const mediaRef = (extras: ViewExtras, slot: string) => {
   const m = extras.showMedia?.find((x) => x.slot === slot);
   return { src: m?.src ?? null, exists: !!m?.exists };
@@ -1530,9 +1621,9 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
           roundReplayAt: prod.roundReplayAt,
           intermissionReason: intermission ? ((intermission.data.reason as string | null) ?? null) : null,
           awards: aw && award
-            ? { index: aw.index, total: aw.list.length, at: aw.at, revealed: aw.revealed, revealAt: aw.revealAt, title: award.title, citation: award.citation, trophy: award.trophy, winners: aw.revealed ? award.winners : null, stat: aw.revealed ? award.stat : null }
+            ? { index: aw.index, total: aw.list.length, at: aw.at, revealed: aw.revealed, revealAt: aw.revealAt, id: award.id, title: award.title, citation: award.citation, trophy: award.trophy, winners: aw.revealed ? award.winners : null, stat: aw.revealed ? award.stat : null, nominees: awardNominees(state, env.whole, award.id) }
             : null,
-          finale: f ? { step: f.step, at: f.at, startedAt: f.startedAt, retro: f.retro, podium, trailerEndedAt: f.trailerEndedAt } : null,
+          finale: f ? { step: f.step, at: f.at, startedAt: f.startedAt, retro: f.retro, podium, trailerEndedAt: f.trailerEndedAt, holdUntil: f.holdUntil ?? null, voice: finaleVoiceView(f, env, extras) } : null,
           credits,
           readiness: Object.fromEntries(Object.entries(readiness(state)).map(([id, st]) => [id, publicReadiness(st)])),
           declassified: state.phase === 'declassified' && prod.declassified

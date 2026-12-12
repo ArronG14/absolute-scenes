@@ -67,7 +67,9 @@ export type ShowAction =
   | { type: 'show.revealAward' }
   | { type: 'show.nextAward' }
   | { type: 'show.startFinale' }
-  | { type: 'show.finaleStep'; step: 'podium' | 'third' | 'champion' | 'standings' }
+  | { type: 'show.finaleStep'; step: 'intro' | 'podium' | 'third' | 'champion' | 'standings'; force?: boolean }
+  /** Rehearsal only: scores that produce this exact final order (1st, 2nd, 3rd), then straight to "all games done". */
+  | { type: 'show.rehearseFinale'; order: string[] }
   | { type: 'show.tiebreak'; order: string[] | null }
   | { type: 'show.credits' }
   // Phase 3.3

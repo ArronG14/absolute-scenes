@@ -132,7 +132,7 @@ test('Director’s Cut: powers, forfeits, Buy Your Freedom, Resume, nine awards,
   // ---- The final awards (eight since The Wooden Spoon was removed; only the qualifying ones play).
   await act({ type: 'show.jumpToGame', gameIndex: lineupIndex('finish-that-lyric') + 1 });
   await clearAllTv(pad);
-  await primary(pad, /Start the awards/);
+  await primary(pad, /Begin the awards/);
   const want: Record<string, string> = { 'Most Wanted': 'most-wanted', 'The Worst Student': 'worst-student', 'Bonnie & Clyde': 'bonnie-clyde' };
   const shown: string[] = [];
   for (let i = 0; i < 12; i++) {
@@ -153,7 +153,7 @@ test('Director’s Cut: powers, forfeits, Buy Your Freedom, Resume, nine awards,
   await primary(pad, /DECLASSIFIED/);
   await expect(tv.getByTestId('tv-declassified')).toBeVisible();
   for (let i = 0; i < 4; i++) await pad.getByTestId('host-declassified-next').click();
-  // ---- Night in Numbers: exactly ten screens, then "And it all comes down to this".
+  // ---- Night in Numbers: exactly ten screens, then the held wall of numbers.
   await primary(pad, /night in numbers/i);
   const seen: string[] = [];
   for (let i = 0; i < 400 && seen.length < 10; i++) {
@@ -168,8 +168,9 @@ test('Director’s Cut: powers, forfeits, Buy Your Freedom, Resume, nine awards,
     await tv.waitForTimeout(150);
   }
   expect(seen).toEqual(['rounds', 'challenges', 'correct', 'buzzes', 'offences', 'detentions', 'accusations', 'bounties', 'powers', 'duration']);
-  await expect(tv.locator('[data-stage="comes-down"]')).toBeVisible({ timeout: 12_000 });
+  // 12 Dec: then the held "that was the night" wall, until the Host begins the Grand Finale.
+  await expect(tv.locator('[data-stage="retro-hold"]')).toBeVisible({ timeout: 12_000 });
   await settle(tv, 3300);
-  await shot(tv, '11-tv-comes-down-to-this');
+  await shot(tv, '11-tv-that-was-the-night');
   await show.close();
 });

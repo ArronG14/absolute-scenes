@@ -260,7 +260,7 @@ function TvScene({ view, client }: { view: TvView; client: ShowClient }) {
       scene = <TvFinale view={view} client={client} />;
       break;
     case 'credits':
-      scene = <TvCredits view={view} />;
+      scene = <TvCredits view={view} client={client} />;
       break;
     case 'wheel':
       scene = <TvWheel view={view} />;

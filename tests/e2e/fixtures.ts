@@ -420,3 +420,22 @@ export async function openForfeits(host: Page) {
   if ((await s.getAttribute('data-open')) !== 'yes') await host.getByTestId('host-forfeits-toggle').click();
   await expect(s).toHaveAttribute('data-open', 'yes');
 }
+
+/**
+ * 12 Dec Grand Finale: from Night in Numbers (running) through the narrated reveals to the credits. Each desk
+ * control holds while its narration (or, with no recordings, the short native fallback) plays.
+ */
+export async function runGrandFinale(tv: Page, host: Page, shot?: (page: Page, name: string) => Promise<void>) {
+  await expect(tv.locator('[data-stage="retro-hold"]')).toBeVisible({ timeout: 120_000 });
+  await shot?.(tv, 'finale-nin-hold');
+  const steps: [string, string][] = [['host-finale-intro', 'intro-hold'], ['host-reveal-third', 'contenders'], ['host-reveal-champion', 'champion'], ['host-final-standings', 'standings']];
+  for (const [id, held] of steps) {
+    await expect(host.getByTestId(id)).toBeEnabled({ timeout: 120_000 });
+    await host.getByTestId(id).click();
+    await expect(tv.locator(`[data-testid="tv-finale"][data-stage="${held}"]`)).toBeVisible({ timeout: 120_000 });
+    await shot?.(tv, `finale-${held}`);
+  }
+  await expect(host.getByTestId('host-credits')).toBeEnabled({ timeout: 20_000 });
+  await host.getByTestId('host-credits').click();
+  await expect(tv.getByTestId('tv-credits')).toBeVisible();
+}

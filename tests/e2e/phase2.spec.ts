@@ -2,7 +2,7 @@ import { expect, test, type Page } from './test';
 import { lineupIndex } from '../../src/config/show';
 import fs from 'node:fs';
 import { E2E_PIN } from '../../playwright.config';
-import { SCREEN_DIR, hostAct, hostBtn, jumpToGame, openShow, primary, type Show, settle } from './fixtures';
+import { SCREEN_DIR, hostAct, hostBtn, jumpToGame, openShow, primary, type Show, settle, runGrandFinale } from './fixtures';
 
 /**
  * Phase 2 production walkthrough: registration with real photo uploads →
@@ -221,7 +221,7 @@ test('Phase 2: the whole production, end to end', async ({ browser }) => {
   await hostAct(show, { type: 'show.jumpToGame', gameIndex: lineupIndex('finish-that-lyric') + 1 });
   await expect(tv.getByTestId('tv-transition-awards')).toBeVisible();
   await shot(tv, '33-tv-games-done');
-  await primary(pad, /Start the awards/);
+  await primary(pad, /Begin the awards/);
   for (let i = 0; i < 8; i++) {
     await expect(tv.getByTestId('tv-awards')).toBeVisible();
     await settle(tv, 1500);
@@ -245,34 +245,8 @@ test('Phase 2: the whole production, end to end', async ({ browser }) => {
   await expect(tv.locator('[data-stage="retro"]')).toBeVisible({ timeout: 6000 });
   await settle(tv, 1500);
   await shot(tv, '37-tv-retro-stat');
-  await expect(tv.locator('[data-stage="comes-down"]')).toBeVisible({ timeout: 90_000 });
-  await settle(tv, 3500);
-  await shot(tv, '38-tv-comes-down');
-  await expect(tv.locator('[data-stage="blackout"]')).toBeVisible({ timeout: 8000 });
-  await shot(tv, '39-tv-blackout');
-  await expect(tv.locator('[data-stage="trailer-fallback"]')).toBeVisible({ timeout: 8000 });
-  await settle(tv, 2500);
-  await shot(tv, '40-tv-trailer-fallback');
-  // The TV reports the (fallback) trailer's end itself → the podium, no host click.
-  await expect(tv.locator('[data-stage="podium"]')).toBeVisible({ timeout: 15_000 });
-  await settle(tv, 3500);
-  await shot(tv, '41-tv-podium');
-  await shot(pad, '41-ipad-podium');
-  await hostBtn(pad, 'host-reveal-third').click();
-  await settle(tv, 1500);
-  await shot(tv, '42-tv-third');
-  await hostBtn(pad, 'host-reveal-champion').click();
-  await settle(tv, 1200);
-  await shot(tv, '43-tv-champion-flip');
-  await expect(tv.locator('[data-stage="champion"]')).toBeVisible({ timeout: 6000 });
-  await settle(tv, 3500);
-  await shot(tv, '44-tv-champion');
-  await settle(tv, 3000);
-  await shot(tv, '45-tv-champion-later');
-  await hostBtn(pad, 'host-final-standings').click();
-  await settle(tv, 1500);
-  await shot(tv, '46-tv-standings');
-  await hostBtn(pad, 'host-credits').click();
+  // 12 Dec: Night in Numbers holds, then the narrated Grand Finale (no recordings here → the native fallback).
+  await runGrandFinale(tv, pad, (p, n) => shot(p, `38-${n}`));
   await settle(tv, 6000);
   await shot(tv, '47-tv-credits');
   await shot(A.page, '47-phone-end');

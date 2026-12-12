@@ -10,7 +10,8 @@ import { playCue, releaseStop, setBed, setMediaBed, setMix, stopAll } from '../a
 import { isRecent } from '../design/motion';
 import { mediaUrl } from '../media/clips';
 import { useServerNow, type ShowClient } from '../net/client';
-import { RETRO } from './finaleTiming';
+import { NIN } from '../../shared/finale';
+import { getFinaleStage, subscribeFinaleStage } from './finale/narration';
 import { getCeremonyStage, subscribeCeremonyStage } from './ceremonyStage';
 
 interface BedChoice {
@@ -75,6 +76,8 @@ export function chooseBed(view: TvView, now: number): BedChoice | null {
       return t < 9.5 ? { key: `victory-${at}`, name: 'victory', offset: t } : { key: 'introBed', name: 'introBed', gain: 0.55 };
     }
     case 'transition':
+      // 12 Dec: after the last game, the End of Games screen sets up the awards (a ceremonial bed, not the lobby loop).
+      if (!view.lineup[view.gameIndex]) return { key: 'end-of-games', name: 'awardsLoop', gain: 0.55 };
       return { key: 'lobby', name: 'lobbyLoop', gain: 0.8 };
     case 'awards':
       return { key: 'awards', name: 'awardsLoop' };
@@ -86,15 +89,28 @@ export function chooseBed(view: TvView, now: number): BedChoice | null {
       const f = p.finale;
       if (!f) return null;
       if (f.step === 'retro') {
+        // Night in Numbers: the retrospective score, entered part-way so its climax lands on the last chapter;
+        // then a low suspense bed while the wall holds for the Host.
         const t = sec(now, f.startedAt);
-        const total = RETRO.total(f.retro.length) / 1000;
-        if (t >= total) return null; // blackout → silence → trailer
-        // Start part-way in so the music's climax lands on "AND IT ALL COMES DOWN TO THIS".
-        return { key: `retro-${f.startedAt}`, name: 'retroMusic', offset: Math.max(0, RETRO.musicClimax - total) + t };
+        const total = NIN.total(f.retro.length) / 1000;
+        if (t >= total) return { key: 'nin-hold', name: 'podiumSuspense', gain: 0.45 };
+        return { key: `retro-${f.startedAt}`, name: 'retroMusic', offset: Math.max(0, 80 - total) + t };
       }
-      if (f.step === 'podium' || f.step === 'third') return { key: 'podium', name: 'podiumSuspense' };
-      if (f.step === 'champion') return { key: `champ-${f.at}`, name: 'championCrescendo', offset: sec(now, f.at) };
-      return { key: 'standings', name: 'awardsLoop', gain: 0.8 };
+      if (f.step === 'standings') return { key: 'standings', name: 'awardsLoop', gain: 0.8 };
+      // 12 Dec: the narrated steps follow the recording (published by the scene): silence in the lead-in, a bed
+      // under the announcer (ducked by the voice), a stronger one as the delivery escalates, NOTHING on the hush
+      // before the name, the celebration on the name, then a bed for the held composition.
+      const st = getFinaleStage();
+      const step = f.step === 'podium' ? 'intro' : f.step;
+      const prefix = step === 'champion' ? 'champ' : step;
+      if (!st || st.key !== `${prefix}-${f.at}`) return null;
+      const k = st.key;
+      const beds: Record<string, Partial<Record<string, BedChoice | null>>> = {
+        intro: { build: { key: `${k}-b`, name: 'ceremonyDrone', gain: 0.95 }, escalate: { key: `${k}-e`, name: 'ceremonyBuild4' }, hold: { key: 'finale-hold', name: 'podiumSuspense', gain: 0.6 } },
+        third: { build: { key: `${k}-b`, name: 'ceremonyBuild2' }, escalate: { key: `${k}-e`, name: 'ceremonyBuild4' }, reveal: { key: `${k}-r`, name: 'ceremonyCelebrate' }, hold: { key: 'contenders', name: 'podiumSuspense', gain: 0.7 } },
+        champion: { build: { key: `${k}-b`, name: 'ceremonyBuild3' }, escalate: { key: `${k}-e`, name: 'ceremonyBuild5' }, reveal: { key: `${k}-r`, name: 'championCrescendo' }, hold: { key: 'champion-hold', name: 'awardsLoop', gain: 0.9 } },
+      };
+      return beds[step]?.[st.stage] ?? null;
     }
     case 'credits':
       return { key: 'credits', name: 'creditsMusic' };
@@ -137,6 +153,7 @@ export function TvAudioDirector({ view, client }: { view: TvView; client: ShowCl
   // Re-evaluate immediately when the ceremony moves to a new musical stage (not just every 500 ms).
   const [, bump] = useState(0);
   useEffect(() => subscribeCeremonyStage(() => bump((n) => n + 1)), []);
+  useEffect(() => subscribeFinaleStage(() => bump((n) => n + 1)), []);
   const a = view.social?.audio;
   useEffect(() => {
     if (a) setMix({ master: a.master ?? 0.9, music: a.music, sfx: a.sfx, muted: !!a.muted });

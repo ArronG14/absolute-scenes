@@ -4,6 +4,7 @@
  * the Headmaster chalkboard, act title cards and "next up" transitions.
  * Each is host-paced; internal animation runs from server timestamps.
  */
+import { EndOfGames } from './finale/EndOfGames';
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { brand } from '../../config/brand';
@@ -299,17 +300,7 @@ export function TvTransition({ view }: { view: TvView }) {
   const next = view.lineup[view.gameIndex];
   const fresh = isRecent(view.production.phaseAt, view.serverNow, 5000);
   useShowCue('whooshUp', view.production.phaseAt, view.serverNow);
-  if (!next)
-    return (
-      <div style={{ ...full, background: INK }} data-testid="tv-transition-awards">
-        <Spotlights count={5} colour="rgba(247,205,104,0.18)" />
-        <Particles preset="gold" />
-        <div style={{ position: 'absolute', left: 0, right: 0, top: 300 }}>
-          <Big size={110} colour={CREAM} from="rise">That’s the games done.</Big>
-          <Big size={200} colour={GOLD} delay={0.4}>Now… the awards</Big>
-        </div>
-      </div>
-    );
+  if (!next) return <EndOfGames view={view} />;
   return (
     <div style={{ ...full, background: '#1d2340' }} data-testid="tv-transition">
       <Sunburst colour="rgba(255,255,255,0.05)" speed={50} />

@@ -106,6 +106,8 @@ const env = (): EngineEnv => ({
   whole: WHOLE,
   copy: COPY,
   random: () => crypto.randomInt(0, 1_000_000) / 1_000_000,
+  // 12 Dec: which finale narrations are on the laptop (missing ones get the short native fallback hold).
+  finaleAudio: Object.fromEntries(showMediaStatus(MEDIA_DIR, WHOLE, SHOW_MEDIA_DIR).filter((m) => m.slot.startsWith('finale-')).map((m) => [m.slot, m.exists])),
 });
 
 // ---------- Persistence ----------

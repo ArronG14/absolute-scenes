@@ -222,7 +222,7 @@ export interface HostProductionView {
   nowShowing: string;
   cue: string;
   upNext: string;
-  primary: { label: string; action: ShowAction; testid: string } | null;
+  primary: { label: string; action: ShowAction; testid: string; holdUntil?: number | null } | null;
   secondary: { label: string; action: ShowAction; testid: string }[];
   talkingPoints: string[];
   progress: { id: string; numeral: string; title: string; games: { index: number; code: string; title: string; done: boolean; current: boolean; implemented: boolean }[] }[];
@@ -271,6 +271,22 @@ export interface TvSocialView {
   toasts: { id: string; kind: 'freedom' | 'meetingPenalty' | 'cardPenalty'; at: number; data: Record<string, unknown> }[];
 }
 
+/** 12 Dec: a Grand Finale narration the TV may play (file + its own cue sheet). */
+export interface TvFinaleNarration {
+  src: string | null;
+  exists: boolean;
+  cue: import('./finale').FinaleCue | null;
+}
+
+/** 12 Dec: the finale narrations visible to the TV right now (personalised ones only from their reveal step). */
+export interface TvFinaleVoice {
+  leadMs: number;
+  intro: TvFinaleNarration | null;
+  third: (TvFinaleNarration & { id: string }) | null;
+  winner: (TvFinaleNarration & { id: string }) | null;
+  preload: string[];
+}
+
 /** TV production data for the current phase only (profiles only once revealed; podium masked until each reveal). */
 export interface TvProductionView {
   phaseAt: number;
@@ -289,8 +305,8 @@ export interface TvProductionView {
   gameIntro: GameIntroState | null;
   roundReplayAt: number | null;
   intermissionReason: string | null;
-  awards: { index: number; total: number; at: number; revealed: boolean; revealAt: number | null; title: string; citation: string; trophy: string; winners: AwardWinner[] | null; stat: string | null } | null;
-  finale: { step: FinaleStep; at: number; startedAt: number; retro: RetroStat[]; podium: (PodiumEntry | null)[]; trailerEndedAt: number | null } | null;
+  awards: { index: number; total: number; at: number; revealed: boolean; revealAt: number | null; id: string; title: string; citation: string; trophy: string; winners: AwardWinner[] | null; stat: string | null; nominees: AwardWinner[] } | null;
+  finale: { step: FinaleStep; at: number; startedAt: number; retro: RetroStat[]; podium: (PodiumEntry | null)[]; trailerEndedAt: number | null; holdUntil: number | null; voice: TvFinaleVoice } | null;
   credits: { at: number; contestants: { name: string; colour: string }[] } | null;
   /** Phase 3.3: public readiness per seat (never the onboarding detail). */
   readiness: Record<string, 'joining' | 'gettingReady' | 'ready'>;

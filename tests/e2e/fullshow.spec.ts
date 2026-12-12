@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './test';
 import fs from 'node:fs';
-import { bbPredictAndStart, finishRound, hostAct, hostBtn, openShow, primary, runCeremony, type Show, settle, specSkipHostAndFinish, specSpinAndStart } from './fixtures';
+import { bbPredictAndStart, finishRound, hostAct, hostBtn, openShow, primary, runCeremony, type Show, settle, specSkipHostAndFinish, specSpinAndStart, runGrandFinale } from './fixtures';
 import { spawnServer, waitHealthy, wport, wdir } from './server';
 
 /**
@@ -308,7 +308,7 @@ test('Phase 4.1 natural full show: ten rounds, every wheel spun, no optional soc
   await finishRound(host);
 
   // ---- Nobody used an optional feature: the awards still run (or skip cleanly), DECLASSIFIED shows twelve incomplete missions.
-  await primary(host, /Start the awards/);
+  await primary(host, /Begin the awards/);
   const desk = host.locator('.desk-primary');
   await expect(desk).toHaveText(/Reveal|DECLASSIFIED/); // DECLASSIFIED at once if no award qualified
   let previous: string | null = null;
@@ -336,13 +336,7 @@ test('Phase 4.1 natural full show: ten rounds, every wheel spun, no optional soc
   await host.getByTestId('host-declassified-next').click();
   await primary(host, /night in numbers/i);
   await expect(tv.locator('[data-stage="retro"]')).toBeVisible({ timeout: 10_000 });
-  await expect(tv.locator('[data-stage="podium"]')).toBeVisible({ timeout: 120_000 });
-  await hostBtn(host, 'host-reveal-third').click();
-  await hostBtn(host, 'host-reveal-champion').click();
-  await expect(tv.locator('[data-stage="champion"]')).toBeVisible({ timeout: 8000 });
-  await hostBtn(host, 'host-final-standings').click();
-  await hostBtn(host, 'host-credits').click();
-  await expect(tv.getByTestId('tv-credits')).toBeVisible();
+  await runGrandFinale(tv, host);
   await settle(tv, 3000);
   await shot(tv, '04-tv-credits');
   // No optional social activity happened all night.

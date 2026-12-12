@@ -302,24 +302,19 @@ test('Phase 2.1: contestant-led opening ceremony, three phones, no host action u
     await shot(tv, '15-tv-live-welcome');
     await shot(pad, '09-ipad-welcome');
 
-    // ---- Finale trailer path (supplied video if decodable, else the native fallback) → podium, no host click.
+    // ---- 12 Dec: the finale trailer is retired — Night in Numbers holds, then the Host begins the narrated finale.
     await hostAct(show, { type: 'show.jumpToGame', gameIndex: lineupIndex('finish-that-lyric') + 1 });
     await expect(tv.getByTestId('tv-transition-awards')).toBeVisible();
-    await primary(pad, /Start the awards/);
+    await primary(pad, /Begin the awards/);
     for (let i = 0; i < 8 && (await pad.getByTestId('host-reveal-award').isVisible()); i++) {
       await pad.getByTestId('host-reveal-award').click();
       if (!(await pad.getByTestId('host-next-award').isVisible())) break;
       await pad.getByTestId('host-next-award').click();
     }
     await pad.getByTestId('host-start-finale').click();
-    const hasTrailer = fs.existsSync(path.join(MEDIA, 'finale-trailer.mp4'));
-    await expect(tv.locator('[data-stage="trailer"], [data-stage="trailer-fallback"]').first()).toBeVisible({ timeout: 90_000 });
-    if (hasTrailer && (await tv.locator('[data-stage="trailer"] video').count())) {
-      await settle(tv, 1000);
-      await shot(tv, '16-tv-finale-trailer');
-    }
-    // The TV reports the trailer's end itself → the concealed podium, no host click, no winner leaked.
-    await expect(tv.locator('[data-stage="podium"]')).toBeVisible({ timeout: 30_000 });
+    await expect(tv.getByTestId('tv-finale')).toHaveAttribute('data-stage', 'retro-intro');
+    await hostAct(show, { type: 'show.finaleStep', step: 'intro', force: true });
+    await expect(tv.locator('[data-stage="intro-lead"], [data-stage="intro"]').first()).toBeVisible({ timeout: 10_000 });
   } finally {
     await show?.close();
     kill9(server);

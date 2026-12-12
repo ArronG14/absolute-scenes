@@ -7,7 +7,7 @@ import { ConnectionBanner } from '../components/ConnectionBanner';
 import { PinGate } from '../components/PinGate';
 import { useWakeLock } from '../components/useWakeLock';
 import { CLIENT_GAMES } from '../games/registry';
-import { useShowClient, type ConnStatus, type ShowClient } from '../net/client';
+import { useServerNow, useShowClient, type ConnStatus, type ShowClient } from '../net/client';
 import './host.css';
 import { PersonRow, ReasonPicker, useAction, usePref } from './shared';
 import { CaseVerdicts, ChaosPanel, HeadmasterFlow, PointsAdjust, RuleBreakFlow, RuleProposals } from './ChaosPanel';
@@ -147,6 +147,10 @@ function HostDock({ view, client, dock, chaos, onChaos, sheet, onSheet }: { view
   const cardsTitle = s.cardsOpen ? undefined : 'Cards can be shown once Game 01 starts';
   // The TV is holding an announcement: Clear TV (or Resume) IS the primary — give it the TV treatment.
   const tvHold = p?.testid === 'host-overlay-continue';
+  // 12 Dec: a finale narration is playing — the next control waits (dimmed, with a countdown); "Skip ahead" is on the desk.
+  const now = useServerNow(client, 500);
+  const waitS = p?.holdUntil ? Math.ceil((p.holdUntil - now) / 1000) : 0;
+  const holding = waitS > 0;
   const admin = (
     <div className="dock-admin" data-testid="host-dock-admin">
       <button className="thumb-btn thumb-rb" data-testid="host-fab-rule-break" aria-pressed={sheet === 'rb'} disabled={!s.rules.length} onClick={() => onSheet('rb')}>🚨<span>Rule break</span></button>
@@ -163,11 +167,12 @@ function HostDock({ view, client, dock, chaos, onChaos, sheet, onSheet }: { view
         <button
           className={`btn btn-primary desk-primary thumb-primary ${p.testid === 'host-start-my-intro' ? 'desk-primary-hero' : ''} ${tvHold ? 'thumb-primary-tv' : ''}`}
           data-testid={p.testid}
-          disabled={act.busy}
+          disabled={act.busy || holding}
           aria-busy={act.busy}
+          data-holding={holding || undefined}
           onClick={() => act.run(p.action)}
         >
-          {act.busy && p.testid === 'host-start-my-intro' ? 'Starting… ⏳' : p.label}
+          {act.busy && p.testid === 'host-start-my-intro' ? 'Starting… ⏳' : holding ? `⏳ Playing — ${waitS}s · then ${p.label.replace(/ ▶$/, '')}` : p.label}
         </button>
       )}
       {act.err && <div className="error-text thumb-err" role="alert">{act.err}</div>}
@@ -399,6 +404,22 @@ function RehearsalBanner({ view, client }: { view: HostView; client: ShowClient 
             </button>
           </>
         )}
+        {registered && view.contestants.length === 3 && (
+          <select
+            className="field"
+            data-testid="host-finale-scenario"
+            value=""
+            title="12 Dec: rehearse the closing ceremony — sets scores giving this exact final order, then goes to “all games done”"
+            disabled={act.busy}
+            onChange={(e) => e.target.value && void act.run({ type: 'show.rehearseFinale', order: e.target.value.split(',') })}
+            style={{ width: 'auto', minHeight: 36, padding: '2px 8px', fontSize: 15 }}
+          >
+            <option value="">🏆 Finale scenario…</option>
+            {permutations(view.contestants.map((c) => c.id)).map((o) => (
+              <option key={o.join()} value={o.join()}>{o.map((id, i) => `${view.production.roster.find((r) => r.id === id)?.actualName ?? id} ${['1st', '2nd', '3rd'][i]}`).join(' · ')}</option>
+            ))}
+          </select>
+        )}
         {['actTitle', 'gameIntro', 'game', 'roundEnd', 'transition', 'wheel', 'practice'].includes(view.phase) && (view.sim?.seated.length ?? 0) > 0 && (
           <>
             <button className="btn btn-small" data-testid="host-sim-claim" disabled={act.busy} title="A simulated seat claims one of its secret missions" onClick={() => act.run({ type: 'show.simMission', kind: 'claim' })}>🤖 Sim claim</button>
@@ -601,3 +622,8 @@ function MoreDrawer({ view, client }: { view: HostView; client: ShowClient }) {
   );
 }
 
+/** Every ordering of a short list (the finale scenarios: 3 contestants → 6 orders). */
+function permutations<T>(xs: T[]): T[][] {
+  if (xs.length <= 1) return [xs];
+  return xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((rest) => [x, ...rest]));
+}

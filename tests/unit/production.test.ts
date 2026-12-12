@@ -322,20 +322,25 @@ describe('Awards from genuine statistics (Phase 2 §7)', () => {
     expect(f.retro.map((r) => r.id)).toEqual(['rounds', 'challenges', 'correct', 'buzzes', 'offences', 'detentions', 'accusations', 'bounties', 'powers', 'duration']);
     expect(f.retro.find((r) => r.id === 'detentions')).toMatchObject({ value: '1' });
     expect(f.retro.find((r) => r.id === 'rounds')).toMatchObject({ value: '0' });
-    expect(JSON.stringify(f.retro)).not.toMatch(/Kiki|Lisey|K-Dawg|alise|keisha|keira/); // no standings, no names
+    // No standings: names appear only in the genuine per-person comparison splits (never points).
+    expect(JSON.stringify(f.retro.map(({ split, people, ...r }) => (void split, void people, r)))).not.toMatch(/Kiki|Lisey|K-Dawg|alise|keisha|keira/);
+    expect(f.retro.find((r) => r.id === 'detentions')!.split!.map((x) => [x.name, x.value])).toEqual([['Lisey', 0], ['K-Dawg', 0], ['Kiki', 1]]);
     expect(t.host().production.ties).toMatch(/tied for 1st/);
     expect(() => t.h.host({ type: 'show.tiebreak', order: [t.d, t.a, t.b] })).toThrow(/same score/);
     t.h.host({ type: 'show.tiebreak', order: [t.b, t.a, t.d] });
-    t.h.state = tvAction(t.h.state, { type: 'tv.mediaEnded', slot: 'finaleTrailer', startedAt: f.startedAt }, { now: t.h.now, modules: {}, token: () => 'x', code: () => 'c', whole: wholeShow }).state;
-    expect(t.h.state.production!.finale!.step).toBe('podium');
+    // 12 Dec: Night in Numbers holds for the Host (no trailer); then the narrated introduction.
+    expect(() => t.h.host({ type: 'show.finaleStep', step: 'intro' })).toThrow(/Still playing/);
+    t.h.advance(f.holdUntil! - t.h.now + 1);
+    t.h.host({ type: 'show.finaleStep', step: 'intro' });
+    expect(t.h.state.production!.finale!.step).toBe('intro');
     expect(t.tv().production.finale.podium).toEqual([null, null, null]);
-    t.h.host({ type: 'show.finaleStep', step: 'third' });
+    t.h.host({ type: 'show.finaleStep', step: 'third', force: true });
     expect(t.tv().production.finale.podium.map((p: { name: string } | null) => p?.name ?? null)).toEqual([null, null, 'Kiki']);
     expect(() => t.h.host({ type: 'show.tiebreak', order: null })).toThrow(/already been revealed/);
-    t.h.host({ type: 'show.finaleStep', step: 'champion' });
+    t.h.host({ type: 'show.finaleStep', step: 'champion', force: true });
     expect(t.tv().production.finale.podium.map((p: { name: string; rank: number }) => [p.name, p.rank])).toEqual([['K-Dawg', 1], ['Lisey', 2], ['Kiki', 3]]);
     expect(computePodium(t.h.state, null).map((p) => p.rank)).toEqual([1, 1, 3]); // unresolved = joint
-    t.h.host({ type: 'show.finaleStep', step: 'standings' });
+    t.h.host({ type: 'show.finaleStep', step: 'standings', force: true });
     t.h.host({ type: 'show.credits' });
     expect(t.tv().production.credits.contestants.map((c: { name: string }) => c.name)).toEqual(['Lisey', 'K-Dawg', 'Kiki']);
   });

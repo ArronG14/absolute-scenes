@@ -14,6 +14,8 @@ import { actGames, leaderboardGames } from './lineup';
 import { WHEEL_POWERS } from '../shared/chaos';
 import { HOST_ID } from '../shared/social';
 import { readiness } from './missions';
+import { computePodium } from './production';
+import { narrationTarget } from '../shared/finale';
 const POWER_COUNT = WHEEL_POWERS.length;
 const POWER_WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'][POWER_COUNT] ?? String(POWER_COUNT);
 
@@ -22,7 +24,8 @@ export interface ProductionCopy {
   games: Record<string, { tagline: string; talkingPoints: string[] }>;
 }
 
-type Btn = { label: string; action: ShowAction; testid: string };
+/** `holdUntil` (server time): the desk shows the button dimmed with a countdown until then (a narration is playing). */
+type Btn = { label: string; action: ShowAction; testid: string; holdUntil?: number | null };
 
 const OVERLAY_NAMES: Record<string, string> = {
   cardsIntro: 'the Host’s Disciplinary Powers',
@@ -322,7 +325,7 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
       if (!entry) {
         cueText = cue('awardsReady');
         upNext = 'The awards ceremony';
-        primary = btn('Start the awards ▶', { type: 'show.startAwards' }, 'host-start-awards');
+        primary = btn('🏆 Begin the awards ▶', { type: 'show.startAwards' }, 'host-start-awards');
       } else if (!entry.implemented) {
         cueText = cue('parked', { game: gName });
         upNext = lineup[s.gameIndex + 1] ? `Game ${lineup[s.gameIndex + 1].code}` : 'The awards ceremony';
@@ -348,7 +351,7 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
       if (!a || !cur) {
         nowShowing = 'Awards (none qualified)';
         primary = btn('🗂 DECLASSIFIED ▶', { type: 'show.declassified' }, 'host-declassified');
-        secondary.push(btn('Skip DECLASSIFIED → the Grand Finale', { type: 'show.startFinale' }, 'host-start-finale'));
+        secondary.push(btn('Skip DECLASSIFIED → Night in Numbers', { type: 'show.startFinale' }, 'host-start-finale'));
         upNext = 'DECLASSIFIED: the secret missions';
         break;
       }
@@ -365,7 +368,7 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
         cueText = 'The last award is done. Next: DECLASSIFIED — every secret mission revealed.';
         upNext = 'DECLASSIFIED: the secret missions';
         primary = btn('🗂 DECLASSIFIED ▶', { type: 'show.declassified' }, 'host-declassified');
-        secondary.push(btn('Skip DECLASSIFIED → the Grand Finale', { type: 'show.startFinale' }, 'host-start-finale'));
+        secondary.push(btn('Skip DECLASSIFIED → Night in Numbers', { type: 'show.startFinale' }, 'host-start-finale'));
       }
       break;
     }
@@ -380,29 +383,35 @@ export function deskFor(s: ShowState, env: EngineEnv, lineup: LineupView[], safe
         upNext = step < n ? `${who(step)}’s dossier` : 'The secret points';
         primary = btn(step === 0 ? `Open ${who(0)}’s dossier ▶` : step < n ? `Next: ${who(step)} ▶` : 'The secret points ▶', { type: 'show.declassifiedStep', step: step + 1 }, 'host-declassified-next');
       } else {
-        upNext = 'The night in numbers → the Grand Finale';
-        primary = btn('The night in numbers ▶', { type: 'show.startFinale' }, 'host-start-finale');
+        upNext = 'Night in Numbers → the Grand Finale';
+        primary = btn('📊 Begin Night in Numbers ▶', { type: 'show.startFinale' }, 'host-start-finale');
       }
       if (step > 0) secondary.push(btn('◀ Back', { type: 'show.declassifiedStep', step: step - 1 }, 'host-declassified-back'));
       break;
     }
     case 'finale': {
+      // 12 Dec: every major moment is the host's call; each control holds while its narration plays
+      // ("Skip ahead" is the recovery if audio or an animation gets stuck).
       const f = p.finale!;
-      const steps: Record<string, [string, string, Btn | null]> = {
-        retro: ['The night in numbers → blackout → finale trailer', cue('finaleRunning'), null],
-        podium: ['The podium (hidden)', cue('podium'), btn('Reveal third place ▶', { type: 'show.finaleStep', step: 'third' }, 'host-reveal-third')],
-        third: ['Third place revealed', cue('third'), btn('Reveal the champion ▶', { type: 'show.finaleStep', step: 'champion' }, 'host-reveal-champion')],
-        champion: ['THE CHAMPION', cue('champion'), btn('Final standings ▶', { type: 'show.finaleStep', step: 'standings' }, 'host-final-standings')],
-        standings: ['Final standings', cue('standings'), btn('Roll the credits ▶', { type: 'show.credits' }, 'host-credits')],
+      const step = f.step === 'podium' ? 'intro' : f.step;
+      const hold = (b: Btn): Btn => ({ ...b, holdUntil: f.holdUntil ?? null });
+      const podiumNow = computePodium(s, f.tiebreak);
+      const tieWarn = (which: 'third' | 'winner') => (narrationTarget(podiumNow, which) ? '' : ' ⚠ That place is TIED — resolve the tie-break below first, or this reveal plays without its narration.');
+      const steps: Record<string, [string, string, Btn | null, string]> = {
+        retro: ['Night in Numbers', cue('finaleRunning') || 'The night in numbers plays by itself, then holds. Talk it through — then begin the Grand Finale.', hold(btn('👑 Begin the Grand Finale ▶', { type: 'show.finaleStep', step: 'intro' }, 'host-finale-intro')), 'The Grand Finale introduction'],
+        intro: ['The Grand Finale — introduction', (cue('podium') || 'The announcer opens the Grand Finale. When it holds, build it up — then reveal third place.') + tieWarn('third'), hold(btn('🥉 Reveal third place ▶', { type: 'show.finaleStep', step: 'third' }, 'host-reveal-third')), 'Third place'],
+        third: ['Third place → two contenders remain', (cue('third') || 'Celebrate third place. Two contenders remain — milk it, then crown the champion.') + tieWarn('winner'), hold(btn('🏆 Crown the champion ▶', { type: 'show.finaleStep', step: 'champion' }, 'host-reveal-champion')), 'THE CHAMPION'],
+        champion: ['THE CHAMPION', cue('champion') || 'Let it land. Champion first, runner-up alongside.', hold(btn('📊 Final standings ▶', { type: 'show.finaleStep', step: 'standings' }, 'host-final-standings')), 'Final standings'],
+        standings: ['Final standings', cue('standings') || 'All three, their places and their scores. Take your time.', btn('🎬 Roll the credits ▶', { type: 'show.credits' }, 'host-credits'), 'Closing credits'],
       };
-      [nowShowing, cueText, primary] = steps[f.step];
-      upNext = f.step === 'standings' ? 'Closing credits' : f.step === 'retro' ? 'The podium (automatic after the trailer)' : 'Next reveal';
-      if (f.step === 'retro') secondary.push(btn('Skip to the podium', { type: 'show.finaleStep', step: 'podium' }, 'host-skip-to-podium'));
+      [nowShowing, cueText, primary, upNext] = steps[step];
+      const next = primary?.action.type === 'show.finaleStep' ? primary.action.step : null;
+      if (next) secondary.push(btn('⏭ Skip ahead (narration or animation stuck)', { type: 'show.finaleStep', step: next, force: true }, 'host-finale-skip'));
       break;
     }
     case 'credits':
       nowShowing = 'Closing credits';
-      cueText = cue('credits');
+      cueText = cue('credits') || 'The credits roll, then hold on the sign-off. Nothing closes until you do.';
       upNext = '—';
       break;
   }

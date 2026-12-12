@@ -143,12 +143,17 @@ test('Perfect Timing: reaction bonus, hidden stopwatches, Act II targets, both H
   await expect(tv.getByTestId('pt-tv-status')).not.toContainText('All locked in'); // the Host hasn't locked yet
   await shot(host, '12b-host-own-stopwatch');
   await hostRun(1300);
-  await expect(tv.getByTestId('pt-clock-host')).toContainText('Locked');
+  await expect(tv.getByTestId('pt-host-locked')).toBeVisible();
+  await expect(tv.getByTestId('pt-clock-host-readout')).toHaveText('?.??'); // his result stays hidden until the reveal
   await expect(tv.getByTestId('pt-tv-status')).toContainText('All locked in');
   await shot(tv, '13-tv-all-locked');
   await ipadShot('02-all-locked');
   expect(await host.locator('main').innerText()).not.toMatch(/\d\.\d\d s/); // no measurement on the iPad before the reveal
   await hostBtn(host, 'host-pt-reveal').click();
+  // The Host's benchmark shows at once — his final time and accuracy — while the contestants still count up.
+  await expect(tv.getByTestId('pt-diff-host')).toBeVisible({ timeout: 1500 });
+  await expect(tv.getByTestId('pt-clock-host-readout')).toHaveText(/^\d+\.\d+$/);
+  await expect(tv.getByTestId('pt-diff-Lisey')).toHaveCount(0);
   await settle(tv, 3800);
   await shot(tv, '14-tv-reveal-counting');
   for (const n of ['Lisey', 'K-Dawg', 'Kiki', 'host']) await expect(tv.getByTestId(`pt-diff-${n}`)).toBeVisible({ timeout: 12_000 });

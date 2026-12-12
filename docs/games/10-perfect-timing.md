@@ -921,6 +921,7 @@ Make it memorable.
 
 ## Final amendment — Beat the Host (11 Dec 2026)
 - [x] The Host plays Fastest Finger (main) and all seven stopwatch challenges from his desk; +5 to every contestant strictly better than his valid result; invalid/missing/skipped → no bonus; ordinary scoring unchanged (unit + chromium e2e). See `docs/28-final-production-amendments.md` §5. Max individual round score is now 200 (160 + 40).
+- [x] (12 Dec, presentation only) The Host's TV timer is a **digital chronometer** in his turquoise (benchmark, "Not scored"), centred above the three unchanged analogue stopwatches; "?.??" until the reveal, then his final time and accuracy show **at once** — he never joins the count-up; beaten/unbeaten and the +5 stamps keep their moments. The rules ready card's footnote explains Beat the Host ("his score doesn't count") (chromium + webkit e2e).
 
 ## Implementation status (living section — 10 Dec 2026)
 

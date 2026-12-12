@@ -523,7 +523,16 @@ function SwOpen({ g, c, person }: { g: G; c: PtPublicChallenge; person: (id: str
   return (
     <>
       <TargetStrip c={c} person={person} />
-      {hostPlays && <HostClock who={person('host')} ms={0} span={span} target={c.targetMs} readout="?.??" stamp={c.hostLocked ? <Stamp text="🔒 Locked" colour={PT.ink} size={30} /> : null} />}
+      {hostPlays && (
+        <HostClock
+          who={person('host')}
+          ms={0}
+          span={span}
+          target={c.targetMs}
+          readout="?.??"
+          below={c.hostLocked ? <motion.div data-testid="pt-host-locked" initial={{ scale: 2, opacity: 0, rotate: -12 }} animate={{ scale: 1, opacity: 1, rotate: -5 }} transition={spring.slam} className="display" style={{ display: 'inline-block', fontSize: 38, textTransform: 'uppercase', background: HOST_COLOUR.hex, color: HOST_COLOUR.ink, border: `5px solid ${INK}`, boxShadow: `6px 6px 0 ${INK}`, padding: '2px 16px 6px' }}>🔒 Locked</motion.div> : null}
+        />
+      )}
       <Clocks ids={g.players} compact={hostPlays} render={(id) => {
         const who = person(id);
         return (
@@ -555,26 +564,81 @@ function Clocks({ ids, render, compact }: { ids: string[]; render: (id: string, 
   return compact ? <div style={{ position: 'absolute', left: 0, top: 0, width: 1920, height: 1080, transform: 'translateY(178px) scale(0.75)', transformOrigin: '960px 270px' }}>{row}</div> : row;
 }
 
-/** Beat the Host: the Host's own stopwatch — smaller, centred above the row, in his colour and clearly a benchmark. */
+/**
+ * Beat the Host: the Host's own timer is a DIGITAL chronometer (never a fourth
+ * analogue stopwatch) so he reads as the benchmark, not a contestant — a
+ * turquoise case, an ink LCD with turquoise segment digits over ghost "8"s, and
+ * a progress rail with the target marked. Centred above the row of three.
+ */
 function HostClock({ who, ms, span, target, readout, stamp, below, highlight, dim }: { who: Who; ms: number; span: number; target: number; readout: string; stamp?: ReactNode; below?: ReactNode; highlight?: boolean; dim?: boolean }) {
+  const W = 400;
   return (
-    <div data-testid="pt-host-clock" style={{ position: 'absolute', left: 960 - 90, top: 246, width: 180 }}>
-      <Stopwatch hex={HOST_COLOUR.hex} ms={ms} span={span} target={target} readout={readout} size={180} stamp={stamp} highlight={highlight} dim={dim} testid="pt-clock-host" />
-      <div style={{ position: 'absolute', right: 200, top: 40, display: 'flex', alignItems: 'center', gap: 14, whiteSpace: 'nowrap' }}>
+    <div data-testid="pt-host-clock" style={{ position: 'absolute', left: 960 - W / 2, top: 236, width: W }}>
+      <Chronometer ms={ms} span={span} target={target} readout={readout} width={W} stamp={stamp} highlight={highlight} dim={dim} testid="pt-clock-host" />
+      <div style={{ position: 'absolute', right: W + 26, top: 34, display: 'flex', alignItems: 'center', gap: 14, whiteSpace: 'nowrap' }}>
         <div style={{ textAlign: 'right' }}>
           <div className="display" style={{ fontSize: 46, textTransform: 'uppercase', color: HOST_COLOUR.hex, textShadow: inkOutline(2.5, INK, 5), lineHeight: 1 }}>The Host</div>
           <div className="display" style={{ fontSize: 24, textTransform: 'uppercase', color: PT.face, background: INK, padding: '2px 10px 4px', marginTop: 6, display: 'inline-block' }}>The benchmark · beat him for +5</div>
         </div>
         <Portrait src={who.portrait} name={who.name} colour={HOST_COLOUR.id} size={96} border={5} shadow={false} />
       </div>
-      {below && <div style={{ position: 'absolute', left: 200, top: 60, whiteSpace: 'nowrap' }}>{below}</div>}
+      {below && <div style={{ position: 'absolute', left: W + 26, top: 44, whiteSpace: 'nowrap' }}>{below}</div>}
     </div>
+  );
+}
+
+/** The ghost segments behind an LCD readout: every digit (or "?") becomes an unlit 8. */
+const ghostOf = (text: string) => (text === '—' ? '8.88' : text.replace(/[0-9?]/g, '8'));
+
+/** LCD text in fixed-width cells, so the lit digits sit exactly over their ghost 8s. */
+function LcdCells({ text }: { text: string }) {
+  return (
+    <>
+      {[...text].map((ch, i) => (
+        <span key={i} style={{ display: 'inline-block', width: ch === '.' || ch === ',' ? '0.28em' : ch === '—' ? '1.6em' : '0.58em', textAlign: 'center' }}>{ch}</span>
+      ))}
+    </>
+  );
+}
+
+/** The Host's digital chronometer: turquoise case, pushers, ink LCD, target rail. */
+function Chronometer({ ms, span, target, readout, width, stamp, highlight, dim, testid }: { ms: number; span: number; target: number; readout: string; width: number; stamp?: ReactNode; highlight?: boolean; dim?: boolean; testid?: string }) {
+  const T = HOST_COLOUR.hex;
+  const frac = (v: number) => `${(Math.min(v, span) / span) * 100}%`;
+  const blank = readout === '—';
+  return (
+    <motion.div data-testid={testid} animate={{ scale: highlight ? 1.06 : 1, opacity: dim ? 0.5 : 1 }} transition={spring.soft} style={{ position: 'relative', width, paddingTop: 16 }}>
+      {/* pushers */}
+      <div style={{ position: 'absolute', left: 54, top: 0, width: 58, height: 22, background: PT.steel, border: `4px solid ${INK}`, borderBottom: 'none', borderRadius: '6px 6px 0 0' }} />
+      <div style={{ position: 'absolute', right: 54, top: 0, width: 58, height: 22, background: PT.orange, border: `4px solid ${INK}`, borderBottom: 'none', borderRadius: '6px 6px 0 0' }} />
+      <div style={{ position: 'relative', background: T, border: `6px solid ${INK}`, borderRadius: 26, boxShadow: `10px 10px 0 ${INK}`, padding: '12px 16px 14px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '0 6px 6px' }}>
+          <span className="display" style={{ fontSize: 20, letterSpacing: '0.18em', color: HOST_COLOUR.ink, textTransform: 'uppercase' }}>Benchmark</span>
+          <span className="display" style={{ fontSize: 20, letterSpacing: '0.12em', color: HOST_COLOUR.ink, textTransform: 'uppercase' }}>Not scored</span>
+        </div>
+        <div style={{ position: 'relative', background: INK, border: `4px solid ${INK}`, outline: `3px solid ${PT.steel}`, borderRadius: 10, height: 104, overflow: 'hidden' }}>
+          <div className="display" aria-hidden style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 92, lineHeight: 1, color: T, opacity: 0.09, fontVariantNumeric: 'tabular-nums', letterSpacing: '0.06em', fontStyle: 'italic' }}>
+            <LcdCells text={ghostOf(readout)} />
+          </div>
+          <div className="display" data-testid={testid ? `${testid}-readout` : undefined} style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 92, lineHeight: 1, color: blank ? PT.steel : T, fontVariantNumeric: 'tabular-nums', letterSpacing: '0.06em', fontStyle: 'italic' }}>
+            {blank ? <LcdCells text="—" /> : <LcdCells text={readout} />}
+          </div>
+          <span className="display" style={{ position: 'absolute', right: 10, bottom: 6, fontSize: 20, color: T, opacity: 0.8 }}>S</span>
+        </div>
+        {/* target rail: elapsed fill, red target notch */}
+        <div style={{ position: 'relative', height: 16, marginTop: 12, background: INK, border: `3px solid ${INK}`, borderRadius: 8 }}>
+          <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: frac(ms), background: PT.face, borderRadius: 5 }} />
+          <div style={{ position: 'absolute', left: frac(target), top: -8, bottom: -8, width: 6, translate: '-50% 0', background: PT.red, border: `2px solid ${INK}` }} />
+        </div>
+      </div>
+      {stamp}
+    </motion.div>
   );
 }
 
 const BTH_DELAY = 900;
 
-/** The BEAT THE HOST bonus stamp: the Host's orange, his "+5", slammed on. */
+/** The BEAT THE HOST bonus stamp: the Host's turquoise, his "+5", slammed on. */
 function BeatHostStamp({ points, style, testid, delay = 0 }: { points: number; style?: CSSProperties; testid?: string; delay?: number }) {
   return (
     <motion.div data-testid={testid} initial={{ scale: 2.6, opacity: 0, rotate: -18 }} animate={{ scale: 1, opacity: 1, rotate: -7 }} transition={{ ...spring.slam, delay }} className="display" style={{ zIndex: 7, fontSize: 40, lineHeight: 1, textTransform: 'uppercase', background: HOST_COLOUR.hex, color: HOST_COLOUR.ink, border: `6px solid ${INK}`, boxShadow: `8px 8px 0 ${INK}`, padding: '6px 16px 10px', whiteSpace: 'nowrap', ...style }}>
@@ -610,23 +674,23 @@ function SwReveal({ g, c, person, client }: { g: G; c: PtPublicChallenge; person
     { at: winAt, cue: (c.winners.length ? 'fanfare' : 'nope') as Cue, id: 'win' },
     ...(c.beatHost.length ? [{ at: winAt + BTH_DELAY, cue: 'stamp' as Cue, id: 'bth' }] : []),
   ]);
+  // The Host is the benchmark, not a contestant: once the Host triggers the reveal his chronometer shows
+  // his final time and accuracy at once and never joins the count-up (his stop still paces the reveal,
+  // matching the server's reveal length). Before the reveal it stays "?.??" (SwOpen).
   const hostMs = hostR?.ms ?? null;
-  const hostShown = hostMs === null ? 0 : Math.min(master, hostMs);
-  const hostStopped = hostMs !== null && master >= hostMs;
   return (
     <>
       <TargetStrip c={c} person={person} />
       {hostR && (
         <HostClock
           who={person('host')}
-          ms={hostShown}
+          ms={hostMs ?? 0}
           span={span}
           target={c.targetMs}
-          readout={hostMs === null ? '—' : secs(hostShown, hostStopped && showDiffs ? dp : 2)}
-          stamp={hostMs === null ? <Stamp text="No attempt" size={26} /> : null}
+          readout={hostMs === null ? '—' : secs(hostMs, dp)}
           dim={bthShown && c.beatHost.length > 0}
           below={
-            showDiffs && (
+            (
               <motion.div data-testid="pt-diff-host" initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.pop} className="display" style={{ fontSize: 40, textTransform: 'uppercase', color: HOST_COLOUR.hex, textShadow: inkOutline(2.5, INK, 5), fontVariantNumeric: 'tabular-nums', lineHeight: 1.05 }}>
                 {hostR.diff === null ? 'No benchmark · no bonus' : hostR.diff === 0 ? 'Spot on!' : `${secs(hostR.diff, dp)} s ${hostMs! < c.targetMs ? 'early' : 'late'}`}
                 {bthShown && hostR.diff !== null && <div style={{ fontSize: 30, color: PT.face }}>{c.beatHost.length ? `Beaten by ${c.beatHost.length}` : 'Unbeaten!'}</div>}
@@ -784,10 +848,11 @@ export function PtIntro({ number }: { number: string; title: string }) {
         { heading: 'Closest wins', body: <>Nearest the target takes the points. Early or late counts the same. Tied? <b>Everyone tied scores in full.</b></>, visual: <ClosestExample /> },
       ]}
       footnote={
-        <>
-          <span className="display" style={{ fontSize: 44, background: PT.orange, color: INK, border: `4px solid ${INK}`, padding: '0 14px 4px', textTransform: 'uppercase', flex: 'none' }}>Reveal</span>
-          <span>Once everyone’s locked in, the stopwatches come to life together.</span>
-        </>
+        // Kept clear of the corner stickers (left) and the READY? stamp (right) that sit over the footnote.
+        <div data-testid="pt-rules-beat-host" style={{ display: 'flex', alignItems: 'center', gap: 24, padding: '0 330px 0 110px' }}>
+          <span className="display" style={{ fontSize: 44, background: HOST_COLOUR.hex, color: HOST_COLOUR.ink, border: `4px solid ${INK}`, padding: '0 14px 4px', textTransform: 'uppercase', flex: 'none' }}>🎯 Beat the Host</span>
+          <span>The Host plays too, but his score doesn’t count. Beat his time and you get <b>+5</b>.</span>
+        </div>
       }
     />
   );

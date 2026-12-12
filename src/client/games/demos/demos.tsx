@@ -901,7 +901,7 @@ const pt: GameDemo = {
     },
     {
       // Final amendment §5 — Beat the Host.
-      caption: <><b>Beat the Host!</b> The Host plays every challenge too. Closest contestant still wins the points — and <b>everyone who beats the Host gets +5</b> on top.</>,
+      caption: <><b>Beat the Host!</b> The Host plays every challenge too, but <b>his score doesn’t count</b>. He’s just the time to beat: <b>anyone who beats him gets +5</b> on top. Closest still wins the points.</>,
       Scene: ({ people }) => {
         const ps = fallbackPeople(people);
         const rows: [string, string, string, boolean][] = [[ps[0].name, '1.10 s', '0.10', true], [ps[1].name, '0.80 s', '0.20', true], [ps[2].name, '1.40 s', '0.40', false]];

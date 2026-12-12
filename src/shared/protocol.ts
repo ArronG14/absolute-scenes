@@ -75,6 +75,8 @@ export type ShowAction =
   | { type: 'lighting.restore' }
   | { type: 'lighting.recapture' }
   | { type: 'lighting.test'; kind: string; contestantId?: string | null }
+  | { type: 'lighting.identify'; zone: string }
+  | { type: 'lighting.swap' }
   | { type: 'show.tiebreak'; order: string[] | null }
   | { type: 'show.credits' }
   // Phase 3.3

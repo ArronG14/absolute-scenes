@@ -147,10 +147,11 @@ const mediaPresence = () => {
   return mediaCache.map;
 };
 const lightLog = (m: string) => console.log(`[lighting] ${m}`);
-const goveeLan = LIGHTING_ON && WHOLE.lighting ? new GoveeLan((['bars', 'downs'] as const).map((z) => ({ id: WHOLE.lighting![z].device, sku: WHOLE.lighting![z].sku, ip: WHOLE.lighting![z].ip })), lightLog) : null;
+const LIGHT_ZONES = Object.entries(WHOLE.lighting ?? {}).filter(([k, v]) => ['bars', 'downs', 'kitchen', 'table'].includes(k) && v && typeof v === 'object') as [string, { device: string; sku: string; ip: string }][];
+const goveeLan = LIGHTING_ON ? new GoveeLan(LIGHT_ZONES.map(([, v]) => ({ id: v.device, sku: v.sku, ip: v.ip })), lightLog) : null;
 const lighting = new Lighting(
   goveeLan,
-  { bars: WHOLE.lighting?.bars.device ?? '', downs: WHOLE.lighting?.downs.device ?? '' },
+  Object.fromEntries(LIGHT_ZONES.map(([k, v]) => [k, v.device])),
   path.join(DATA_DIR, 'lighting.json'),
   () => ({ whole: WHOLE, media: mediaPresence() }),
   () => lightingChanged(),
@@ -168,7 +169,7 @@ if (goveeLan)
     // Re-discover only while a zone is missing (never per lighting event).
     setInterval(() => {
       const ids = goveeLan.devices().filter((d) => d.lastSeen > Date.now() - 10 * 60_000).map((d) => d.id);
-      if (!ids.includes(WHOLE.lighting!.bars.device) || !ids.includes(WHOLE.lighting!.downs.device)) void goveeLan.scan().then(() => lightingChanged());
+      if (LIGHT_ZONES.some(([, v]) => !ids.includes(v.device))) void goveeLan.scan().then(() => lightingChanged());
     }, 90_000);
   });
 const auth: AuthStore = readJsonWithFallback(AUTH_FILE, isAuth) ?? {
@@ -352,6 +353,10 @@ async function handleLighting(a: { type: string; enabled?: unknown; kind?: unkno
       return lighting.restoreDefaults();
     case 'lighting.recapture':
       return lighting.recapture();
+    case 'lighting.identify':
+      return lighting.identify(String((a as { zone?: unknown }).zone ?? '') as 'bars');
+    case 'lighting.swap':
+      return lighting.swapKitchenTable();
     case 'lighting.test': {
       if (mode !== 'rehearsal' && state.phase !== 'lobby') return 'Light tests are for rehearsal (or the lobby before the show)';
       const c = state.contestants.find((x) => x.id === a.contestantId);
@@ -816,3 +821,5 @@ function shutdown() {
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
+// Closing the terminal window (SIGHUP) must also put the room back.
+process.on('SIGHUP', shutdown);

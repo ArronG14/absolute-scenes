@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { C, PRIORITY, scene, triggers, type Effect } from '../../server/lighting/cues';
+import { C, PRIORITY, alarmEffect, answerEffect, buzzEffect, headmasterEffect, roundEffect, scene, triggers, type Effect, type Zone } from '../../server/lighting/cues';
 import { Lighting } from '../../server/lighting/service';
 import type { Device, DeviceState, Look, Transport } from '../../server/lighting/govee';
 import { hostAction } from '../../src/engine/show';
@@ -74,7 +74,7 @@ describe('Room lighting — engine', () => {
     vi.advanceTimersByTime(1100);
     expect(t.last('BARS')).toEqual({ on: true, bri: 64, rgb: BASE.BARS.color });
     expect(t.last('DOWNS')).toEqual({ on: false, bri: 14, kelvin: 4000 }); // restored OFF, white 4000 K
-    expect(L.status().zones).toEqual({ bars: { found: true, captured: true }, downs: { found: true, captured: true } });
+    expect(L.status().zones).toMatchObject({ bars: { found: true, captured: true }, downs: { found: true, captured: true } });
   });
 
   it('no baseline → no effects (the room is never touched if it can’t be restored)', async () => {
@@ -204,5 +204,55 @@ describe('Room lighting — scenes', () => {
     const looks: (Look | undefined)[] = [];
     for (const step of ['intro', 'third', 'champion'] as const) for (const s of scene(finaleAt(['alise', 'keisha', 'keira'], step), ctx)!.effect.steps) looks.push(s.bars === 'base' ? undefined : s.bars, s.downs === 'base' ? undefined : s.downs);
     expect(looks.some(isGoldish)).toBe(false);
+  });
+});
+
+describe('Room lighting — four zones', () => {
+  const zonesOf = (e: Effect) => new Set(e.steps.flatMap((st) => (['bars', 'downs', 'kitchen', 'table'] as Zone[]).filter((z) => st[z])));
+  it('ordinary gameplay touches ONLY the light bars', () => {
+    for (const e of [buzzEffect(C.violet, 0), answerEffect(true, 0), answerEffect(false, 0)]) expect([...zonesOf(e)]).toEqual(['bars']);
+  });
+  it('round winners, the alarm and the Headmaster take the WHOLE room', () => {
+    for (const e of [roundEffect([C.violet], false, 0), alarmEffect(0), headmasterEffect(0)]) expect([...zonesOf(e)].sort()).toEqual(['bars', 'downs', 'kitchen', 'table']);
+  });
+  it('round winner: nothing in a contestant colour before the TV reveals the winner (2.2 s)', () => {
+    const e = roundEffect([{ r: 1, g: 2, b: 3 }], false, 0);
+    expect(JSON.stringify(e.steps.filter((st) => st.at < 2200 - 60))).not.toContain('{"r":1,"g":2,"b":3}');
+    expect(JSON.stringify(e.steps.filter((st) => st.at >= 2200 - 60))).toContain('{"r":1,"g":2,"b":3}');
+  });
+  it('round trigger: once on Reveal (and on Replay), never while held', () => {
+    const h = harness();
+    const a = structuredClone(h.state);
+    a.phase = 'roundEnd';
+    a.social!.rounds.push({ gameIndex: 1, gameId: 'x', title: 'X', scores: [], winners: ['alise'], allZero: false, ruleMaker: null, stage: 'holding', drawAt: null, revealAt: null, at: 1, privilegeId: null });
+    const b = structuredClone(a);
+    b.social!.rounds[0].stage = 'celebrate';
+    b.social!.rounds[0].revealAt = 50;
+    expect(triggers(a, b)).toEqual([{ kind: 'round', at: 50, winners: ['alise'], allZero: false }]);
+    expect(triggers(b, structuredClone(b))).toEqual([]);
+    const c = structuredClone(b);
+    c.production!.roundReplayAt = 90;
+    expect(triggers(b, c)).toEqual([{ kind: 'round', at: 90, winners: ['alise'], allZero: false }]);
+  });
+  it('kitchen/table swap moves the device and its baseline together; identify restores itself', async () => {
+    vi.useFakeTimers({ now: 3_000_000 });
+    const t = new FakeTransport();
+    const ids = { bars: 'BARS', downs: 'DOWNS', kitchen: 'K', table: 'T' };
+    BASE.K = { onOff: 0, brightness: 100, color: { r: 0, g: 0, b: 0 }, colorTemInKelvin: 4000 };
+    BASE.T = { onOff: 1, brightness: 100, color: { r: 255, g: 4, b: 186 }, colorTemInKelvin: 0 };
+    t.devices = () => Object.values(ids).map((id) => ({ id, sku: 'x', ip: '1.1.1.1', lastSeen: 1 }));
+    const L = new Lighting(t, ids, path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'qb-light-')), 'l.json'), () => ({ whole: wholeShow, media: {} }));
+    L.observe(null, harness().state);
+    expect(await L.identify('kitchen')).toBeNull();
+    await flush();
+    expect(t.last('K')).toMatchObject({ rgb: C.magenta });
+    vi.advanceTimersByTime(3000);
+    expect(t.last('K')).toEqual({ on: false, bri: 100, kelvin: 4000 });
+    expect(L.swapKitchenTable()).toBeNull();
+    L.restoreDefaults();
+    // Each physical device still goes back to ITS OWN captured state after the swap.
+    expect(t.last('T')).toEqual({ on: true, bri: 100, rgb: { r: 255, g: 4, b: 186 } });
+    expect(t.last('K')).toEqual({ on: false, bri: 100, kelvin: 4000 });
+    vi.useRealTimers();
   });
 });

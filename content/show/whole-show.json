@@ -463,7 +463,7 @@
     }
   },
   "lighting": {
-    "_note": "12 Dec (docs/31-room-lighting.md): the two Govee LAN zones. Found by discovery via their device ids; the IPs are only a fallback. Delete this block to switch room lighting off entirely.",
+    "_note": "12 Dec (docs/31-room-lighting.md): the Govee LAN zones, found by discovery via their device ids (IPs are only a fallback). Kitchen/table were assigned from discovery — confirm with Identify on the host panel (Swap kitchen ⇄ table if reversed). Delete this block to switch room lighting off entirely.",
     "bars": {
       "device": "D4:7D:D3:37:36:39:0F:7C",
       "sku": "H6046",
@@ -473,6 +473,16 @@
       "device": "0B:01:CE:39:32:35:38:47",
       "sku": "H608A",
       "ip": "192.168.1.249"
+    },
+    "kitchen": {
+      "device": "30:0C:D1:2D:05:46:30:25",
+      "sku": "H618A",
+      "ip": "192.168.1.238"
+    },
+    "table": {
+      "device": "2A:DA:D5:33:C1:C6:5B:4D",
+      "sku": "H618A",
+      "ip": "192.168.1.187"
     }
   }
 }

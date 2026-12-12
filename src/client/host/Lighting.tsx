@@ -8,11 +8,12 @@ import type { HostView } from '../../shared/types';
 import type { ShowClient } from '../net/client';
 import { useAction } from './shared';
 
-const zoneName = { bars: 'Light bars', downs: 'Downlights' } as const;
+const zoneName = { bars: 'Light bars', downs: 'Downlights', kitchen: 'Kitchen', table: 'Table' } as const;
+type ZoneId = keyof typeof zoneName;
 
 function state(v: HostView['lighting']): { label: string; tone: 'on' | 'off' | 'warn' } {
   if (!v?.configured) return { label: 'unavailable', tone: 'warn' };
-  const found = v.zones.bars.found || v.zones.downs.found;
+  const found = Object.values(v.zones).some((z) => z?.found);
   if (!v.enabled) return { label: 'off', tone: 'off' };
   if (!found) return { label: 'not found', tone: 'warn' };
   return { label: v.active ? 'on · playing' : 'on', tone: 'on' };
@@ -54,13 +55,21 @@ export function LightingPanel({ view, client }: { view: HostView; client: ShowCl
         <input type="checkbox" data-testid="host-lighting-toggle" checked={v.enabled} disabled={act.busy || !v.configured} onChange={(e) => act.run({ type: 'lighting.set', enabled: e.target.checked })} style={{ width: 26, height: 26 }} />
         Effects {v.enabled ? 'on' : 'off'} <span className={`light-chip light-chip-${st.tone}`} style={{ pointerEvents: 'none' }}>{st.label}</span>
       </label>
-      <div style={{ fontSize: 14, opacity: 0.8 }} data-testid="host-lighting-zones">
-        {(['bars', 'downs'] as const).map((z) => (
-          <div key={z}>
-            {zoneName[z]}: {v.zones[z].found ? 'found' : 'not found'} · default {v.zones[z].captured ? 'captured' : 'not captured yet'}
+      <div style={{ fontSize: 14 }} data-testid="host-lighting-zones">
+        {(Object.keys(zoneName) as ZoneId[]).filter((z) => v.zones[z]).map((z) => (
+          <div key={z} className="row" style={{ gap: 8, alignItems: 'center', margin: '4px 0' }} data-testid={`host-lighting-zone-${z}`}>
+            <span style={{ flex: 1, opacity: 0.85 }}>
+              <b>{zoneName[z]}</b>: {v.zones[z]!.found ? `found${v.zones[z]!.ip ? ` (${v.zones[z]!.ip})` : ''}` : 'not found'} · default {v.zones[z]!.captured ? 'captured' : 'not captured yet'}
+            </span>
+            <button className="btn btn-small" data-testid={`host-lighting-identify-${z}`} disabled={act.busy || !v.zones[z]!.found} title="Blinks this zone magenta/white, then puts it back" onClick={() => act.run({ type: 'lighting.identify', zone: z })}>Identify</button>
           </div>
         ))}
-        {v.capturedAt && <div>Defaults captured {new Date(v.capturedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>}
+        {v.zones.kitchen && v.zones.table && (
+          <button className="btn btn-small" data-testid="host-lighting-swap" disabled={act.busy} title="Use this if Identify showed the kitchen and table lights the wrong way round" onClick={() => act.run({ type: 'lighting.swap' })}>
+            Swap kitchen ⇄ table{v.swapped ? ' (swapped)' : ''}
+          </button>
+        )}
+        {v.capturedAt && <div style={{ opacity: 0.8 }}>Defaults captured {new Date(v.capturedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>}
         {v.note && <div className="error-text" style={{ marginTop: 4 }}>{v.note}</div>}
       </div>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -78,6 +87,7 @@ export function LightingPanel({ view, client }: { view: HostView; client: ShowCl
             ))}
             <button className="btn btn-small" data-testid="host-lighting-test-correct" disabled={act.busy} onClick={() => test('correct')}>✅ Correct</button>
             <button className="btn btn-small" data-testid="host-lighting-test-incorrect" disabled={act.busy} onClick={() => test('incorrect')}>❌ Incorrect</button>
+            {view.contestants[0] && <button className="btn btn-small" data-testid="host-lighting-test-round" disabled={act.busy} onClick={() => test('round', view.contestants[0].id)}>🏆 Round winner</button>}
             <button className="btn btn-small" data-testid="host-lighting-test-alarm" disabled={act.busy} onClick={() => test('alarm')}>🚨 Rule-break alarm</button>
             <button className="btn btn-small" data-testid="host-lighting-test-headmaster" disabled={act.busy} onClick={() => test('headmaster')}>🔔 Headmaster</button>
             {view.contestants[0] && <button className="btn btn-small" data-testid="host-lighting-test-intro" disabled={act.busy} onClick={() => test('intro', view.contestants[0].id)}>🎬 Intro (no TV)</button>}

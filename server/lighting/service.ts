@@ -18,13 +18,16 @@
 import fs from 'node:fs';
 import type { ShowState } from '../../src/shared/types';
 import type { DeviceState, Look, Transport } from './govee';
-import { C, PRIORITY, alarmEffect, answerEffect, buzzEffect, contestantIntro, headmasterEffect, hostIntro, personRGB, scene, triggers, type Effect, type SceneCtx, type Zone, type ZoneLook } from './cues';
+import { ALL_ZONES, C, PRIORITY, alarmEffect, answerEffect, buzzEffect, contestantIntro, headmasterEffect, hostIntro, identifyEffect, personRGB, roundEffect, scene, triggers, type Effect, type SceneCtx, type Zone, type ZoneLook } from './cues';
 
 export interface LightingStatus {
   /** Lighting is configured for this server (off in tests). */
   configured: boolean;
   enabled: boolean;
-  zones: Record<Zone, { found: boolean; captured: boolean }>;
+  /** Only the zones configured on this server. */
+  zones: Partial<Record<Zone, { found: boolean; captured: boolean; ip: string | null }>>;
+  /** The kitchen and table devices are swapped (Host's identify check). */
+  swapped: boolean;
   capturedAt: number | null;
   active: string | null;
   note: string | null;
@@ -32,12 +35,11 @@ export interface LightingStatus {
 
 interface Saved {
   enabled: boolean;
+  swapped?: boolean;
   baseline: Partial<Record<Zone, DeviceState>>;
   baselineKey: string | null;
   capturedAt: number | null;
 }
-
-const ZONES: Zone[] = ['bars', 'downs'];
 
 export class Lighting {
   private saved: Saved;
@@ -53,7 +55,7 @@ export class Lighting {
 
   constructor(
     private t: Transport | null,
-    private ids: Record<Zone, string>,
+    private configured: Partial<Record<Zone, string>>,
     private file: string,
     private ctx: () => SceneCtx,
     private onChange: () => void = () => {},
@@ -67,7 +69,18 @@ export class Lighting {
       /* first run */
     }
     this.saved = saved;
-    for (const z of ZONES) if (saved.baseline[z]) this.believedOn[z] = saved.baseline[z]!.onOff === 1;
+    for (const z of this.zones()) if (saved.baseline[z]) this.believedOn[z] = saved.baseline[z]!.onOff === 1;
+  }
+
+  /** The configured zones (bars, downs, kitchen, table — whichever exist). */
+  private zones(): Zone[] {
+    return ALL_ZONES.filter((z) => this.configured[z]);
+  }
+
+  /** Device id for a zone (kitchen/table swapped if the Host's identify check said so). */
+  private id(z: Zone): string {
+    const zz = this.saved.swapped && (z === 'kitchen' || z === 'table') ? (z === 'kitchen' ? 'table' : 'kitchen') : z;
+    return this.configured[zz] ?? '';
   }
 
   private persist() {
@@ -79,17 +92,19 @@ export class Lighting {
   }
 
   status(): LightingStatus {
-    const found = new Set((this.t?.devices() ?? []).filter((d) => d.lastSeen > 0).map((d) => d.id));
+    const devs = (this.t?.devices() ?? []).filter((d) => d.lastSeen > 0);
+    const found = new Set(devs.map((d) => d.id));
     return {
       configured: !!this.t,
       enabled: this.saved.enabled,
-      zones: Object.fromEntries(ZONES.map((z) => [z, { found: found.has(this.ids[z]), captured: !!this.saved.baseline[z] }])) as LightingStatus['zones'],
+      swapped: !!this.saved.swapped,
+      zones: Object.fromEntries(this.zones().map((z) => [z, { found: found.has(this.id(z)), captured: !!this.saved.baseline[z], ip: devs.find((d) => d.id === this.id(z))?.ip ?? null }])) as LightingStatus['zones'],
       capturedAt: this.saved.capturedAt,
       active: this.active?.name ?? null,
       note:
         this.t?.ready === false
           ? 'The lighting network port is busy — lights unavailable'
-          : this.t && !found.has(this.ids.bars) && !found.has(this.ids.downs)
+          : this.t && !this.zones().some((z) => found.has(this.id(z)))
             ? 'Lights not found on the network. If the Govee test panel is running, stop it (it takes the lights’ replies), then press Recapture Default Lighting.'
             : this.note,
     };
@@ -102,13 +117,14 @@ export class Lighting {
     if (!this.t?.ready) return Promise.resolve(false);
     if (this.capturing) return this.capturing;
     this.capturing = (async () => {
-      const read = async (z: Zone) => (await this.t!.status(this.ids[z])) ?? (await this.t!.status(this.ids[z], 1200));
-      const [bars, downs] = await Promise.all([read('bars'), read('downs')]);
+      const read = async (z: Zone) => (await this.t!.status(this.id(z))) ?? (await this.t!.status(this.id(z), 1200));
+      const zs = this.zones();
+      const states = await Promise.all(zs.map(read));
       const baseline: Partial<Record<Zone, DeviceState>> = {};
-      if (bars) baseline.bars = bars;
-      if (downs) baseline.downs = downs;
+      zs.forEach((z, i) => states[i] && (baseline[z] = states[i]!));
       this.capturing = null;
-      if (!bars && !downs) {
+      const got = Object.keys(baseline) as Zone[];
+      if (!got.length) {
         this.note = 'Couldn’t read the lights’ current state — automated lighting stays off until they answer (try Recapture)';
         this.log(this.note);
         this.onChange();
@@ -117,8 +133,9 @@ export class Lighting {
       this.saved.baseline = baseline;
       this.saved.baselineKey = this.sessionKey;
       this.saved.capturedAt = this.now();
-      for (const z of ZONES) if (baseline[z]) this.believedOn[z] = baseline[z]!.onOff === 1;
-      this.note = !bars || !downs ? `Only the ${bars ? 'light bars' : 'downlights'} answered — the other zone is left alone` : null;
+      for (const z of got) this.believedOn[z] = baseline[z]!.onOff === 1;
+      const missing = zs.filter((z) => !baseline[z]);
+      this.note = missing.length ? `Not answering (left alone): ${missing.join(', ')}` : null;
       this.persist();
       this.log(`baseline captured: ${JSON.stringify(baseline)}`);
       this.onChange();
@@ -128,7 +145,7 @@ export class Lighting {
   }
 
   private hasBaseline() {
-    return this.saved.baselineKey === this.sessionKey && ZONES.some((z) => this.saved.baseline[z]);
+    return this.saved.baselineKey === this.sessionKey && this.zones().some((z) => this.saved.baseline[z]);
   }
 
   private baseLook(z: Zone): Look | null {
@@ -143,14 +160,14 @@ export class Lighting {
     if (!this.t?.ready || !this.saved.baseline[z]) return; // never touch a zone we can't restore
     const l = look === 'base' ? this.baseLook(z) : { ...look, on: true };
     if (!l) return;
-    this.t.apply(this.ids[z], l, !!this.believedOn[z]);
+    this.t.apply(this.id(z), l, !!this.believedOn[z]);
     this.believedOn[z] = l.on !== false;
   }
 
   private restoreNow() {
     if (!this.t) return;
-    for (const z of ZONES) {
-      this.t.flush(this.ids[z]);
+    for (const z of this.zones()) {
+      this.t.flush(this.id(z));
       this.send(z, 'base');
     }
   }
@@ -160,6 +177,26 @@ export class Lighting {
     this.timers = [];
     this.active = null;
     this.gen++;
+  }
+
+  /**
+   * A zone added after the baseline was captured (e.g. kitchen/table): read ONLY those zones — never one we may be
+   * controlling right now — and merge them in. Once per session; a zone that doesn't answer stays untouched.
+   */
+  private missingTried = '';
+  private captureMissing() {
+    const missing = this.zones().filter((z) => !this.saved.baseline[z]);
+    if (!missing.length || !this.t?.ready || this.missingTried === this.sessionKey) return;
+    this.missingTried = this.sessionKey ?? '';
+    void Promise.all(missing.map(async (z) => [z, (await this.t!.status(this.id(z), 1200)) ?? (await this.t!.status(this.id(z), 1200))] as const)).then((got) => {
+      let added = false;
+      for (const [z, st] of got) if (st && !this.saved.baseline[z]) ((this.saved.baseline[z] = st), (this.believedOn[z] = st.onOff === 1), (added = true));
+      if (added) {
+        this.persist();
+        this.log(`baseline added for ${got.filter(([, st]) => st).map(([z]) => z).join(', ')}`);
+        this.onChange();
+      }
+    });
   }
 
   /** Plays an effect unless a higher-priority one owns the room. Returns whether it took ownership. */
@@ -176,22 +213,21 @@ export class Lighting {
       const steps = [...e.steps].sort((a, b) => a.at - b.at);
       // Joining late (e.g. after a restart): apply the latest past look per zone at once, schedule the rest.
       const past: Partial<Record<Zone, ZoneLook>> = {};
+      const zs = this.zones();
       for (const st of steps) {
         const due = e.startAt + st.at - now;
         if (due <= 0) {
-          if (st.bars) past.bars = st.bars;
-          if (st.downs) past.downs = st.downs;
+          for (const z of zs) if (st[z]) past[z] = st[z];
           continue;
         }
         this.timers.push(
           setTimeout(() => {
             if (this.gen !== gen) return;
-            if (st.bars) this.send('bars', st.bars);
-            if (st.downs) this.send('downs', st.downs);
+            for (const z of zs) if (st[z]) this.send(z, st[z]!);
           }, due),
         );
       }
-      for (const z of ZONES) if (past[z]) this.send(z, past[z]!);
+      for (const z of zs) if (past[z]) this.send(z, past[z]!);
       const last = steps.length ? e.startAt + steps[steps.length - 1].at : now;
       if (e.end === 'base')
         this.timers.push(
@@ -203,8 +239,10 @@ export class Lighting {
           }, Math.max(0, last - now) + 50),
         );
     };
-    if (this.hasBaseline()) go();
-    else void this.capture().then((ok) => (ok ? go() : this.gen === gen && (this.active = null)));
+    if (this.hasBaseline()) {
+      this.captureMissing();
+      go();
+    } else void this.capture().then((ok) => (ok ? go() : this.gen === gen && (this.active = null)));
     return true;
   }
 
@@ -231,6 +269,7 @@ export class Lighting {
       this.sessionKey = key;
       if (this.saved.baselineKey !== key) this.saved.baseline = {};
       this.sceneKey = scene(next, this.ctx())?.key ?? null; // never replay what's already on screen
+      if (this.hasBaseline() && !this.active) this.captureMissing();
       return;
     }
     if (!prev) return;
@@ -244,7 +283,11 @@ export class Lighting {
     if (prev.phase === 'lobby' && next.phase !== 'lobby' && !this.hasBaseline() && this.saved.enabled) void this.capture();
     const now = this.now();
     for (const tr of triggers(prev, next)) {
-      if (tr.kind === 'alarm') this.play(alarmEffect(now));
+      if (tr.kind === 'round') {
+        const cols = tr.winners.map((id) => personRGB(next.contestants.find((c) => c.id === id)?.colour));
+        this.buzz = null;
+        this.play(roundEffect(cols, tr.allZero, tr.at));
+      } else if (tr.kind === 'alarm') this.play(alarmEffect(now));
       else if (tr.kind === 'headmaster') this.play(headmasterEffect(now));
       else if (tr.kind === 'buzz') {
         const c = next.contestants.find((x) => x.id === tr.cid);
@@ -290,7 +333,7 @@ export class Lighting {
 
   restoreDefaults() {
     if (!this.t) return 'Room lighting isn’t configured on this server';
-    if (!ZONES.some((z) => this.saved.baseline[z])) return 'No default lighting has been captured yet';
+    if (!this.zones().some((z) => this.saved.baseline[z])) return 'No default lighting has been captured yet';
     this.cancel();
     this.buzz = null;
     this.restoreNow();
@@ -302,7 +345,7 @@ export class Lighting {
     if (!this.t?.ready) return 'The lights aren’t reachable';
     if (this.saved.enabled && this.active) return 'A lighting effect is running — wait for it to finish (or switch effects off) and try again';
     const seen = new Set(this.t.devices().filter((d) => d.lastSeen > 0).map((d) => d.id));
-    if (!seen.has(this.ids.bars) || !seen.has(this.ids.downs)) {
+    if (this.zones().some((z) => !seen.has(this.id(z)))) {
       await this.t.scan();
       this.onChange();
     }
@@ -324,6 +367,7 @@ export class Lighting {
       : kind === 'incorrect' ? answerEffect(false, now)
       : kind === 'alarm' ? alarmEffect(now)
       : kind === 'headmaster' ? headmasterEffect(now)
+      : kind === 'round' ? roundEffect([col], false, now)
       : kind === 'intro' ? { ...contestantIntro('alise', col, now + lead, true), name: 'test:intro' }
       : kind === 'hostIntro' ? { ...hostIntro(now + lead, this.ctx().whole.media?.introCues?.host, true), name: 'test:hostIntro' }
       : null;
@@ -332,6 +376,39 @@ export class Lighting {
     const t = e.end === 'hold' ? { ...e, end: 'base' as const, steps: [...e.steps, { at: Math.max(...e.steps.map((x) => x.at)) + 4000, bars: 'base' as const, downs: 'base' as const }] } : e;
     this.play({ ...t, priority: Math.max(t.priority, PRIORITY.test) });
     if (kind === 'buzz') this.buzz = null;
+    return null;
+  }
+
+  /** Identify one zone: it blinks magenta/white, then returns to exactly what it was (read first if not captured). */
+  async identify(z: Zone): Promise<string | null> {
+    if (!this.t?.ready) return 'The lights aren’t reachable';
+    if (!this.configured[z]) return 'Unknown zone';
+    if (this.active && this.active.priority >= PRIORITY.scene) return 'A lighting effect is running — try again in a moment';
+    if (!this.saved.baseline[z] || !this.hasBaseline()) {
+      const st = await this.t.status(this.id(z), 1200);
+      if (!st) return `The ${z} lights didn’t answer`;
+      if (!this.hasBaseline()) {
+        const ok = await this.capture();
+        if (!ok) return 'Couldn’t read the lights';
+      }
+    }
+    const was = this.saved.enabled;
+    this.saved.enabled = true; // identify works even with effects switched off (it restores itself)
+    this.play(identifyEffect(z, this.now()));
+    this.saved.enabled = was;
+    return null;
+  }
+
+  /** The kitchen and table devices are the other way round: swap them (persisted, baselines follow). */
+  swapKitchenTable(): string | null {
+    if (!this.configured.kitchen || !this.configured.table) return 'Kitchen and table lights aren’t both configured';
+    if (this.active) return 'Wait for the current lighting effect to finish';
+    this.saved.swapped = !this.saved.swapped;
+    const b = this.saved.baseline;
+    [b.kitchen, b.table] = [b.table, b.kitchen];
+    [this.believedOn.kitchen, this.believedOn.table] = [this.believedOn.table, this.believedOn.kitchen];
+    this.persist();
+    this.onChange();
     return null;
   }
 

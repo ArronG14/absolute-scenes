@@ -181,7 +181,8 @@ interface BaseView {
 export interface LightingStatusView {
   configured: boolean;
   enabled: boolean;
-  zones: Record<'bars' | 'downs', { found: boolean; captured: boolean }>;
+  zones: Partial<Record<'bars' | 'downs' | 'kitchen' | 'table', { found: boolean; captured: boolean; ip: string | null }>>;
+  swapped: boolean;
   capturedAt: number | null;
   active: string | null;
   note: string | null;

@@ -11,6 +11,8 @@ import type { MemoryState, MissionsState } from './missions';
 
 /** Approved whole-show configuration (content/show/whole-show.json). */
 export interface WholeShowConfig {
+  /** 12 Dec: the two Govee LAN lighting zones (docs/31-room-lighting.md). Absent = no room lighting. */
+  lighting?: Record<'bars' | 'downs', { device: string; sku: string; ip: string }>;
   hostName: string;
   /** Full name for the host entrance / credits. */
   hostFullName: string;

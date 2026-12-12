@@ -1996,3 +1996,10 @@ html[data-tvhold='yes'] .host-actions::before {
   margin-left: auto;
   font-size: 18px;
 }
+
+/* 12 Dec: Room Lighting Effects chip (header) */
+.light-chip { border: 2px solid currentColor; border-radius: 999px; padding: 2px 12px 3px; font-weight: 800; font-size: 14px; background: transparent; color: var(--cream); white-space: nowrap; min-height: 32px; }
+.light-chip-on { color: #7ff0d8; }
+.light-chip-off { color: #b9b2a6; opacity: 0.85; }
+.light-chip-warn { color: #ff9a8f; }
+.host-lighting .light-chip, .card .light-chip { color: inherit; }

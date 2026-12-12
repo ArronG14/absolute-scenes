@@ -247,6 +247,7 @@ Suspected / fragile:
 - Profiles: never include display name/photo/quote of an unrevealed contestant in any view (host standings are empty until `introsDone`).
 - Audio: beds are chosen declaratively in `src/client/tv/AudioDirector.tsx` (`chooseBed`) — add a case there, don't start music from scenes. One-off stings use `useShowCue` (recent timestamps only).
 - Demos: step counts live in `src/config/demos.ts` and must match `GAME_DEMOS` in `src/client/games/demos/demos.tsx`.
+- Room lighting: `server/lighting/` (Govee LAN, docs/31-room-lighting.md) — watches committed states; host chip + panel in `src/client/host/Lighting.tsx`.
 - Finale timing: `src/shared/finale.ts` (Night in Numbers pacing, lead-in, fallbacks); per-recording cue sheets in `whole-show.json → media.finaleNarration.cues`.
 
 ### Pitfalls (Phase 2.1)

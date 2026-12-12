@@ -177,8 +177,20 @@ interface BaseView {
   serverNow: number;
 }
 
+/** 12 Dec: room lighting status for the Host (server-side service; never in show state). */
+export interface LightingStatusView {
+  configured: boolean;
+  enabled: boolean;
+  zones: Record<'bars' | 'downs', { found: boolean; captured: boolean }>;
+  capturedAt: number | null;
+  active: string | null;
+  note: string | null;
+}
+
 export interface HostView extends BaseView {
   role: 'host';
+  /** 12 Dec: Room Lighting Effects status (null = not configured on this server). */
+  lighting: LightingStatusView | null;
   /** Phase 2.2 (rehearsal only): which seats are simulated, and which are seated by a simulation now. */
   sim: { seats: string[]; seated: string[] } | null;
   totals: Record<string, number>;

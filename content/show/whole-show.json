@@ -461,5 +461,18 @@
         "People running for buses"
       ]
     }
+  },
+  "lighting": {
+    "_note": "12 Dec (docs/31-room-lighting.md): the two Govee LAN zones. Found by discovery via their device ids; the IPs are only a fallback. Delete this block to switch room lighting off entirely.",
+    "bars": {
+      "device": "D4:7D:D3:37:36:39:0F:7C",
+      "sku": "H6046",
+      "ip": "192.168.1.106"
+    },
+    "downs": {
+      "device": "0B:01:CE:39:32:35:38:47",
+      "sku": "H608A",
+      "ip": "192.168.1.249"
+    }
   }
 }

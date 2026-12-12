@@ -16,6 +16,7 @@ import { CARD_OPTIONS } from '../../shared/cards';
 import { SecretDesk } from './SecretDesk';
 import { createPortal } from 'react-dom';
 import { padCode } from '../components/RulesScreen';
+import { LightingChip, LightingPanel } from './Lighting';
 import { DeskAwards, DeskLobby, DeskMedia, DeskRound, DeskStandings, DeskStatus, DeskStrip } from './Desk';
 
 export function HostApp() {
@@ -94,7 +95,7 @@ function HostShell({ view, client, online, status }: { view: HostView; client: S
   return (
     <div className={`host ${chaos && wide ? 'host-chaos-open' : ''}`} data-dock={dock}>
       <ConnectionBanner status={status} compact />
-      <HostHeader view={view} online={online} />
+      <HostHeader view={view} online={online} client={client} />
       {view.mode === 'rehearsal' && <RehearsalBanner view={view} client={client} />}
       <div className="host-desk">
         <div className="host-game">
@@ -241,13 +242,14 @@ function RuleBreakFlowOpen({ view, client, onDone }: { view: HostView; client: S
   return <RuleBreakFlow view={view} client={client} onDone={onDone} startOpen />;
 }
 
-function HostHeader({ view, online }: { view: HostView; online: boolean }) {
+function HostHeader({ view, online, client }: { view: HostView; online: boolean; client: ShowClient }) {
   return (
     <header className="host-header">
       <div className="host-header-title">
         <div className="label" style={{ color: 'var(--cream)', opacity: 0.7 }}>{brand.abbreviation}</div>
         <div className="display" style={{ fontSize: 22 }} data-testid="host-header-now">{view.production.nowShowing}</div>
       </div>
+      <LightingChip view={view} client={client} />
       <span className="tag" data-testid="host-mode-tag" style={{ background: !online ? 'var(--tomato)' : view.mode === 'rehearsal' ? 'var(--sunflower)' : 'var(--mint)' }}>
         {!online ? 'Offline' : view.mode === 'rehearsal' ? '🎭 Rehearsal' : 'Live'} · {view.sessionId}
       </span>
@@ -555,6 +557,7 @@ function MoreDrawer({ view, client }: { view: HostView; client: ShowClient }) {
       </button>
       {open && (
         <div className="stack" style={{ marginTop: 16 }}>
+          <LightingPanel view={view} client={client} />
           <div className="card">
             <div className="label">Points (private to host)</div>
             <table className="scores" data-testid="host-scores">

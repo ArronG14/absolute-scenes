@@ -70,6 +70,11 @@ export type ShowAction =
   | { type: 'show.finaleStep'; step: 'intro' | 'podium' | 'third' | 'champion' | 'standings'; force?: boolean }
   /** Rehearsal only: scores that produce this exact final order (1st, 2nd, 3rd), then straight to "all games done". */
   | { type: 'show.rehearseFinale'; order: string[] }
+  /** 12 Dec room lighting (handled by the server's lighting service, never the show engine). */
+  | { type: 'lighting.set'; enabled: boolean }
+  | { type: 'lighting.restore' }
+  | { type: 'lighting.recapture' }
+  | { type: 'lighting.test'; kind: string; contestantId?: string | null }
   | { type: 'show.tiebreak'; order: string[] | null }
   | { type: 'show.credits' }
   // Phase 3.3

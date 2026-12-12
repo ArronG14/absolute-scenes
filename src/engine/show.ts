@@ -101,6 +101,8 @@ export interface ViewExtras {
   /** Owner media slots (trailers, announcer voices) and whether each file is on the laptop. */
   showMedia?: ShowMediaStatus[];
   privateGuestBank?: { loaded: boolean; count: number; importedAt: number | null };
+  /** 12 Dec: room lighting status (host only). */
+  lighting?: import('../shared/types').LightingStatusView | null;
   connected: Set<string>;
   devices: DeviceInfo[];
   lanAddresses: string[];
@@ -1524,6 +1526,7 @@ export function buildView(state: ShowState, viewer: Viewer | { role: 'guest' }, 
         httpsPort: extras.httpsPort ?? null,
         contestantCount: capacity(),
         privateGuestBank: extras.privateGuestBank ?? { loaded: false, count: 0, importedAt: null },
+        lighting: extras.lighting ?? null,
         undo: state.undo && state.undo.rev === state.rev ? { label: state.undo.label, rev: state.undo.rev } : null,
         media: extras.media ?? [],
         social: {

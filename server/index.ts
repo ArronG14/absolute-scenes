@@ -43,6 +43,8 @@ import { ensureTls } from './tls';
 import { canHear, type BcClipKind, type BcState } from '../src/engine/games/backChat/engine';
 import { SHOW_CONFIG } from '../src/config/show';
 import { needsSecureContext } from '../src/engine/lineup';
+import { GoveeLan } from './lighting/govee';
+import { Lighting } from './lighting/service';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 3000);
@@ -135,6 +137,40 @@ const states: Record<ShowMode, ShowState> = {
   rehearsal: readJsonWithFallback(STATE_FILES.rehearsal, isShowState) ?? createShowState(env()),
 };
 let state: ShowState = states[mode];
+
+// ---------- Room lighting (12 Dec, docs/31-room-lighting.md) ----------
+// An isolated enhancement: it watches committed states and never blocks or changes them. Off in tests unless asked.
+const LIGHTING_ON = !!WHOLE.lighting && process.env.QB_LIGHTING !== '0' && (!TEST_TIMINGS || process.env.QB_LIGHTING === '1');
+let mediaCache: { at: number; map: Record<string, boolean> } = { at: 0, map: {} };
+const mediaPresence = () => {
+  if (Date.now() - mediaCache.at > 10_000) mediaCache = { at: Date.now(), map: Object.fromEntries(showMediaStatus(MEDIA_DIR, WHOLE, SHOW_MEDIA_DIR).map((m) => [m.slot, m.exists])) };
+  return mediaCache.map;
+};
+const lightLog = (m: string) => console.log(`[lighting] ${m}`);
+const goveeLan = LIGHTING_ON && WHOLE.lighting ? new GoveeLan((['bars', 'downs'] as const).map((z) => ({ id: WHOLE.lighting![z].device, sku: WHOLE.lighting![z].sku, ip: WHOLE.lighting![z].ip })), lightLog) : null;
+const lighting = new Lighting(
+  goveeLan,
+  { bars: WHOLE.lighting?.bars.device ?? '', downs: WHOLE.lighting?.downs.device ?? '' },
+  path.join(DATA_DIR, 'lighting.json'),
+  () => ({ whole: WHOLE, media: mediaPresence() }),
+  () => lightingChanged(),
+  lightLog,
+);
+let lightingChanged = () => {};
+if (goveeLan)
+  void goveeLan.start().then(async (ok) => {
+    lightingChanged();
+    if (!ok) return;
+    const found = await goveeLan.scan();
+    lightLog(`discovery: ${found} device(s) answered`);
+    lighting.observe(null, state);
+    lightingChanged();
+    // Re-discover only while a zone is missing (never per lighting event).
+    setInterval(() => {
+      const ids = goveeLan.devices().filter((d) => d.lastSeen > Date.now() - 10 * 60_000).map((d) => d.id);
+      if (!ids.includes(WHOLE.lighting!.bars.device) || !ids.includes(WHOLE.lighting!.downs.device)) void goveeLan.scan().then(() => lightingChanged());
+    }, 90_000);
+  });
 const auth: AuthStore = readJsonWithFallback(AUTH_FILE, isAuth) ?? {
   pin: String(crypto.randomInt(0, 1_000_000)).padStart(6, '0'),
   tokens: {},
@@ -206,6 +242,7 @@ function sendState(c: Conn, e = env()) {
     media: c.role === 'host' ? mediaStatus(MEDIA_DIR, MEDIA_REFS) : undefined,
     showMedia: c.role === 'host' || c.role === 'tv' ? showMediaStatus(MEDIA_DIR, WHOLE, SHOW_MEDIA_DIR) : undefined,
     immunityWarnings: c.role === 'host' ? IMMUNITY_WARNINGS : undefined,
+    lighting: c.role === 'host' && LIGHTING_ON ? lighting.status() : null,
     connected: connectedContestants(),
     devices: devices(),
     lanAddresses: lanAddresses(),
@@ -235,7 +272,13 @@ function cleanBackChatClips() {
 }
 
 function setState(next: ShowState, silent = false, privateTo?: string) {
+  const prev = state;
   state = next;
+  try {
+    lighting.observe(prev, next);
+  } catch (e) {
+    console.error('[lighting] observe failed (show unaffected)', e);
+  }
   states[mode] = next;
   cleanBackChatClips();
   writeJsonAtomic(STATE_FILES[mode], state);
@@ -282,6 +325,7 @@ function switchMode(next: ShowMode) {
   console.log(`[mode] now ${mode.toUpperCase()}`);
   // Re-resolve every device for the new mode without forcing reconnects.
   for (const c of conns) resolveRole(c);
+  lighting.observe(null, state); // a different show: cancel, restore the room
   broadcast();
 }
 
@@ -296,6 +340,25 @@ function deviceLabel(page: string, ua: string): string {
           ? 'Mac'
           : 'Browser';
   return `${page} · ${device}`;
+}
+
+/** Room lighting host controls (never touch show state). */
+async function handleLighting(a: { type: string; enabled?: unknown; kind?: unknown; contestantId?: unknown }): Promise<string | null> {
+  if (!LIGHTING_ON) return 'Room lighting isn’t configured on this server';
+  switch (a.type) {
+    case 'lighting.set':
+      return lighting.setEnabled(a.enabled === true);
+    case 'lighting.restore':
+      return lighting.restoreDefaults();
+    case 'lighting.recapture':
+      return lighting.recapture();
+    case 'lighting.test': {
+      if (mode !== 'rehearsal' && state.phase !== 'lobby') return 'Light tests are for rehearsal (or the lobby before the show)';
+      const c = state.contestants.find((x) => x.id === a.contestantId);
+      return lighting.test(String(a.kind ?? ''), a.kind === 'hostIntro' ? 'host' : (c?.colour ?? 'violet'));
+    }
+  }
+  return 'Unknown lighting action';
 }
 
 // ---------- Message handling ----------
@@ -392,6 +455,14 @@ function handle(c: Conn, msg: ClientMessage) {
         if (c.role === 'host' && (msg.action?.type === 'show.enterRehearsal' || msg.action?.type === 'show.exitRehearsal')) {
           switchMode(msg.action.type === 'show.enterRehearsal' ? 'rehearsal' : 'live');
           send(c, { t: 'ack', id });
+          return;
+        }
+        if (c.role === 'host' && typeof msg.action?.type === 'string' && msg.action.type.startsWith('lighting.')) {
+          void handleLighting(msg.action as { type: string; enabled?: unknown; kind?: unknown; contestantId?: unknown }).then((err) => {
+            if (err) send(c, { t: 'nack', id, reason: err });
+            else send(c, { t: 'ack', id });
+            broadcast((x) => x.role === 'host');
+          });
           return;
         }
         if (c.role === 'host' && msg.action?.type === 'admin.importGuestBank') {
@@ -688,6 +759,8 @@ setInterval(() => {
   }
 }, 250);
 
+lightingChanged = () => broadcast((c) => c.role === 'host');
+
 // Keep the host's device list (latency) fresh.
 setInterval(() => broadcast((c) => c.role === 'host'), 3000);
 
@@ -735,7 +808,11 @@ if (secureServer) {
 
 function shutdown() {
   writeJsonAtomic(STATE_FILES[mode], state);
-  process.exit(0);
+  // Put the room back before exiting (the restore datagrams need a moment to go out).
+  void lighting.shutdown().finally(() => {
+    goveeLan?.close();
+    process.exit(0);
+  });
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

@@ -174,14 +174,14 @@ function ChallengeHost({ g, act, client, name, dot, shell, game }: SubProps) {
         <div style={{ fontWeight: 750 }}>“{ch.text}” in {ch.seconds} seconds. Pass {signed(stake)} · Fail {signed(-stake)} (double stakes).</div>
         {P && (
           <div className="stack" style={{ gap: 6 }} data-testid="host-bb-predictions">
-            <div className="label">Predictions — Back Your Boy or Calling Bullshit (choices stay secret until Start)</div>
+            <div className="label">Predictions — Back Your Boy or Calling Bullshit (choices stay secret until time’s up or your verdict)</div>
             {P.predictors.map((pid) => <PredictRow key={pid} name={name(pid)} dot={dot(pid)} locked={P.locked[pid]} busy={act.busy} onSettle={(pick) => void game({ type: 'adminPredict', pid, pick })} />)}
           </div>
         )}
         <AllBids g={g} name={name} dot={dot} />
       </section>,
       ready ? (
-        <button className="btn btn-go btn-block btn-xl" data-testid="host-bb-start" disabled={act.busy} onClick={() => game({ type: 'startTimer' })}>{P ? `Reveal predictions → timer (${ch.seconds}s) ▶` : `Start timer (${ch.seconds}s) ▶`}</button>
+        <button className="btn btn-go btn-block btn-xl" data-testid="host-bb-start" disabled={act.busy} onClick={() => game({ type: 'startTimer' })}>{`Start timer (${ch.seconds}s) ▶`}</button>
       ) : (
         <div className="host-status" style={{ justifyContent: 'center', fontWeight: 800 }} data-testid="host-bb-waiting-predictions">Waiting for both predictions…</div>
       ),

@@ -136,3 +136,4 @@ Test private lock status across TV/phones and raw payloads, manual increments, s
 
 ### Final gameplay (12 Dec 2026)
 - [x] Predictions are symmetrical: right call +5, wrong call −5 (Back Your Boy and Calling Bullshit). Rules screen step "Not bidding? Predict!" + footnote THINK FAST; compact nudge on the prediction phone. No new timer. See `docs/29-final-gameplay.md`.
+- [x] **Producer, 12 Dec:** Start starts the challenge clock immediately (no pre-clock prediction reveal). The two calls stay secret while it runs and are revealed on the TV when the clock runs out (while the Host decides) or with the result if the Host judges first. Unit + browser tests updated (`blindBet.test.ts`, `game08.spec.ts`).

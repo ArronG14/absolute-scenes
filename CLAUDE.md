@@ -87,7 +87,7 @@ Self-hosted Node `ws` server (agreed deviation from Supabase) holds authoritativ
 ## Final amendment conventions (docs/28-final-production-amendments.md)
 - The Host's colour is `HOST_COLOUR` (`src/shared/palette.ts`, id `host`); never offer it to a contestant or approximate it. His photo is `ShowState.hostPortrait` — read it via `hostPortraitOf(state, whole)`, never `hostPortraitUrl` alone.
 - Perfect Timing: the Host plays as pid `host` through the same `PLAY_ACTIONS`; his result never enters `stopwatchResults`/`reactionWinners` for contestants. Beat the Host only against a VALID host result; keys `perfect-timing:bth:*`.
-- Blind Bet: stakes = bid × `stakeMultiplier`; predictions only with a single winning bidder; picks never in a view but the predictor's own until `predRevealAt`; the clock starts at `startedAt` after the reveal. No House Rule after games in `whole-show.json → noHouseRuleAfter`.
+- Blind Bet: stakes = bid × `stakeMultiplier`; predictions only with a single winning bidder; picks never in a view but the predictor's own until `predRevealAt`. 12 Dec: Start starts the clock at once; `predRevealAt` is set when the clock runs out (`tick`) or at the Host's verdict — never at Start. No House Rule after games in `whole-show.json → noHouseRuleAfter`.
 
 ## Perfect Timing conventions (docs/games/10-perfect-timing.md)
 - Times are measured on the phones only (performance.now(), pointerdown); the server validates (monotonic totals, early tap = false start) and scores in integer ms via `ctx.award` (`perfect-timing:ff:<id>`, `perfect-timing:c<n>:<id>`).

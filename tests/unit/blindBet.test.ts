@@ -21,7 +21,7 @@ function setup(opts: { rehearsal?: boolean } = {}) {
   const lock = (pid: string, bid: unknown = g().bid, categoryId: unknown = g().hostCategory.id) => h.player(pid, { type: 'lock', categoryId, bid });
   // Final amendment §6: the two predictors must be in before Start. These original tests are about the bidder, so
   // unless a test predicts itself, any missing prediction is settled by the Host as "none" (0 points either way),
-  // and the prediction reveal is allowed to finish (the clock starts after it).
+  // (12 Dec: Start starts the clock at once; the calls are revealed at time's up or the verdict.)
   const startTimer = (opts: { settle?: boolean } = {}) => {
     const ch = g().challenge;
     if (opts.settle !== false && ch && ch.startedAt === null) for (const p of g().predictions?.predictors ?? []) if (!g().predictions.locked[p]) h.game({ type: 'adminPredict', index: idx(), pid: p, pick: null });
@@ -444,13 +444,18 @@ describe('Game 08 — final amendment: double stakes and predictions', () => {
     expect(g().predictions.allLocked).toBe(true);
     expect(tv().predictions.picks).toBeNull(); // still secret until Start
     h.game({ type: 'startTimer', index: 0 });
-    expect(tv().predictions.picks).toEqual({ [a]: 'bs', [d]: 'back' });
-    // The reveal plays first: the bidder's clock starts only afterwards, at full length.
+    // Producer, 12 Dec: Start starts the clock at once, and the calls stay secret while it runs…
     const ch = g().challenge;
-    expect(ch.startedAt - h.now).toBe(bbContent.settings.prediction.revealMs);
+    expect(ch.startedAt).toBe(h.now);
     expect(ch.deadline - ch.startedAt).toBe(24_000);
-    expect(() => h.game({ type: 'judge', index: 0, result: 'pass' })).toThrow(/clock hasn/);
+    for (const v of [tv(), pv(b), g()]) expect(v.predictions.picks).toBeNull();
     expect(() => predict(a, 'back')).toThrow(/closed/);
+    h.advance(23_000);
+    expect(tv().predictions.picks).toBeNull();
+    // …until the clock runs out (the Host still judges; expiry scores nothing).
+    h.advance(1_100);
+    expect(tv().predictions.picks).toEqual({ [a]: 'bs', [d]: 'back' });
+    expect(h.state.ledger.filter((e) => e.gameId === 'blind-bet')).toHaveLength(0);
   });
 
   it.each([
@@ -549,6 +554,8 @@ describe('Game 08 — rehearsal sims predict too', () => {
     }
     expect(g().predictions.allLocked).toBe(true);
     h.game({ type: 'startTimer', index: 0 });
-    expect(g().predictions.picks).not.toBeNull();
+    expect(g().predictions.picks).toBeNull(); // secret while the clock runs
+    h.game({ type: 'judge', index: 0, result: 'pass' });
+    expect(g().result.predictions.map((x: { pick: string | null }) => x.pick).every((x: string | null) => x === 'back' || x === 'bs')).toBe(true);
   });
 });

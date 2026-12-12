@@ -163,7 +163,7 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   // Timer never starts on its own.
   await tv.waitForTimeout(1500);
   await expect(tv.getByTestId('bb-ready')).toBeVisible();
-  // Final amendment §6: Start waits for both predictions (status only, never the call), then the reveal plays first.
+  // Final amendment §6: Start waits for both predictions (status only, never the call).
   await expect(host.getByTestId('host-bb-waiting-predictions')).toBeVisible();
   await A.page.getByTestId('bb-predict-back').click();
   await A.page.getByTestId('bb-predict-lock').click();
@@ -177,21 +177,20 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   expect(tvFrames.join('')).not.toContain('"bs"'); // picks never reach the TV before Start
   await show.shot(tv, 'g08-07c-predictions-locked');
   await hostBtn(host, 'host-bb-start').click();
-  await expect(tv.getByTestId('bb-pred-reveal')).toBeVisible();
-  await expect(tv.getByTestId(`bb-pred-card-${B.name}`)).toHaveAttribute('data-pick', 'bs', { timeout: 5000 });
-  await expect(tv.getByTestId('bb-pred-verdict')).toContainText('split decision', { ignoreCase: true });
-  await settle(tv, 300);
-  await show.shot(tv, 'g08-07d-prediction-reveal');
-  await expect(tv.getByTestId('bb-challenge')).toBeVisible({ timeout: 5000 });
+  // Producer, 12 Dec: Start → the clock at once; the calls stay sealed while it runs.
+  await expect(tv.getByTestId('bb-challenge')).toBeVisible();
   expect(Number(await tv.getByTestId('bb-clock').getAttribute('data-ms'))).toBeLessThanOrEqual(9000);
+  expect(await tv.getByTestId('bb-pred-reveal').count()).toBe(0);
   await show.shot(tv, 'g08-08-challenge');
   // TV reconnect mid-challenge keeps the authoritative clock.
   await tv.reload();
   await expect(tv.getByTestId('bb-challenge')).toBeVisible();
   expect(Number(await tv.getByTestId('bb-clock').getAttribute('data-ms'))).toBeLessThan(9000);
-  // Expiry: frozen at zero, awaiting judgement, no score change.
-  await expect(tv.getByTestId('bb-challenge')).toHaveAttribute('data-expired', 'true', { timeout: 12_000 });
-  await expect(tv.getByTestId('bb-awaiting')).toBeVisible();
+  expect(tvFrames.join('')).not.toContain('"bs"'); // still secret while the clock runs
+  // Time's up: the calls are revealed while the Host decides; no score change yet.
+  await expect(tv.getByTestId('bb-pred-reveal')).toBeVisible({ timeout: 12_000 });
+  await expect(tv.getByTestId(`bb-pred-card-${B.name}`)).toHaveAttribute('data-pick', 'bs', { timeout: 5000 });
+  await expect(tv.getByTestId('bb-pred-verdict')).toContainText('split decision', { ignoreCase: true });
   await expect(host.getByTestId('host-bb-expired')).toBeVisible();
   await settle(tv, 600);
   await show.shot(tv, 'g08-09-awaiting');
@@ -210,7 +209,7 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   expect(await hostScore(host, A.name)).toBe(5);
   // Undo → back to the frozen clock (no new time); then Fail −6. Every award reversed and re-applied exactly once.
   await hostBtn(host, 'host-undo').click();
-  await expect(tv.getByTestId('bb-challenge')).toHaveAttribute('data-expired', 'true');
+  await expect(tv.getByTestId('bb-pred-reveal')).toBeVisible(); // back to time's up, calls already public
   expect(await hostScore(host, D.name)).toBe(0);
   expect(await hostScore(host, A.name)).toBe(0);
   await hostBtn(host, 'host-bb-fail').click();

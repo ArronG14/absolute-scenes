@@ -26,7 +26,7 @@
  * Final amendment §6 (11 Dec): stakes are DOUBLED (±bid × stakeMultiplier; the bid
  * is still the number to name). With a single winning bidder, the other two privately
  * predict BACK YOUR BOY or CALLING BULLSHIT (final gameplay 12 Dec: symmetrical ±5 — a right call +5, a wrong one −5) before the Host can
- * press Start; Start plays the prediction reveal on the TV and the challenge clock
+ * press Start; Start starts the clock at once, and the calls stay secret until the clock runs out or the Host judges (12 Dec)
  * begins only after it (an absolute timestamp). Picks stay server-side (each phone
  * sees its own; the Host and TV only "locked") until that reveal. A tie still goes to
  * sudden death (doubled stakes, no predictions — there's no single bidder to back).
@@ -66,7 +66,7 @@ export interface BbChallenge {
   /** Final amendment §6.2: the other contestants (absent in older saves = no predictions). */
   predictors?: string[];
   predictions?: Record<string, BbPrediction>;
-  /** Start pressed: the TV reveals the predictions from here until startedAt. */
+  /** When the predictions became public: the clock running out (tick) or the Host's verdict — never at Start (12 Dec). */
   predRevealAt?: number | null;
 }
 
@@ -327,7 +327,14 @@ export function createBlindBet(content: BbContent): GameModule<BbState> {
       return false;
     },
     isComplete: (st) => st.complete,
-    tick: () => false, // deadlines are absolute; expiry never changes state or scores
+    // Expiry never scores. It only reveals the predictions once the clock has run out (the Host still judges).
+    tick(st, ctx) {
+      const r = st.round;
+      const ch = r?.phase === 'challenge' ? r.challenge : null;
+      if (!ch?.predictors?.length || ch.deadline === null || ch.predRevealAt != null || ctx.now < ch.deadline) return false;
+      ch.predRevealAt = ch.deadline;
+      return true;
+    },
 
     host(st, action, ctx) {
       const now = ctx.now;
@@ -380,10 +387,10 @@ export function createBlindBet(content: BbContent): GameModule<BbState> {
           const ch = r.challenge;
           if (ch.startedAt !== null) reject('The timer is already running');
           if (!predictionsIn(ch)) reject('Waiting for both predictions (or settle a missing one on the desk)');
-          // The prediction reveal plays first; the clock starts only once it has finished (none of the bidder's time).
-          const reveal = ch.predictors?.length ? pred.revealMs : 0;
-          ch.predRevealAt = ch.predictors?.length ? now : null;
-          ch.startedAt = now + reveal;
+          // Producer, 12 Dec: Start starts the clock at once. The calls stay secret until the clock runs out (tick) or the
+          // Host judges — only then does the TV reveal who backed and who called bullshit.
+          ch.predRevealAt = null;
+          ch.startedAt = now;
           ch.deadline = ch.startedAt + ch.seconds * 1000;
           return;
         }
@@ -391,7 +398,8 @@ export function createBlindBet(content: BbContent): GameModule<BbState> {
           if (r.phase !== 'challenge' || !r.challenge) reject('No challenge to judge');
           const ch = r.challenge;
           if (ch.startedAt === null || ch.deadline === null) reject('Start the timer first');
-          if (now < ch.startedAt) reject('The clock hasn’t started yet — let the predictions land');
+          if (now < ch.startedAt) reject('The clock hasn’t started yet');
+          if (ch.predictors?.length) ch.predRevealAt ??= now; // the calls are revealed with the verdict
           const result = action.result;
           if (result !== 'pass' && result !== 'fail') reject('Unknown judgement');
           const stake = ch.target * mult;

@@ -119,9 +119,10 @@ export function BbTv({ view, client }: Props) {
     case 'bidding':
       return <Bidding g={g} serverNow={view.serverNow} />;
     case 'challenge':
-      // Final amendment §6.4: Start → the predictions are revealed; the clock begins once the reveal has finished.
-      if (g.challenge?.startedAt && now >= g.challenge.startedAt) return <Challenge g={g} view={view} client={client} />;
+      // Producer, 12 Dec: Start → the clock at once; the calls stay sealed until the clock runs out (then they are
+      // revealed here while the Host decides) — or, if the Host judges first, they appear on the result.
       if (g.challenge?.startedAt && g.predictions?.revealAt) return <PredictionReveal g={g} view={view} client={client} />;
+      if (g.challenge?.startedAt && now >= g.challenge.startedAt) return <Challenge g={g} view={view} client={client} />;
       return <Reveal g={g} view={view} client={client} />;
     case 'suddenDeath':
       return <Reveal g={g} view={view} client={client} />;
@@ -341,7 +342,8 @@ function PredictionReveal({ g, view, client }: { g: BbTvView; view: TvView; clie
   const ch = g.challenge!;
   const at = P.revealAt!;
   const t = (now - at) / 1000;
-  const total = (ch.startedAt! - at) / 1000;
+  // Time's up: the two cards flip over ~5 s, then the verdict line waits for the Host's call.
+  const total = 5;
   const w = whoOf(view.contestants, ch.pid);
   const picks = P.picks ?? {};
   // Paced to the reveal's length (7 s live): card 1 at 20 %, card 2 at 45 %, the verdict at 70 %.
@@ -393,7 +395,7 @@ function PredictionReveal({ g, view, client }: { g: BbTvView; view: TvView; clie
       <AnimatePresence>
         {t >= verdictAt && (
           <motion.div key="verdict" initial={{ scale: 2.4, opacity: 0, rotate: -6 }} animate={{ scale: 1, opacity: 1, rotate: -2 }} transition={spring.slam} className="display" data-testid="bb-pred-verdict" style={{ position: 'absolute', left: 0, right: 0, bottom: 60, textAlign: 'center', fontSize: 90, textTransform: 'uppercase', color: BET.gold, textShadow: inkOutline(5, INK, 10) }}>
-            {verdict} <span style={{ fontSize: 50, color: BET.cream }}>Clock starts in {Math.max(0, Math.ceil(total - t))}…</span>
+            {verdict} <span style={{ fontSize: 50, color: BET.cream }}>Time’s up — over to the Host…</span>
           </motion.div>
         )}
       </AnimatePresence>

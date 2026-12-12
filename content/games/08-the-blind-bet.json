@@ -9,9 +9,9 @@
     "stakeMultiplier": 2,
     "prediction": {
       "backPass": 5,
-      "backFail": 0,
+      "backFail": -5,
       "bsPass": -5,
-      "bsFail": 10,
+      "bsFail": 5,
       "revealMs": 7000
     }
   },

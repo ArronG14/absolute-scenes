@@ -304,7 +304,29 @@ export function simActions(s: ShowState, env: EngineEnv): SimAction[] {
         }
         break;
       }
-      // specialist-round: no phone input (the host judges verbally).
+      case 'specialist-round': {
+        // Final gameplay: simulated predictors call it a few seconds after the wheel lands.
+        const P = g.predictions;
+        if (P && P.predictors.includes(c.id) && !g.myPrediction && P.revealAt === null && (!g.spin || now >= g.spin.landAt)) {
+          const p = plan(k(`${P.target}:predict`), now, rnd, { min: 2500, max: 6000 });
+          if (due(p, now)) push({ type: 'predict', target: P.target, pick: p.n % 2 ? 'bs' : 'back' });
+        }
+        // A simulated questionmaster runs the Host's round: starts the clock, then marks answers (mostly right).
+        const q = g.qm;
+        const t = g.turn;
+        if (q && t && t.pid === 'guest') {
+          if (t.status === 'preview') {
+            const p = plan(k('qm:start'), now, rnd, { min: 1500, max: 3000 });
+            if (due(p, now)) push({ type: 'qmStart' });
+          } else if (t.status === 'active') {
+            const left = (t.deadline ?? now) - now;
+            const p = plan(k(`qm:q${t.index}`), now, rnd, { min: 1200, max: 2600, right: 0.6 });
+            if (left <= 0) push({ type: 'qmFinish' });
+            else if (due(p, now)) push({ type: 'qmJudge', index: t.index, result: p.right ? 'correct' : p.n % 3 ? 'incorrect' : 'pass' });
+          }
+        }
+        break;
+      }
     }
   }
   return out;

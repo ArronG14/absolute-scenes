@@ -1,13 +1,15 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { SpecParticipant, SpecTvView, TurnSummary } from '../../../engine/games/specialistRound/engine';
-import { colourById } from '../../../shared/palette';
+import { HOST_COLOUR, colourById } from '../../../shared/palette';
 import type { TvView } from '../../../shared/types';
 import { isRecent, spring } from '../../design/motion';
 import { inkOutline } from '../../design/outline';
 import { useCue } from '../../design/sequence';
 import { play } from '../../design/sound';
 import { SPOT } from '../../design/themes';
+import { Portrait } from '../../components/Portrait';
+import { FinalResults, HostResults, PredictionReveal, PredictionSettle, PredictionStatus, SpecWheel, Standings, Surprise, onWheel } from './SpecFinal';
 import { useServerNow, type ShowClient } from '../../net/client';
 
 /**
@@ -51,7 +53,7 @@ function Header({ right }: { right?: ReactNode }) {
   return (
     <div style={{ position: 'absolute', left: 110, right: 110, top: 46, display: 'flex', alignItems: 'center' }}>
       <span className="display" style={{ fontSize: 44, color: SPOT.gold, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-        The Specialist <span className="serif" style={{ textTransform: 'none', color: SPOT.cream }}>Round</span>
+        Specialist <span className="serif" style={{ textTransform: 'none', color: SPOT.cream }}>Subjects</span>
       </span>
       <div style={{ flex: 1 }} />
       {right}
@@ -61,12 +63,30 @@ function Header({ right }: { right?: ReactNode }) {
 
 export function SpecTv({ view, client }: Props) {
   const g = view.game as SpecTvView;
+  const now = useServerNow(client, 250);
   if (!g) return null;
-  if (g.leaderboard) return <Leaderboard g={g} />;
-  const p = g.participants.find((x) => x.id === g.current);
-  if (!p || !g.turn) return <WhoIsNext g={g} />;
-  if (g.turn.status === 'preview') return <TitleCard p={p} />;
-  if (g.turn.status === 'done') return <Results p={p} g={g} serverNow={view.serverNow} />;
+  if (g.leaderboard) return <FinalResults g={g} view={view} />;
+  const hc = g.hostChallenge;
+  if (hc?.results) return <HostResults g={g} view={view} client={client} />;
+  const p = g.chair;
+  if (!p || !g.turn) {
+    if (hc && !hc.started && !g.current) return <Surprise g={g} view={view} client={client} />;
+    if (hc?.done) return <HostResults g={g} view={view} client={client} />;
+    if (g.allDone) return <Standings g={g} view={view} />;
+    return <SpecWheel g={g} view={view} client={client} />;
+  }
+  if (g.turn.status === 'preview') {
+    if (p.guest) return <TitleCard p={p} portrait={view.production?.media?.hostPortrait ?? null} />;
+    if (onWheel(g, now)) return <SpecWheel g={g} view={view} client={client} />;
+    if (g.predictions?.revealAt != null) return <PredictionReveal g={g} view={view} client={client} />;
+    return (
+      <>
+        <TitleCard p={p} portrait={view.contestants.find((c) => c.id === p.id)?.portrait ?? null} />
+        <PredictionStatus g={g} view={view} />
+      </>
+    );
+  }
+  if (g.turn.status === 'done') return <Results p={p} g={g} view={view} serverNow={view.serverNow} />;
   return <Active p={p} g={g} client={client} serverNow={view.serverNow} />;
 }
 
@@ -78,51 +98,16 @@ function NameTag({ p, size = 120 }: { p: SpecParticipant; size?: number }) {
   );
 }
 
+/** The Host's turn: he is the benchmark, never a contestant. */
 function GuestBadge() {
   return (
-    <span className="display" style={{ alignSelf: 'flex-start', background: SPOT.cream, color: '#000', border: '4px solid #000', padding: '2px 14px 6px', fontSize: 30, textTransform: 'uppercase', transform: 'rotate(-4deg)', display: 'inline-block' }}>
-      Guest
+    <span className="display" style={{ alignSelf: 'flex-start', background: HOST_COLOUR.hex, color: HOST_COLOUR.ink, border: '4px solid #000', padding: '2px 14px 6px', fontSize: 30, textTransform: 'uppercase', transform: 'rotate(-4deg)', display: 'inline-block' }}>
+      The benchmark
     </span>
   );
 }
 
-function WhoIsNext({ g }: { g: SpecTvView }) {
-  return (
-    <div style={stage} data-testid="spec-select">
-      <Header right={<span className="label" style={{ color: SPOT.cream, fontSize: 22 }}>{g.participants.filter((p) => p.done).length} of {g.participants.length} turns done</span>} />
-      <div className="serif" style={{ position: 'absolute', left: 110, top: 150, fontSize: 90 }}>Who’s next in the chair?</div>
-      <div style={{ position: 'absolute', left: 110, right: 110, top: 330, display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 30 }}>
-        {g.participants.map((p, i) => {
-          const col = colourById(p.colour);
-          return (
-            <motion.div
-              key={p.id}
-              data-testid={`spec-card-${p.name}`}
-              initial={{ y: 60, opacity: 0 }}
-              animate={{ y: 0, opacity: p.done ? 0.6 : 1 }}
-              transition={{ ...spring.soft, delay: i * 0.08 }}
-              style={{ background: SPOT.bgDeep, border: `6px solid ${col.hex}`, boxShadow: `12px 12px 0 #000`, padding: '22px 22px 26px', minHeight: 420, display: 'flex', flexDirection: 'column', gap: 14 }}
-            >
-              <div style={{ height: 18, background: col.hex, margin: '-22px -22px 6px' }} />
-              <span className="display" style={{ fontSize: p.name.length > 11 ? 52 : 66, textTransform: 'uppercase', lineHeight: 0.95 }}>{p.name}</span>
-              {p.guest && <GuestBadge />}
-              <span className="label" style={{ color: SPOT.gold, fontSize: 18 }}>Specialist subject</span>
-              <span style={{ fontSize: 34, fontWeight: 750, lineHeight: 1.1 }}>{p.subject}</span>
-              <div style={{ flex: 1 }} />
-              {p.done && p.summary ? (
-                <span className="display" style={{ fontSize: 40, color: SPOT.gold }}>{p.summary.points} pts · {p.summary.title}</span>
-              ) : (
-                <span style={{ fontSize: 26, fontWeight: 700, opacity: 0.7 }}>Waiting…</span>
-              )}
-            </motion.div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function TitleCard({ p }: { p: SpecParticipant }) {
+function TitleCard({ p, portrait }: { p: SpecParticipant; portrait: string | null }) {
   const col = colourById(p.colour);
   useEffect(() => play('spotlight'), []);
   return (
@@ -132,9 +117,10 @@ function TitleCard({ p }: { p: SpecParticipant }) {
       </motion.div>
       <Chair scale={0.72} />
       <Header right={p.guest ? <GuestBadge /> : null} />
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 220, textAlign: 'center' }}>
-        <motion.div initial={{ scale: 1.6, opacity: 0, letterSpacing: '0.2em' }} animate={{ scale: 1, opacity: 1, letterSpacing: '0em' }} transition={{ duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }}>
-          <NameTag p={p} size={210} />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 170, textAlign: 'center' }}>
+        <motion.div initial={{ scale: 1.6, opacity: 0, letterSpacing: '0.2em' }} animate={{ scale: 1, opacity: 1, letterSpacing: '0em' }} transition={{ duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 40 }}>
+          <Portrait src={portrait} name={p.name} colour={p.colour} size={190} border={8} />
+          <NameTag p={p} size={190} />
         </motion.div>
         <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.6 }} className="serif" style={{ fontSize: 64, marginTop: 30 }}>
           Specialist subject:
@@ -288,7 +274,7 @@ function Milestone({ t, serverNow }: { t: NonNullable<SpecTvView['turn']>; serve
   );
 }
 
-function Results({ p, g, serverNow }: { p: SpecParticipant; g: SpecTvView; serverNow: number }) {
+function Results({ p, g, view, serverNow }: { p: SpecParticipant; g: SpecTvView; view: TvView; serverNow: number }) {
   const t = g.turn!;
   const s = t.summary;
   const col = colourById(p.colour);
@@ -343,6 +329,7 @@ function Results({ p, g, serverNow }: { p: SpecParticipant; g: SpecTvView; serve
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 60 }}>
         <Counters summary={s} last={null} compact />
       </div>
+      <PredictionSettle g={g} view={view} fresh={isRecent(t.finishedAt, serverNow, 8000)} />
       {fresh && (clean || perfect) && <Celebration clean={clean} colour={col.hex} />}
     </div>
   );
@@ -375,41 +362,6 @@ function Celebration({ clean, colour }: { clean: boolean; colour: string }) {
   );
 }
 
-function Leaderboard({ g }: { g: SpecTvView }) {
-  const rows = g.leaderboard!;
-  useEffect(() => play('fanfare'), []);
-  return (
-    <div style={stage} data-testid="spec-leaderboard">
-      <Spotlight colour={SPOT.gold} width={1700} opacity={0.12} />
-      <Header />
-      <div className="display" style={{ position: 'absolute', left: 110, top: 120, fontSize: 110, textTransform: 'uppercase', color: SPOT.gold, textShadow: inkOutline(5, '#000', 12) }}>Specialist leaderboard</div>
-      <div style={{ position: 'absolute', left: 110, right: 110, top: 300, display: 'flex', flexDirection: 'column', gap: 22 }}>
-        {[...rows].reverse().map((r, k) => {
-          const col = colourById(r.colour);
-          return (
-            <motion.div
-              key={r.pid}
-              data-testid={`spec-row-${r.name}`}
-              data-rank={r.rank}
-              initial={{ x: -300, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              transition={{ ...spring.soft, delay: k * 0.5 }}
-              style={{ order: rows.indexOf(r), display: 'flex', alignItems: 'center', gap: 30, background: SPOT.bgDeep, border: `6px solid ${col.hex}`, boxShadow: '10px 10px 0 #000', padding: '10px 30px' }}
-            >
-              <span className="display" style={{ width: 110, fontSize: 90, color: SPOT.gold }}>{r.rank}</span>
-              <span className="display" style={{ flex: 1, fontSize: 70, textTransform: 'uppercase' }}>
-                {r.name} {r.guest && <span style={{ fontSize: 30, verticalAlign: 'middle', background: SPOT.cream, color: '#000', padding: '2px 10px', marginLeft: 10 }}>GUEST · bragging rights only</span>}
-              </span>
-              <span style={{ fontSize: 30, fontWeight: 700, width: 520 }}>{r.subject} · {r.title}</span>
-              <span className="display" style={{ fontSize: 90, width: 120, textAlign: 'right' }}>{r.score}</span>
-            </motion.div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 export function SpecIntro({ number }: { number: string; title: string }) {
   return (
     <div style={stage} data-testid="game-intro">
@@ -420,8 +372,7 @@ export function SpecIntro({ number }: { number: string; title: string }) {
         <motion.h1 data-testid="game-intro-title" initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={spring.soft} className="display" style={{ margin: '8px 0 30px', fontSize: 190, lineHeight: 0.86, textTransform: 'uppercase', color: SPOT.cream, textShadow: inkOutline(6, '#000', 14) }}>
           The Specialist <span className="serif" style={{ textTransform: 'none', color: SPOT.gold, textShadow: 'none' }}>Round</span>
         </motion.h1>
-        <p style={{ fontSize: 34, fontWeight: 650, lineHeight: 1.3, margin: 0 }}>Two minutes in the chair. Thirty questions on your specialist subject. <b>5 points each</b>, bonuses at 10, 15, 20, 25 and 30 correct, and +10 for a perfect round (no wrong answers or passes).</p>
-        <div style={{ marginTop: 20, border: `3px dashed ${SPOT.cream}`, display: 'inline-block', padding: '8px 16px', fontSize: 24 }}>RULES / MINI-TRAILER PLACEHOLDER</div>
+        <p style={{ fontSize: 34, fontWeight: 650, lineHeight: 1.3, margin: 0 }}>The wheel picks who’s next. Two minutes in the chair: <b>5 points</b> a correct answer, bonuses at 10, 15, 20, 25 and 30 correct, +10 for a perfect round. Everyone else predicts: <b>Back Your Boy</b> (15+) or <b>Calling Bullshit</b> — right call +20, wrong call −20.</p>
       </div>
     </div>
   );

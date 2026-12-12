@@ -32,7 +32,21 @@
         "bonus": 30
       }
     ],
-    "perfectRoundBonus": 10
+    "perfectRoundBonus": 10,
+    "wheel": {
+      "spinMs": 7000,
+      "lastMs": 3500
+    },
+    "prediction": {
+      "threshold": 15,
+      "correct": 20,
+      "wrong": -20,
+      "revealMs": 7000
+    },
+    "hostChallenge": {
+      "beatHostPoints": 20,
+      "questionmasterId": "alise"
+    }
   },
   "hostReminder": "Accept equivalent wording and minor pronunciation/spelling differences.",
   "banks": [

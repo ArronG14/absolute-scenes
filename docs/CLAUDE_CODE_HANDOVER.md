@@ -218,6 +218,7 @@ Confirmed:
 Suspected / fragile:
 - `HostView.game` / `TvView.game` are `unknown` and cast in each client module — type drift between engine views and UI isn't compiler-checked across that boundary.
 - Game 07's `number` scene key is a computed formula (`src/engine/games/specialistRound/engine.ts`) — fragile if turn lifecycle changes.
+- Game 07 (12 Dec): wheel (`spin`), predictions (`predict`/`adminPredict`/`revealPredictions`), the surprise Host Challenge (`revealSurprise` → `startHostChallenge` → questionmaster player actions `qm*` → `revealHostResults` → `showLeaderboard`; `skipHostChallenge` is the recovery). TV screens in `src/client/games/specialistRound/SpecFinal.tsx`. The Host (id `guest`) is hidden from TV/phone views until `surpriseAt`; his questions go only to the questionmaster's view. See `docs/29-final-gameplay.md`.
 - `data/` currently holds the producer's live test session and rehearsal state; tests use their own data dirs (`data/e2e*`).
 
 ## 9. Current work and next priorities
@@ -238,7 +239,7 @@ Suspected / fragile:
 
 **Not done:** finale trailer file; host portrait/logo artwork (optional); confirm Keira's adjusted cue times by ear; listen to all audio on the TV speakers; 6A/6B real recordings, 6B lyrics/timings; content audits (Games 2–5, 7); private Arsenal bank import; Game 08 reference banks.
 
-**Not now:** Game 9 (separate spec), Specialist Subjects spectator betting (parked).
+**Not now:** Game 9 (separate spec). (Specialist Subjects predictions shipped 12 Dec as Back Your Boy / Calling Bullshit — `docs/29-final-gameplay.md`.)
 
 ### Pitfalls (Phase 2)
 - Moments render above the still-mounted scene (`TvSocialLayer`); anything that hides game state goes through the overlay queue (`live()` false only). Long moments hold (`autoMs: null`) until the host continues.

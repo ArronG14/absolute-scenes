@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './test';
 import { lineupIndex } from '../../src/config/show';
 import fs from 'node:fs';
-import { hostBtn, jumpToGame, openShow } from './fixtures';
+import { hostBtn, jumpToGame, openShow, specSpinAndStart } from './fixtures';
 
 /**
  * Phone-controller checks that also run on WebKit (Safari's engine): touch
@@ -113,8 +113,7 @@ test('phone controllers: G02 vote, G03 drag + buttons, G04 numeric input, reload
   // ---- Game 07: rapid-fire host panel at 320 px — buttons always on screen, no scrolling needed.
   await jumpToGame(show, lineupIndex('specialist-round'));
   await host.setViewportSize({ width: 320, height: 568 });
-  await host.getByTestId(`host-spec-pick-${A.name}`).click();
-  await host.getByTestId('host-spec-start').click();
+  await specSpinAndStart(host, players, 'back');
   for (let q = 1; q <= 4; q++) {
     await host.getByTestId(q % 2 ? 'host-spec-correct' : 'host-spec-pass').tap();
     await expect(host.getByTestId('host-question')).toContainText(`Question ${q + 1} of 30`);

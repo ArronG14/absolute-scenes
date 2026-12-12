@@ -25,7 +25,7 @@
  *
  * Final amendment §6 (11 Dec): stakes are DOUBLED (±bid × stakeMultiplier; the bid
  * is still the number to name). With a single winning bidder, the other two privately
- * predict BACKING YOUR BOY (+5 / 0) or CALLING BULLSHIT (−5 / +10) before the Host can
+ * predict BACK YOUR BOY or CALLING BULLSHIT (final gameplay 12 Dec: symmetrical ±5 — a right call +5, a wrong one −5) before the Host can
  * press Start; Start plays the prediction reveal on the TV and the challenge clock
  * begins only after it (an absolute timestamp). Picks stay server-side (each phone
  * sees its own; the Host and TV only "locked") until that reveal. A tie still goes to
@@ -373,7 +373,7 @@ export function createBlindBet(content: BbContent): GameModule<BbState> {
           if (ch.predictions![pid]) reject(`${ctx.nameOf(pid)} has already locked a prediction`);
           const pick = action.pick === 'back' || action.pick === 'bs' ? action.pick : action.pick === null ? null : reject('Unknown prediction');
           ch.predictions![pid] = { pick, at: now, admin: true };
-          return { undoLabel: `Host prediction for ${ctx.nameOf(pid)}: ${pick === 'back' ? 'Backing Your Boy' : pick === 'bs' ? 'Calling Bullshit' : 'none'}` };
+          return { undoLabel: `Host prediction for ${ctx.nameOf(pid)}: ${pick === 'back' ? 'Back Your Boy' : pick === 'bs' ? 'Calling Bullshit' : 'none'}` };
         }
         case 'startTimer': {
           if (r.phase !== 'challenge' || !r.challenge) reject('No challenge to start');
@@ -401,7 +401,7 @@ export function createBlindBet(content: BbContent): GameModule<BbState> {
           const predictions = (ch.predictors ?? []).map((pid) => {
             const pick = ch.predictions?.[pid]?.pick ?? null;
             const pts = predictionPoints(pick, result === 'pass', pred);
-            if (pts !== 0) ctx.award(`${key(r, pid)}:predict`, pid, pts, `The Blind Bet — ${c.title} (${pick === 'back' ? 'Backing Your Boy' : 'Calling Bullshit'})`);
+            if (pts !== 0) ctx.award(`${key(r, pid)}:predict`, pid, pts, `The Blind Bet — ${c.title} (${pick === 'back' ? 'Back Your Boy' : 'Calling Bullshit'})`);
             return { pid, pick, points: pts };
           });
           const afterExpiry = now >= ch.deadline;
@@ -491,7 +491,7 @@ export function createBlindBet(content: BbContent): GameModule<BbState> {
         if (!ch?.predictors?.includes(pid)) reject(ch?.pid === pid ? 'You can’t predict your own challenge' : 'No prediction to make right now');
         if (ch.startedAt !== null) reject('Predictions are closed');
         if (ch.predictions![pid]) reject('Your prediction is locked');
-        if (action.pick !== 'back' && action.pick !== 'bs') reject('Pick Backing Your Boy or Calling Bullshit');
+        if (action.pick !== 'back' && action.pick !== 'bs') reject('Pick Back Your Boy or Calling Bullshit');
         ch.predictions![pid] = { pick: action.pick, at: ctx.now, admin: false };
         // Everyone may learn THAT it's locked (the TV shows it); the pick itself stays in this phone's view until Start.
         return;

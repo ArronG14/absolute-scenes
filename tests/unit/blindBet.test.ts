@@ -455,9 +455,9 @@ describe('Game 08 — final amendment: double stakes and predictions', () => {
 
   it.each([
     ['pass', 'back', 'bs', 16, 5, -5],
-    ['fail', 'back', 'bs', -16, 0, 10],
+    ['fail', 'back', 'bs', -16, -5, 5],
     ['pass', 'bs', 'back', 16, -5, 5],
-    ['fail', 'bs', 'back', -16, 10, 0],
+    ['fail', 'bs', 'back', -16, 5, -5],
   ] as const)('bidder %s: %s / %s → bidder %i, predictors %i / %i (fixed, independent of the bid)', (result, pa, pd, bidder, ra, rd) => {
     const { h, a, b, d, tv, predict, startTimer, judge, score, bidRound } = setup();
     bidRound([3, 8, 5]);
@@ -467,7 +467,7 @@ describe('Game 08 — final amendment: double stakes and predictions', () => {
     judge(result);
     expect(score()).toEqual({ [a]: ra, [b]: bidder, [d]: rd });
     expect(tv().result.predictions).toEqual([{ pid: a, pick: pa, points: ra }, { pid: d, pick: pd, points: rd }]);
-    expect(h.state.ledger.filter((e) => e.gameId === 'blind-bet')).toHaveLength(1 + [ra, rd].filter((x) => x !== 0).length);
+    expect(h.state.ledger.filter((e) => e.gameId === 'blind-bet')).toHaveLength(3); // symmetrical ±5: every call scores
     expect(() => judge(result)).toThrow(/No challenge/);
   });
 
@@ -479,7 +479,7 @@ describe('Game 08 — final amendment: double stakes and predictions', () => {
     h.game({ type: 'adminPredict', index: 0, pid: d, pick: 'bs' }); // Dee's phone died: she tells the Host
     startTimer({ settle: false });
     judge('fail');
-    expect(score()).toEqual({ [a]: -40, [b]: 10, [d]: 10 });
+    expect(score()).toEqual({ [a]: -40, [b]: 5, [d]: 5 });
     undo();
     expect(score()).toEqual({ [a]: 0, [b]: 0, [d]: 0 });
     judge('pass');

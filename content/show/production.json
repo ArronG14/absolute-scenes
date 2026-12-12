@@ -115,10 +115,11 @@
     "specialist-round": {
       "tagline": "Two minutes. Your subject. No hiding.",
       "talkingPoints": [
+        "The wheel decides who goes next — once you've played, you're off it.",
         "Two minutes on your specialist subject, rapid fire. Pass if you're stuck.",
-        "5 points per correct answer, plus milestone bonuses at 10, 15, 20, 25 and 30 correct.",
-        "No wrong answers and no passes: a perfect-round bonus of 10.",
-        "I'm playing Arsenal as a guest — bragging rights only, my score never counts."
+        "5 points per correct answer, plus milestone bonuses at 10, 15, 20, 25 and 30 correct. No wrongs and no passes: +10 perfect round.",
+        "Not in the chair? Predict: Back Your Boy (15 or more) or Calling Bullshit. Right call +20, wrong call −20.",
+        "(Keep it quiet: the Host Challenge is a surprise — don't mention it until you trigger it.)"
       ]
     },
     "blind-bet": {
@@ -127,7 +128,7 @@
         "A category is revealed. The bid climbs one at a time — lock in your number in secret.",
         "Highest bid names that many answers out loud, 3 seconds each.",
         "Double stakes: make it and win twice your bid; miss it and lose twice your bid. Ties go to sudden death.",
-        "The other two call it before the clock starts, in secret: Backing Your Boy (+5 if they do it, nothing if not) or Calling Bullshit (+10 if they fail, −5 if they don't)."
+        "The other two call it before the clock starts, in secret: Back Your Boy or Calling Bullshit — right call +5, wrong call −5. Think fast: while they dither, the bidder is thinking."
       ]
     },
     "final-gamble": {

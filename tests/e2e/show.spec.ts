@@ -1,6 +1,6 @@
 import { expect, test } from './test';
 import fs from 'node:fs';
-import { bbPredictAndStart, hostBtn, hostScore, openShow, startGame01, type Show, finishRound, introduceNext } from './fixtures';
+import { bbPredictAndStart, hostBtn, hostScore, openShow, startGame01, type Show, finishRound, introduceNext, specSkipHostAndFinish, specSpinAndStart } from './fixtures';
 import { scoreShot } from '../../src/engine/games/shotInTheDark/engine';
 
 /**
@@ -164,22 +164,22 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
   await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Specialist Round');
 
-  // ---- Game 07: each contestant answers 5 correct then passes to the end; guest scores but never counts.
+  // ---- Game 07: the wheel picks the order; each answers 5 correct then passes; the other two call bullshit (+20 each).
   await introduceNext(show);
   await host.getByTestId('host-start-game').click();
-  for (const name of [A.name, B.name, D.name, 'The Host']) {
-    await host.getByTestId(`host-spec-pick-${name}`).click();
-    await host.getByTestId('host-spec-start').click();
+  for (let turn = 0; turn < 3; turn++) {
+    const target = await specSpinAndStart(host, players, 'bs');
     for (let q = 1; q <= 30; q++) {
       await host.getByTestId(q <= 5 ? 'host-spec-correct' : 'host-spec-pass').click();
       if (q < 30) await expect(host.getByTestId('host-question')).toContainText(`Question ${q + 1} of 30`);
     }
     await expect(tv.getByTestId('spec-results')).toBeVisible();
-    if (name !== 'The Host') pts[name] += 25; // 5 correct × 5; passes → no perfect bonus
+    pts[target.name] += 25; // 5 correct × 5; passes → no perfect bonus
+    for (const o of players.filter((x) => x !== target)) pts[o.name] += 20; // under 15: Calling Bullshit was right
     await host.getByTestId('host-spec-next').click();
   }
-  await host.getByTestId('host-spec-leaderboard').click();
-  await expect(tv.getByTestId('spec-row-Arron')).toContainText('GUEST');
+  await specSkipHostAndFinish(host);
+  await expect(tv.getByTestId('spec-leaderboard')).toBeVisible();
   await finishRound(host);
   await expect(tv.getByTestId('next-game-title')).toHaveText('The Blind Bet');
 
@@ -202,7 +202,7 @@ test('complete show: Games 1–5, 6A, 6B, 7 and 8 in one session, cumulative sco
     await bbPredictAndStart(host, others, 'back');
     await host.getByTestId(i < 12 ? 'host-bb-pass' : 'host-bb-fail').click();
     pts[top.name] += i < 12 ? 4 : -4; // double stakes
-    for (const o of others) pts[o.name] += i < 12 ? 5 : 0; // Backing Your Boy
+    for (const o of others) pts[o.name] += i < 12 ? 5 : -5; // Back Your Boy (±5)
     await host.getByTestId('host-bb-next').click();
   }
   await expect(tv.getByTestId('bb-recap')).toBeVisible();

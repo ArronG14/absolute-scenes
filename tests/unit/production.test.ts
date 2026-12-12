@@ -273,6 +273,11 @@ describe('Awards from genuine statistics (Phase 2 §7)', () => {
       { key: 'b1', contestantId: 'keisha', points: 12, gameId: 'blind-bet', reason: '', at: 1 },
       { key: 'b2', contestantId: 'keira', points: -9, gameId: 'blind-bet', reason: '', at: 2 },
       { key: 'b3', contestantId: 'keira', points: -4, gameId: 'blind-bet', reason: '', at: 3 },
+      // Specialist Subjects: performance counts; predictions and beat-the-Host bonuses don't (final gameplay 12 Dec).
+      { key: 'specialist-round:alise:q1', contestantId: 'alise', points: 30, gameId: 'specialist-round', reason: '', at: 4 },
+      { key: 'specialist-round:keisha:q1', contestantId: 'keisha', points: 25, gameId: 'specialist-round', reason: '', at: 5 },
+      { key: 'specialist-round:alise:predict:keisha', contestantId: 'keisha', points: 20, gameId: 'specialist-round', reason: '', at: 6 },
+      { key: 'specialist-round:bth:keisha', contestantId: 'keisha', points: 20, gameId: 'specialist-round', reason: '', at: 7 },
     ];
     s.production!.events = [
       { key: 'e1', gameId: 'big-fat-quiz', gameIndex: 0, contestantId: 'alise', kind: 'correct', at: 1 },
@@ -287,7 +292,7 @@ describe('Awards from genuine statistics (Phase 2 §7)', () => {
     expect(by('most-wanted').title).toBe('Most Wanted');
     expect(by('worst-student').winners.map((w) => w.id)).toEqual(['keira']);
     expect(by('sniper').winners.map((w) => w.id)).toEqual(['keisha']); // 1/1 beats 1/2; Keira has no graded answers
-    expect(by('mastermind').winners).toEqual([expect.objectContaining({ id: 'guest' })]); // host included
+    expect(by('mastermind').winners).toEqual([expect.objectContaining({ id: 'alise' })]); // performance only; the Host is never eligible
     // Phase 3: High Roller and Financial Ruin are no longer ceremony awards.
     expect(list.map((x) => x.id)).not.toContain('high-roller');
     expect(list.map((x) => x.id)).not.toContain('financial-ruin');

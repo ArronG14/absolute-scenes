@@ -290,7 +290,7 @@ function Ready({ g, contestants }: { g: BbTvView; contestants: ContestantPublic[
       <div style={{ position: 'absolute', right: 150, top: 520 }}><Stake n={ch.target * g.stakes.multiplier} win={false} /></div>
       {g.predictions ? (
         <div data-testid="bb-pred-status" style={{ position: 'absolute', left: 0, right: 0, bottom: 44, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 30 }}>
-          <span className="serif" style={{ fontSize: 46 }}>Backing your boy… or calling bullshit?</span>
+          <span className="serif" style={{ fontSize: 46 }}>Back your boy… or calling bullshit?</span>
           {g.predictions.predictors.map((pid) => {
             const p = whoOf(contestants, pid);
             const locked = g.predictions!.locked[pid];
@@ -327,7 +327,7 @@ function ChallengeTop({ g, w }: { g: BbTvView; w: Who }) {
 // ---------------------------------------------------------------- predictions (final amendment §6)
 
 export const PICK_TV: Record<BbPick, { title: string; emoji: string; bg: string; fg: string }> = {
-  back: { title: 'Backing Your Boy', emoji: '🤝', bg: BET.win, fg: '#fff' },
+  back: { title: 'Back Your Boy', emoji: '🤝', bg: BET.win, fg: '#fff' },
   bs: { title: 'Calling Bullshit', emoji: '🚩', bg: BET.lose, fg: '#fff' },
 };
 
@@ -704,6 +704,21 @@ function StakesExample() {
   );
 }
 
+/** Rules visual: the two calls, flipping between them, with their ±5. */
+function PredictExample() {
+  const back = useLoop([true, false] as const, 1500);
+  const look = PICK_TV[back ? 'back' : 'bs'];
+  return (
+    <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
+      <motion.div key={String(back)} initial={{ rotateY: 90, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }} transition={{ duration: 0.45 }} className="display" style={{ background: look.bg, color: look.fg, border: `6px solid ${INK}`, boxShadow: `10px 10px 0 ${INK}`, padding: '10px 26px 14px', textAlign: 'center', textTransform: 'uppercase', lineHeight: 0.95 }}>
+        <div style={{ fontSize: 70 }}>{look.emoji}</div>
+        <div style={{ fontSize: 46, textShadow: inkOutline(2.5, INK, 5) }}>{look.title}</div>
+        <div style={{ fontSize: 30, marginTop: 6 }}>Right +5 · Wrong −5</div>
+      </motion.div>
+    </div>
+  );
+}
+
 export function BbIntro({ number }: { number: string; title: string }) {
   return (
     <RulesScreen
@@ -714,14 +729,15 @@ export function BbIntro({ number }: { number: string; title: string }) {
       tagline="Double stakes. How many can you really name?"
       steps={[
         { heading: 'Bid in secret', body: <>The bid climbs one at a time. Lock in the number you dare on your phone — nobody sees when you lock.</>, visual: <PhoneExample /> },
-        { heading: 'Top bid plays', body: <>Highest bidder names that many answers, aloud, in <b>3 seconds per answer</b>. The host judges.</>, visual: <ClockExample /> },
-        { heading: 'Double or nothing', body: <>Make it: <b>win twice your bid</b>. Miss it: <b>lose twice your bid</b>. The other two call it first: <b>🤝 Backing Your Boy</b> (+5 / 0) or <b>🚩 Calling Bullshit</b> (+10 / −5).</>, visual: <StakesExample /> },
+        { heading: 'Double or nothing', body: <>Top bidder names that many, aloud, <b>3 seconds an answer</b>. Make it: <b>win twice your bid</b>. Miss: <b>lose twice</b>. Tied? Sudden death.</>, visual: <StakesExample /> },
+        { heading: 'Not bidding? Predict!', body: <><b>🤝 Back Your Boy</b> — they’ll make it. <b>🚩 Calling Bullshit</b> — they won’t. Right call <b>+5</b> · wrong call <b>−5</b>.</>, visual: <PredictExample /> },
       ]}
       footnote={
-        <>
-          <span className="display" style={{ fontSize: 44, background: BET.lose, color: '#fff', border: `4px solid ${INK}`, padding: '0 14px 4px', textTransform: 'uppercase', flex: 'none' }}>Tied?</span>
-          <span>Sudden death: take turns, <b>5 seconds an answer</b>. Last one standing wins double the bid; everyone knocked out loses double.</span>
-        </>
+        // Kept clear of the corner sticker (left) and the READY? stamp (right) that sit over the footnote.
+        <div style={{ display: 'flex', alignItems: 'center', gap: 24, padding: '0 330px 0 110px' }}>
+          <span className="display" data-testid="bb-rules-think-fast" style={{ fontSize: 44, background: BET.lose, color: '#fff', border: `4px solid ${INK}`, padding: '0 14px 4px', textTransform: 'uppercase', flex: 'none' }}>⚡ Think fast!</span>
+          <span>The longer you take to make your prediction, <b>the more thinking time you give your opponent.</b></span>
+        </div>
       }
     />
   );

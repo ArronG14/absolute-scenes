@@ -1265,3 +1265,17 @@
 .bb-pred-odds { display: flex; flex-direction: column; font-size: 15px; font-weight: 700; }
 .bb-pred-odds b { font-size: 18px; }
 .bb-pred-locked { padding: 24px 12px; }
+
+/* Blind Bet: the compact THINK FAST nudge on the prediction screen (final gameplay, 12 Dec). */
+.bb-think-fast { background: #e23b2e; color: #fff; border: 3px solid #120a1c; font-weight: 800; font-size: 15px; padding: 6px 10px; text-align: center; border-radius: 6px; }
+
+/* Specialist Subjects: the temporary questionmaster's desk (Host Challenge only). Reuses .spec-q / .spec-btn. */
+.spec-qm { display: flex; flex-direction: column; gap: 10px; padding: 12px; min-height: 100%; }
+.spec-qm-head { display: flex; align-items: center; gap: 10px; background: #00dcc0; color: #0b0c0f; border: 3px solid #0b0c0f; padding: 6px 10px; }
+.spec-qm-head .display:first-child { flex: 1; font-size: 16px; text-transform: uppercase; line-height: 1.05; }
+.spec-qm-clock { font-size: 40px; font-variant-numeric: tabular-nums; }
+.spec-qm-clock.urgent, .spec-qm-clock.out { color: #e23b2e; }
+.spec-qm-counts { font-weight: 800; font-size: 18px; text-align: center; }
+.spec-qm-actions { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+.spec-qm .spec-q { color: #1a1714; }
+.spec-qm .spec-q-text { color: #1a1714; }

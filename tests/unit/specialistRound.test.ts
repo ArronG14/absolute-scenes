@@ -8,8 +8,10 @@ import { parseGuestBank, validateSpecContent, type SpecQuestion } from '../../sr
 
 const TOTAL = 30;
 
-function setup(opts: { rehearsal?: boolean; privateBank?: SpecQuestion[] | null; names?: [string, string][] } = {}) {
-  const h = harness({}, { rehearsal: opts.rehearsal, privateGuestBank: () => opts.privateBank ?? null });
+const REVEAL = specContent.settings.prediction!.revealMs;
+
+function setup(opts: { rehearsal?: boolean; privateBank?: SpecQuestion[] | null; names?: [string, string][]; random?: () => number } = {}) {
+  const h = harness({}, { rehearsal: opts.rehearsal, privateGuestBank: () => opts.privateBank ?? null, random: opts.random });
   const names = opts.names ?? [
     ['Alice', 'tomato'],
     ['Bob', 'cobalt'],
@@ -20,7 +22,15 @@ function setup(opts: { rehearsal?: boolean; privateBank?: SpecQuestion[] | null;
   h.host({ type: 'show.startGame' });
   const g = () => h.hostGame();
   const tv = () => h.view({ role: 'tv' }).game;
-  const pick = (pid: string) => h.game({ type: 'select', pid });
+  /** Puts a contestant in the chair (recovery path, no wheel), settles both predictions as "no call", reveals them and lets them land. */
+  const pick = (pid: string) => {
+    h.game({ type: 'select', pid });
+    for (const p of g().predictions?.predictors ?? []) h.game({ type: 'adminPredict', target: pid, pid: p, pick: null });
+    if (g().predictions) {
+      h.game({ type: 'revealPredictions', pid });
+      h.advance(REVEAL);
+    }
+  };
   const start = (pid: string) => h.game({ type: 'startTurn', pid });
   const judge = (pid: string, result: string, index = g().turn.index) => h.game({ type: 'judge', pid, index, result });
   const undo = () => h.host({ type: 'show.undo', rev: h.view({ role: 'host' }).undo.rev });
@@ -114,16 +124,15 @@ describe('Game 07 — performance titles and achievements (cosmetic)', () => {
 });
 
 describe('Game 07 — participants and setup', () => {
-  it('three contestants plus the guest; Alise gets Friends by name; the guest wears the reserved Host colour', () => {
+  it('three contestants (the Host never listed); Alise gets Friends by name; the hidden Host wears his reserved colour', () => {
     const t = setup({ names: [['Keisha', 'tomato'], ['Alise', 'cobalt'], ['Sam', 'mint']] });
     const ps = t.g().participants;
     expect(ps.map((p: { name: string; subject: string }) => `${p.name}:${p.subject}`)).toEqual([
       'Keisha:Keeping Up with the Kardashians',
       'Alise:Friends',
       'Sam:Victorious',
-      'The Host:Arsenal',
     ]);
-    const guest = ps.find((p: { guest: boolean }) => p.guest);
+    const guest = (t.h.state.game as any).participants.find((p: { guest: boolean }) => p.guest);
     expect(guest.id).toBe(GUEST_ID);
     expect(guest.colour).toBe('host'); // final amendment §1: reserved for him, so it can never clash
   });
@@ -276,39 +285,6 @@ describe('Game 07 — turns', () => {
     expect(() => t.pick(a)).toThrow(/already had their turn/);
   });
 
-  it('guest plays normally but never touches the show ledger; leaderboard includes the guest', () => {
-    const t = setup();
-    t.run(t.ids[0], Array(12).fill('correct').concat(Array(18).fill('pass')));
-    t.h.game({ type: 'nextParticipant', pid: t.ids[0] });
-    expect(() => t.h.game({ type: 'showLeaderboard' })).toThrow(/Everyone/);
-    t.run(GUEST_ID, Array(30).fill('correct'));
-    expect(t.g().turn.summary).toMatchObject({ correct: 30, title: 'MASTER SPECIALIST' });
-    expect(t.h.state.ledger.some((e) => e.contestantId === GUEST_ID)).toBe(false);
-    expect(Object.keys(totals(t.h.state))).not.toContain(GUEST_ID);
-    t.h.game({ type: 'nextParticipant', pid: GUEST_ID });
-    t.run(t.ids[1], Array(12).fill('correct').concat(Array(18).fill('incorrect')));
-    t.h.game({ type: 'nextParticipant', pid: t.ids[1] });
-    t.run(t.ids[2], []);
-    t.h.advance(120_000);
-    t.h.game({ type: 'finishNoFinal', pid: t.ids[2] });
-    t.h.game({ type: 'nextParticipant', pid: t.ids[2] });
-    t.h.game({ type: 'showLeaderboard' });
-    const lb = t.tv().leaderboard;
-    expect(lb.map((r: { name: string; rank: number; guest: boolean }) => [r.name, r.rank, r.guest])).toEqual([
-      ['The Host', 1, true],
-      ['Alice', 2, false],
-      ['Bob', 2, false],
-      ['Dee', 4, false],
-    ]);
-    expect(totals(t.h.state)).toEqual({ [t.ids[0]]: 70, [t.ids[1]]: 70, [t.ids[2]]: 0 });
-    expect(lb.map((r: { score: number }) => r.score)).toEqual([260, 70, 70, 0]);
-    t.h.host({ type: 'show.finishGame' });
-    t.h.host({ type: 'show.revealRound' });
-    expect(t.h.state.phase).toBe('roundEnd');
-    t.h.host({ type: 'show.endRound' });
-    expect(t.h.state.gameIndex).toBe(lineupIndex('blind-bet'));
-  });
-
   it('TV and phones never receive question or answer text', () => {
     const t = setup();
     t.pick(t.ids[0]);
@@ -343,23 +319,47 @@ describe('Game 07 — private guest bank', () => {
     expect(bad({ questions: [...good.slice(0, 29), { id: 'z', question: 'q', answer: 'a', accept: 'nope' }] }).join()).toMatch(/"accept" must be a list/);
   });
 
-  it('live show uses the private bank; rehearsal always uses the dummy bank', () => {
+  it('live show uses the private bank; rehearsal always uses the dummy bank; no bank = no Host Challenge live', () => {
     const priv = parseGuestBank(JSON.stringify({ questions: good }), 30);
     const qs = priv.ok ? priv.questions : [];
+    const toHost = (t: ReturnType<typeof setup>) => {
+      for (const id of t.ids) finishQuick(t, id);
+      t.h.game({ type: 'revealSurprise' });
+      t.h.game({ type: 'startHostChallenge' });
+    };
     const live = setup({ privateBank: qs });
-    live.pick(GUEST_ID);
-    expect(live.g().question.question).toBe('Test Arsenal question 1?');
+    toHost(live);
+    expect(live.g().question).toBeNull(); // the Host is answering: never on his desk
     expect(live.g().usesDummy).toBe(false);
+    const qmView = live.h.view({ role: 'player', contestantId: live.ids[0] }).game;
+    expect(qmView.qm.question.question).toBe('Test Arsenal question 1?');
     expect(JSON.stringify(live.h.view({ role: 'tv' }))).not.toContain('Test Arsenal');
+    expect(JSON.stringify(live.h.view({ role: 'host' }))).not.toContain('Test Arsenal');
     const reh = setup({ privateBank: qs, rehearsal: true });
-    reh.pick(GUEST_ID);
-    expect(reh.g().question.question).toMatch(/^DUMMY ARSENAL QUESTION 01/);
+    toHost(reh);
+    expect(reh.h.view({ role: 'player', contestantId: reh.ids[0] }).game.qm.question.question).toMatch(/^DUMMY ARSENAL QUESTION 01/);
     expect(reh.g().usesDummy).toBe(true);
     const none = setup({ privateBank: null });
-    none.pick(GUEST_ID);
-    expect(none.g().usesDummy).toBe(true);
+    for (const id of none.ids) finishQuick(none, id);
+    expect(none.g().hostBank.ready).toBe(false);
+    expect(() => none.h.game({ type: 'revealSurprise' })).toThrow(/isn’t imported/);
+    none.h.game({ type: 'skipHostChallenge' });
+    none.h.game({ type: 'showLeaderboard' });
+    expect(none.tv().leaderboard).toHaveLength(3);
   });
 });
+
+/** Plays one contestant's turn with no answers (time runs out) and returns to the wheel. */
+function finishQuick(t: ReturnType<typeof setup>, pid: string, results: string[] = []) {
+  t.pick(pid);
+  t.start(pid);
+  for (const r of results) t.judge(pid, r);
+  if (t.g().turn.status !== 'done') {
+    t.h.advance(120_000);
+    t.h.game({ type: 'finishNoFinal', pid });
+  }
+  t.h.game({ type: 'nextParticipant', pid });
+}
 
 describe('Show lineup: ten enabled games, Back Chat and 06B kept but off', () => {
   it('display codes 1–10 enabled; Back Chat (11) and 06B disabled but kept; restoring them is configuration only', () => {

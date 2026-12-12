@@ -133,3 +133,6 @@ Test private lock status across TV/phones and raw payloads, manual increments, s
 
 ## Content amendment — thirteen categories (11 Dec 2026)
 - [x] Bank expanded from 10 to 13 in the producer's final order: countries beginning with S; London Underground stations; chocolate bars sold in the UK; **fast-food chains** (recognised national or international fast-food chains); Love Island UK contestants; Drake songs; **countries in Europe** (recognised sovereign countries wholly or partly within Europe); UK high-street clothing retailers; cocktails; British slang for money; Arsenal players; British slang for arse; **female singers** (named female recording artists, including solo artists and individual members of groups) — the last competitive category of the show. Double stakes and predictions apply to all 13; no final multiplier, no host participation, no extra House Rule. `BB_CATEGORY_COUNT = 13`; counters (`Category N/13`), progression and recap follow it. Unit + chromium e2e. The "ten categories" wording above is the original record.
+
+### Final gameplay (12 Dec 2026)
+- [x] Predictions are symmetrical: right call +5, wrong call −5 (Back Your Boy and Calling Bullshit). Rules screen step "Not bidding? Predict!" + footnote THINK FAST; compact nudge on the prediction phone. No new timer. See `docs/29-final-gameplay.md`.

@@ -31,6 +31,12 @@ export interface SpecContent {
     /** +10 for a finished turn with ≥1 correct and no incorrect answers or passes. */
     perfectRoundBonus: number;
     guest: { name: string; preferredColour: string; bankId: string; subject: string };
+    /** Final gameplay (12 Dec): the contestant-selection wheel. */
+    wheel?: { spinMs: number; lastMs: number };
+    /** Final gameplay: Back Your Boy / Calling Bullshit on each contestant's turn (≥ threshold correct = success). */
+    prediction?: { threshold: number; correct: number; wrong: number; revealMs: number };
+    /** Final gameplay: the surprise Host Challenge — +N to each contestant whose performance beats the Host's; who reads his questions. */
+    hostChallenge?: { beatHostPoints: number; questionmasterId: string };
   };
   hostReminder: string;
   /** The three main-contestant banks (approved, in approved order). */

@@ -209,16 +209,18 @@ export function computeAwards(s: ShowState, cfg: WholeShowConfig): { list: Award
       });
   }
 
-  // The Mastermind: highest Specialist Round score — the guest (Arron) included.
+  // The Mastermind: highest Specialist Subjects PERFORMANCE (answers + milestone + perfect-round bonuses).
+  // Final gameplay (12 Dec): contestants only — the Host is a benchmark — and predictions / beat-the-Host bonuses don't count.
   const spec = (soc?.rounds ?? []).find((r) => r.gameId === 'specialist-round');
   if (!spec) skipped.push({ id: 'mastermind', title: 'The Mastermind', why: 'The Specialist Round was not played' });
   else {
-    const people: Person[] = spec.scores.map((x) => {
+    const perf = (id: string) => s.ledger.filter((e) => e.gameId === 'specialist-round' && e.contestantId === id && !e.key.includes(':predict:') && !e.key.includes(':bth:')).reduce((a, e) => a + e.points, 0);
+    const people: Person[] = spec.scores.filter((x) => !x.guest).map((x) => {
       const c = s.contestants.find((y) => y.id === x.id);
-      return { id: x.id, name: c?.name ?? x.name, colour: c?.colour ?? x.colour, portrait: c?.portrait ?? (x.guest ? hostPortraitOf(s, cfg) : null), host: x.guest };
+      return { id: x.id, name: c?.name ?? x.name, colour: c?.colour ?? x.colour, portrait: c?.portrait ?? null, host: false };
     });
     add('mastermind', 'The Mastermind', 'For knowing an unreasonable amount about something nobody else gives a shit about.', 'brain',
-      topBy(people, (p) => spec.scores.find((x) => x.id === p.id)?.score ?? 0), (v) => `${v} points on their specialist subject`, 'Nobody scored in the Specialist Round');
+      topBy(people, (p) => perf(p.id)), (v) => `${v} points on their specialist subject`, 'Nobody scored in the Specialist Round');
   }
 
   // Phase 3: The High Roller and Financial Ruin left the ceremony (their wager stats stay in the Night in Numbers).

@@ -315,3 +315,10 @@ Answer: A zombie
 - [x] Opens with a title sequence → host-stepped native animated demo (dummy content, approved points) → ready card (`src/client/games/demos/demos.tsx`; see `docs/11-phase-2.md`). After the game's own recap the host presses **ROUND COMPLETE** → results hold → reveal.
 - [x] Genuine statistics recorded via `ctx.track` where applicable (graded answers, passes, accepted buzzes, steals) for the awards and retrospective; undone with the host action that created them.
 - [~] Not yet seen on the physical TV/iPad/phones.
+
+### Final gameplay (12 Dec 2026) — supersedes the guest/leaderboard rules above where they conflict
+- [x] Order by a server-decided wheel (no manual pick on the desk); the Host is never on it.
+- [x] Back Your Boy / Calling Bullshit before each contestant turn (15+ correct; ±20; private until the Host's reveal; the Host starts the clock).
+- [x] The Host's Arsenal turn is a concealed SURPRISE after the three contestants: Alise reads his questions on her phone (not the host panel any more), +20 to each contestant whose performance beats his. He is never a round participant, never on the leaderboard, never award-eligible.
+- [x] Real Arsenal bank imported locally (git-ignored, never printed).
+- See `docs/29-final-gameplay.md`. Not yet seen on the physical devices.

@@ -504,12 +504,42 @@ const ftl: GameDemo = {
 
 // ---------------------------------------------------------------- Game 7 · The Specialist Round
 
+const SpecMiniWheel = ({ people }: { people: { name: string; colour: string }[] }) => {
+  const seg = 360 / people.length;
+  return (
+    <div style={{ position: 'absolute', left: 660, top: 40, width: 600, height: 600 }}>
+      <div style={{ position: 'absolute', left: 14, top: 14, width: 600, height: 600, borderRadius: '50%', background: INK }} />
+      <motion.svg width={600} height={600} viewBox="-100 -100 200 200" initial={{ rotate: 0 }} animate={{ rotate: 360 * 4 + 300 }} transition={{ duration: 4, ease: [0.15, 0.6, 0.15, 1], delay: 0.3 }} style={{ position: 'absolute', inset: 0 }}>
+        <circle r="99" fill="#f5b900" stroke={INK} strokeWidth="3" />
+        {people.map((p, i) => {
+          const a0 = ((i * seg - 90) * Math.PI) / 180;
+          const a1 = (((i + 1) * seg - 90) * Math.PI) / 180;
+          const mid = (((i + 0.5) * seg - 90) * Math.PI) / 180;
+          const c = colourOfId(p.colour);
+          return (
+            <g key={p.name}>
+              <path d={`M0 0 L${Math.cos(a0) * 91} ${Math.sin(a0) * 91} A91 91 0 0 1 ${Math.cos(a1) * 91} ${Math.sin(a1) * 91} Z`} fill={c.hex} stroke={INK} strokeWidth="3" />
+              <text x={Math.cos(mid) * 55} y={Math.sin(mid) * 55} textAnchor="middle" dominantBaseline="middle" fontSize="15" fontWeight="900" fill={c.ink} transform={`rotate(${(i + 0.5) * seg} ${Math.cos(mid) * 55} ${Math.sin(mid) * 55})`}>{p.name.toUpperCase()}</text>
+            </g>
+          );
+        })}
+        <circle r="16" fill="#0b0c15" stroke={INK} strokeWidth="3" />
+      </motion.svg>
+      <svg width={90} height={100} viewBox="0 0 80 90" style={{ position: 'absolute', left: 255, top: -50 }} aria-hidden><path d="M40 88 L6 8 L74 8 Z" fill="#e23b2e" stroke={INK} strokeWidth="7" /></svg>
+    </div>
+  );
+};
+
 const spec: GameDemo = {
   motif: '🪑',
   tagline: 'Two minutes. Your subject. No hiding.',
   steps: [
     {
-      caption: <><b>Two minutes</b> on your specialist subject, rapid fire. Stuck? Say <b>pass</b>.</>,
+      caption: <><b>The wheel</b> decides who’s next in the chair. Once you’ve played, you’re off the wheel.</>,
+      Scene: ({ people }) => <SpecMiniWheel people={fallbackPeople(people)} />,
+    },
+    {
+      caption: <><b>Two minutes</b> on your subject. <b>5 points</b> a correct answer, bonuses at 10, 15, 20, 25 &amp; 30 correct, <b>+10</b> for a perfect round.</>,
       Scene: ({ people }) => {
         const p = fallbackPeople(people)[0];
         return (
@@ -520,38 +550,50 @@ const spec: GameDemo = {
             <motion.div className="display" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 20, textAlign: 'center', fontSize: 220, color: '#f5b900', textShadow: inkOutline(7, INK, 14) }}>
               <CountDown from={120} />
             </motion.div>
+            <PointsPop value={5} x={1300} y={300} delay={1.2} size={130} />
+            <After delay={2.2}><div className="display" style={{ position: 'absolute', left: 150, top: 330, fontSize: 80, color: '#fff', textShadow: inkOutline(4, INK, 8), textTransform: 'uppercase', lineHeight: 0.95 }}>10 correct<br />+10 bonus</div></After>
           </>
         );
       },
     },
     {
-      caption: <><b>5 points</b> per correct answer. Wrong answers and passes score nothing.</>,
-      Scene: () => (
-        <>
-          {[['Correct', '#36c28a', 7], ['Wrong', '#e23b2e', 2], ['Pass', '#f5b700', 1]].map(([l, c, n], i) => (
-            <motion.div key={l as string} initial={{ y: 150, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ ...spring.soft, delay: 0.3 + i * 0.3 }} style={{ position: 'absolute', left: 220 + i * 520, top: 120, width: 440, height: 360, background: c as string, border: `8px solid ${INK}`, boxShadow: `14px 14px 0 ${INK}`, textAlign: 'center' }}>
-              <div className="display" style={{ fontSize: 70, marginTop: 30, color: '#fff', textShadow: inkOutline(3, INK, 6), textTransform: 'uppercase' }}>{l}</div>
-              <motion.div key={String(n)} className="display" style={{ fontSize: 180, color: '#fff', textShadow: inkOutline(6, INK, 12) }}>
-                <CountUp to={n as number} delay={0.8 + i * 0.3} />
-              </motion.div>
-            </motion.div>
-          ))}
-          <PointsPop value={35} x={330} y={500} delay={2.5} size={110} />
-        </>
-      ),
+      caption: <>Not in the chair? <b>Predict!</b> <b>🤝 Back Your Boy</b>: they’ll get <b>15 or more</b>. <b>🚩 Calling Bullshit</b>: they won’t.</>,
+      Scene: ({ people }) => {
+        const [a, b, c] = fallbackPeople(people);
+        return (
+          <>
+            <Chip text={`${a.name}: 15+?`} colour={a.colour} x={760} y={20} delay={0.2} size={64} />
+            {[b, c].map((p, i) => (
+              <MockPhone key={p.name} person={p} x={430 + i * 640} y={130} scale={0.92} delay={0.3 + i * 0.15}>
+                <PhoneBtn y={40} h={110} colour="#36c28a" selectedAt={i === 0 ? 1.6 : undefined}>🤝 Back Your Boy</PhoneBtn>
+                <PhoneBtn y={180} h={110} colour="#e23b2e" selectedAt={i === 1 ? 2.1 : undefined}>🚩 Calling Bullshit</PhoneBtn>
+                <PhoneBtn y={330} h={80} selectedAt={i === 0 ? 2.6 : 3}>Lock in 🔒</PhoneBtn>
+              </MockPhone>
+            ))}
+          </>
+        );
+      },
     },
     {
-      caption: <>Milestones stack: <b>10 correct +10</b>, 15 +15, 20 +20, 25 +25, 30 +30. No wrongs, no passes: <b>perfect round +10</b>.</>,
-      Scene: () => (
-        <>
-          {[10, 15, 20, 25, 30].map((m, i) => (
-            <motion.div key={m} initial={{ scale: 0 }} animate={{ scale: 1, rotate: (i % 2 ? 3 : -3) }} transition={{ ...spring.pop, delay: 0.3 + i * 0.35 }} style={{ position: 'absolute', left: 120 + i * 350, top: 110, width: 300, height: 300, borderRadius: '50%', background: '#f5b900', border: `8px solid ${INK}`, boxShadow: `10px 10px 0 ${INK}`, display: 'grid', placeItems: 'center', textAlign: 'center' }}>
-              <div className="display" style={{ fontSize: 50, lineHeight: 1 }}>{m} correct<div style={{ fontSize: 110 }}>+{m}</div></div>
-            </motion.div>
-          ))}
-          <After delay={2.4}><div className="display" style={{ position: 'absolute', left: 0, right: 0, top: 480, textAlign: 'center', fontSize: 110, color: '#fff', textShadow: inkOutline(5, INK, 10) }}>PERFECT ROUND +10</div></After>
-        </>
-      ),
+      caption: <>Locked in secret, revealed before the clock starts. <b>Right call +20</b>. <b>Wrong call −20</b>.</>,
+      Scene: ({ people }) => {
+        const [a, b, c] = fallbackPeople(people);
+        const cards: [typeof b, string, string, string, number][] = [[b, '🤝', 'Back Your Boy', '#36c28a', 20], [c, '🚩', 'Calling Bullshit', '#e23b2e', -20]];
+        return (
+          <>
+            <Chip text={`${a.name} got 17!`} colour={a.colour} x={740} y={10} delay={0.2} size={64} />
+            {cards.map(([p, emoji, title, bg, pts], i) => (
+              <motion.div key={title} initial={{ rotateY: 90, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }} transition={{ duration: 0.5, delay: 0.6 + i * 0.6 }} style={{ position: 'absolute', left: 330 + i * 680, top: 150, width: 580, height: 400, background: bg, border: `8px solid ${INK}`, boxShadow: `14px 14px 0 ${INK}`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, color: '#fff' }}>
+                <div className="display" style={{ fontSize: 50, textTransform: 'uppercase', background: colourOfId(p.colour).hex, color: colourOfId(p.colour).ink, border: `5px solid ${INK}`, padding: '0 16px 4px' }}>{p.name}</div>
+                <div style={{ fontSize: 100 }}>{emoji}</div>
+                <div className="display" style={{ fontSize: 64, textTransform: 'uppercase', textShadow: inkOutline(3, INK, 6) }}>{title}</div>
+              </motion.div>
+            ))}
+            <PointsPop value={20} x={560} y={520} delay={2.2} size={120} />
+            <PointsPop value={-20} x={1240} y={520} delay={2.6} size={120} />
+          </>
+        );
+      },
     },
   ],
 };
@@ -619,10 +661,10 @@ const bb: GameDemo = {
     },
     {
       // Final amendment §6.2–6.3.
-      caption: <>Not bidding? You’re still in. Before the clock starts, call it in secret: <b>🤝 Backing Your Boy</b> (+5 if they do it) or <b>🚩 Calling Bullshit</b> (+10 if they fail, −5 if they don’t).</>,
+      caption: <>Not bidding? You’re still in. Call it in secret: <b>🤝 Back Your Boy</b> or <b>🚩 Calling Bullshit</b>. Right call <b>+5</b>, wrong call <b>−5</b>. <b>Think fast</b> — the bidder thinks while you dither.</>,
       Scene: ({ people }) => {
         const ps = fallbackPeople(people);
-        const cards: [number, string, string, string, string][] = [[0, '🤝', 'Backing Your Boy', '#36c28a', 'Does it: +5 · fails: 0'], [2, '🚩', 'Calling Bullshit', '#e23b2e', 'Does it: −5 · fails: +10']];
+        const cards: [number, string, string, string, string][] = [[0, '🤝', 'Back Your Boy', '#36c28a', 'Does it: +5 · fails: −5'], [2, '🚩', 'Calling Bullshit', '#e23b2e', 'Does it: −5 · fails: +5']];
         return (
           <>
             <Chip text={`${ps[1].name} · bids 6`} colour={ps[1].colour} x={700} y={20} delay={0.1} size={60} />

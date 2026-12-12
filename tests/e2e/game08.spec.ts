@@ -81,8 +81,9 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   await expect(tv.getByTestId('rules-screen')).toBeVisible();
   await expect(tv.getByTestId('game-intro-title')).toContainText('The Blind');
   for (const i of [1, 2, 3]) await expect(tv.getByTestId(`rules-step-${i}`)).toBeVisible();
-  await expect(tv.getByTestId('rules-step-2')).toContainText('3 seconds per answer');
-  await expect(tv.getByTestId('rules-footnote')).toContainText('5 seconds an answer');
+  await expect(tv.getByTestId('rules-step-2')).toContainText('3 seconds an answer');
+  await expect(tv.getByTestId('rules-step-3')).toContainText('Right call +5 · wrong call −5');
+  await expect(tv.getByTestId('rules-footnote')).toContainText('the more thinking time you give your opponent'); // THINK FAST (12 Dec)
   await expect(host.getByTestId('host-cue')).toContainText('start the game');
   await settle(tv, 3500);
   await show.shot(tv, 'g08-01-rules');
@@ -166,10 +167,10 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   await expect(host.getByTestId('host-bb-waiting-predictions')).toBeVisible();
   await A.page.getByTestId('bb-predict-back').click();
   await A.page.getByTestId('bb-predict-lock').click();
-  await expect(A.page.getByTestId('bb-predicted')).toContainText('Backing Your Boy');
+  await expect(A.page.getByTestId('bb-predicted')).toContainText('Back Your Boy');
   await expect(tv.getByTestId(`bb-pred-status-${A.name}`)).toHaveAttribute('data-locked', 'true');
   await expect(host.getByTestId(`host-bb-pred-${A.name}`)).toHaveAttribute('data-locked', 'true');
-  await expect(host.getByTestId(`host-bb-pred-${A.name}`)).not.toContainText('Backing');
+  await expect(host.getByTestId(`host-bb-pred-${A.name}`)).not.toContainText('Back Your Boy');
   await show.shot(B.page, 'g08-07b-phone-predict');
   await B.page.getByTestId('bb-predict-bs').click();
   await B.page.getByTestId('bb-predict-lock').click();
@@ -215,13 +216,16 @@ test('Game 08: rules screen, private bids, reveal, timed challenge, sudden death
   await hostBtn(host, 'host-bb-fail').click();
   await expect(tv.getByTestId('bb-result')).toHaveAttribute('data-kind', 'fail');
   await expect(tv.getByTestId('bb-delta')).toHaveText('−6');
-  await expect(B.page.getByTestId('player-result')).toContainText('+10');
+  await expect(B.page.getByTestId('player-result')).toContainText('+5'); // called bullshit, rightly (symmetrical ±5)
+  await expect(A.page.getByTestId('player-result')).toContainText('−5'); // backed their boy, wrongly
   await settle(tv, 2500);
   await show.shot(tv, 'g08-11-fail');
   score[D.name] -= 6;
-  score[B.name] += 10;
+  score[B.name] += 5;
+  score[A.name] -= 5;
   expect(await hostScore(host, D.name)).toBe(-6);
-  expect(await hostScore(host, B.name)).toBe(10);
+  expect(await hostScore(host, B.name)).toBe(5);
+  expect(await hostScore(host, A.name)).toBe(-5);
   await tv.waitForTimeout(3000);
   await expect(tv.getByTestId('bb-result')).toBeVisible(); // holds until the host advances
   await next(show);

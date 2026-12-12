@@ -171,11 +171,14 @@ describe('Round winners (round points only)', () => {
     expect(t.h.state).toMatchObject({ phase: 'transition', gameIndex: FTL + 1 });
   });
 
-  it('Game 7 guest (Arron) is a round participant and can earn the privilege, but never the ledger', () => {
+  it('Game 7: the Host is a benchmark only — never a round participant, never the winner, never the ledger (final gameplay 12 Dec)', () => {
     const t = opened(lineupIndex('specialist-round'));
     const { h } = t;
     const run = (pid: string, results: string[]) => {
       h.game({ type: 'select', pid });
+      for (const p of h.hostGame().predictions.predictors) h.game({ type: 'adminPredict', target: pid, pid: p, pick: null });
+      h.game({ type: 'revealPredictions', pid });
+      h.advance(10_000);
       h.game({ type: 'startTurn', pid });
       for (const r of results) h.game({ type: 'judge', pid, index: h.hostGame().turn.index, result: r });
       if (h.hostGame().turn.status !== 'done') {
@@ -185,18 +188,18 @@ describe('Round winners (round points only)', () => {
       h.game({ type: 'nextParticipant', pid });
     };
     run(t.a, ['correct', 'incorrect']);
-    run('guest', Array(12).fill('correct'));
     run(t.b, []);
     run(t.d, []);
+    h.game({ type: 'skipHostChallenge' }); // no private bank in this harness
     h.game({ type: 'showLeaderboard' });
     h.host({ type: 'show.finishGame' });
     h.host({ type: 'show.revealRound' });
     h.host({ type: 'show.roundRule' });
     const r = t.soc().round;
-    expect(r.winners).toEqual(['guest']);
-    expect(r.scores.find((x: { id: string }) => x.id === 'guest')).toMatchObject({ score: 60 + 10 + 10, guest: true });
+    expect(r.winners).toEqual([t.a]);
+    expect(r.scores.some((x: { id: string }) => x.id === 'guest')).toBe(false);
     expect(Object.keys(totals(h.state))).not.toContain('guest');
-    expect(t.soc().privileges.at(-1)).toMatchObject({ holderKind: 'guest', holderName: 'The Host' });
+    expect(t.soc().privileges.at(-1)).toMatchObject({ holderKind: 'contestant', holderId: t.a });
   });
 });
 

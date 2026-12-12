@@ -1,7 +1,7 @@
 import { expect, test } from './test';
 import { lineupIndex } from '../../src/config/show';
 import fs from 'node:fs';
-import { hostBtn, hostScore, jumpToGame, openShow } from './fixtures';
+import { hostBtn, hostScore, jumpToGame, openShow, specSpinAndStart } from './fixtures';
 import { kill9, spawnServer, waitHealthy as waitUp, wport, wdir } from './server';
 
 /**
@@ -121,8 +121,7 @@ test('server killed mid Specialist turn: clock keeps its deadline, question and 
     const { tv, host, players } = show;
     const [A] = players;
     await jumpToGame(show, lineupIndex('specialist-round'));
-    await host.getByTestId(`host-spec-pick-${A.name}`).click();
-    await host.getByTestId('host-spec-start').click();
+    const T = await specSpinAndStart(host, players, 'back');
     await host.getByTestId('host-spec-correct').click();
     await expect(host.getByTestId('host-question')).toContainText('Question 2 of 30');
     await host.getByTestId('host-spec-pass').click();
@@ -133,13 +132,13 @@ test('server killed mid Specialist turn: clock keeps its deadline, question and 
     await expect(host.getByTestId('reconnecting')).toBeVisible({ timeout: 15_000 });
     server = startServer();
     await waitHealthy();
-    for (const p of [host, tv, A.page]) await expect(p.getByTestId('reconnecting')).toBeHidden({ timeout: 20_000 });
+    for (const p of [host, tv, T.page]) await expect(p.getByTestId('reconnecting')).toBeHidden({ timeout: 20_000 });
     await expect(host.getByTestId('host-question')).toContainText('Question 3 of 30');
     await expect(tv.getByTestId('spec-count-correct')).toHaveAttribute('data-count', '1');
     expect(Number(await tv.getByTestId('spec-clock').getAttribute('data-ms'))).toBeLessThan(before); // never restarted
     await host.getByTestId('host-spec-correct').click();
     await expect(tv.getByTestId('spec-count-correct')).toHaveAttribute('data-count', '2');
-    expect(await hostScore(host, A.name)).toBe(10); // 2 correct × 5 (amended)
+    expect(await hostScore(host, T.name)).toBe(10); // 2 correct × 5 (amended)
     await show.close();
   } finally {
     kill9(server);

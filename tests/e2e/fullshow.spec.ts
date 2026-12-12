@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './test';
 import fs from 'node:fs';
-import { bbPredictAndStart, finishRound, hostAct, hostBtn, openShow, primary, runCeremony, type Show, settle } from './fixtures';
+import { bbPredictAndStart, finishRound, hostAct, hostBtn, openShow, primary, runCeremony, type Show, settle, specSkipHostAndFinish, specSpinAndStart } from './fixtures';
 import { spawnServer, waitHealthy, wport, wdir } from './server';
 
 /**
@@ -278,16 +278,15 @@ test('Phase 4.1 natural full show: ten rounds, every wheel spun, no optional soc
 
   // ---- Game 9 Specialist Round (the Host's guest turn included; no scheduled leaderboard after Perfect Timing)
   await nextRound(show);
-  for (const name of [A.name, B.name, D.name, 'The Host']) {
-    await host.getByTestId(`host-spec-pick-${name}`).click();
-    await host.getByTestId('host-spec-start').click();
+  for (let turn = 0; turn < 3; turn++) {
+    await specSpinAndStart(host, players, 'back');
     for (let q = 1; q <= 30; q++) {
       await host.getByTestId(q <= 3 ? 'host-spec-correct' : 'host-spec-pass').click();
       if (q < 30) await expect(host.getByTestId('host-question')).toContainText(`Question ${q + 1} of 30`);
     }
     await host.getByTestId('host-spec-next').click();
   }
-  await host.getByTestId('host-spec-leaderboard').click();
+  await specSkipHostAndFinish(host);
   await finishRound(host);
 
   // ---- Game 10 Blind Bet: the last game, straight into the closing sequence

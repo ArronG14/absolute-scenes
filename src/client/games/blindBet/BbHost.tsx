@@ -174,7 +174,7 @@ function ChallengeHost({ g, act, client, name, dot, shell, game }: SubProps) {
         <div style={{ fontWeight: 750 }}>“{ch.text}” in {ch.seconds} seconds. Pass {signed(stake)} · Fail {signed(-stake)} (double stakes).</div>
         {P && (
           <div className="stack" style={{ gap: 6 }} data-testid="host-bb-predictions">
-            <div className="label">Predictions — Backing Your Boy or Calling Bullshit (choices stay secret until Start)</div>
+            <div className="label">Predictions — Back Your Boy or Calling Bullshit (choices stay secret until Start)</div>
             {P.predictors.map((pid) => <PredictRow key={pid} name={name(pid)} dot={dot(pid)} locked={P.locked[pid]} busy={act.busy} onSettle={(pick) => void game({ type: 'adminPredict', pid, pick })} />)}
           </div>
         )}
@@ -224,7 +224,7 @@ function PredictRow({ name, dot, locked, busy, onSettle }: { name: string; dot: 
       {!locked && open && (
         <div style={{ width: '100%', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <span style={{ fontSize: 14, fontWeight: 700, flexBasis: '100%' }}>Only if their phone has failed: enter the call they tell you — or no prediction (0 points).</span>
-          <button className="btn btn-small" disabled={busy} onClick={() => { onSettle('back'); setOpen(false); }}>🤝 Backing</button>
+          <button className="btn btn-small" disabled={busy} onClick={() => { onSettle('back'); setOpen(false); }}>🤝 Back</button>
           <button className="btn btn-small" disabled={busy} onClick={() => { onSettle('bs'); setOpen(false); }}>🚩 Bullshit</button>
           <button className="btn btn-small btn-ghost" disabled={busy} data-testid={`host-bb-pred-none-${name}`} onClick={() => { onSettle(null); setOpen(false); }}>No prediction</button>
           <button className="btn btn-small btn-ghost" onClick={() => setOpen(false)}>Cancel</button>

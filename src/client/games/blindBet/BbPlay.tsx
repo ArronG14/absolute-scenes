@@ -131,7 +131,7 @@ export function BbPlay({ view, client }: Props) {
 }
 
 export const PICK: Record<BbPick, { title: string; emoji: string; line: string }> = {
-  back: { title: 'Backing Your Boy', emoji: '🤝', line: 'They’ll do it.' },
+  back: { title: 'Back Your Boy', emoji: '🤝', line: 'They’ll do it.' },
   bs: { title: 'Calling Bullshit', emoji: '🚩', line: 'No chance.' },
 };
 
@@ -168,6 +168,7 @@ function Predict({ g, client, bidder }: { g: BbPlayerView; client: ShowClient; b
     <div className="bb-phone" data-testid="bb-phone" data-state="predict">
       <div className="bb-phone-cat">{bidder} must {ch.text.replace(/^Name/, 'name')}</div>
       <div className="bb-pred-q display">Can {bidder} do it?</div>
+      <div className="bb-think-fast" data-testid="bb-think-fast">⚡ Think fast — every second you take is thinking time for {bidder}.</div>
       {(['back', 'bs'] as const).map((p) => {
         const [ok, bad] = odds(p);
         return (

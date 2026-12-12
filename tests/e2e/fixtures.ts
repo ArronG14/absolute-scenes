@@ -310,6 +310,37 @@ export async function bbPredictAndStart(host: Page, predictors: Player[], pick: 
   await expect(host.getByTestId('host-bb-pass')).toBeVisible({ timeout: 10_000 });
 }
 
+/**
+ * Specialist Subjects (final gameplay): the Host spins the wheel; the two others lock a prediction on their phones;
+ * the Host reveals them, lets them land and starts the clock. Returns the contestant the wheel picked.
+ */
+export async function specSpinAndStart(host: Page, players: Player[], pick: 'back' | 'bs' = 'back', tv?: Page): Promise<Player> {
+  await host.getByTestId('host-spec-spin').click();
+  const chair = host.getByTestId('host-spec-chair');
+  await expect(chair).toBeVisible();
+  const name = await chair.getAttribute('data-name');
+  const target = players.find((p) => p.name === name)!;
+  for (const p of players) {
+    if (p === target) continue;
+    await p.page.getByTestId(`spec-predict-${pick}`).click({ timeout: 15_000 }); // appears once the wheel lands
+    await p.page.getByTestId('spec-predict-lock').click();
+    await expect(p.page.getByTestId('spec-predicted')).toBeVisible();
+  }
+  await host.getByTestId('host-spec-pred-reveal').click();
+  if (tv) await expect(tv.getByTestId('spec-pred-reveal')).toBeVisible();
+  await expect(host.getByTestId('host-spec-start')).toHaveText(/2 minutes ▶$/, { timeout: 10_000 });
+  await host.getByTestId('host-spec-start').click();
+  await expect(host.getByTestId('host-spec-correct')).toBeVisible();
+  return target;
+}
+
+/** Specialist Subjects: after the three turns, skip the surprise Host Challenge (recovery path) and show the final results. */
+export async function specSkipHostAndFinish(host: Page) {
+  await host.getByTestId('host-spec-skip-host-open').click();
+  await host.getByTestId('host-spec-skip-host').click();
+  await host.getByTestId('host-spec-leaderboard').click();
+}
+
 export async function finishRound(host: Page) {
   await host.getByTestId('host-finish-game').click();
   await expect(host.getByTestId('host-round')).toBeVisible();

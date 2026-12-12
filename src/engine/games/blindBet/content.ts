@@ -36,7 +36,7 @@ export interface BbContent {
     stakeMultiplier: number;
     /**
      * Final amendment §6.2–6.3: the other two predict the winning bidder's challenge. Fixed points, independent of
-     * the bid: Backing Your Boy +5 / 0, Calling Bullshit −5 / +10. `revealMs` = the TV reveal played after Start and
+     * the bid: Back Your Boy and Calling Bullshit, symmetrical ±5 (12 Dec). `revealMs` = the TV reveal played after Start and
      * BEFORE the challenge clock begins (none of the bidder's time is used).
      */
     prediction: { backPass: number; backFail: number; bsPass: number; bsFail: number; revealMs: number };
